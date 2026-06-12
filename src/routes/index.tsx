@@ -1,29 +1,58 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Your App" },
-      { name: "description", content: "Replace this with a one-sentence description of your app." },
-      { property: "og:title", content: "Your App" },
-      { property: "og:description", content: "Replace this with a one-sentence description of your app." },
+      { title: "Uvendedor — CRM multi-empresa para times de vendas" },
+      { name: "description", content: "Gestão de vendedores, orçamentos, metas e loja virtual em um único SaaS multi-tenant." },
     ],
   }),
-  component: Index,
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Landing() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen bg-background">
+      <header className="border-b">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <span className="text-xl font-bold tracking-tight">Uvendedor</span>
+          <nav className="flex items-center gap-3">
+            <Link to="/auth" className="text-sm text-muted-foreground hover:text-foreground">Entrar</Link>
+            <Link
+              to="/auth"
+              className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Criar conta
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-24">
+        <section className="max-w-2xl">
+          <h1 className="text-5xl font-bold leading-tight tracking-tight">
+            Gestão de vendas para a sua empresa, do orçamento à loja virtual.
+          </h1>
+          <p className="mt-6 text-lg text-muted-foreground">
+            Uvendedor é um CRM multi-tenant com isolamento total por empresa. Cadastre vendedores,
+            controle metas, gere orçamentos e tenha uma loja pública pronta para receber pedidos.
+          </p>
+          <div className="mt-8 flex gap-3">
+            <Link
+              to="/auth"
+              className="inline-flex h-11 items-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              Começar agora
+            </Link>
+            <Link
+              to="/dashboard"
+              className="inline-flex h-11 items-center rounded-md border border-input px-6 text-sm font-medium hover:bg-accent"
+            >
+              Acessar painel
+            </Link>
+          </div>
+        </section>
+      </main>
     </div>
   );
 }

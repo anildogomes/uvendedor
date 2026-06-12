@@ -60,7 +60,7 @@ function StorePage() {
       <main className="mx-auto max-w-6xl px-6 py-10">
         <h2 className="text-xl font-semibold">Catálogo</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((p) => (
+          {products.map((p: { id: string; name: string; brand: string | null; description: string | null; price: number | string }) => (
             <div key={p.id} className="rounded-lg border bg-card p-5">
               <div className="flex items-start justify-between gap-2">
                 <h3 className="font-medium">{p.name}</h3>

@@ -188,11 +188,10 @@ export function ProductCard({
                 <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 <Button
                   size="sm"
-                  className="h-8 min-w-0 flex-1 px-2 text-[11px] font-semibold uppercase tracking-wide"
+                  className="h-8 min-w-0 flex-1 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap"
                   onClick={() => onAdd?.(qty)}
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Adicionar</span>
+                  Adicionar
                 </Button>
               </div>
             )}

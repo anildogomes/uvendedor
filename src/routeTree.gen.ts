@@ -19,6 +19,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as StoreSlugRouteImport } from './routes/store.$slug'
 import { Route as AppSlugRouteImport } from './routes/app.$slug'
 import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
+import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
@@ -71,6 +72,11 @@ const AppSlugTeamRoute = AppSlugTeamRouteImport.update({
   path: '/team',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
 }
 export interface FileRoutesByTo {
@@ -101,6 +108,7 @@ export interface FileRoutesByTo {
   '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
 }
 export interface FileRoutesById {
@@ -115,6 +123,7 @@ export interface FileRoutesById {
   '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
 }
 export interface FileRouteTypes {
@@ -130,6 +139,7 @@ export interface FileRouteTypes {
     | '/app/$slug'
     | '/store/$slug'
     | '/app/$slug/dashboard'
+    | '/app/$slug/settings'
     | '/app/$slug/team'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -143,6 +153,7 @@ export interface FileRouteTypes {
     | '/app/$slug'
     | '/store/$slug'
     | '/app/$slug/dashboard'
+    | '/app/$slug/settings'
     | '/app/$slug/team'
   id:
     | '__root__'
@@ -156,6 +167,7 @@ export interface FileRouteTypes {
     | '/app/$slug'
     | '/store/$slug'
     | '/app/$slug/dashboard'
+    | '/app/$slug/settings'
     | '/app/$slug/team'
   fileRoutesById: FileRoutesById
 }
@@ -243,6 +255,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugTeamRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/settings': {
+      id: '/app/$slug/settings'
+      path: '/settings'
+      fullPath: '/app/$slug/settings'
+      preLoaderRoute: typeof AppSlugSettingsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
     '/app/$slug/dashboard': {
       id: '/app/$slug/dashboard'
       path: '/dashboard'
@@ -255,11 +274,13 @@ declare module '@tanstack/react-router' {
 
 interface AppSlugRouteChildren {
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugSettingsRoute: typeof AppSlugSettingsRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
 }
 
 const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugSettingsRoute: AppSlugSettingsRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,
 }
 
@@ -280,3 +301,13 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
+
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
+  interface Register {
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+  }
+}

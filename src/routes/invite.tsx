@@ -56,6 +56,9 @@ function InvitePage() {
     if (mErr) { toast.error(mErr.message); setBusy(false); return; }
     // mark invite accepted (RLS allows owner-only; if it fails we still proceed)
     await supabase.from("invites").update({ status: "ACCEPTED" }).eq("id", invite.id);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("uvendedor.pendingInviteToken");
+    }
     await refresh();
     toast.success("Convite aceito!");
     if (invite.company) {
@@ -108,8 +111,15 @@ function InvitePage() {
             <p className="mt-1 text-xs text-muted-foreground">E-mail do convite: {invite.email}</p>
 
             {!session ? (
-              <Link to="/auth">
-                <Button className="mt-6 w-full">Entrar para aceitar</Button>
+              <Link
+                to="/auth"
+                onClick={() => {
+                  if (typeof window !== "undefined") {
+                    window.localStorage.setItem("uvendedor.pendingInviteToken", token);
+                  }
+                }}
+              >
+                <Button className="mt-6 w-full">Entrar ou criar conta para aceitar</Button>
               </Link>
             ) : (
               <Button className="mt-6 w-full gap-2" onClick={accept} disabled={busy}>

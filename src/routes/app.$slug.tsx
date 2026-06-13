@@ -119,11 +119,41 @@ function AppLayout() {
           )}
           aria-label="Navegação principal"
         >
-          <div className={cn("flex items-center gap-2 px-3", !expanded && "justify-center px-0")}>
-            <Link to="/app/$slug/dashboard" params={{ slug }} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm">
-              U
-            </Link>
-            {expanded && <span className="truncate text-sm font-semibold">uVendedor</span>}
+          <div className={cn("flex items-center px-3", expanded ? "justify-between" : "justify-center px-0")}>
+            {expanded ? (
+              <>
+                <Link to="/app/$slug/dashboard" params={{ slug }} className="flex items-center gap-2 min-w-0">
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm">U</span>
+                  <span className="truncate text-sm font-semibold">uVendedor</span>
+                </Link>
+                <Tooltip delayDuration={150}>
+                  <TooltipTrigger asChild>
+                    <button
+                      onClick={() => setExpanded(false)}
+                      aria-label="Fechar barra lateral"
+                      className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                    >
+                      <PanelLeftClose className="h-5 w-5" />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="right">Fechar barra lateral</TooltipContent>
+                </Tooltip>
+              </>
+            ) : (
+              <Tooltip delayDuration={150}>
+                <TooltipTrigger asChild>
+                  <button
+                    onClick={() => setExpanded(true)}
+                    aria-label="Abrir barra lateral"
+                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm transition hover:bg-primary/90"
+                  >
+                    <span className="transition group-hover:opacity-0">U</span>
+                    <PanelLeftOpen className="absolute h-5 w-5 opacity-0 transition group-hover:opacity-100" />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="right">Abrir barra lateral</TooltipContent>
+              </Tooltip>
+            )}
           </div>
 
           <nav className={cn("mt-4 flex flex-1 flex-col gap-1", expanded ? "px-2" : "px-3")}>
@@ -140,7 +170,6 @@ function AppLayout() {
           </nav>
 
           <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
-            <NavRow icon={expanded ? PanelLeftClose : PanelLeftOpen} label={expanded ? "Recolher menu" : "Expandir menu"} onClick={() => setExpanded((v) => !v)} />
             <NavRow icon={LogOut} label="Sair" onClick={signOut} />
           </div>
         </aside>

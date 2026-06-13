@@ -63,15 +63,18 @@ export function ProductCard({
         <p className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-tight text-foreground">
           {product.name}
         </p>
-        <p className="text-[15px] font-semibold text-[#EE4D2D]">
-          {brl.format(Number(product.price))}
-        </p>
-        <p className="truncate text-[11px] text-muted-foreground">
-          {[product.brand, product.category, product.sku].filter(Boolean).join(" · ")}
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[15px] font-semibold text-[#EE4D2D]">
+            {brl.format(Number(product.price))}
+          </p>
           {showStock && product.stock != null && (
-            <span className="ml-1">· {product.stock} un.</span>
+            <span className="text-[11px] text-muted-foreground">{product.stock} un.</span>
           )}
-        </p>
+        </div>
+        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+          <span className="truncate">{[product.brand, product.category].filter(Boolean).join(" · ")}</span>
+          {product.sku && <span className="shrink-0 truncate">{product.sku}</span>}
+        </div>
         {footer}
       </div>
     </div>

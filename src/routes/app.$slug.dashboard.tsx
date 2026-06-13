@@ -42,7 +42,9 @@ function SearchPage() {
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
+  const [availability, setAvailability] = useState<"available" | "all">("available");
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
+
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
@@ -89,20 +91,18 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // load brand, category & price list options
+  // load category & price list options (brands are contextual to current search)
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
     supabase
       .from("products")
-      .select("brand, category")
+      .select("category")
       .eq("company_id", currentCompanyId)
       .limit(1000)
       .then(({ data }) => {
         if (cancelled || !data) return;
-        const brands = Array.from(new Set(data.map((d) => d.brand).filter((v): v is string => !!v))).sort();
         const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
-        setBrandOptions(brands);
         setCategoryOptions(cats);
       });
     supabase
@@ -122,10 +122,12 @@ function SearchPage() {
     if (!currentCompanyId) return;
     if (debounced.length === 0 && !brand && !category) {
       setResults(null);
+      setBrandOptions([]);
       return;
     }
     let cancelled = false;
     setLoading(true);
+    // Fetch matching products WITHOUT brand filter so we can derive contextual brand options
     let req = supabase
       .from("products")
       .select("id, name, sku, brand, category, price, stock, image_url")
@@ -134,16 +136,26 @@ function SearchPage() {
       const q = `%${debounced}%`;
       req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
     }
-    if (brand) req = req.eq("brand", brand);
     if (category) req = req.eq("category", category);
-    req.order("name").limit(50).then(({ data }) => {
-      if (!cancelled) {
-        setResults((data as Product[]) ?? []);
-        setLoading(false);
+    if (availability === "available") req = req.gt("stock", 0);
+    req.order("name").limit(200).then(({ data }) => {
+      if (cancelled) return;
+      const all = (data as Product[]) ?? [];
+      const brands = Array.from(new Set(all.map((p) => p.brand).filter((v): v is string => !!v))).sort();
+      setBrandOptions(brands);
+      // If selected brand no longer exists in results, clear it
+      if (brand && !brands.includes(brand)) {
+        setBrand(null);
+        setResults(all.slice(0, 50));
+      } else {
+        const filtered = brand ? all.filter((p) => p.brand === brand) : all;
+        setResults(filtered.slice(0, 50));
       }
+      setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [debounced, brand, category, currentCompanyId]);
+  }, [debounced, brand, category, availability, currentCompanyId]);
+
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -188,20 +200,30 @@ function SearchPage() {
             onClick={() => setIsFilterOpen((v) => !v)}
             className={cn(
               "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
-              (isFilterOpen || brand || category) ? "text-primary" : "text-muted-foreground",
+              (isFilterOpen || brand || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
             )}
           >
             <SlidersHorizontal className="h-[18px] w-[18px]" />
-            {(brand || category) && (
+            {(brand || category || availability !== "available") && (
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
             )}
+
           </button>
         </div>
 
         {isFilterOpen && (
           <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)}>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Somente disponíveis</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
                 <SelectTrigger className="rounded-full bg-background">
                   <SelectValue placeholder="Todas marcas" />
                 </SelectTrigger>
@@ -214,15 +236,16 @@ function SearchPage() {
               </Select>
               <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">
-                  <SelectValue placeholder="Todos/Disponíveis" />
+                  <SelectValue placeholder="Todas categorias" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all">Todos/Disponíveis</SelectItem>
+                  <SelectItem value="__all">Todas categorias</SelectItem>
                   {categoryOptions.map((c) => (
                     <SelectItem key={c} value={c}>{c}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+
               <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">
                   <SelectValue placeholder="Lista de Preço" />
@@ -278,7 +301,7 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 sm:gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 sm:gap-3">
             {results.map((p) => (
               <ProductCard
                 key={p.id}

@@ -106,7 +106,7 @@ export async function generateCatalogPdf(
 
   if (format === "list") {
     const rowH = 10;
-    const startY = margin + 10;
+    const startY = margin + headerH;
     let y = startY;
     drawHeader();
     // Table header

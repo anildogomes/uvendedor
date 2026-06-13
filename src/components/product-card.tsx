@@ -23,11 +23,13 @@ export function ProductCard({
   onClick,
   footer,
   className,
+  showStock = true,
 }: {
   product: ProductCardData;
   onClick?: () => void;
   footer?: React.ReactNode;
   className?: string;
+  showStock?: boolean;
 }) {
   const out = (product.stock ?? 0) <= 0;
   return (
@@ -66,7 +68,7 @@ export function ProductCard({
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
           {[product.brand, product.category, product.sku].filter(Boolean).join(" · ")}
-          {product.stock != null && (
+          {showStock && product.stock != null && (
             <span className="ml-1">· {product.stock} un.</span>
           )}
         </p>

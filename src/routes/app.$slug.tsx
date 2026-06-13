@@ -55,18 +55,16 @@ function AppLayout() {
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     ...(isOwner
       ? [
-          { to: "/app/$slug/products", label: "Produtos", icon: Package },
           { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
           { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
-          { to: "/app/$slug/team", label: "Equipe", icon: Users },
           { to: "/app/$slug/settings", label: "Configurações", icon: Settings },
         ]
       : []),
   ];
 
   const extraItems = [
-    { to: "/store/$slug", label: "Loja pública", icon: Store, params: { slug } as Record<string, string> },
+    { to: "/store/$slug", label: "Loja Virtual", icon: Store, params: { slug } as Record<string, string> },
     ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin", icon: Shield, params: {} as Record<string, string> }] : []),
   ];
 

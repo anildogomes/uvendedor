@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { ContactRound } from "lucide-react";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { ContactRound, Users, Package, ChevronRight } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/contacts")({
   head: () => ({ meta: [{ title: "Cadastros — Uvendedor" }] }),
@@ -7,6 +7,23 @@ export const Route = createFileRoute("/app/$slug/contacts")({
 });
 
 function ContactsPage() {
+  const { slug } = useParams({ from: "/app/$slug/contacts" });
+
+  const sections = [
+    {
+      to: "/app/$slug/team",
+      label: "Usuários",
+      desc: "Gerencie membros e convites da equipe.",
+      icon: Users,
+    },
+    {
+      to: "/app/$slug/products",
+      label: "Produtos",
+      desc: "Cadastre e edite o catálogo de produtos.",
+      icon: Package,
+    },
+  ] as const;
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">
@@ -15,11 +32,28 @@ function ContactsPage() {
         </div>
         <div>
           <h1 className="text-xl font-semibold">Cadastros</h1>
-          <p className="text-sm text-muted-foreground">Clientes, fornecedores e demais contatos.</p>
+          <p className="text-sm text-muted-foreground">Usuários, produtos e demais cadastros.</p>
         </div>
       </div>
-      <div className="rounded-xl border border-dashed border-border bg-background p-10 text-center text-sm text-muted-foreground">
-        Nenhum cadastro por aqui ainda.
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        {sections.map(({ to, label, desc, icon: Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            params={{ slug }}
+            className="group flex items-center gap-3 rounded-xl border bg-card p-4 shadow-sm transition hover:border-primary/40 hover:shadow-md"
+          >
+            <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Icon className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">{label}</p>
+              <p className="truncate text-xs text-muted-foreground">{desc}</p>
+            </div>
+            <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
+          </Link>
+        ))}
       </div>
     </div>
   );

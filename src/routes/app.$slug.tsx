@@ -41,6 +41,7 @@ function AppLayout() {
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     ...(isOwner
       ? [
+          { to: "/app/$slug/products", label: "Produtos", icon: Package },
           { to: "/app/$slug/team", label: "Equipe", icon: Users },
           { to: "/app/$slug/settings", label: "Configurações", icon: Settings },
         ]

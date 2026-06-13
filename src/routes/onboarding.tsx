@@ -35,7 +35,9 @@ function OnboardingPage() {
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
   if (!session) return <Navigate to="/auth" replace />;
-  if (memberships.length > 0) return <Navigate to="/dashboard" replace />;
+  // Note: usuários com memberships existentes (ex: vendedor convidado) também
+  // podem acessar essa tela para criar a própria empresa e se tornar OWNER dela.
+
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();

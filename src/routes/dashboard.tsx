@@ -18,15 +18,16 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardPage() {
-  const { profile, signOut, refreshProfile } = useAuth();
+  const { profile, loading: authLoading, signOut, refreshProfile } = useAuth();
   const [company, setCompany] = useState<{ id: string; name: string; slug: string } | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [companyLoading, setCompanyLoading] = useState(false);
 
   useEffect(() => {
     if (!profile?.company_id) {
-      setLoading(false);
+      setCompany(null);
       return;
     }
+    setCompanyLoading(true);
     supabase
       .from("companies")
       .select("id, name, slug")
@@ -34,17 +35,29 @@ function DashboardPage() {
       .maybeSingle()
       .then(({ data }) => {
         setCompany(data);
-        setLoading(false);
+        setCompanyLoading(false);
       });
   }, [profile?.company_id]);
 
-  if (loading) {
+  // Aguarda auth + perfil carregar antes de decidir o que mostrar.
+  // Sem isso, usuário recém-criado (profile ainda null) caía direto no painel.
+  if (authLoading || !profile) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando painel...</div>;
   }
 
-  if (profile && !profile.company_id) {
+  if (!profile.company_id) {
     return <OnboardingCompany onCreated={refreshProfile} />;
   }
+
+  if (companyLoading) {
+    return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando empresa...</div>;
+  }
+
+  // Empresa referenciada não existe mais — força reonboarding.
+  if (!company) {
+    return <OnboardingCompany onCreated={refreshProfile} />;
+  }
+
 
   return (
     <div className="min-h-screen bg-background">

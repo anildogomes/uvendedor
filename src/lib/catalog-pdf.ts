@@ -165,6 +165,7 @@ export async function generateCatalogPdf(
         doc.setFontSize(7);
         doc.setTextColor(120);
         doc.text(String(p.brand), x + 2, ty);
+
         doc.setTextColor(0);
       }
       if (showPrice) {

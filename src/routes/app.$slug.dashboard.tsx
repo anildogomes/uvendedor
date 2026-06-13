@@ -248,7 +248,7 @@ function SearchPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="available">Somente disponíveis</SelectItem>
+                  <SelectItem value="available">Disponíveis</SelectItem>
                   <SelectItem value="all">Todos</SelectItem>
                 </SelectContent>
               </Select>

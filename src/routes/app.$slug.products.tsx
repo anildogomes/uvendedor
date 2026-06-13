@@ -19,7 +19,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { ProductCard } from "@/components/product-card";
+import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/app/$slug/products")({
   head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),

@@ -71,94 +71,38 @@ function fileToDataUrl(file: File): Promise<string> {
 function ProductsPage() {
   const { slug } = useParams({ from: "/app/$slug/products" });
   const { currentCompanyId, isOwner } = useAuth();
-  const [items, setItems] = useState<Product[] | null>(null);
   const [openForm, setOpenForm] = useState(false);
-  const [editing, setEditing] = useState<Product | null>(null);
-  const [query, setQuery] = useState("");
 
   if (!isOwner) return <Navigate to="/app/$slug/dashboard" params={{ slug }} replace />;
 
-  const load = async () => {
-    if (!currentCompanyId) return;
-    const { data } = await supabase
-      .from("products")
-      .select("*")
-      .eq("company_id", currentCompanyId)
-      .order("created_at", { ascending: false });
-    setItems((data as Product[]) ?? []);
-  };
-
-  useEffect(() => { load(); }, [currentCompanyId]);
-
-  const filtered = useMemo(() => {
-    if (!items) return null;
-    const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((p) =>
-      [p.name, p.sku, p.brand, p.category].some((v) => v?.toLowerCase().includes(q)),
-    );
-  }, [items, query]);
-
-  const onDelete = async (p: Product) => {
-    if (!confirm(`Excluir "${p.name}"?`)) return;
-    const { error } = await supabase.from("products").delete().eq("id", p.id);
-    if (error) return toast.error(error.message);
-    toast.success("Produto excluído");
-    load();
-  };
-
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-8">
+    <div className="mx-auto w-full max-w-3xl px-6 py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Produtos</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Cadastro de Produtos</h1>
           <p className="text-sm text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
         </div>
-        <Button onClick={() => { setEditing(null); setOpenForm(true); }} className="gap-2">
+        <Button onClick={() => setOpenForm(true)} className="gap-2">
           <Plus className="h-4 w-4" /> Novo Produto
         </Button>
       </div>
 
-      <div className="mt-6">
-        <Input
-          placeholder="Buscar por nome, SKU, marca..."
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="max-w-md"
-        />
-      </div>
-
-      <div className="mt-6">
-        {items === null ? (
-          <div className="rounded-2xl border border-border bg-background p-12 text-center text-sm text-muted-foreground">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" /> Carregando...
-          </div>
-        ) : filtered && filtered.length > 0 ? (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-            {filtered.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                mode="manage"
-                onEdit={() => { setEditing(p); setOpenForm(true); }}
-                onDelete={() => onDelete(p)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-2xl border border-border bg-background p-12 text-center">
-            <Package className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Nenhum produto ainda. Clique em "Novo Produto" para começar.</p>
-          </div>
-        )}
+      <div className="mt-6 rounded-2xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
+        <p>
+          Para consultar ou editar produtos existentes, use a{" "}
+          <Link to="/app/$slug/dashboard" params={{ slug }} className="font-medium text-primary hover:underline">
+            <Search className="mr-1 inline h-3.5 w-3.5" />busca de produtos
+          </Link>
+          . A listagem completa não é exibida aqui para evitar carregar todo o estoque.
+        </p>
       </div>
 
       <ProductFormDialog
         open={openForm}
         onOpenChange={setOpenForm}
         companyId={currentCompanyId}
-        product={editing}
-        onSaved={() => { setOpenForm(false); load(); }}
+        product={null}
+        onSaved={() => { setOpenForm(false); toast.success("Pronto!"); }}
       />
     </div>
   );

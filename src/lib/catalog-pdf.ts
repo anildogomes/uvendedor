@@ -222,6 +222,7 @@ export async function generateCatalogPdf(
   const total = doc.getNumberOfPages();
   for (let i = 1; i <= total; i++) {
     doc.setPage(i);
+    drawHeaderPageNum(i, total);
     drawFooter(i, total);
   }
 

@@ -18,30 +18,39 @@ export type Database = {
         Row: {
           created_at: string
           description: string | null
+          entity_type: Database["public"]["Enums"]["entity_type"] | null
           id: string
+          legal_name: string | null
           logo_url: string | null
           name: string
           slug: string
+          tax_id: string | null
           updated_at: string
           whatsapp_number: string | null
         }
         Insert: {
           created_at?: string
           description?: string | null
+          entity_type?: Database["public"]["Enums"]["entity_type"] | null
           id?: string
+          legal_name?: string | null
           logo_url?: string | null
           name: string
           slug: string
+          tax_id?: string | null
           updated_at?: string
           whatsapp_number?: string | null
         }
         Update: {
           created_at?: string
           description?: string | null
+          entity_type?: Database["public"]["Enums"]["entity_type"] | null
           id?: string
+          legal_name?: string | null
           logo_url?: string | null
           name?: string
           slug?: string
+          tax_id?: string | null
           updated_at?: string
           whatsapp_number?: string | null
         }
@@ -468,6 +477,7 @@ export type Database = {
       is_member_of: { Args: { _company: string }; Returns: boolean }
     }
     Enums: {
+      entity_type: "PF" | "PJ"
       invite_status: "PENDING" | "ACCEPTED" | "REVOKED"
       membership_role: "OWNER" | "SELLER"
       membership_status: "ACTIVE" | "INVITED"
@@ -599,6 +609,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      entity_type: ["PF", "PJ"],
       invite_status: ["PENDING", "ACCEPTED", "REVOKED"],
       membership_role: ["OWNER", "SELLER"],
       membership_status: ["ACTIVE", "INVITED"],

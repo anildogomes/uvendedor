@@ -56,6 +56,10 @@ function AppLayout() {
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const googlePicture = (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
   const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
+  const isGoogleUser =
+    (user?.app_metadata as { provider?: string; providers?: string[] } | undefined)?.provider === "google" ||
+    ((user?.app_metadata as { providers?: string[] } | undefined)?.providers ?? []).includes("google") ||
+    user?.identities?.some((i) => i.provider === "google") === true;
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
 
@@ -261,13 +265,15 @@ function AppLayout() {
                     <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
                   </div>
                 </div>
-                <DropdownMenuItem
-                  onSelect={(e) => { e.preventDefault(); avatarFileRef.current?.click(); }}
-                  disabled={avatarBusy}
-                >
-                  <ImagePlus className="mr-2 h-4 w-4" />
-                  {avatarBusy ? "Enviando..." : avatarUrl ? "Alterar foto" : "Adicionar foto"}
-                </DropdownMenuItem>
+                {!isGoogleUser && (
+                  <DropdownMenuItem
+                    onSelect={(e) => { e.preventDefault(); avatarFileRef.current?.click(); }}
+                    disabled={avatarBusy}
+                  >
+                    <ImagePlus className="mr-2 h-4 w-4" />
+                    {avatarBusy ? "Enviando..." : avatarUrl ? "Alterar foto" : "Adicionar foto"}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
 
@@ -300,9 +306,6 @@ function AppLayout() {
                   <Plus className="mr-2 h-4 w-4" /> Criar nova empresa
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
-                  <UserCog className="mr-2 h-4 w-4" /> Perfil e preferências
-                </DropdownMenuItem>
                 {isOwner && (
                   <>
                     <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>

@@ -41,15 +41,17 @@ export async function generateCatalogPdf(
   const margin = 10;
   const title = opts.title ?? "Catálogo de Produtos";
 
-  // Pre-load images (cap to avoid huge PDFs)
+  // Pre-load images (skip for list format — text only)
   const imageCache = new Map<string, string | null>();
-  await Promise.all(
-    products.map(async (p) => {
-      if (p.image_url && !imageCache.has(p.image_url)) {
-        imageCache.set(p.image_url, await loadImage(p.image_url));
-      }
-    }),
-  );
+  if (format !== "list") {
+    await Promise.all(
+      products.map(async (p) => {
+        if (p.image_url && !imageCache.has(p.image_url)) {
+          imageCache.set(p.image_url, await loadImage(p.image_url));
+        }
+      }),
+    );
+  }
 
   const drawHeader = () => {
     doc.setFont("helvetica", "bold");

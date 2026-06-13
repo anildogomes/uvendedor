@@ -33,38 +33,99 @@ function SearchPage() {
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Product[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [brand, setBrand] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [brandOptions, setBrandOptions] = useState<string[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const filterWrapRef = useRef<HTMLDivElement>(null);
+
+  // hydrate filters from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p.brand) setBrand(p.brand);
+        if (p.category) setCategory(p.category);
+      }
+    } catch {}
+  }, []);
+
+  // persist filters
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category }));
+    } catch {}
+  }, [brand, category]);
+
+  // close on click outside / ESC
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (filterWrapRef.current && !filterWrapRef.current.contains(e.target as Node)) {
+        setIsFilterOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFilterOpen(false); };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isFilterOpen]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 250);
+    const t = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query]);
 
+  // load brand & category options
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (debounced.length === 0) {
+    let cancelled = false;
+    supabase
+      .from("products")
+      .select("brand, category")
+      .eq("company_id", currentCompanyId)
+      .limit(1000)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const brands = Array.from(new Set(data.map((d) => d.brand).filter((v): v is string => !!v))).sort();
+        const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
+        setBrandOptions(brands);
+        setCategoryOptions(cats);
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    if (debounced.length === 0 && !brand && !category) {
       setResults(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
-    const q = `%${debounced}%`;
-    supabase
+    let req = supabase
       .from("products")
       .select("id, name, sku, brand, category, price, stock")
-      .eq("company_id", currentCompanyId)
-      .or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`)
-      .order("name")
-      .limit(50)
-      .then(({ data }) => {
-        if (!cancelled) {
-          setResults((data as Product[]) ?? []);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [debounced, currentCompanyId]);
+      .eq("company_id", currentCompanyId);
+    if (debounced.length > 0) {
+      const q = `%${debounced}%`;
+      req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
+    }
+    if (brand) req = req.eq("brand", brand);
+    if (category) req = req.eq("category", category);
+    req.order("name").limit(50).then(({ data }) => {
+      if (!cancelled) {
+        setResults((data as Product[]) ?? []);
+        setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [debounced, brand, category, currentCompanyId]);
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();

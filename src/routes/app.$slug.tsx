@@ -171,8 +171,6 @@ function AppLayout() {
           </nav>
 
           <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
-            <NavRow icon={LogOut} label="Sair" onClick={signOut} />
-            <div className="my-2 h-px bg-border/60" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {expanded ? (

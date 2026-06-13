@@ -146,51 +146,52 @@ export function ProductCard({
         className={cn("flex flex-1 flex-col gap-1.5 p-2 sm:p-2.5", onEdit && "cursor-pointer")}
         onClick={() => onEdit?.()}
       >
-        <div className="flex items-center justify-between gap-2">
-          {product.sku ? (
-            <span
-              title={`REF: ${product.sku}`}
-              className="min-w-0 truncate rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-primary"
-            >
-              REF: {product.sku}
-            </span>
-          ) : <span />}
-          {product.brand && (
-            <span className="min-w-0 truncate text-right text-[11px] text-muted-foreground">{product.brand}</span>
+        {product.sku && (
+          <span
+            title={`SKU: ${product.sku}`}
+            className="inline-flex max-w-full items-center self-start rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary"
+          >
+            <span className="mr-1 opacity-70">SKU</span>
+            <span className="truncate">{product.sku}</span>
+          </span>
+        )}
+        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+          <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+          {showStock && product.stock != null && (
+            <span className="whitespace-nowrap text-[11px] text-muted-foreground">{product.stock} un.</span>
           )}
         </div>
-        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
-        <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+        {(product.brand || product.category) && (
+          <p className="line-clamp-1 break-words text-[11px] text-muted-foreground">
+            {[product.brand, product.category].filter(Boolean).join(" · ")}
+          </p>
+        )}
 
         {mode !== "manage" && (
-          <div className="mt-2 flex flex-col gap-1.5" onClick={stop}>
+          <div className="mt-2" onClick={stop}>
             {out ? (
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 w-full gap-1.5 text-xs"
+                className="h-8 w-full gap-1.5 text-xs"
                 onClick={() => setNotifyOpen(true)}
               >
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                  {showStock && product.stock != null && (
-                    <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-                      {product.stock} und
-                    </span>
-                  )}
-                </div>
+              <div className="flex items-center gap-1">
+                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 <Button
                   size="sm"
-                  className="h-9 w-full text-xs font-semibold"
+                  className="h-8 min-w-0 flex-1 px-2 text-xs"
                   onClick={() => onAdd?.(qty)}
                 >
                   Adicionar
                 </Button>
-              </>
+              </div>
+
+
             )}
           </div>
         )}

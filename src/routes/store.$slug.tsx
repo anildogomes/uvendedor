@@ -1,4 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductCard } from "@/components/product-card";
@@ -38,21 +40,31 @@ export const Route = createFileRoute("/store/$slug")({
 
 function StorePage() {
   const { company, products } = Route.useLoaderData();
+  const [query, setQuery] = useState("");
+
+  const filtered = useMemo(() => {
+    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.length === 0) return products;
+    return products.filter((p: any) => {
+      const haystack = [p.name, p.sku, p.brand].filter(Boolean).join(" ").toLowerCase();
+      return tokens.every((t) => haystack.includes(t));
+    });
+  }, [products, query]);
 
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-          <div className="flex items-center gap-3">
-            {company.logo_url && <img src={company.logo_url} alt={company.name} className="h-10 w-10 rounded object-cover" />}
-            <h1 className="text-2xl font-bold">{company.name}</h1>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
+          <div className="flex min-w-0 items-center gap-3">
+            {company.logo_url && <img src={company.logo_url} alt={company.name} className="h-10 w-10 shrink-0 rounded object-cover" />}
+            <h1 className="truncate text-2xl font-bold">{company.name}</h1>
           </div>
           {company.whatsapp_number && (
             <a
               href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, "")}`}
               target="_blank"
               rel="noreferrer"
-              className="text-sm text-primary hover:underline"
+              className="shrink-0 text-sm text-primary hover:underline"
             >
               Falar no WhatsApp
             </a>
@@ -61,9 +73,22 @@ function StorePage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
-        <h2 className="text-xl font-semibold">Catálogo</h2>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <h2 className="text-xl font-semibold">Catálogo</h2>
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por nome, SKU ou marca..."
+              aria-label="Buscar produtos"
+              className="h-10 w-full rounded-full border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary"
+            />
+          </div>
+        </div>
         <div className="mt-6 grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 sm:gap-3">
-          {products.map((p: any) => (
+          {filtered.map((p: any) => (
             <ProductCard
               key={p.id}
               product={p}
@@ -89,9 +114,11 @@ function StorePage() {
               }}
             />
           ))}
-          {products.length === 0 && (
+          {filtered.length === 0 && (
             <p className="col-span-full py-12 text-center text-muted-foreground">
-              Esta loja ainda não tem produtos publicados.
+              {products.length === 0
+                ? "Esta loja ainda não tem produtos publicados."
+                : `Nenhum produto encontrado para "${query}".`}
             </p>
           )}
         </div>

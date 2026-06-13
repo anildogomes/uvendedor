@@ -133,9 +133,14 @@ function SearchPage() {
       .select("id, name, sku, brand, category, price, stock, image_url")
       .eq("company_id", currentCompanyId);
     if (debounced.length > 0) {
-      const q = `%${debounced}%`;
-      req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
+      // Split into tokens so "nike air" matches even when fields contain them separately.
+      const tokens = debounced.split(/\s+/).filter(Boolean);
+      for (const t of tokens) {
+        const q = `%${t}%`;
+        req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
+      }
     }
+
     if (category) req = req.eq("category", category);
     if (availability === "available") req = req.gt("stock", 0);
     req.order("name").limit(200).then(({ data }) => {

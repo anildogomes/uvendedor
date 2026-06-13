@@ -24,6 +24,7 @@ type Product = {
   category: string | null;
   price: number;
   stock: number | null;
+  image_url: string | null;
 };
 
 function SearchPage() {

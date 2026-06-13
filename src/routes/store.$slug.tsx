@@ -12,7 +12,7 @@ export const Route = createFileRoute("/store/$slug")({
     if (!company) throw notFound();
     const { data: products } = await supabase
       .from("products")
-      .select("id, name, brand, category, description, price, stock")
+      .select("id, name, brand, category, description, price, stock, image_url, sku")
       .eq("company_id", company.id)
       .order("name");
     return { company, products: products ?? [] };

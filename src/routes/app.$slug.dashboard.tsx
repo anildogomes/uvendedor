@@ -285,7 +285,7 @@ function SearchPage() {
                 product={p}
                 mode="quote"
                 canEdit={isOwner}
-                onEdit={isOwner ? () => navigateToEdit(slug) : undefined}
+                onEdit={isOwner ? () => navigate({ to: "/app/$slug/products", params: { slug } }) : undefined}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
                   quoteDraft.add(currentCompanyId, {

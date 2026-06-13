@@ -272,7 +272,7 @@ function SearchPage() {
           </ul>
         ) : (
           <p className="text-center text-sm text-muted-foreground">
-            Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
+            Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.
           </p>
         )}
       </div>

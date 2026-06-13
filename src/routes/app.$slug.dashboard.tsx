@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Search, SlidersHorizontal, Package, Loader2, Check, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, SlidersHorizontal, Package, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+
+const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),

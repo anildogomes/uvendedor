@@ -240,8 +240,9 @@ function SearchPage() {
 
 
       <div className="mt-10 w-full max-w-3xl">
-        {debounced.length === 0 ? (
+        {debounced.length === 0 && !brand && !category ? (
           null
+
 
         ) : loading ? (
           <ResultsSkeleton />

@@ -17,6 +17,7 @@ export type Database = {
       companies: {
         Row: {
           created_at: string
+          description: string | null
           id: string
           logo_url: string | null
           name: string
@@ -26,6 +27,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          description?: string | null
           id?: string
           logo_url?: string | null
           name: string
@@ -35,6 +37,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          description?: string | null
           id?: string
           logo_url?: string | null
           name?: string

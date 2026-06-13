@@ -84,7 +84,7 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // load brand & category options
+  // load brand, category & price list options
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
@@ -99,6 +99,16 @@ function SearchPage() {
         const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
         setBrandOptions(brands);
         setCategoryOptions(cats);
+      });
+    supabase
+      .from("price_lists")
+      .select("id, name, is_default")
+      .eq("company_id", currentCompanyId)
+      .order("is_default", { ascending: false })
+      .order("name")
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name })));
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);

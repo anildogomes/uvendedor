@@ -107,10 +107,11 @@ function SearchPage() {
             <SlidersHorizontal className="h-4.5 w-4.5" />
           </button>
         </div>
-        <p className="mt-3 text-center text-xs text-muted-foreground">
-          Dica: experimente um SKU, nome ou marca. A busca acontece enquanto você digita.
-        </p>
       </div>
+
+
+
+
 
       <div className="mt-10 w-full max-w-3xl">
         {debounced.length === 0 ? (

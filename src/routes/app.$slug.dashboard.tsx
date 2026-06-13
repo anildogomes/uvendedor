@@ -146,6 +146,12 @@ function SearchPage() {
           </p>
         )}
       </div>
+
+      {isOwner && debounced.length === 0 && (
+        <div className="mt-12">
+          <ActivationChecklist slug={slug} companyId={currentCompanyId} />
+        </div>
+      )}
       </div>
     </div>
   );

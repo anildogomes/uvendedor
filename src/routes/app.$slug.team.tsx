@@ -225,6 +225,12 @@ function TeamPage() {
                         <p className="text-[11px] text-muted-foreground">{i.role === "OWNER" ? "Proprietário" : "Vendedor"}</p>
                       </div>
                       <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => shareWhatsApp(i.token, i.email, i.role)} title="Enviar por WhatsApp">
+                          <MessageCircle className="h-4 w-4 text-emerald-600" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => shareEmail(i.token, i.email, i.role)} title="Enviar por e-mail">
+                          <Mail className="h-4 w-4" />
+                        </Button>
                         <Button variant="ghost" size="sm" onClick={() => copyInviteLink(i.token)} title="Copiar link">
                           <Copy className="h-4 w-4" />
                         </Button>

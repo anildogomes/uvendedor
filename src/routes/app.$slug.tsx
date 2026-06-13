@@ -18,7 +18,7 @@ const SIDEBAR_KEY = "uvendedor.sidebarExpanded";
 
 function AppLayout() {
   const { slug } = useParams({ from: "/app/$slug" });
-  const { session, loading, memberships, currentCompanyId, switchCompany, signOut, profile } = useAuth();
+  const { session, loading, memberships, currentCompanyId, switchCompany, signOut, profile, user, refresh } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);

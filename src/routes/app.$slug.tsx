@@ -306,9 +306,6 @@ function AppLayout() {
                   <Plus className="mr-2 h-4 w-4" /> Criar nova empresa
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
-                  <UserCog className="mr-2 h-4 w-4" /> Perfil e preferências
-                </DropdownMenuItem>
                 {isOwner && (
                   <>
                     <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>

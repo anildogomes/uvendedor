@@ -148,28 +148,27 @@ export function ProductCard({
       >
         {product.sku && (
           <span
-            title={`SKU: ${product.sku}`}
-            className="inline-flex max-w-full items-center self-start rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary"
+            title={`Ref: ${product.sku}`}
+            className="inline-flex max-w-full items-center self-center rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary"
           >
-            <span className="mr-1 opacity-70">SKU</span>
+            <span className="mr-1 opacity-70">Ref:</span>
             <span className="truncate">{product.sku}</span>
           </span>
         )}
         <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
-          {showStock && product.stock != null && (
-            <span className="whitespace-nowrap text-[11px] text-muted-foreground">{product.stock} un.</span>
-          )}
-        </div>
-        {(product.brand || product.category) && (
-          <p className="line-clamp-1 break-words text-[11px] text-muted-foreground">
-            {[product.brand, product.category].filter(Boolean).join(" · ")}
-          </p>
+        {(product.brand || (showStock && product.stock != null)) && (
+          <div className="flex items-center justify-between gap-x-2">
+            <p className="line-clamp-1 min-w-0 break-words text-[11px] text-muted-foreground">
+              {product.brand ?? ""}
+            </p>
+            {showStock && product.stock != null && (
+              <span className="whitespace-nowrap text-[11px] text-muted-foreground">{product.stock} un.</span>
+            )}
+          </div>
         )}
 
         {mode !== "manage" && (
-          <div className="mt-2" onClick={stop}>
+          <div className="mt-1 flex flex-col gap-1.5" onClick={stop}>
             {out ? (
               <Button
                 size="sm"
@@ -180,18 +179,19 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex items-center gap-1">
-                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                </div>
                 <Button
                   size="sm"
-                  className="h-8 min-w-0 flex-1 px-2 text-xs"
+                  className="h-8 w-full text-xs"
                   onClick={() => onAdd?.(qty)}
                 >
                   Adicionar
                 </Button>
-              </div>
-
-
+              </>
             )}
           </div>
         )}

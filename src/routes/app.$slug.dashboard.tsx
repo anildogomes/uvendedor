@@ -107,6 +107,9 @@ function SearchPage() {
             <SlidersHorizontal className="h-4.5 w-4.5" />
           </button>
         </div>
+      </div>
+
+
 
 
 

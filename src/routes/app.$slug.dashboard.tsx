@@ -73,7 +73,10 @@ function SearchPage() {
   useEffect(() => {
     if (!isFilterOpen) return;
     const onClick = (e: MouseEvent) => {
-      if (filterWrapRef.current && !filterWrapRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement;
+      // ignore clicks inside Radix popovers/selects rendered in a portal
+      if (target.closest("[data-radix-popper-content-wrapper]")) return;
+      if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
         setIsFilterOpen(false);
       }
     };
@@ -245,7 +248,7 @@ function SearchPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="available">Somente disponíveis</SelectItem>
+                  <SelectItem value="available">Disponíveis</SelectItem>
                   <SelectItem value="all">Todos</SelectItem>
                 </SelectContent>
               </Select>
@@ -257,17 +260,6 @@ function SearchPage() {
                   <SelectItem value="__all">Todas marcas</SelectItem>
                   {brandOptions.map((b) => (
                     <SelectItem key={b} value={b}>{b}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
-                <SelectTrigger className="rounded-full bg-background">
-                  <SelectValue placeholder="Todas categorias" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all">Todas categorias</SelectItem>
-                  {categoryOptions.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

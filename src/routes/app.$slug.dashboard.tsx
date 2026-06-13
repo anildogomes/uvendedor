@@ -322,6 +322,11 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
+          <>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{results.length} {results.length === 1 ? "produto" : "produtos"}</p>
+            <CatalogExportButton products={results} />
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {results.map((p) => (
               <ProductCard

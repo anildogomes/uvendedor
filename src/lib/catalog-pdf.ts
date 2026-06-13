@@ -160,10 +160,10 @@ export async function generateCatalogPdf(
     const rows = 4;
     const gap = 4;
     const gridW = pageW - margin * 2;
-    const gridH = pageH - (margin + 10) - 12;
+    const gridH = pageH - (margin + headerH) - 12;
     const cellW = (gridW - gap * (cols - 1)) / cols;
     const cellH = (gridH - gap * (rows - 1)) / rows;
-    const startY = margin + 10;
+    const startY = margin + headerH;
     const showPrice = format === "grid";
 
     products.forEach((p, i) => {

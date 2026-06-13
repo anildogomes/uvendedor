@@ -1,4 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductCard } from "@/components/product-card";
 
@@ -62,7 +63,14 @@ function StorePage() {
         <h2 className="text-xl font-semibold">Catálogo</h2>
         <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {products.map((p: any) => (
-            <ProductCard key={p.id} product={p} showStock={false} />
+            <ProductCard
+              key={p.id}
+              product={p}
+              variant="store"
+              showStock={false}
+              onAdd={(prod) => toast.success(`${prod.name} adicionado ao carrinho`)}
+              onNotify={(prod) => toast.message("Avise-me registrado", { description: `Avisaremos quando ${prod.name} voltar ao estoque.` })}
+            />
           ))}
           {products.length === 0 && (
             <p className="col-span-full py-12 text-center text-muted-foreground">

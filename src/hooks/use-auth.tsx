@@ -12,6 +12,7 @@ export interface AppProfile {
   email: string;
   role: AppRole;
   company_id: string | null;
+  avatar_url: string | null;
 }
 
 export interface Membership {

@@ -108,8 +108,8 @@ export function ProductCard({
       )}
     >
       <div
-        className={cn("relative aspect-square w-full overflow-hidden bg-muted", (mode === "manage" || onEdit) && "cursor-pointer")}
-        onClick={() => mode === "manage" && onEdit?.()}
+        className={cn("relative aspect-square w-full overflow-hidden bg-muted", onEdit && "cursor-pointer")}
+        onClick={() => onEdit?.()}
       >
         {product.image_url ? (
           <img
@@ -128,32 +128,23 @@ export function ProductCard({
             Esgotado
           </span>
         )}
-        {mode === "manage" && (
-          <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition group-hover:opacity-100">
-            {onEdit && (
-              <button
-                onClick={(e) => { stop(e); onEdit(); }}
-                className="grid h-7 w-7 place-items-center rounded-md bg-background/95 text-foreground shadow hover:bg-background"
-                aria-label="Ver detalhes / editar"
-                title="Ver detalhes"
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                onClick={(e) => { stop(e); onDelete(); }}
-                className="grid h-7 w-7 place-items-center rounded-md bg-background/95 text-destructive shadow hover:bg-background"
-                aria-label="Excluir"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            )}
+        {mode === "manage" && onDelete && (
+          <div className="absolute right-1 top-1 opacity-0 transition group-hover:opacity-100">
+            <button
+              onClick={(e) => { stop(e); onDelete(); }}
+              className="grid h-7 w-7 place-items-center rounded-md bg-background/95 text-destructive shadow hover:bg-background"
+              aria-label="Excluir"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
           </div>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-1 p-2">
+      <div
+        className={cn("flex flex-1 flex-col gap-1 p-2", onEdit && "cursor-pointer")}
+        onClick={() => onEdit?.()}
+      >
         <p className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-tight text-foreground">{product.name}</p>
         <div className="flex items-center justify-between gap-2">
           <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
@@ -167,22 +158,7 @@ export function ProductCard({
         </div>
 
         {mode !== "manage" && (
-          <div className="mt-2 flex flex-col gap-1.5" onClick={stop}>
-            {!out && (
-              <div className="flex items-center justify-between gap-2">
-                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                {canEdit && onEdit && (
-                  <button
-                    onClick={onEdit}
-                    className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                    aria-label="Ver detalhes"
-                    title="Ver detalhes"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
+          <div className="mt-2" onClick={stop}>
             {out ? (
               <Button
                 size="sm"
@@ -193,18 +169,22 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <Button
-                size="sm"
-                className="h-8 w-full gap-1.5 text-xs"
-                onClick={() => onAdd?.(qty)}
-              >
-                {mode === "cart" ? <ShoppingCart className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
-                {mode === "cart" ? "Adicionar ao carrinho" : "Adicionar ao orçamento"}
-              </Button>
+              <div className="flex items-center gap-1.5">
+                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                <Button
+                  size="sm"
+                  className="h-8 flex-1 gap-1 px-2 text-xs"
+                  onClick={() => onAdd?.(qty)}
+                >
+                  {mode === "cart" ? <ShoppingCart className="h-3.5 w-3.5" /> : <FileText className="h-3.5 w-3.5" />}
+                  Adicionar
+                </Button>
+              </div>
             )}
           </div>
         )}
       </div>
+
 
       <NotifyMeDialog
         open={notifyOpen}

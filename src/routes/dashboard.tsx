@@ -17,7 +17,15 @@ function DashboardDispatcher() {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando perfil...</div>;
   }
 
-  if (memberships.length === 0) return <Navigate to="/onboarding" replace />;
+  if (memberships.length === 0) {
+    if (typeof window !== "undefined") {
+      const pending = window.localStorage.getItem("uvendedor.pendingInviteToken");
+      if (pending) {
+        return <Navigate to="/invite" search={{ token: pending }} replace />;
+      }
+    }
+    return <Navigate to="/onboarding" replace />;
+  }
 
   if (memberships.length === 1) {
     return <Navigate to="/app/$slug/dashboard" params={{ slug: memberships[0].company!.slug }} replace />;

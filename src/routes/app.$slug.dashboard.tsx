@@ -144,18 +144,17 @@ function SearchPage() {
 
     if (category) req = req.eq("category", category);
     if (availability === "available") req = req.gt("stock", 0);
-    req.order("name").limit(200).then(({ data }) => {
+    req.order("name").limit(100000).then(({ data }) => {
       if (cancelled) return;
       const all = (data as Product[]) ?? [];
       const brands = Array.from(new Set(all.map((p) => p.brand).filter((v): v is string => !!v))).sort();
       setBrandOptions(brands);
-      // If selected brand no longer exists in results, clear it
       if (brand && !brands.includes(brand)) {
         setBrand(null);
-        setResults(all.slice(0, 50));
+        setResults(all);
       } else {
         const filtered = brand ? all.filter((p) => p.brand === brand) : all;
-        setResults(filtered.slice(0, 50));
+        setResults(filtered);
       }
       setLoading(false);
     });

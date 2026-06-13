@@ -386,8 +386,8 @@ function ManualForm({
       </div>
 
       <div className="rounded-xl border border-border p-4">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-sm font-medium">Conversões / Referências</p>
             <p className="text-xs text-muted-foreground">SKU equivalente em outras marcas / fornecedores.</p>
           </div>
@@ -398,8 +398,8 @@ function ManualForm({
         {conversions.length > 0 && (
           <div className="mt-3 space-y-2">
             {conversions.map((c, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Input placeholder="Marca / fornecedor" value={c.brand} onChange={(e) => updConv(i, "brand", e.target.value)} />
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <Input className="col-span-2 sm:col-span-1" placeholder="Marca / fornecedor" value={c.brand} onChange={(e) => updConv(i, "brand", e.target.value)} />
                 <Input placeholder="SKU equivalente" value={c.equivalent_sku} onChange={(e) => updConv(i, "equivalent_sku", e.target.value)} />
                 <Button type="button" variant="ghost" size="icon" onClick={() => rmConv(i)} aria-label="Remover">
                   <X className="h-4 w-4" />
@@ -410,12 +410,13 @@ function ManualForm({
         )}
       </div>
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button onClick={submit} disabled={busy}>
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+        <Button onClick={submit} disabled={busy} className="w-full sm:w-auto">
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
           Salvar
         </Button>
       </div>
+
     </div>
   );
 }

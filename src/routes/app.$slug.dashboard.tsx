@@ -475,3 +475,33 @@ function ResultsSkeleton() {
     </div>
   );
 }
+
+function CatalogExportButton({ products }: { products: Product[] }) {
+  const [busy, setBusy] = useState(false);
+  const handle = async (format: CatalogFormat) => {
+    setBusy(true);
+    try {
+      await generateCatalogPdf(products, format);
+    } catch (e) {
+      toast.error("Falha ao gerar catálogo");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={busy}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+          Catálogo PDF
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => handle("list")}>Formato Lista</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handle("grid")}>Grid com preços</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handle("grid-no-price")}>Grid sem preços</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+

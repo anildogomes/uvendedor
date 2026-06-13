@@ -27,69 +27,143 @@ async function uniqueSlug(base: string) {
   return `${base}-${Date.now().toString(36)}`;
 }
 
+const onlyDigits = (v: string) => v.replace(/\D/g, "");
+const maskCPF = (v: string) => onlyDigits(v).slice(0, 11)
+  .replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+const maskCNPJ = (v: string) => onlyDigits(v).slice(0, 14)
+  .replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+  .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+
 function OnboardingPage() {
-  const { session, loading, user, memberships, refresh, switchCompany } = useAuth();
+  const { session, loading, user, refresh, switchCompany } = useAuth();
   const navigate = useNavigate();
-  const [name, setName] = useState("");
+  const [entityType, setEntityType] = useState<"PF" | "PJ">("PF");
+  const [ownerName, setOwnerName] = useState("");
+  const [taxId, setTaxId] = useState("");
+  const [legalName, setLegalName] = useState("");
+  const [tradeName, setTradeName] = useState("");
   const [busy, setBusy] = useState(false);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
   if (!session) return <Navigate to="/auth" replace />;
-  // Note: usuários com memberships existentes (ex: vendedor convidado) também
-  // podem acessar essa tela para criar a própria empresa e se tornar OWNER dela.
 
+  const taxIdDigits = onlyDigits(taxId);
+  const taxOk = entityType === "PF" ? taxIdDigits.length === 11 : taxIdDigits.length === 14;
+  const canSubmit = ownerName.trim() && taxOk && tradeName.trim() && (entityType === "PF" || legalName.trim());
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !name.trim()) return;
+    if (!user || !canSubmit) return;
     setBusy(true);
-    const slug = await uniqueSlug(slugify(name));
-    const { data: comp, error } = await supabase
-      .from("companies")
-      .insert({ name: name.trim(), slug })
-      .select("id, slug")
-      .single();
-    if (error || !comp) { toast.error(error?.message ?? "Erro ao criar empresa"); setBusy(false); return; }
-    const { error: mErr } = await supabase.from("memberships").insert({
-      user_id: user.id, company_id: comp.id, role: "OWNER", status: "ACTIVE",
-    });
-    if (mErr) { toast.error(mErr.message); setBusy(false); return; }
-    switchCompany(comp.id);
-    await refresh();
-    toast.success("Tudo pronto! Bem-vindo.");
-    navigate({ to: "/app/$slug/dashboard", params: { slug: comp.slug }, replace: true });
+    try {
+      // Atualiza nome do perfil com o nome informado (ignora nome vindo do Google)
+      const { error: pErr } = await supabase.from("profiles")
+        .update({ name: ownerName.trim() }).eq("id", user.id);
+      if (pErr) throw pErr;
+
+      const slug = await uniqueSlug(slugify(tradeName));
+      const { data: comp, error } = await supabase
+        .from("companies")
+        .insert({
+          name: tradeName.trim(),
+          slug,
+          entity_type: entityType,
+          tax_id: taxIdDigits,
+          legal_name: entityType === "PJ" ? legalName.trim() : null,
+        })
+        .select("id, slug")
+        .single();
+      if (error || !comp) throw new Error(error?.message ?? "Erro ao criar empresa");
+
+      const { error: mErr } = await supabase.from("memberships").insert({
+        user_id: user.id, company_id: comp.id, role: "OWNER", status: "ACTIVE",
+      });
+      if (mErr) throw mErr;
+
+      switchCompany(comp.id);
+      await refresh();
+      toast.success("Tudo pronto! Bem-vindo.");
+      navigate({ to: "/app/$slug/dashboard", params: { slug: comp.slug }, replace: true });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao criar empresa");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8F9FB] px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8F9FB] px-4 py-8">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <Sparkles className="h-5 w-5" />
           </div>
-          <h1 className="text-3xl font-semibold tracking-tight text-[#0F172A]">
-            Vamos começar
-          </h1>
-          <p className="mt-2 text-[#64748B]">Qual o nome da sua loja?</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-[#0F172A]">Vamos começar</h1>
+          <p className="mt-2 text-[#64748B]">Conte um pouco sobre o seu negócio</p>
         </div>
 
-        <form onSubmit={submit} className="rounded-2xl border border-border bg-background p-6 shadow-sm">
-          <Label htmlFor="cname" className="sr-only">Nome da empresa</Label>
-          <Input
-            id="cname"
-            autoFocus
-            placeholder="Ex: Auto Peças do João"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="h-12 text-base"
-            required
-          />
-          <Button type="submit" className="mt-4 h-12 w-full text-base" disabled={busy || !name.trim()}>
+        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-background p-6 shadow-sm">
+          <div>
+            <Label className="mb-2 block text-sm">Tipo de pessoa</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {(["PF", "PJ"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setEntityType(t)}
+                  className={`h-11 rounded-md border text-sm font-medium transition ${
+                    entityType === t ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:bg-accent"
+                  }`}
+                >
+                  {t === "PF" ? "Pessoa Física" : "Pessoa Jurídica"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <Label htmlFor="owner" className="mb-1 block text-sm">
+              {entityType === "PF" ? "Nome completo" : "Nome completo do sócio/proprietário"}
+            </Label>
+            <Input id="owner" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className="h-11" required />
+          </div>
+
+          <div>
+            <Label htmlFor="taxid" className="mb-1 block text-sm">{entityType === "PF" ? "CPF" : "CNPJ"}</Label>
+            <Input
+              id="taxid"
+              inputMode="numeric"
+              value={taxId}
+              onChange={(e) => setTaxId(entityType === "PF" ? maskCPF(e.target.value) : maskCNPJ(e.target.value))}
+              placeholder={entityType === "PF" ? "000.000.000-00" : "00.000.000/0000-00"}
+              className="h-11"
+              required
+            />
+          </div>
+
+          {entityType === "PJ" && (
+            <div>
+              <Label htmlFor="legal" className="mb-1 block text-sm">Razão social</Label>
+              <Input id="legal" value={legalName} onChange={(e) => setLegalName(e.target.value)} className="h-11" required />
+            </div>
+          )}
+
+          <div>
+            <Label htmlFor="trade" className="mb-1 block text-sm">Nome fantasia</Label>
+            <Input
+              id="trade"
+              value={tradeName}
+              onChange={(e) => setTradeName(e.target.value)}
+              placeholder="Ex: Auto Peças do João"
+              className="h-11"
+              required
+            />
+          </div>
+
+          <Button type="submit" className="h-11 w-full text-base" disabled={busy || !canSubmit}>
             {busy ? "Criando..." : "Criar minha empresa"}
           </Button>
-          <p className="mt-4 text-center text-xs text-muted-foreground">
-            Você poderá ajustar todos os detalhes depois.
-          </p>
+          <p className="text-center text-xs text-muted-foreground">Você poderá ajustar todos os detalhes depois.</p>
         </form>
       </div>
     </div>

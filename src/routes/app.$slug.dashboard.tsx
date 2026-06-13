@@ -21,8 +21,8 @@ type Product = {
 };
 
 function SearchPage() {
-  useParams({ from: "/app/$slug/dashboard" });
-  const { currentCompanyId, profile } = useAuth();
+  const { slug } = useParams({ from: "/app/$slug/dashboard" });
+  const { currentCompanyId, currentMembership, profile, isOwner } = useAuth();
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");

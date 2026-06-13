@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX IF NOT EXISTS products_company_sku_unique ON public.products (company_id, sku);

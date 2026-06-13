@@ -60,10 +60,6 @@ function AppLayout() {
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]
       : []),
-  ].filter(Boolean) as { to: string; label: string; icon: typeof Search }[];
-
-        ]
-      : []),
   ];
 
   const extraItems = [

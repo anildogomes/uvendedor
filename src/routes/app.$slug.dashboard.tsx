@@ -22,7 +22,7 @@ type Product = {
 
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
-  const { currentCompanyId, currentMembership, profile, isOwner } = useAuth();
+  const { currentCompanyId, profile, isOwner } = useAuth();
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");

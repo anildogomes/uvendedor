@@ -1,5 +1,6 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
@@ -8,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
+import { quoteDraft } from "@/lib/cart-storage";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
@@ -29,6 +31,7 @@ type Product = {
 
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
+  const navigate = useNavigate();
   const { currentCompanyId, profile, isOwner } = useAuth();
 
   const [query, setQuery] = useState("");
@@ -277,7 +280,32 @@ function SearchPage() {
         ) : results && results.length > 0 ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {results.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard
+                key={p.id}
+                product={p}
+                mode="quote"
+                canEdit={isOwner}
+                onEdit={isOwner ? () => navigate({ to: "/app/$slug/products", params: { slug } }) : undefined}
+                onAdd={(qty) => {
+                  if (!currentCompanyId) return;
+                  quoteDraft.add(currentCompanyId, {
+                    product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                  });
+                  toast.success(`${qty}x ${p.name} adicionado ao orçamento`);
+                }}
+                onNotify={async (qty) => {
+                  if (!currentCompanyId) return;
+                  const { error } = await supabase.from("product_demands").insert({
+                    company_id: currentCompanyId,
+                    product_id: p.id,
+                    product_name: p.name,
+                    requested_qty: qty,
+                    source: "crm",
+                  });
+                  if (error) toast.error(error.message);
+                  else toast.success("Demanda registrada");
+                }}
+              />
             ))}
           </div>
         ) : (

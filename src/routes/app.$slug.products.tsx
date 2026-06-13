@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import {
-  Plus, Pencil, Trash2, Upload, ImagePlus, X, Package, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check,
+  Plus, Upload, ImagePlus, X, Package, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -136,17 +136,13 @@ function ProductsPage() {
         ) : filtered && filtered.length > 0 ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filtered.map((p) => (
-              <div key={p.id} className="relative">
-                <ProductCard product={p} onClick={() => { setEditing(p); setOpenForm(true); }} />
-                <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition group-hover:opacity-100">
-                  <Button variant="secondary" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setEditing(p); setOpenForm(true); }} aria-label="Editar">
-                    <Pencil className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button variant="secondary" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); onDelete(p); }} aria-label="Excluir">
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  </Button>
-                </div>
-              </div>
+              <ProductCard
+                key={p.id}
+                product={p}
+                mode="manage"
+                onEdit={() => { setEditing(p); setOpenForm(true); }}
+                onDelete={() => onDelete(p)}
+              />
             ))}
           </div>
         ) : (

@@ -200,13 +200,14 @@ function SearchPage() {
             onClick={() => setIsFilterOpen((v) => !v)}
             className={cn(
               "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
-              (isFilterOpen || brand || category) ? "text-primary" : "text-muted-foreground",
+              (isFilterOpen || brand || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
             )}
           >
             <SlidersHorizontal className="h-[18px] w-[18px]" />
-            {(brand || category) && (
+            {(brand || category || availability !== "available") && (
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
             )}
+
           </button>
         </div>
 

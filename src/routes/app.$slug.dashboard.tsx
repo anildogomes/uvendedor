@@ -73,7 +73,10 @@ function SearchPage() {
   useEffect(() => {
     if (!isFilterOpen) return;
     const onClick = (e: MouseEvent) => {
-      if (filterWrapRef.current && !filterWrapRef.current.contains(e.target as Node)) {
+      const target = e.target as HTMLElement;
+      // ignore clicks inside Radix popovers/selects rendered in a portal
+      if (target.closest("[data-radix-popper-content-wrapper]")) return;
+      if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
         setIsFilterOpen(false);
       }
     };

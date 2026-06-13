@@ -99,7 +99,8 @@ function SearchPage() {
       .from("products")
       .select("category")
       .eq("company_id", currentCompanyId)
-      .limit(1000)
+      .not("category", "is", null)
+      .limit(100000)
       .then(({ data }) => {
         if (cancelled || !data) return;
         const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();

@@ -56,6 +56,9 @@ function InvitePage() {
     if (mErr) { toast.error(mErr.message); setBusy(false); return; }
     // mark invite accepted (RLS allows owner-only; if it fails we still proceed)
     await supabase.from("invites").update({ status: "ACCEPTED" }).eq("id", invite.id);
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem("uvendedor.pendingInviteToken");
+    }
     await refresh();
     toast.success("Convite aceito!");
     if (invite.company) {

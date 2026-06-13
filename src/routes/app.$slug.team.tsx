@@ -132,7 +132,7 @@ function TeamPage() {
           <Users className="h-5 w-5" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Equipe</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Usuários</h1>
           <p className="text-sm text-muted-foreground">Gerencie membros e convites desta empresa</p>
         </div>
       </div>

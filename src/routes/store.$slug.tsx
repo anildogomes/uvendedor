@@ -1,5 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { ProductCard } from "@/components/product-card";
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
@@ -11,7 +12,7 @@ export const Route = createFileRoute("/store/$slug")({
     if (!company) throw notFound();
     const { data: products } = await supabase
       .from("products")
-      .select("id, name, brand, category, description, price, stock")
+      .select("id, name, brand, category, description, price, stock, image_url, sku")
       .eq("company_id", company.id)
       .order("name");
     return { company, products: products ?? [] };
@@ -59,18 +60,9 @@ function StorePage() {
 
       <main className="mx-auto max-w-6xl px-6 py-10">
         <h2 className="text-xl font-semibold">Catálogo</h2>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((p: { id: string; name: string; brand: string | null; description: string | null; price: number | string }) => (
-            <div key={p.id} className="rounded-lg border bg-card p-5">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="font-medium">{p.name}</h3>
-                <span className="text-sm font-semibold">
-                  {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(p.price))}
-                </span>
-              </div>
-              {p.brand && <p className="mt-1 text-xs text-muted-foreground">{p.brand}</p>}
-              {p.description && <p className="mt-3 text-sm text-muted-foreground line-clamp-3">{p.description}</p>}
-            </div>
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+          {products.map((p: any) => (
+            <ProductCard key={p.id} product={p} />
           ))}
           {products.length === 0 && (
             <p className="col-span-full py-12 text-center text-muted-foreground">

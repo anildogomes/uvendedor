@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, SlidersHorizontal, Package, Loader2, Check, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, ChevronDown } from "lucide-react";
+import { Search, SlidersHorizontal, Package, Loader2, Check, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
+
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";

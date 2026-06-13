@@ -300,7 +300,7 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2 sm:gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-2 sm:gap-3">
             {results.map((p) => (
               <ProductCard
                 key={p.id}

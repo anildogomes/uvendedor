@@ -75,50 +75,59 @@ export async function generateCatalogPdf(
   };
 
   if (format === "list") {
-    const rowH = 18;
+    const rowH = 10;
     const startY = margin + 10;
     let y = startY;
     drawHeader();
+    // Table header
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(80);
+    const colRef = margin;
+    const colName = margin + 28;
+    const colBrand = pageW - margin - 60;
+    const colStock = pageW - margin - 28;
+    const colPrice = pageW - margin;
+    doc.text("Ref", colRef, y);
+    doc.text("Produto", colName, y);
+    doc.text("Marca", colBrand, y);
+    doc.text("Qtd", colStock, y, { align: "right" });
+    doc.text("Preço", colPrice, y, { align: "right" });
+    doc.setTextColor(0);
+    doc.setDrawColor(200);
+    doc.line(margin, y + 1.5, pageW - margin, y + 1.5);
+    y += 6;
+
     for (const p of products) {
       if (y + rowH > pageH - 12) {
         doc.addPage();
         drawHeader();
-        y = startY;
+        y = startY + 6;
       }
-      const imgX = margin;
-      const img = p.image_url ? imageCache.get(p.image_url) : null;
-      if (img) {
-        try { doc.addImage(img, "JPEG", imgX, y, rowH - 2, rowH - 2); } catch {}
-      } else {
-        doc.setDrawColor(220);
-        doc.rect(imgX, y, rowH - 2, rowH - 2);
-      }
-      const tx = imgX + rowH;
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(10);
-      doc.text(`Ref: ${p.sku ?? "-"}`, tx, y + 4);
+      doc.setFontSize(9);
+      doc.text(String(p.sku ?? "-"), colRef, y);
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(10);
-      const name = doc.splitTextToSize(p.name, pageW - tx - margin - 35);
-      doc.text(name.slice(0, 2), tx, y + 9);
+      const nameLines = doc.splitTextToSize(p.name, colBrand - colName - 2);
+      doc.text(nameLines.slice(0, 1), colName, y);
       doc.setFontSize(8);
       doc.setTextColor(110);
-      const meta = [p.brand, p.stock != null ? `${p.stock} un.` : null].filter(Boolean).join(" • ");
-      if (meta) doc.text(meta, tx, y + 15);
+      if (p.brand) doc.text(String(p.brand), colBrand, y);
+      if (p.stock != null) doc.text(`${p.stock}`, colStock, y, { align: "right" });
       doc.setTextColor(0);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(11);
+      doc.setFontSize(9);
       doc.setTextColor(238, 77, 45);
-      doc.text(brl.format(Number(p.price)), pageW - margin, y + 9, { align: "right" });
+      doc.text(brl.format(Number(p.price)), colPrice, y, { align: "right" });
       doc.setTextColor(0);
       doc.setDrawColor(235);
-      doc.line(margin, y + rowH - 1, pageW - margin, y + rowH - 1);
+      doc.line(margin, y + 2, pageW - margin, y + 2);
       y += rowH;
     }
   } else {
-    // grid 3 cols x 4 rows
-    const cols = 3;
-    const rows = 4;
+    // grid 4 cols x 3 rows
+    const cols = 4;
+    const rows = 3;
     const gap = 4;
     const gridW = pageW - margin * 2;
     const gridH = pageH - (margin + 10) - 12;

@@ -155,10 +155,10 @@ export function ProductCard({
             <span className="truncate">{product.sku}</span>
           </span>
         )}
-        <p className="line-clamp-2 min-h-[2.25rem] break-words text-center text-[13px] leading-tight text-foreground">{product.name}</p>
+        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
 
         {mode !== "manage" && !out && (
-          <p className="text-center text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+          <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
         )}
 
         {(product.brand || (showStock && product.stock != null)) && (
@@ -184,14 +184,15 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-stretch gap-1.5">
                 <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 <Button
                   size="sm"
-                  className="h-8 flex-1 text-xs"
+                  className="h-8 min-w-0 flex-1 px-2 text-[11px] font-semibold uppercase tracking-wide"
                   onClick={() => onAdd?.(qty)}
                 >
-                  Adicionar
+                  <Plus className="mr-1 h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Adicionar</span>
                 </Button>
               </div>
             )}

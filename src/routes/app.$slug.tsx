@@ -302,9 +302,6 @@ function AppLayout() {
                 <DropdownMenuItem onClick={() => navigate({ to: "/select-company" })}>
                   <Users className="mr-2 h-4 w-4" /> Outras contas / Vincular
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => navigate({ to: "/onboarding" })}>
-                  <Plus className="mr-2 h-4 w-4" /> Criar nova empresa
-                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 {isOwner && (
                   <>

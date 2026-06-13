@@ -181,7 +181,7 @@ function AppLayout() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
                       <p className="truncate text-xs leading-tight text-muted-foreground">
-                        {isOwner ? "Gestor" : "Vendedor"} · Plano Free
+                        {isOwner ? "Gestor" : "Vendedor"} · {company.name}
                       </p>
                     </div>
                     <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

@@ -33,13 +33,17 @@ async function loadImage(url: string): Promise<string | null> {
 export async function generateCatalogPdf(
   products: CatalogProduct[],
   format: CatalogFormat,
-  opts: { title?: string } = {},
+  opts: { title?: string; company?: { name?: string | null; logoUrl?: string | null } } = {},
 ) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const margin = 10;
   const title = opts.title ?? "Catálogo de Produtos";
+  const companyName = opts.company?.name ?? "";
+  const logoDataUrl = opts.company?.logoUrl ? await loadImage(opts.company.logoUrl) : null;
+  const hasBrand = !!(logoDataUrl || companyName);
+  const headerH = hasBrand ? 20 : 10;
 
   // Pre-load images (skip for list format — text only)
   const imageCache = new Map<string, string | null>();
@@ -54,16 +58,34 @@ export async function generateCatalogPdf(
   }
 
   const drawHeader = () => {
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(14);
-    doc.text(title, margin, margin + 2);
+    let textX = margin;
+    if (logoDataUrl) {
+      try {
+        doc.addImage(logoDataUrl, "PNG", margin, margin - 1, 14, 14);
+        textX = margin + 17;
+      } catch {}
+    }
+    if (companyName) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(String(companyName), textX, margin + 4);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(120);
+      doc.text(title, textX, margin + 9);
+      doc.setTextColor(0);
+    } else {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text(title, textX, margin + 4);
+    }
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.setTextColor(120);
-    doc.text(new Date().toLocaleDateString("pt-BR"), pageW - margin, margin + 2, { align: "right" });
+    doc.text(new Date().toLocaleDateString("pt-BR"), pageW - margin, margin + 4, { align: "right" });
     doc.setTextColor(0);
     doc.setDrawColor(220);
-    doc.line(margin, margin + 5, pageW - margin, margin + 5);
+    doc.line(margin, margin + headerH - 3, pageW - margin, margin + headerH - 3);
   };
 
   const drawFooter = (page: number, total: number) => {
@@ -74,9 +96,17 @@ export async function generateCatalogPdf(
     doc.setTextColor(0);
   };
 
+  const drawHeaderPageNum = (page: number, total: number) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(140);
+    doc.text(`Página ${page}/${total}`, pageW - margin, margin + 9, { align: "right" });
+    doc.setTextColor(0);
+  };
+
   if (format === "list") {
     const rowH = 10;
-    const startY = margin + 10;
+    const startY = margin + headerH;
     let y = startY;
     drawHeader();
     // Table header
@@ -130,10 +160,10 @@ export async function generateCatalogPdf(
     const rows = 4;
     const gap = 4;
     const gridW = pageW - margin * 2;
-    const gridH = pageH - (margin + 10) - 12;
+    const gridH = pageH - (margin + headerH) - 12;
     const cellW = (gridW - gap * (cols - 1)) / cols;
     const cellH = (gridH - gap * (rows - 1)) / rows;
-    const startY = margin + 10;
+    const startY = margin + headerH;
     const showPrice = format === "grid";
 
     products.forEach((p, i) => {
@@ -192,6 +222,7 @@ export async function generateCatalogPdf(
   const total = doc.getNumberOfPages();
   for (let i = 1; i <= total; i++) {
     doc.setPage(i);
+    drawHeaderPageNum(i, total);
     drawFooter(i, total);
   }
 

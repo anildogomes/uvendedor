@@ -325,7 +325,7 @@ function SearchPage() {
           <>
           <div className="mb-3 flex items-center justify-between gap-2">
             <p className="text-xs text-muted-foreground">{results.length} {results.length === 1 ? "produto" : "produtos"}</p>
-            <CatalogExportButton products={results} />
+            <CatalogExportButton products={results} companyId={currentCompanyId} />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {results.map((p) => (
@@ -476,12 +476,21 @@ function ResultsSkeleton() {
   );
 }
 
-function CatalogExportButton({ products }: { products: Product[] }) {
+function CatalogExportButton({ products, companyId }: { products: Product[]; companyId: string | null }) {
   const [busy, setBusy] = useState(false);
   const handle = async (format: CatalogFormat) => {
     setBusy(true);
     try {
-      await generateCatalogPdf(products, format);
+      let company: { name?: string | null; logoUrl?: string | null } | undefined;
+      if (companyId) {
+        const { data } = await supabase
+          .from("companies")
+          .select("name, logo_url")
+          .eq("id", companyId)
+          .maybeSingle();
+        if (data) company = { name: data.name, logoUrl: data.logo_url };
+      }
+      await generateCatalogPdf(products, format, { company });
     } catch (e) {
       toast.error("Falha ao gerar catálogo");
     } finally {

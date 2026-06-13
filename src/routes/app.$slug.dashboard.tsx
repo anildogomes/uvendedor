@@ -115,7 +115,8 @@ function SearchPage() {
 
       <div className="mt-10 w-full max-w-3xl">
         {debounced.length === 0 ? (
-          <EmptyHint />
+          null
+
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (

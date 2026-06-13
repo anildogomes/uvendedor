@@ -291,44 +291,12 @@ function AppLayout() {
                 <Menu className="h-5 w-5" />
               </button>
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button className="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-sm transition hover:bg-accent">
-                    <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary/10 text-[11px] font-semibold text-primary">
-                      {company.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
-                    </div>
-                    <span className="truncate font-medium">{company.name}</span>
-                    <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-64">
-                  <DropdownMenuLabel>Suas empresas</DropdownMenuLabel>
-                  {memberships.map((m) => {
-                    const c = m.company!;
-                    const isCurrent = c.slug === slug;
-                    return (
-                      <DropdownMenuItem
-                        key={m.id}
-                        onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug: c.slug } })}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <LayoutGrid className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          <div className="min-w-0">
-                            <p className="truncate text-sm">{c.name}</p>
-                            <p className="truncate text-[10px] text-muted-foreground">/{c.slug}</p>
-                          </div>
-                        </div>
-                        {isCurrent && <Check className="h-4 w-4 text-primary" />}
-                      </DropdownMenuItem>
-                    );
-                  })}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => navigate({ to: "/onboarding" })}>
-                    <Plus className="mr-2 h-4 w-4" /> Criar nova empresa
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <div className="flex min-w-0 items-center gap-2 px-2 py-1.5 text-sm">
+                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary/10 text-[11px] font-semibold text-primary">
+                  {company.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
+                </div>
+                <span className="truncate font-medium">{company.name}</span>
+              </div>
             </div>
 
             <div className="flex items-center gap-3">

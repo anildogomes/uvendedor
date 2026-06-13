@@ -58,7 +58,10 @@ function AppLayout() {
           { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
           { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
-          { to: "/app/$slug/settings", label: "Configurações", icon: Settings },
+        ]
+      : []),
+  ].filter(Boolean) as { to: string; label: string; icon: typeof Search }[];
+
         ]
       : []),
   ];

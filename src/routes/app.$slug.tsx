@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -173,32 +173,103 @@ function AppLayout() {
           <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
             <NavRow icon={LogOut} label="Sair" onClick={signOut} />
             <div className="my-2 h-px bg-border/60" />
-            {expanded ? (
-              <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
-                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {initials}
-                </div>
-                <div className="min-w-0 flex-1 text-left">
-                  <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
-                  <p className="truncate text-xs leading-tight text-muted-foreground">
-                    {isOwner ? "Gestor" : "Vendedor"}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <Tooltip delayDuration={150}>
-                <TooltipTrigger asChild>
-                  <div className="flex justify-center py-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                {expanded ? (
+                  <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition hover:bg-accent">
                     <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                       {initials}
                     </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
+                      <p className="truncate text-xs leading-tight text-muted-foreground">
+                        {isOwner ? "Gestor" : "Vendedor"} · Plano Free
+                      </p>
+                    </div>
+                    <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  </button>
+                ) : (
+                  <button aria-label="Conta" className="flex w-full justify-center py-2">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary transition hover:bg-primary/15">
+                      {initials}
+                    </div>
+                  </button>
+                )}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="right" align="end" className="w-64">
+                <div className="flex items-center gap-2.5 px-2 py-2">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                    {initials}
                   </div>
-                </TooltipTrigger>
-                <TooltipContent side="right">
-                  {profile?.name ?? "Usuário"} · {isOwner ? "Gestor" : "Vendedor"}
-                </TooltipContent>
-              </Tooltip>
-            )}
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium leading-tight">{profile?.name ?? "Usuário"}</p>
+                    <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
+                  </div>
+                </div>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
+                <DropdownMenuItem className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-muted-foreground" />
+                  <span className="truncate">{company.name}</span>
+                  <span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                    {isOwner ? "Gestor" : "Vendedor"}
+                  </span>
+                </DropdownMenuItem>
+                {memberships.length > 1 && (
+                  <>
+                    <DropdownMenuLabel className="text-xs text-muted-foreground">Trocar empresa</DropdownMenuLabel>
+                    {memberships.filter((m) => m.company?.slug !== slug).map((m) => (
+                      <DropdownMenuItem
+                        key={m.id}
+                        onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug: m.company!.slug } })}
+                        className="flex items-center gap-2"
+                      >
+                        <LayoutGrid className="h-4 w-4 text-muted-foreground" />
+                        <span className="truncate">{m.company!.name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </>
+                )}
+                <DropdownMenuItem onClick={() => navigate({ to: "/select-company" })}>
+                  <Users className="mr-2 h-4 w-4" /> Outras contas / Vincular
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => navigate({ to: "/onboarding" })}>
+                  <Plus className="mr-2 h-4 w-4" /> Criar nova empresa
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
+                  <UserCog className="mr-2 h-4 w-4" /> Perfil e preferências
+                </DropdownMenuItem>
+                {isOwner && (
+                  <>
+                    <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
+                      <CreditCard className="mr-2 h-4 w-4" /> Assinatura e faturas
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
+                      <Sparkles className="mr-2 h-4 w-4" /> Mudar de plano
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
+                  <Settings className="mr-2 h-4 w-4" /> Configurações
+                </DropdownMenuItem>
+                <DropdownMenuItem>
+                  <LifeBuoy className="mr-2 h-4 w-4" /> Ajuda e suporte
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={signOut}>
+                  <LogOut className="mr-2 h-4 w-4" /> Sair
+                </DropdownMenuItem>
+                {isOwner && (
+                  <DropdownMenuItem
+                    onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Cancelar conta
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </aside>
 

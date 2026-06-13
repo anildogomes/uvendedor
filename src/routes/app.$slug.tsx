@@ -56,6 +56,10 @@ function AppLayout() {
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
   const googlePicture = (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
   const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
+  const isGoogleUser =
+    (user?.app_metadata as { provider?: string; providers?: string[] } | undefined)?.provider === "google" ||
+    ((user?.app_metadata as { providers?: string[] } | undefined)?.providers ?? []).includes("google") ||
+    user?.identities?.some((i) => i.provider === "google") === true;
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
 

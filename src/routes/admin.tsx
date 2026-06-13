@@ -36,17 +36,17 @@ interface Company {
   whatsapp_number: string | null;
   created_at: string;
 }
-interface Profile {
+interface Membership {
   id: string;
-  company_id: string | null;
+  company_id: string;
   role: string;
-  created_at: string;
+  status: string;
 }
 
 function AdminPage() {
   const { profile, signOut } = useAuth();
   const [companies, setCompanies] = useState<Company[]>([]);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
 
@@ -56,10 +56,10 @@ function AdminPage() {
         .from("companies")
         .select("id, name, slug, whatsapp_number, created_at")
         .order("created_at", { ascending: false }),
-      supabase.from("profiles").select("id, company_id, role, created_at"),
-    ]).then(([c, p]) => {
+      supabase.from("memberships").select("id, company_id, role, status").eq("status", "ACTIVE"),
+    ]).then(([c, m]) => {
       setCompanies((c.data as Company[]) ?? []);
-      setProfiles((p.data as Profile[]) ?? []);
+      setMemberships((m.data as Membership[]) ?? []);
       setLoading(false);
     });
   }, []);
@@ -70,19 +70,17 @@ function AdminPage() {
     const newCompanies = companies.filter((c) => now - new Date(c.created_at).getTime() < thirtyDays).length;
     return {
       total: companies.length,
-      users: profiles.length,
-      sellers: profiles.filter((p) => p.role === "seller").length,
+      users: memberships.length,
+      sellers: memberships.filter((m) => m.role === "SELLER").length,
       newCompanies,
     };
-  }, [companies, profiles]);
+  }, [companies, memberships]);
 
   const usersByCompany = useMemo(() => {
     const m = new Map<string, number>();
-    profiles.forEach((p) => {
-      if (p.company_id) m.set(p.company_id, (m.get(p.company_id) ?? 0) + 1);
-    });
+    memberships.forEach((x) => m.set(x.company_id, (m.get(x.company_id) ?? 0) + 1));
     return m;
-  }, [profiles]);
+  }, [memberships]);
 
   const filtered = useMemo(() => {
     if (!query.trim()) return companies;
@@ -134,7 +132,7 @@ function AdminPage() {
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard icon={Building2} label="Empresas ativas" value={stats.total} hint="Total de assinantes" />
           <StatCard icon={TrendingUp} label="Novas (30 dias)" value={stats.newCompanies} hint="Crescimento recente" accent />
-          <StatCard icon={Users} label="Usuários totais" value={stats.users} hint="Donos + vendedores" />
+          <StatCard icon={Users} label="Vínculos ativos" value={stats.users} hint="Usuários x empresas" />
           <StatCard icon={Store} label="Vendedores" value={stats.sellers} hint="Equipes ativas" />
         </div>
 
@@ -185,12 +183,7 @@ function AdminPage() {
                 <tbody>
                   {filtered.map((c) => {
                     const count = usersByCompany.get(c.id) ?? 0;
-                    const initials = c.name
-                      .split(" ")
-                      .map((w) => w[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase();
+                    const initials = c.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
                     return (
                       <tr key={c.id} className="border-t transition-colors hover:bg-muted/30">
                         <td className="px-4 py-3">
@@ -244,17 +237,10 @@ function AdminPage() {
 }
 
 function StatCard({
-  icon: Icon,
-  label,
-  value,
-  hint,
-  accent,
+  icon: Icon, label, value, hint, accent,
 }: {
   icon: React.ComponentType<{ className?: string }>;
-  label: string;
-  value: number;
-  hint: string;
-  accent?: boolean;
+  label: string; value: number; hint: string; accent?: boolean;
 }) {
   return (
     <div className={`rounded-xl border bg-card p-5 shadow-sm ${accent ? "ring-1 ring-primary/30" : ""}`}>

@@ -9,12 +9,33 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SelectCompanyRouteImport } from './routes/select-company'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as InviteRouteImport } from './routes/invite'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as StoreSlugRouteImport } from './routes/store.$slug'
+import { Route as AppSlugRouteImport } from './routes/app.$slug'
+import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
+import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 
+const SelectCompanyRoute = SelectCompanyRouteImport.update({
+  id: '/select-company',
+  path: '/select-company',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OnboardingRoute = OnboardingRouteImport.update({
+  id: '/onboarding',
+  path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -40,20 +61,47 @@ const StoreSlugRoute = StoreSlugRouteImport.update({
   path: '/store/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppSlugRoute = AppSlugRouteImport.update({
+  id: '/app/$slug',
+  path: '/app/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppSlugTeamRoute = AppSlugTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/invite': typeof InviteRoute
+  '/onboarding': typeof OnboardingRoute
+  '/select-company': typeof SelectCompanyRoute
+  '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
+  '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/team': typeof AppSlugTeamRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/invite': typeof InviteRoute
+  '/onboarding': typeof OnboardingRoute
+  '/select-company': typeof SelectCompanyRoute
+  '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
+  '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/team': typeof AppSlugTeamRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,14 +109,54 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
+  '/invite': typeof InviteRoute
+  '/onboarding': typeof OnboardingRoute
+  '/select-company': typeof SelectCompanyRoute
+  '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
+  '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/team': typeof AppSlugTeamRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/auth' | '/dashboard' | '/store/$slug'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/invite'
+    | '/onboarding'
+    | '/select-company'
+    | '/app/$slug'
+    | '/store/$slug'
+    | '/app/$slug/dashboard'
+    | '/app/$slug/team'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/admin' | '/auth' | '/dashboard' | '/store/$slug'
-  id: '__root__' | '/' | '/admin' | '/auth' | '/dashboard' | '/store/$slug'
+  to:
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/invite'
+    | '/onboarding'
+    | '/select-company'
+    | '/app/$slug'
+    | '/store/$slug'
+    | '/app/$slug/dashboard'
+    | '/app/$slug/team'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/auth'
+    | '/dashboard'
+    | '/invite'
+    | '/onboarding'
+    | '/select-company'
+    | '/app/$slug'
+    | '/store/$slug'
+    | '/app/$slug/dashboard'
+    | '/app/$slug/team'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,11 +164,36 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
+  InviteRoute: typeof InviteRoute
+  OnboardingRoute: typeof OnboardingRoute
+  SelectCompanyRoute: typeof SelectCompanyRoute
+  AppSlugRoute: typeof AppSlugRouteWithChildren
   StoreSlugRoute: typeof StoreSlugRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/select-company': {
+      id: '/select-company'
+      path: '/select-company'
+      fullPath: '/select-company'
+      preLoaderRoute: typeof SelectCompanyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/onboarding': {
+      id: '/onboarding'
+      path: '/onboarding'
+      fullPath: '/onboarding'
+      preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/dashboard': {
       id: '/dashboard'
       path: '/dashboard'
@@ -116,14 +229,52 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/app/$slug': {
+      id: '/app/$slug'
+      path: '/app/$slug'
+      fullPath: '/app/$slug'
+      preLoaderRoute: typeof AppSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/$slug/team': {
+      id: '/app/$slug/team'
+      path: '/team'
+      fullPath: '/app/$slug/team'
+      preLoaderRoute: typeof AppSlugTeamRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/dashboard': {
+      id: '/app/$slug/dashboard'
+      path: '/dashboard'
+      fullPath: '/app/$slug/dashboard'
+      preLoaderRoute: typeof AppSlugDashboardRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
   }
 }
+
+interface AppSlugRouteChildren {
+  AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugTeamRoute: typeof AppSlugTeamRoute
+}
+
+const AppSlugRouteChildren: AppSlugRouteChildren = {
+  AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugTeamRoute: AppSlugTeamRoute,
+}
+
+const AppSlugRouteWithChildren =
+  AppSlugRoute._addFileChildren(AppSlugRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
+  InviteRoute: InviteRoute,
+  OnboardingRoute: OnboardingRoute,
+  SelectCompanyRoute: SelectCompanyRoute,
+  AppSlugRoute: AppSlugRouteWithChildren,
   StoreSlugRoute: StoreSlugRoute,
 }
 export const routeTree = rootRouteImport

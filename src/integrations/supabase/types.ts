@@ -79,6 +79,88 @@ export type Database = {
           },
         ]
       }
+      invites: {
+        Row: {
+          company_id: string
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          role: Database["public"]["Enums"]["membership_role"]
+          status: Database["public"]["Enums"]["invite_status"]
+          token: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["invite_status"]
+          token: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["invite_status"]
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invites_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      memberships: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["membership_role"]
+          status: Database["public"]["Enums"]["membership_status"]
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["membership_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["membership_role"]
+          status?: Database["public"]["Enums"]["membership_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "memberships_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_conversions: {
         Row: {
           brand: string | null
@@ -326,7 +408,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      current_user_companies: { Args: never; Returns: string[] }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
+      has_company_role: {
+        Args: {
+          _company: string
+          _role: Database["public"]["Enums"]["membership_role"]
+        }
+        Returns: boolean
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["user_role"]
@@ -334,8 +424,12 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_member_of: { Args: { _company: string }; Returns: boolean }
     }
     Enums: {
+      invite_status: "PENDING" | "ACCEPTED" | "REVOKED"
+      membership_role: "OWNER" | "SELLER"
+      membership_status: "ACTIVE" | "INVITED"
       user_role: "admin" | "owner" | "seller"
     }
     CompositeTypes: {
@@ -464,6 +558,9 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      invite_status: ["PENDING", "ACCEPTED", "REVOKED"],
+      membership_role: ["OWNER", "SELLER"],
+      membership_status: ["ACTIVE", "INVITED"],
       user_role: ["admin", "owner", "seller"],
     },
   },

@@ -53,9 +53,9 @@ function AppLayout() {
 
   const navItems = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
+    { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
     ...(isOwner
       ? [
-          { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
           { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]
@@ -63,9 +63,10 @@ function AppLayout() {
   ];
 
   const extraItems = [
-    { to: "/store/$slug", label: "Loja Virtual", icon: Store, params: { slug } as Record<string, string> },
+    ...(isOwner ? [{ to: "/store/$slug", label: "Loja Virtual", icon: Store, params: { slug } as Record<string, string> }] : []),
     ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin", icon: Shield, params: {} as Record<string, string> }] : []),
   ];
+
 
   const sidebarWidth = expanded ? "w-56" : "w-16";
   const mainPad = expanded ? "md:pl-56" : "md:pl-16";

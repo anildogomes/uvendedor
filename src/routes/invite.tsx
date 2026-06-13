@@ -48,13 +48,42 @@ function InvitePage() {
   const accept = async () => {
     if (!invite || !user) return;
     setBusy(true);
-    // create membership for self
+
+    // Revalidar o usuário no servidor — a sessão local pode estar obsoleta
+    // (usuário deletado/recriado), o que faria o FK auth.users falhar.
+    const { data: fresh, error: uErr } = await supabase.auth.getUser();
+    if (uErr || !fresh?.user) {
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("uvendedor.pendingInviteToken", token);
+      }
+      await supabase.auth.signOut();
+      toast.error("Sua sessão expirou. Entre novamente para aceitar o convite.");
+      setBusy(false);
+      navigate({ to: "/auth", replace: true });
+      return;
+    }
+    const authUserId = fresh.user.id;
+
     const { error: mErr } = await supabase.from("memberships").upsert(
-      { user_id: user.id, company_id: invite.company_id, role: invite.role, status: "ACTIVE" },
+      { user_id: authUserId, company_id: invite.company_id, role: invite.role, status: "ACTIVE" },
       { onConflict: "user_id,company_id" },
     );
-    if (mErr) { toast.error(mErr.message); setBusy(false); return; }
-    // mark invite accepted (RLS allows owner-only; if it fails we still proceed)
+    if (mErr) {
+      // FK violation = usuário não existe mais em auth.users — forçar re-login
+      if (mErr.code === "23503" || mErr.message.toLowerCase().includes("foreign key")) {
+        if (typeof window !== "undefined") {
+          window.localStorage.setItem("uvendedor.pendingInviteToken", token);
+        }
+        await supabase.auth.signOut();
+        toast.error("Conta inválida. Faça login novamente para aceitar o convite.");
+        setBusy(false);
+        navigate({ to: "/auth", replace: true });
+        return;
+      }
+      toast.error(mErr.message);
+      setBusy(false);
+      return;
+    }
     await supabase.from("invites").update({ status: "ACCEPTED" }).eq("id", invite.id);
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("uvendedor.pendingInviteToken");

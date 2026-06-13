@@ -194,7 +194,7 @@ function AppLayout() {
                   </button>
                 )}
               </DropdownMenuTrigger>
-              <DropdownMenuContent side="right" align="end" className="w-64">
+              <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={8} className="w-[calc(100vw-1rem)] max-w-xs sm:w-64 max-h-[80vh] overflow-y-auto">
                 <div className="flex items-center gap-2.5 px-2 py-2">
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
                     {initials}

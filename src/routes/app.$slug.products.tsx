@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import {
-  Plus, Pencil, Trash2, Upload, ImagePlus, X, Package, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check,
+  Plus, Upload, ImagePlus, X, Package, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";

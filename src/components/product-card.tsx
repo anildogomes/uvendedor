@@ -1,4 +1,4 @@
-import { Package } from "lucide-react";
+import { Package, ShoppingCart, Plus, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type ProductCardData = {
@@ -14,24 +14,47 @@ export type ProductCardData = {
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
+export type ProductCardVariant = "crm" | "store" | "admin";
+
 /**
- * Shopee-style product card: square image, 2-line title, bold price in accent color,
- * subtle bottom meta. Used in CRM search/list and public store.
+ * Shopee-inspired product card: square image, SKU em destaque (clientes priorizam),
+ * preço em laranja, ação primária contextual (pedido no CRM / carrinho na loja)
+ * e fallback "AVISE-ME" quando esgotado. Totalmente responsivo.
  */
 export function ProductCard({
   product,
   onClick,
+  onAdd,
+  onNotify,
+  variant = "crm",
   footer,
   className,
   showStock = true,
 }: {
   product: ProductCardData;
   onClick?: () => void;
+  onAdd?: (p: ProductCardData) => void;
+  onNotify?: (p: ProductCardData) => void;
+  variant?: ProductCardVariant;
   footer?: React.ReactNode;
   className?: string;
   showStock?: boolean;
 }) {
   const out = (product.stock ?? 0) <= 0;
+  const showAction = variant !== "admin";
+  const actionLabel = out
+    ? "AVISE-ME"
+    : variant === "store"
+      ? "Adicionar ao carrinho"
+      : "Adicionar ao pedido";
+  const ActionIcon = out ? BellRing : variant === "store" ? ShoppingCart : Plus;
+
+  const handleAction = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (out) onNotify?.(product);
+    else onAdd?.(product);
+  };
+
   return (
     <div
       onClick={onClick}
@@ -59,19 +82,44 @@ export function ProductCard({
           </span>
         )}
       </div>
+
       <div className="flex flex-1 flex-col gap-1 p-2">
-        <p className="line-clamp-2 min-h-[2.5rem] text-[13px] leading-tight text-foreground">
+        {product.sku && (
+          <span
+            className="inline-flex w-fit max-w-full items-center rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wide text-primary"
+            title={`SKU ${product.sku}`}
+          >
+            <span className="truncate">{product.sku}</span>
+          </span>
+        )}
+        <p className="line-clamp-2 min-h-[2.25rem] text-[13px] leading-tight text-foreground">
           {product.name}
         </p>
         <p className="text-[15px] font-semibold text-[#EE4D2D]">
           {brl.format(Number(product.price))}
         </p>
         <p className="truncate text-[11px] text-muted-foreground">
-          {[product.brand, product.category, product.sku].filter(Boolean).join(" · ")}
+          {[product.brand, product.category].filter(Boolean).join(" · ")}
           {showStock && product.stock != null && (
             <span className="ml-1">· {product.stock} un.</span>
           )}
         </p>
+
+        {showAction && (
+          <button
+            type="button"
+            onClick={handleAction}
+            className={cn(
+              "mt-1.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-md text-[12px] font-semibold transition active:scale-[0.98]",
+              out
+                ? "border border-[#EE4D2D]/30 bg-[#EE4D2D]/5 text-[#EE4D2D] hover:bg-[#EE4D2D]/10"
+                : "bg-[#EE4D2D] text-white hover:bg-[#d8431f]",
+            )}
+          >
+            <ActionIcon className="h-3.5 w-3.5" />
+            {actionLabel}
+          </button>
+        )}
         {footer}
       </div>
     </div>

@@ -421,7 +421,8 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-const TARGET_FIELDS = [
+type TargetField = { key: TargetKey; label: string; required?: boolean };
+const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
   { key: "sku", label: "SKU *", required: true },
   { key: "price", label: "Preço *", required: true },
@@ -430,7 +431,7 @@ const TARGET_FIELDS = [
   { key: "stock", label: "Estoque" },
   { key: "description", label: "Descrição" },
   { key: "image_url", label: "URL da imagem" },
-] as const;
+];
 
 type TargetKey = typeof TARGET_FIELDS[number]["key"];
 

@@ -145,7 +145,7 @@ export async function generateCatalogPdf(
       if (img) {
         try { doc.addImage(img, "JPEG", x + 2, y + 2, cellW - 4, imgH - 4); } catch {}
       } else {
-        doc.setFillColor(245);
+        doc.setFillColor(245, 245, 245);
         doc.rect(x + 2, y + 2, cellW - 4, imgH - 4, "F");
       }
 

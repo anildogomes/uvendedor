@@ -14,12 +14,22 @@ export const Route = createFileRoute("/store/$slug")({
       .eq("slug", params.slug)
       .maybeSingle();
     if (!company) throw notFound();
-    const { data: products } = await supabase
-      .from("products")
-      .select("id, name, brand, category, description, price, stock, image_url, sku")
-      .eq("company_id", company.id)
-      .order("name");
-    return { company, products: products ?? [] };
+    const PAGE = 1000;
+    let from = 0;
+    const products: any[] = [];
+    while (true) {
+      const { data, error } = await supabase
+        .from("products")
+        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .eq("company_id", company.id)
+        .order("name")
+        .range(from, from + PAGE - 1);
+      if (error || !data) break;
+      products.push(...data);
+      if (data.length < PAGE) break;
+      from += PAGE;
+    }
+    return { company, products };
   },
   head: ({ loaderData }) => ({
     meta: [

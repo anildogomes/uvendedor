@@ -332,7 +332,7 @@ function ManualForm({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row">
         <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted">
           {form.image_url ? (
             <img src={form.image_url} alt="Produto" className="h-full w-full object-cover" />
@@ -340,7 +340,7 @@ function ManualForm({
             <ImagePlus className="h-6 w-6 text-muted-foreground" />
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex w-full flex-row flex-wrap gap-2 sm:w-auto sm:flex-col">
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickImage} />
           <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
             <Upload className="mr-2 h-4 w-4" /> {uploading ? "Processando..." : "Enviar imagem"}
@@ -352,6 +352,7 @@ function ManualForm({
           )}
         </div>
       </div>
+
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">

@@ -212,8 +212,17 @@ function SearchPage() {
 
         {isFilterOpen && (
           <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)}>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Somente disponíveis</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
                 <SelectTrigger className="rounded-full bg-background">
                   <SelectValue placeholder="Todas marcas" />
                 </SelectTrigger>
@@ -226,15 +235,16 @@ function SearchPage() {
               </Select>
               <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">
-                  <SelectValue placeholder="Todos/Disponíveis" />
+                  <SelectValue placeholder="Todas categorias" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all">Todos/Disponíveis</SelectItem>
+                  <SelectItem value="__all">Todas categorias</SelectItem>
                   {categoryOptions.map((c) => (
                     <SelectItem key={c} value={c}>{c}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+
               <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">
                   <SelectValue placeholder="Lista de Preço" />

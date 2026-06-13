@@ -55,7 +55,7 @@ function TeamPage() {
     const [{ data: ms }, { data: invs }] = await Promise.all([
       supabase
         .from("memberships")
-        .select("id, user_id, role, status, profile:profiles!memberships_user_id_fkey(name, email)")
+        .select("id, user_id, role, status")
         .eq("company_id", companyId),
       supabase
         .from("invites")
@@ -63,7 +63,14 @@ function TeamPage() {
         .eq("company_id", companyId)
         .order("created_at", { ascending: false }),
     ]);
-    setMembers((ms as unknown as MemberRow[]) ?? []);
+    const rows = (ms as { id: string; user_id: string; role: "OWNER" | "SELLER"; status: string }[]) ?? [];
+    const ids = rows.map((r) => r.user_id);
+    let profileMap = new Map<string, { name: string; email: string }>();
+    if (ids.length) {
+      const { data: profs } = await supabase.from("profiles").select("id, name, email").in("id", ids);
+      profileMap = new Map((profs ?? []).map((p) => [p.id, { name: p.name, email: p.email }]));
+    }
+    setMembers(rows.map((r) => ({ ...r, profile: profileMap.get(r.user_id) ?? null })));
     setInvites((invs as InviteRow[]) ?? []);
     setListLoading(false);
   };

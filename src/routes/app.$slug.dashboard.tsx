@@ -95,17 +95,27 @@ function SearchPage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
-    supabase
-      .from("products")
-      .select("category")
-      .eq("company_id", currentCompanyId)
-      .not("category", "is", null)
-      .limit(100000)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
-        setCategoryOptions(cats);
-      });
+    (async () => {
+      const PAGE = 1000;
+      let from = 0;
+      const cats = new Set<string>();
+      // paginate to bypass the per-request row cap
+      // so empresas com 100k+ produtos tenham todas as categorias listadas
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { data, error } = await supabase
+          .from("products")
+          .select("category")
+          .eq("company_id", currentCompanyId)
+          .not("category", "is", null)
+          .range(from, from + PAGE - 1);
+        if (cancelled || error || !data) break;
+        for (const d of data) if (d.category) cats.add(d.category);
+        if (data.length < PAGE) break;
+        from += PAGE;
+      }
+      if (!cancelled) setCategoryOptions(Array.from(cats).sort());
+    })();
     supabase
       .from("price_lists")
       .select("id, name, is_default")
@@ -118,6 +128,7 @@ function SearchPage() {
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);
+
 
   useEffect(() => {
     if (!currentCompanyId) return;

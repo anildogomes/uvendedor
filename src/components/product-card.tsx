@@ -149,10 +149,9 @@ export function ProductCard({
         {product.sku && (
           <span
             title={`SKU: ${product.sku}`}
-            className="inline-flex max-w-full items-center self-start rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary"
+            className="block w-full truncate rounded-sm bg-primary/10 px-1.5 py-0.5 text-center font-mono text-[11px] font-semibold tracking-wide text-primary"
           >
-            <span className="mr-1 opacity-70">SKU</span>
-            <span className="truncate">{product.sku}</span>
+            {product.sku}
           </span>
         )}
         <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
@@ -162,10 +161,8 @@ export function ProductCard({
             <span className="whitespace-nowrap text-[11px] text-muted-foreground">{product.stock} un.</span>
           )}
         </div>
-        {(product.brand || product.category) && (
-          <p className="line-clamp-1 break-words text-[11px] text-muted-foreground">
-            {[product.brand, product.category].filter(Boolean).join(" · ")}
-          </p>
+        {product.brand && (
+          <p className="line-clamp-1 break-words text-[11px] text-muted-foreground">{product.brand}</p>
         )}
 
         {mode !== "manage" && (
@@ -174,24 +171,22 @@ export function ProductCard({
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 w-full gap-1.5 text-xs"
+                className="h-9 w-full gap-1.5 text-xs"
                 onClick={() => setNotifyOpen(true)}
               >
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 <Button
                   size="sm"
-                  className="h-8 min-w-0 flex-1 px-2 text-xs"
+                  className="h-9 min-w-0 flex-1 px-2 text-xs font-semibold"
                   onClick={() => onAdd?.(qty)}
                 >
-                  Adicionar
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar
                 </Button>
               </div>
-
-
             )}
           </div>
         )}

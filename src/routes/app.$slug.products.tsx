@@ -137,7 +137,7 @@ function ProductsPage() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filtered.map((p) => (
               <div key={p.id} className="relative">
-                <ProductCard product={p} onClick={() => { setEditing(p); setOpenForm(true); }} />
+                <ProductCard variant="admin" product={p} onClick={() => { setEditing(p); setOpenForm(true); }} />
                 <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition group-hover:opacity-100">
                   <Button variant="secondary" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setEditing(p); setOpenForm(true); }} aria-label="Editar">
                     <Pencil className="h-3.5 w-3.5" />

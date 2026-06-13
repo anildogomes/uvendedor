@@ -125,7 +125,7 @@ function SearchPage() {
     setLoading(true);
     let req = supabase
       .from("products")
-      .select("id, name, sku, brand, category, price, stock")
+      .select("id, name, sku, brand, category, price, stock, image_url")
       .eq("company_id", currentCompanyId);
     if (debounced.length > 0) {
       const q = `%${debounced}%`;

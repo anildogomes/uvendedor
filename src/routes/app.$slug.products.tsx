@@ -197,7 +197,7 @@ function ProductFormDialog({
   const isEdit = !!product;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar produto" : "Novo Produto"}</DialogTitle>
           <DialogDescription>
@@ -332,7 +332,7 @@ function ManualForm({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-4">
+      <div className="flex flex-col items-start gap-4 sm:flex-row">
         <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-xl border border-border bg-muted">
           {form.image_url ? (
             <img src={form.image_url} alt="Produto" className="h-full w-full object-cover" />
@@ -340,7 +340,7 @@ function ManualForm({
             <ImagePlus className="h-6 w-6 text-muted-foreground" />
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex w-full flex-row flex-wrap gap-2 sm:w-auto sm:flex-col">
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onPickImage} />
           <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
             <Upload className="mr-2 h-4 w-4" /> {uploading ? "Processando..." : "Enviar imagem"}
@@ -352,6 +352,7 @@ function ManualForm({
           )}
         </div>
       </div>
+
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -385,8 +386,8 @@ function ManualForm({
       </div>
 
       <div className="rounded-xl border border-border p-4">
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
             <p className="text-sm font-medium">Conversões / Referências</p>
             <p className="text-xs text-muted-foreground">SKU equivalente em outras marcas / fornecedores.</p>
           </div>
@@ -397,8 +398,8 @@ function ManualForm({
         {conversions.length > 0 && (
           <div className="mt-3 space-y-2">
             {conversions.map((c, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <Input placeholder="Marca / fornecedor" value={c.brand} onChange={(e) => updConv(i, "brand", e.target.value)} />
+              <div key={i} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <Input className="col-span-2 sm:col-span-1" placeholder="Marca / fornecedor" value={c.brand} onChange={(e) => updConv(i, "brand", e.target.value)} />
                 <Input placeholder="SKU equivalente" value={c.equivalent_sku} onChange={(e) => updConv(i, "equivalent_sku", e.target.value)} />
                 <Button type="button" variant="ghost" size="icon" onClick={() => rmConv(i)} aria-label="Remover">
                   <X className="h-4 w-4" />
@@ -409,12 +410,13 @@ function ManualForm({
         )}
       </div>
 
-      <div className="flex justify-end gap-2 pt-2">
-        <Button onClick={submit} disabled={busy}>
+      <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+        <Button onClick={submit} disabled={busy} className="w-full sm:w-auto">
           {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
           Salvar
         </Button>
       </div>
+
     </div>
   );
 }

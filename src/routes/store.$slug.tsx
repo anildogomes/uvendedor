@@ -1,6 +1,8 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductCard } from "@/components/product-card";
+import { storeCart } from "@/lib/cart-storage";
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {

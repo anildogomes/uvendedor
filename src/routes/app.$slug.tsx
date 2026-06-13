@@ -265,13 +265,15 @@ function AppLayout() {
                     <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
                   </div>
                 </div>
-                <DropdownMenuItem
-                  onSelect={(e) => { e.preventDefault(); avatarFileRef.current?.click(); }}
-                  disabled={avatarBusy}
-                >
-                  <ImagePlus className="mr-2 h-4 w-4" />
-                  {avatarBusy ? "Enviando..." : avatarUrl ? "Alterar foto" : "Adicionar foto"}
-                </DropdownMenuItem>
+                {!isGoogleUser && (
+                  <DropdownMenuItem
+                    onSelect={(e) => { e.preventDefault(); avatarFileRef.current?.click(); }}
+                    disabled={avatarBusy}
+                  >
+                    <ImagePlus className="mr-2 h-4 w-4" />
+                    {avatarBusy ? "Enviando..." : avatarUrl ? "Alterar foto" : "Adicionar foto"}
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
 

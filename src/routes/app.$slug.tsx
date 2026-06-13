@@ -1,12 +1,15 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
@@ -18,7 +21,7 @@ const SIDEBAR_KEY = "uvendedor.sidebarExpanded";
 
 function AppLayout() {
   const { slug } = useParams({ from: "/app/$slug" });
-  const { session, loading, memberships, currentCompanyId, switchCompany, signOut, profile } = useAuth();
+  const { session, loading, memberships, currentCompanyId, switchCompany, signOut, profile, user, refresh } = useAuth();
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -50,6 +53,51 @@ function AppLayout() {
   const company = membership.company!;
   const isOwner = membership.role === "OWNER";
   const initials = (profile?.name ?? profile?.email ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const googlePicture = (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
+  const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !profile) return;
+    if (!/^image\//.test(file.type)) { toast.error("Selecione uma imagem"); return; }
+    setAvatarBusy(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Imagem inválida"));
+          img.onload = () => {
+            const max = 256;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return reject(new Error("Canvas indisponível"));
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.85));
+          };
+          img.src = reader.result as string;
+        };
+        reader.readAsDataURL(file);
+      });
+      const { error } = await supabase.from("profiles").update({ avatar_url: dataUrl }).eq("id", profile.id);
+      if (error) throw error;
+      await refresh();
+      toast.success("Foto atualizada");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao atualizar foto");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   const navItems = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
@@ -171,41 +219,58 @@ function AppLayout() {
           </nav>
 
           <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
+            <input
+              ref={avatarFileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={onPickAvatar}
+            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {expanded ? (
                   <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition hover:bg-accent">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                      {initials}
-                    </div>
+                    <Avatar className="h-9 w-9 shrink-0">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                      <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                    </Avatar>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
-                      <p className="truncate text-xs leading-tight text-muted-foreground">
-                        {isOwner ? "Gestor" : "Vendedor"} · {company.name}
-                      </p>
+                      <p className="truncate text-xs leading-tight text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</p>
+                      <p className="truncate text-xs leading-tight text-muted-foreground">{company.name}</p>
                     </div>
                     <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   </button>
                 ) : (
                   <button aria-label="Conta" className="flex w-full justify-center py-2">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary transition hover:bg-primary/15">
-                      {initials}
-                    </div>
+                    <Avatar className="h-9 w-9 shrink-0">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                      <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                    </Avatar>
                   </button>
                 )}
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={8} className="w-[calc(100vw-1rem)] max-w-xs sm:w-64 max-h-[80vh] overflow-y-auto">
                 <div className="flex items-center gap-2.5 px-2 py-2">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                    {initials}
-                  </div>
+                  <Avatar className="h-10 w-10 shrink-0">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                    <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">{initials}</AvatarFallback>
+                  </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium leading-tight">{profile?.name ?? "Usuário"}</p>
                     <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
                   </div>
                 </div>
+                <DropdownMenuItem
+                  onSelect={(e) => { e.preventDefault(); avatarFileRef.current?.click(); }}
+                  disabled={avatarBusy}
+                >
+                  <ImagePlus className="mr-2 h-4 w-4" />
+                  {avatarBusy ? "Enviando..." : avatarUrl ? "Alterar foto" : "Adicionar foto"}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
+
                 <DropdownMenuItem className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-muted-foreground" />
                   <span className="truncate">{company.name}</span>

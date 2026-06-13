@@ -12,6 +12,7 @@ export interface AppProfile {
   email: string;
   role: AppRole;
   company_id: string | null;
+  avatar_url: string | null;
 }
 
 export interface Membership {
@@ -53,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadAll = useCallback(async (userId: string) => {
     const [{ data: p }, { data: m }] = await Promise.all([
-      supabase.from("profiles").select("id, name, email, role, company_id").eq("id", userId).maybeSingle(),
+      supabase.from("profiles").select("id, name, email, role, company_id, avatar_url").eq("id", userId).maybeSingle(),
       supabase
         .from("memberships")
         .select("id, user_id, company_id, role, status, company:companies(id, name, slug)")

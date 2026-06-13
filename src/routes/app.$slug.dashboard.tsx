@@ -91,20 +91,18 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // load brand, category & price list options
+  // load category & price list options (brands are contextual to current search)
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
     supabase
       .from("products")
-      .select("brand, category")
+      .select("category")
       .eq("company_id", currentCompanyId)
       .limit(1000)
       .then(({ data }) => {
         if (cancelled || !data) return;
-        const brands = Array.from(new Set(data.map((d) => d.brand).filter((v): v is string => !!v))).sort();
         const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
-        setBrandOptions(brands);
         setCategoryOptions(cats);
       });
     supabase
@@ -124,10 +122,12 @@ function SearchPage() {
     if (!currentCompanyId) return;
     if (debounced.length === 0 && !brand && !category) {
       setResults(null);
+      setBrandOptions([]);
       return;
     }
     let cancelled = false;
     setLoading(true);
+    // Fetch matching products WITHOUT brand filter so we can derive contextual brand options
     let req = supabase
       .from("products")
       .select("id, name, sku, brand, category, price, stock, image_url")
@@ -136,16 +136,26 @@ function SearchPage() {
       const q = `%${debounced}%`;
       req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
     }
-    if (brand) req = req.eq("brand", brand);
     if (category) req = req.eq("category", category);
-    req.order("name").limit(50).then(({ data }) => {
-      if (!cancelled) {
-        setResults((data as Product[]) ?? []);
-        setLoading(false);
+    if (availability === "available") req = req.gt("stock", 0);
+    req.order("name").limit(200).then(({ data }) => {
+      if (cancelled) return;
+      const all = (data as Product[]) ?? [];
+      const brands = Array.from(new Set(all.map((p) => p.brand).filter((v): v is string => !!v))).sort();
+      setBrandOptions(brands);
+      // If selected brand no longer exists in results, clear it
+      if (brand && !brands.includes(brand)) {
+        setBrand(null);
+        setResults(all.slice(0, 50));
+      } else {
+        const filtered = brand ? all.filter((p) => p.brand === brand) : all;
+        setResults(filtered.slice(0, 50));
       }
+      setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [debounced, brand, category, currentCompanyId]);
+  }, [debounced, brand, category, availability, currentCompanyId]);
+
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();

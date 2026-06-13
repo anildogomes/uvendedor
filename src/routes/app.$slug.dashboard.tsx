@@ -160,6 +160,7 @@ function SearchPage() {
 function ActivationChecklist({ slug, companyId }: { slug: string; companyId: string | null }) {
   const [data, setData] = useState<{ whatsapp: boolean; products: boolean; logo: boolean; team: boolean } | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     if (!companyId) return;
@@ -191,45 +192,66 @@ function ActivationChecklist({ slug, companyId }: { slug: string; companyId: str
   ];
   const done = items.filter((i) => i.done).length;
   if (done === items.length) return null;
+  const pct = (done / items.length) * 100;
 
   return (
-    <section className="rounded-2xl border border-border bg-background p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Sparkles className="h-4.5 w-4.5" />
+    <section
+      aria-label="Configuração inicial"
+      className="mx-auto w-full max-w-2xl rounded-xl border border-border/70 bg-background/60 shadow-none"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left transition hover:bg-muted/40"
+      >
+        <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+          <Sparkles className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium text-foreground">Turbine sua loja</span>
+            <span className="text-xs text-muted-foreground">{done}/{items.length}</span>
           </div>
-          <div>
-            <h2 className="text-base font-semibold text-foreground">Turbine sua loja</h2>
-            <p className="text-xs text-muted-foreground">Seu setup: {done} de {items.length} concluídos</p>
+          <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
           </div>
         </div>
-        <button onClick={() => setDismissed(true)} className="text-xs text-muted-foreground hover:text-foreground">
-          Dispensar
-        </button>
-      </div>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition", open && "rotate-180")} />
+      </button>
 
-      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-        <div className="h-full bg-primary transition-all" style={{ width: `${(done / items.length) * 100}%` }} />
-      </div>
-
-      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-        {items.map((it) => (
-          <li key={it.key}>
-            <Link
-              to={it.to}
-              params={{ slug }}
-              className={`group flex items-center gap-3 rounded-lg border px-3 py-2.5 transition hover:border-primary/40 hover:bg-primary/[0.03] ${it.done ? "border-border/60 bg-muted/40" : "border-border"}`}
-            >
-              <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${it.done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
-                {it.done ? <Check className="h-4 w-4" /> : <it.icon className="h-4 w-4" />}
-              </div>
-              <span className={`flex-1 text-sm ${it.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{it.label}</span>
-              {!it.done && <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:text-primary" />}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {open && (
+        <div className="border-t border-border/60 px-3 py-3">
+          <ul className="grid gap-1.5 sm:grid-cols-2">
+            {items.map((it) => (
+              <li key={it.key}>
+                <Link
+                  to={it.to}
+                  params={{ slug }}
+                  className={cn(
+                    "group flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition hover:bg-muted/60",
+                    it.done && "text-muted-foreground",
+                  )}
+                >
+                  <div className={cn(
+                    "grid h-5 w-5 shrink-0 place-items-center rounded-full",
+                    it.done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
+                  )}>
+                    {it.done ? <Check className="h-3 w-3" /> : <it.icon className="h-3 w-3" />}
+                  </div>
+                  <span className={cn("flex-1 truncate", it.done && "line-through")}>{it.label}</span>
+                  {!it.done && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground transition group-hover:text-primary" />}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex justify-end">
+            <button onClick={() => setDismissed(true)} className="text-[11px] text-muted-foreground hover:text-foreground">
+              Não mostrar
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

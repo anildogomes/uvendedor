@@ -155,10 +155,10 @@ export function ProductCard({
             <span className="truncate">{product.sku}</span>
           </span>
         )}
-        <p className="line-clamp-2 min-h-[2.25rem] break-words text-center text-[13px] leading-tight text-foreground">{product.name}</p>
+        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
 
         {mode !== "manage" && !out && (
-          <p className="text-center text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+          <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
         )}
 
         {(product.brand || (showStock && product.stock != null)) && (

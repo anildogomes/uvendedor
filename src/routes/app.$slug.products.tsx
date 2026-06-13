@@ -503,7 +503,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
                 </tr>
               </thead>
               <tbody>
-                {parsedPreview.map((r, i) => (
+                {parsedPreview.map((r: Record<string, any>, i: number) => (
                   <tr key={i} className="border-t border-border">
                     {TARGET_FIELDS.map((f) => (
                       <td key={f.key} className="px-3 py-2 align-top">

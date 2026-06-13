@@ -179,7 +179,7 @@ export function ProductCard({
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                   {showStock && product.stock != null && (
                     <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-                      EST. {product.stock} und
+                      {product.stock} und
                     </span>
                   )}
                 </div>

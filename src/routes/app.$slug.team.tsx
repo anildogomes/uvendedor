@@ -102,10 +102,26 @@ function TeamPage() {
     await load();
   };
 
+  const inviteUrl = (token: string) => `${window.location.origin}/invite?token=${token}`;
+
   const copyInviteLink = (token: string) => {
-    const url = `${window.location.origin}/invite?token=${token}`;
-    navigator.clipboard.writeText(url);
+    navigator.clipboard.writeText(inviteUrl(token));
     toast.success("Link do convite copiado");
+  };
+
+  const shareWhatsApp = (token: string, email: string, inviteRole: "OWNER" | "SELLER") => {
+    const company = currentMembership?.company?.name ?? "nossa empresa";
+    const papel = inviteRole === "OWNER" ? "Proprietário" : "Vendedor";
+    const msg = `Olá! Você foi convidado para entrar em *${company}* como ${papel} no Uvendedor.\n\nAceite o convite aqui: ${inviteUrl(token)}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const shareEmail = (token: string, email: string, inviteRole: "OWNER" | "SELLER") => {
+    const company = currentMembership?.company?.name ?? "nossa empresa";
+    const papel = inviteRole === "OWNER" ? "Proprietário" : "Vendedor";
+    const subject = `Convite para ${company} no Uvendedor`;
+    const body = `Olá!\n\nVocê foi convidado para entrar em ${company} como ${papel}.\n\nAceite o convite: ${inviteUrl(token)}`;
+    window.open(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
 
   const revokeInvite = async (id: string) => {

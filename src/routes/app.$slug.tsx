@@ -219,41 +219,58 @@ function AppLayout() {
           </nav>
 
           <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
+            <input
+              ref={avatarFileRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={onPickAvatar}
+            />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 {expanded ? (
                   <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition hover:bg-accent">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                      {initials}
-                    </div>
+                    <Avatar className="h-9 w-9 shrink-0">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                      <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                    </Avatar>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
-                      <p className="truncate text-xs leading-tight text-muted-foreground">
-                        {isOwner ? "Gestor" : "Vendedor"} · {company.name}
-                      </p>
+                      <p className="truncate text-xs leading-tight text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</p>
+                      <p className="truncate text-xs leading-tight text-muted-foreground">{company.name}</p>
                     </div>
                     <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   </button>
                 ) : (
                   <button aria-label="Conta" className="flex w-full justify-center py-2">
-                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary transition hover:bg-primary/15">
-                      {initials}
-                    </div>
+                    <Avatar className="h-9 w-9 shrink-0">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                      <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                    </Avatar>
                   </button>
                 )}
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={8} className="w-[calc(100vw-1rem)] max-w-xs sm:w-64 max-h-[80vh] overflow-y-auto">
                 <div className="flex items-center gap-2.5 px-2 py-2">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
-                    {initials}
-                  </div>
+                  <Avatar className="h-10 w-10 shrink-0">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                    <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">{initials}</AvatarFallback>
+                  </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium leading-tight">{profile?.name ?? "Usuário"}</p>
                     <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
                   </div>
                 </div>
+                <DropdownMenuItem
+                  onSelect={(e) => { e.preventDefault(); avatarFileRef.current?.click(); }}
+                  disabled={avatarBusy}
+                >
+                  <ImagePlus className="mr-2 h-4 w-4" />
+                  {avatarBusy ? "Enviando..." : avatarUrl ? "Alterar foto" : "Adicionar foto"}
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
+
                 <DropdownMenuItem className="flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-muted-foreground" />
                   <span className="truncate">{company.name}</span>

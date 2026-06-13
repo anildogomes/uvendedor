@@ -1,0 +1,188 @@
+import jsPDF from "jspdf";
+
+export type CatalogProduct = {
+  id: string;
+  name: string;
+  sku?: string | null;
+  brand?: string | null;
+  price: number | string;
+  stock?: number | null;
+  image_url?: string | null;
+};
+
+export type CatalogFormat = "list" | "grid" | "grid-no-price";
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+async function loadImage(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onloadend = () => resolve(typeof r.result === "string" ? r.result : null);
+      r.onerror = () => resolve(null);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function generateCatalogPdf(
+  products: CatalogProduct[],
+  format: CatalogFormat,
+  opts: { title?: string } = {},
+) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = 10;
+  const title = opts.title ?? "Catálogo de Produtos";
+
+  // Pre-load images (cap to avoid huge PDFs)
+  const imageCache = new Map<string, string | null>();
+  await Promise.all(
+    products.map(async (p) => {
+      if (p.image_url && !imageCache.has(p.image_url)) {
+        imageCache.set(p.image_url, await loadImage(p.image_url));
+      }
+    }),
+  );
+
+  const drawHeader = () => {
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text(title, margin, margin + 2);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(120);
+    doc.text(new Date().toLocaleDateString("pt-BR"), pageW - margin, margin + 2, { align: "right" });
+    doc.setTextColor(0);
+    doc.setDrawColor(220);
+    doc.line(margin, margin + 5, pageW - margin, margin + 5);
+  };
+
+  const drawFooter = (page: number, total: number) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(140);
+    doc.text(`Página ${page} de ${total}`, pageW / 2, pageH - 5, { align: "center" });
+    doc.setTextColor(0);
+  };
+
+  if (format === "list") {
+    const rowH = 18;
+    const startY = margin + 10;
+    let y = startY;
+    drawHeader();
+    for (const p of products) {
+      if (y + rowH > pageH - 12) {
+        doc.addPage();
+        drawHeader();
+        y = startY;
+      }
+      const imgX = margin;
+      const img = p.image_url ? imageCache.get(p.image_url) : null;
+      if (img) {
+        try { doc.addImage(img, "JPEG", imgX, y, rowH - 2, rowH - 2); } catch {}
+      } else {
+        doc.setDrawColor(220);
+        doc.rect(imgX, y, rowH - 2, rowH - 2);
+      }
+      const tx = imgX + rowH;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(`Ref: ${p.sku ?? "-"}`, tx, y + 4);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      const name = doc.splitTextToSize(p.name, pageW - tx - margin - 35);
+      doc.text(name.slice(0, 2), tx, y + 9);
+      doc.setFontSize(8);
+      doc.setTextColor(110);
+      const meta = [p.brand, p.stock != null ? `${p.stock} un.` : null].filter(Boolean).join(" • ");
+      if (meta) doc.text(meta, tx, y + 15);
+      doc.setTextColor(0);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(238, 77, 45);
+      doc.text(brl.format(Number(p.price)), pageW - margin, y + 9, { align: "right" });
+      doc.setTextColor(0);
+      doc.setDrawColor(235);
+      doc.line(margin, y + rowH - 1, pageW - margin, y + rowH - 1);
+      y += rowH;
+    }
+  } else {
+    // grid 3 cols x 4 rows
+    const cols = 3;
+    const rows = 4;
+    const gap = 4;
+    const gridW = pageW - margin * 2;
+    const gridH = pageH - (margin + 10) - 12;
+    const cellW = (gridW - gap * (cols - 1)) / cols;
+    const cellH = (gridH - gap * (rows - 1)) / rows;
+    const startY = margin + 10;
+    const showPrice = format === "grid";
+
+    products.forEach((p, i) => {
+      const pageIdx = Math.floor(i / (cols * rows));
+      const idx = i % (cols * rows);
+      if (idx === 0) {
+        if (i !== 0) doc.addPage();
+        drawHeader();
+      }
+      const r = Math.floor(idx / cols);
+      const c = idx % cols;
+      const x = margin + c * (cellW + gap);
+      const y = startY + r * (cellH + gap);
+
+      doc.setDrawColor(225);
+      doc.rect(x, y, cellW, cellH);
+
+      const imgH = cellH * 0.6;
+      const img = p.image_url ? imageCache.get(p.image_url) : null;
+      if (img) {
+        try { doc.addImage(img, "JPEG", x + 2, y + 2, cellW - 4, imgH - 4); } catch {}
+      } else {
+        doc.setFillColor(245);
+        doc.rect(x + 2, y + 2, cellW - 4, imgH - 4, "F");
+      }
+
+      let ty = y + imgH + 4;
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.setTextColor(37, 99, 235);
+      doc.text(`Ref: ${p.sku ?? "-"}`, x + 2, ty);
+      doc.setTextColor(0);
+      ty += 4;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      const name = doc.splitTextToSize(p.name, cellW - 4);
+      doc.text(name.slice(0, 2), x + 2, ty);
+      ty += name.slice(0, 2).length * 3.2 + 1;
+      if (p.brand) {
+        doc.setFontSize(7);
+        doc.setTextColor(120);
+        doc.text(String(p.brand), x + 2, ty);
+        doc.setTextColor(0);
+      }
+      if (showPrice) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(10);
+        doc.setTextColor(238, 77, 45);
+        doc.text(brl.format(Number(p.price)), x + cellW - 2, y + cellH - 2, { align: "right" });
+        doc.setTextColor(0);
+      }
+    });
+  }
+
+  const total = doc.getNumberOfPages();
+  for (let i = 1; i <= total; i++) {
+    doc.setPage(i);
+    drawFooter(i, total);
+  }
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  doc.save(`catalogo-${stamp}.pdf`);
+}

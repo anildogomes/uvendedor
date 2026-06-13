@@ -1,7 +1,10 @@
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
 
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -319,6 +322,11 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
+          <>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{results.length} {results.length === 1 ? "produto" : "produtos"}</p>
+            <CatalogExportButton products={results} />
+          </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
             {results.map((p) => (
               <ProductCard
@@ -349,6 +357,7 @@ function SearchPage() {
               />
             ))}
           </div>
+          </>
         ) : (
           <p className="text-center text-sm text-muted-foreground">
             Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.
@@ -466,3 +475,33 @@ function ResultsSkeleton() {
     </div>
   );
 }
+
+function CatalogExportButton({ products }: { products: Product[] }) {
+  const [busy, setBusy] = useState(false);
+  const handle = async (format: CatalogFormat) => {
+    setBusy(true);
+    try {
+      await generateCatalogPdf(products, format);
+    } catch (e) {
+      toast.error("Falha ao gerar catálogo");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={busy}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+          Catálogo PDF
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => handle("list")}>Formato Lista</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handle("grid")}>Grid com preços</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handle("grid-no-price")}>Grid sem preços</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+

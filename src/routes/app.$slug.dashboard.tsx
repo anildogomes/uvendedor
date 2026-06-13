@@ -274,29 +274,11 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-background">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {results.map((p) => (
-              <li key={p.id} className="flex items-center gap-4 px-5 py-4 transition hover:bg-muted/40">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <Package className="h-5 w-5" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {p.sku}{p.brand ? ` · ${p.brand}` : ""}{p.category ? ` · ${p.category}` : ""}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold">
-                    {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(p.price))}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {p.stock ?? 0} em estoque
-                  </p>
-                </div>
-              </li>
+              <ProductCard key={p.id} product={p} />
             ))}
-          </ul>
+          </div>
         ) : (
           <p className="text-center text-sm text-muted-foreground">
             Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.

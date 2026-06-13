@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -56,6 +56,9 @@ function AppLayout() {
     ...(isOwner
       ? [
           { to: "/app/$slug/products", label: "Produtos", icon: Package },
+          { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
+          { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
+          { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
           { to: "/app/$slug/team", label: "Equipe", icon: Users },
           { to: "/app/$slug/settings", label: "Configurações", icon: Settings },
         ]

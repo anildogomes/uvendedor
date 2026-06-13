@@ -263,17 +263,6 @@ function SearchPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
-                <SelectTrigger className="rounded-full bg-background">
-                  <SelectValue placeholder="Todas categorias" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all">Todas categorias</SelectItem>
-                  {categoryOptions.map((c) => (
-                    <SelectItem key={c} value={c}>{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
 
               <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">

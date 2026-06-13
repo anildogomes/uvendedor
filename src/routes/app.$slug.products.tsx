@@ -421,6 +421,7 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
+type TargetKey = "name" | "sku" | "price" | "brand" | "category" | "stock" | "description" | "image_url";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
@@ -432,8 +433,6 @@ const TARGET_FIELDS: TargetField[] = [
   { key: "description", label: "Descrição" },
   { key: "image_url", label: "URL da imagem" },
 ];
-
-type TargetKey = typeof TARGET_FIELDS[number]["key"];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");

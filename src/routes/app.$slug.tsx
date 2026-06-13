@@ -266,17 +266,6 @@ function AppLayout() {
               >
                 <Bell className="h-5 w-5" />
               </button>
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {initials}
-                </div>
-                <div className="hidden text-right sm:block">
-                  <p className="text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
-                  <p className="text-xs leading-tight text-muted-foreground">
-                    {isOwner ? "Gestor" : "Vendedor"}
-                  </p>
-                </div>
-              </div>
             </div>
           </header>
 

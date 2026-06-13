@@ -70,10 +70,8 @@ function SearchPage() {
   }, []);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 pt-10 pb-16">
-      {isOwner && <ActivationChecklist slug={slug} companyId={currentCompanyId} />}
-
-      <div className="mt-10 flex flex-col items-center">
+    <div className="mx-auto w-full max-w-5xl px-6 pt-16 pb-16">
+      <div className="flex flex-col items-center">
         <div className="w-full text-center">
           <p className="text-sm text-muted-foreground">
             {greeting}, <span className="font-medium text-foreground">{profile?.name?.split(" ")[0] ?? "vendedor"}</span>

@@ -278,7 +278,13 @@ function SearchPage() {
         ) : results && results.length > 0 ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {results.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard
+                key={p.id}
+                product={p}
+                variant="crm"
+                onAdd={(prod) => toast.success(`${prod.sku ?? prod.name} adicionado ao pedido`)}
+                onNotify={(prod) => toast.message("Avise-me registrado", { description: `${prod.sku ?? prod.name} será enviado ao relatório da empresa.` })}
+              />
             ))}
           </div>
         ) : (

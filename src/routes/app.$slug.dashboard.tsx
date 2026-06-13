@@ -36,8 +36,10 @@ function SearchPage() {
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
+  const [priceList, setPriceList] = useState<string | null>(null);
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
 
   // hydrate filters from localStorage
@@ -48,6 +50,7 @@ function SearchPage() {
         const p = JSON.parse(raw);
         if (p.brand) setBrand(p.brand);
         if (p.category) setCategory(p.category);
+        if (p.priceList) setPriceList(p.priceList);
       }
     } catch {}
   }, []);
@@ -55,9 +58,9 @@ function SearchPage() {
   // persist filters
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category }));
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
     } catch {}
-  }, [brand, category]);
+  }, [brand, category, priceList]);
 
   // close on click outside / ESC
   useEffect(() => {
@@ -81,7 +84,7 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // load brand & category options
+  // load brand, category & price list options
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
@@ -96,6 +99,16 @@ function SearchPage() {
         const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
         setBrandOptions(brands);
         setCategoryOptions(cats);
+      });
+    supabase
+      .from("price_lists")
+      .select("id, name, is_default")
+      .eq("company_id", currentCompanyId)
+      .order("is_default", { ascending: false })
+      .order("name")
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name })));
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);
@@ -196,13 +209,26 @@ function SearchPage() {
               </Select>
               <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">
-                  <SelectValue placeholder="Todas categorias" />
+                  <SelectValue placeholder="Todos/Disponíveis" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all">Todas categorias</SelectItem>
+                  <SelectItem value="__all">Todos/Disponíveis</SelectItem>
                   {categoryOptions.map((c) => (
                     <SelectItem key={c} value={c}>{c}</SelectItem>
                   ))}
+                </SelectContent>
+              </Select>
+              <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Lista de Preço" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default">Lista: Padrão</SelectItem>
+                  {priceListOptions
+                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                    .map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>

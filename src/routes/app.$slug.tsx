@@ -171,6 +171,33 @@ function AppLayout() {
 
           <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
             <NavRow icon={LogOut} label="Sair" onClick={signOut} />
+            <div className="my-2 h-px bg-border/60" />
+            {expanded ? (
+              <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                  {initials}
+                </div>
+                <div className="min-w-0 flex-1 text-left">
+                  <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
+                  <p className="truncate text-xs leading-tight text-muted-foreground">
+                    {isOwner ? "Gestor" : "Vendedor"}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <Tooltip delayDuration={150}>
+                <TooltipTrigger asChild>
+                  <div className="flex justify-center py-2">
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+                      {initials}
+                    </div>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  {profile?.name ?? "Usuário"} · {isOwner ? "Gestor" : "Vendedor"}
+                </TooltipContent>
+              </Tooltip>
+            )}
           </div>
         </aside>
 
@@ -239,17 +266,6 @@ function AppLayout() {
               >
                 <Bell className="h-5 w-5" />
               </button>
-              <div className="flex items-center gap-2.5">
-                <div className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {initials}
-                </div>
-                <div className="hidden text-right sm:block">
-                  <p className="text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
-                  <p className="text-xs leading-tight text-muted-foreground">
-                    {isOwner ? "Gestor" : "Vendedor"}
-                  </p>
-                </div>
-              </div>
             </div>
           </header>
 

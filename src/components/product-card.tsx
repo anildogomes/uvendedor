@@ -35,15 +35,15 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="flex items-center rounded-md border border-border">
+    <div className="flex h-8 shrink-0 items-center rounded-md border border-border">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className="grid h-8 w-7 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
+        className="grid h-full w-6 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
         disabled={value <= 1}
       >
-        <Minus className="h-3.5 w-3.5" />
+        <Minus className="h-3 w-3" />
       </button>
       <Input
         type="number"
@@ -53,17 +53,18 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onChange={(e) => setSafe(parseInt(e.target.value || "1", 10))}
-        className="h-8 w-12 rounded-none border-x border-y-0 px-1 text-center text-sm [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
       />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className="grid h-8 w-7 place-items-center text-muted-foreground hover:bg-accent"
+        className="grid h-full w-6 place-items-center text-muted-foreground hover:bg-accent"
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="h-3 w-3" />
       </button>
     </div>
+
   );
 }
 

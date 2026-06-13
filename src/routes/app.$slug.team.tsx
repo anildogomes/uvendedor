@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/app/$slug/team")({
-  head: () => ({ meta: [{ title: "Equipe — Uvendedor" }] }),
+  head: () => ({ meta: [{ title: "Usuários — Uvendedor" }] }),
   component: TeamPage,
 });
 

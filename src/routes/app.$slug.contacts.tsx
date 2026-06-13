@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { ContactRound, Users, Package, ChevronRight } from "lucide-react";
+import { ContactRound, Users, Package, ChevronRight, UserSquare2, Truck } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/contacts")({
   head: () => ({ meta: [{ title: "Cadastros — Uvendedor" }] }),
@@ -10,6 +10,18 @@ function ContactsPage() {
   const { slug } = useParams({ from: "/app/$slug/contacts" });
 
   const sections = [
+    {
+      to: "/app/$slug/customers",
+      label: "Clientes",
+      desc: "Cadastre e gerencie seus clientes.",
+      icon: UserSquare2,
+    },
+    {
+      to: "/app/$slug/suppliers",
+      label: "Fornecedores",
+      desc: "Cadastre e gerencie seus fornecedores.",
+      icon: Truck,
+    },
     {
       to: "/app/$slug/team",
       label: "Usuários",

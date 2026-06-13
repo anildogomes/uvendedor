@@ -50,6 +50,7 @@ function SearchPage() {
         const p = JSON.parse(raw);
         if (p.brand) setBrand(p.brand);
         if (p.category) setCategory(p.category);
+        if (p.priceList) setPriceList(p.priceList);
       }
     } catch {}
   }, []);
@@ -57,9 +58,9 @@ function SearchPage() {
   // persist filters
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category }));
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
     } catch {}
-  }, [brand, category]);
+  }, [brand, category, priceList]);
 
   // close on click outside / ESC
   useEffect(() => {

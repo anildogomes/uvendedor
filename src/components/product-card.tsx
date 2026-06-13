@@ -146,27 +146,24 @@ export function ProductCard({
         className={cn("flex flex-1 flex-col gap-1.5 p-2 sm:p-2.5", onEdit && "cursor-pointer")}
         onClick={() => onEdit?.()}
       >
-        {product.sku && (
-          <span
-            title={`SKU: ${product.sku}`}
-            className="block w-full truncate rounded-sm bg-primary/10 px-1.5 py-0.5 text-center font-mono text-[11px] font-semibold tracking-wide text-primary"
-          >
-            {product.sku}
-          </span>
-        )}
-        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-          <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
-          {showStock && product.stock != null && (
-            <span className="whitespace-nowrap text-[11px] text-muted-foreground">{product.stock} un.</span>
+        <div className="flex items-center justify-between gap-2">
+          {product.sku ? (
+            <span
+              title={`REF: ${product.sku}`}
+              className="min-w-0 truncate rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wide text-primary"
+            >
+              REF: {product.sku}
+            </span>
+          ) : <span />}
+          {product.brand && (
+            <span className="min-w-0 truncate text-right text-[11px] text-muted-foreground">{product.brand}</span>
           )}
         </div>
-        {product.brand && (
-          <p className="line-clamp-1 break-words text-[11px] text-muted-foreground">{product.brand}</p>
-        )}
+        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
+        <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
 
         {mode !== "manage" && (
-          <div className="mt-2" onClick={stop}>
+          <div className="mt-2 flex flex-col gap-1.5" onClick={stop}>
             {out ? (
               <Button
                 size="sm"
@@ -177,16 +174,23 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex items-center gap-1.5">
-                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                  {showStock && product.stock != null && (
+                    <span className="whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+                      EST. {product.stock} und
+                    </span>
+                  )}
+                </div>
                 <Button
                   size="sm"
-                  className="h-9 min-w-0 flex-1 px-2 text-xs font-semibold"
+                  className="h-9 w-full text-xs font-semibold"
                   onClick={() => onAdd?.(qty)}
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar
+                  Adicionar
                 </Button>
-              </div>
+              </>
             )}
           </div>
         )}

@@ -149,7 +149,7 @@ function SearchPage() {
           </p>
         </div>
 
-      <div className="mt-8 w-full max-w-2xl">
+      <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
         <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
         <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
           <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -166,12 +166,74 @@ function SearchPage() {
           <button
             type="button"
             aria-label="Filtros"
-            className="mr-2 grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:bg-accent"
+            aria-expanded={isFilterOpen}
+            onClick={() => setIsFilterOpen((v) => !v)}
+            className={cn(
+              "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
+              (isFilterOpen || brand || category) ? "text-primary" : "text-muted-foreground",
+            )}
           >
-            <SlidersHorizontal className="h-4.5 w-4.5" />
+            <SlidersHorizontal className="h-[18px] w-[18px]" />
+            {(brand || category) && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+            )}
           </button>
         </div>
+
+        {isFilterOpen && (
+          <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Todas marcas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas marcas</SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Todas categorias" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas categorias</SelectItem>
+                  {categoryOptions.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+
+        {(brand || category) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {brand && (
+              <button
+                onClick={() => setBrand(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+              >
+                {brand}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+            {category && (
+              <button
+                onClick={() => setCategory(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+              >
+                {category}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
+
+
 
 
 

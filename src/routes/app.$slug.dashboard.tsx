@@ -1,12 +1,12 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, SlidersHorizontal, Package, Loader2 } from "lucide-react";
+import { Search, SlidersHorizontal, Package, Loader2, Check, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
-  head: () => ({ meta: [{ title: "Buscar produtos — Uvendedor" }] }),
+  head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),
   component: SearchPage,
 });
 
@@ -21,8 +21,8 @@ type Product = {
 };
 
 function SearchPage() {
-  useParams({ from: "/app/$slug/dashboard" });
-  const { currentCompanyId, profile } = useAuth();
+  const { slug } = useParams({ from: "/app/$slug/dashboard" });
+  const { currentCompanyId, profile, isOwner } = useAuth();
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -69,18 +69,21 @@ function SearchPage() {
   }, []);
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-5xl flex-col items-center px-6 pt-12 pb-16 sm:pt-20">
-      <div className="w-full text-center">
-        <p className="text-sm text-muted-foreground">
-          {greeting}, <span className="font-medium text-foreground">{profile?.name?.split(" ")[0] ?? "vendedor"}</span>
-        </p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-          O que você procura?
-        </h1>
-        <p className="mt-3 text-base text-[#64748B]">
-          Busque por código, descrição, marca ou referência
-        </p>
-      </div>
+    <div className="mx-auto w-full max-w-5xl px-6 pt-10 pb-16">
+      {isOwner && <ActivationChecklist slug={slug} companyId={currentCompanyId} />}
+
+      <div className="mt-10 flex flex-col items-center">
+        <div className="w-full text-center">
+          <p className="text-sm text-muted-foreground">
+            {greeting}, <span className="font-medium text-foreground">{profile?.name?.split(" ")[0] ?? "vendedor"}</span>
+          </p>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+            O que você procura?
+          </h1>
+          <p className="mt-3 text-base text-[#64748B]">
+            Busque por código, descrição, marca ou referência
+          </p>
+        </div>
 
       <div className="mt-8 w-full max-w-2xl">
         <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
@@ -144,7 +147,85 @@ function SearchPage() {
           </p>
         )}
       </div>
+      </div>
     </div>
+  );
+}
+
+function ActivationChecklist({ slug, companyId }: { slug: string; companyId: string | null }) {
+  const [data, setData] = useState<{ whatsapp: boolean; products: boolean; logo: boolean; team: boolean } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!companyId) return;
+    let cancelled = false;
+    (async () => {
+      const [{ data: c }, { count: pCount }, { count: mCount }, { count: iCount }] = await Promise.all([
+        supabase.from("companies").select("whatsapp_number, logo_url").eq("id", companyId).maybeSingle(),
+        supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("memberships").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "ACTIVE"),
+        supabase.from("invites").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      ]);
+      if (cancelled) return;
+      setData({
+        whatsapp: !!c?.whatsapp_number,
+        products: (pCount ?? 0) > 0,
+        logo: !!c?.logo_url,
+        team: (mCount ?? 0) > 1 || (iCount ?? 0) > 0,
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [companyId]);
+
+  if (!data || dismissed) return null;
+  const items = [
+    { key: "whatsapp", label: "Adicionar WhatsApp", icon: MessageCircle, done: data.whatsapp, to: "/app/$slug/settings" as const },
+    { key: "products", label: "Importar produtos", icon: Upload, done: data.products, to: "/app/$slug/settings" as const },
+    { key: "logo", label: "Configurar loja pública", icon: Store, done: data.logo, to: "/app/$slug/settings" as const },
+    { key: "team", label: "Convidar vendedor", icon: UserPlus, done: data.team, to: "/app/$slug/team" as const },
+  ];
+  const done = items.filter((i) => i.done).length;
+  if (done === items.length) return null;
+
+  return (
+    <section className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="grid h-9 w-9 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Sparkles className="h-4.5 w-4.5" />
+          </div>
+          <div>
+            <h2 className="text-base font-semibold text-foreground">Turbine sua loja</h2>
+            <p className="text-xs text-muted-foreground">Seu setup: {done} de {items.length} concluídos</p>
+          </div>
+        </div>
+        <button onClick={() => setDismissed(true)} className="text-xs text-muted-foreground hover:text-foreground">
+          Dispensar
+        </button>
+      </div>
+
+      <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className="h-full bg-primary transition-all" style={{ width: `${(done / items.length) * 100}%` }} />
+      </div>
+
+      <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+        {items.map((it) => (
+          <li key={it.key}>
+            <Link
+              to={it.to}
+              params={{ slug }}
+              className={`group flex items-center gap-3 rounded-lg border px-3 py-2.5 transition hover:border-primary/40 hover:bg-primary/[0.03] ${it.done ? "border-border/60 bg-muted/40" : "border-border"}`}
+            >
+              <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${it.done ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}>
+                {it.done ? <Check className="h-4 w-4" /> : <it.icon className="h-4 w-4" />}
+              </div>
+              <span className={`flex-1 text-sm ${it.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{it.label}</span>
+              {!it.done && <ChevronRight className="h-4 w-4 text-muted-foreground transition group-hover:text-primary" />}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

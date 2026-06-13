@@ -1,11 +1,14 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
-import { Search, SlidersHorizontal, Package, Loader2, Check, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, SlidersHorizontal, Package, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+
+const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),
@@ -30,38 +33,99 @@ function SearchPage() {
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Product[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [brand, setBrand] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [brandOptions, setBrandOptions] = useState<string[]>([]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const filterWrapRef = useRef<HTMLDivElement>(null);
+
+  // hydrate filters from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p.brand) setBrand(p.brand);
+        if (p.category) setCategory(p.category);
+      }
+    } catch {}
+  }, []);
+
+  // persist filters
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category }));
+    } catch {}
+  }, [brand, category]);
+
+  // close on click outside / ESC
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const onClick = (e: MouseEvent) => {
+      if (filterWrapRef.current && !filterWrapRef.current.contains(e.target as Node)) {
+        setIsFilterOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFilterOpen(false); };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isFilterOpen]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 250);
+    const t = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query]);
 
+  // load brand & category options
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (debounced.length === 0) {
+    let cancelled = false;
+    supabase
+      .from("products")
+      .select("brand, category")
+      .eq("company_id", currentCompanyId)
+      .limit(1000)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const brands = Array.from(new Set(data.map((d) => d.brand).filter((v): v is string => !!v))).sort();
+        const cats = Array.from(new Set(data.map((d) => d.category).filter((v): v is string => !!v))).sort();
+        setBrandOptions(brands);
+        setCategoryOptions(cats);
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    if (debounced.length === 0 && !brand && !category) {
       setResults(null);
       return;
     }
     let cancelled = false;
     setLoading(true);
-    const q = `%${debounced}%`;
-    supabase
+    let req = supabase
       .from("products")
       .select("id, name, sku, brand, category, price, stock")
-      .eq("company_id", currentCompanyId)
-      .or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`)
-      .order("name")
-      .limit(50)
-      .then(({ data }) => {
-        if (!cancelled) {
-          setResults((data as Product[]) ?? []);
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [debounced, currentCompanyId]);
+      .eq("company_id", currentCompanyId);
+    if (debounced.length > 0) {
+      const q = `%${debounced}%`;
+      req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
+    }
+    if (brand) req = req.eq("brand", brand);
+    if (category) req = req.eq("category", category);
+    req.order("name").limit(50).then(({ data }) => {
+      if (!cancelled) {
+        setResults((data as Product[]) ?? []);
+        setLoading(false);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [debounced, brand, category, currentCompanyId]);
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -85,7 +149,7 @@ function SearchPage() {
           </p>
         </div>
 
-      <div className="mt-8 w-full max-w-2xl">
+      <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
         <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
         <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
           <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
@@ -102,20 +166,83 @@ function SearchPage() {
           <button
             type="button"
             aria-label="Filtros"
-            className="mr-2 grid h-10 w-10 place-items-center rounded-full text-muted-foreground transition hover:bg-accent"
+            aria-expanded={isFilterOpen}
+            onClick={() => setIsFilterOpen((v) => !v)}
+            className={cn(
+              "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
+              (isFilterOpen || brand || category) ? "text-primary" : "text-muted-foreground",
+            )}
           >
-            <SlidersHorizontal className="h-4.5 w-4.5" />
+            <SlidersHorizontal className="h-[18px] w-[18px]" />
+            {(brand || category) && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+            )}
           </button>
         </div>
+
+        {isFilterOpen && (
+          <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Todas marcas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas marcas</SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={category ?? "__all"} onValueChange={(v) => setCategory(v === "__all" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Todas categorias" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas categorias</SelectItem>
+                  {categoryOptions.map((c) => (
+                    <SelectItem key={c} value={c}>{c}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+
+        {(brand || category) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {brand && (
+              <button
+                onClick={() => setBrand(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+              >
+                {brand}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+            {category && (
+              <button
+                onClick={() => setCategory(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+              >
+                {category}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
 
 
 
 
+
+
       <div className="mt-10 w-full max-w-3xl">
-        {debounced.length === 0 ? (
+        {debounced.length === 0 && !brand && !category ? (
           null
+
 
         ) : loading ? (
           <ResultsSkeleton />
@@ -145,7 +272,7 @@ function SearchPage() {
           </ul>
         ) : (
           <p className="text-center text-sm text-muted-foreground">
-            Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
+            Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.
           </p>
         )}
       </div>

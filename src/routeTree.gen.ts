@@ -20,6 +20,7 @@ import { Route as StoreSlugRouteImport } from './routes/store.$slug'
 import { Route as AppSlugRouteImport } from './routes/app.$slug'
 import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
 import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
+import { Route as AppSlugProductsRouteImport } from './routes/app.$slug.products'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
@@ -77,6 +78,11 @@ const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugProductsRoute = AppSlugProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/products': typeof AppSlugProductsRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
 }
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/products': typeof AppSlugProductsRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
 }
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/app/$slug': typeof AppSlugRouteWithChildren
   '/store/$slug': typeof StoreSlugRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/products': typeof AppSlugProductsRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
 }
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
     | '/app/$slug'
     | '/store/$slug'
     | '/app/$slug/dashboard'
+    | '/app/$slug/products'
     | '/app/$slug/settings'
     | '/app/$slug/team'
   fileRoutesByTo: FileRoutesByTo
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/app/$slug'
     | '/store/$slug'
     | '/app/$slug/dashboard'
+    | '/app/$slug/products'
     | '/app/$slug/settings'
     | '/app/$slug/team'
   id:
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '/app/$slug'
     | '/store/$slug'
     | '/app/$slug/dashboard'
+    | '/app/$slug/products'
     | '/app/$slug/settings'
     | '/app/$slug/team'
   fileRoutesById: FileRoutesById
@@ -262,6 +274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugSettingsRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/products': {
+      id: '/app/$slug/products'
+      path: '/products'
+      fullPath: '/app/$slug/products'
+      preLoaderRoute: typeof AppSlugProductsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
     '/app/$slug/dashboard': {
       id: '/app/$slug/dashboard'
       path: '/dashboard'
@@ -274,12 +293,14 @@ declare module '@tanstack/react-router' {
 
 interface AppSlugRouteChildren {
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugProductsRoute: typeof AppSlugProductsRoute
   AppSlugSettingsRoute: typeof AppSlugSettingsRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
 }
 
 const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugProductsRoute: AppSlugProductsRoute,
   AppSlugSettingsRoute: AppSlugSettingsRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,
 }

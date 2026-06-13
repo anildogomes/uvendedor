@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import {
@@ -41,6 +41,7 @@ function AppLayout() {
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     ...(isOwner
       ? [
+          { to: "/app/$slug/products", label: "Produtos", icon: Package },
           { to: "/app/$slug/team", label: "Equipe", icon: Users },
           { to: "/app/$slug/settings", label: "Configurações", icon: Settings },
         ]

@@ -13,8 +13,15 @@ export const Route = createFileRoute("/app/$slug/settings")({
   component: SettingsPage,
 });
 
-const MAX_LOGO_BYTES = 600 * 1024; // ~600 KB depois do redimensionamento
+const MAX_LOGO_BYTES = 600 * 1024;
 const MAX_LOGO_DIM = 512;
+
+const onlyDigits = (v: string) => v.replace(/\D/g, "");
+const maskCPF = (v: string) => onlyDigits(v).slice(0, 11)
+  .replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d)/, "$1.$2").replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+const maskCNPJ = (v: string) => onlyDigits(v).slice(0, 14)
+  .replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+  .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
 
 function fileToResizedDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -42,37 +49,61 @@ function fileToResizedDataUrl(file: File): Promise<string> {
   });
 }
 
+type EntityType = "PF" | "PJ";
+
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
-  const { currentCompanyId, isOwner, refresh } = useAuth();
+  const { currentCompanyId, isOwner, profile, user, refresh } = useAuth();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const avatarRef = useRef<HTMLInputElement>(null);
+
+  const isGoogleUser =
+    (user?.app_metadata as { provider?: string; providers?: string[] } | undefined)?.provider === "google" ||
+    ((user?.app_metadata as { providers?: string[] } | undefined)?.providers ?? []).includes("google") ||
+    user?.identities?.some((i) => i.provider === "google") === true;
+
+  const [ownerName, setOwnerName] = useState("");
   const [form, setForm] = useState({
     name: "",
     slug: "",
     whatsapp_number: "",
     logo_url: "",
+    entity_type: "PF" as EntityType,
+    tax_id: "",
+    legal_name: "",
   });
 
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
       .from("companies")
-      .select("name, slug, whatsapp_number, logo_url")
+      .select("name, slug, whatsapp_number, logo_url, entity_type, tax_id, legal_name")
       .eq("id", currentCompanyId)
       .maybeSingle()
       .then(({ data }) => {
-        if (data) setForm({
-          name: data.name ?? "",
-          slug: data.slug ?? "",
-          whatsapp_number: data.whatsapp_number ?? "",
-          logo_url: data.logo_url ?? "",
-        });
+        if (data) {
+          const et = (data.entity_type as EntityType | null) ?? "PF";
+          setForm({
+            name: data.name ?? "",
+            slug: data.slug ?? "",
+            whatsapp_number: data.whatsapp_number ?? "",
+            logo_url: data.logo_url ?? "",
+            entity_type: et,
+            tax_id: data.tax_id ? (et === "PF" ? maskCPF(data.tax_id) : maskCNPJ(data.tax_id)) : "",
+            legal_name: data.legal_name ?? "",
+          });
+        }
         setLoading(false);
       });
   }, [currentCompanyId]);
+
+  useEffect(() => {
+    setOwnerName(profile?.name ?? "");
+  }, [profile?.name]);
 
   const update = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -97,21 +128,52 @@ function SettingsPage() {
     }
   };
 
+  const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !profile) return;
+    if (!file.type.startsWith("image/")) return toast.error("Selecione uma imagem");
+    setAvatarBusy(true);
+    try {
+      const dataUrl = await fileToResizedDataUrl(file);
+      const { error } = await supabase.from("profiles").update({ avatar_url: dataUrl }).eq("id", profile.id);
+      if (error) throw error;
+      await refresh();
+      toast.success("Foto atualizada");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao atualizar foto");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
+
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentCompanyId) return;
+    if (!currentCompanyId || !profile) return;
+    const digits = onlyDigits(form.tax_id);
+    if (digits && (form.entity_type === "PF" ? digits.length !== 11 : digits.length !== 14)) {
+      return toast.error(form.entity_type === "PF" ? "CPF inválido" : "CNPJ inválido");
+    }
+    if (form.entity_type === "PJ" && !form.legal_name.trim()) {
+      return toast.error("Informe a razão social");
+    }
+    if (!ownerName.trim()) return toast.error("Informe o nome do proprietário");
+
     setBusy(true);
-    const { error } = await supabase
-      .from("companies")
-      .update({
+    const [{ error: pErr }, { error: cErr }] = await Promise.all([
+      supabase.from("profiles").update({ name: ownerName.trim() }).eq("id", profile.id),
+      supabase.from("companies").update({
         name: form.name,
         slug: form.slug,
         whatsapp_number: form.whatsapp_number || null,
         logo_url: form.logo_url || null,
-      })
-      .eq("id", currentCompanyId);
+        entity_type: form.entity_type,
+        tax_id: digits || null,
+        legal_name: form.entity_type === "PJ" ? form.legal_name.trim() : null,
+      }).eq("id", currentCompanyId),
+    ]);
     setBusy(false);
-    if (error) return toast.error(error.message);
+    if (pErr || cErr) return toast.error((pErr ?? cErr)!.message);
     toast.success("Alterações salvas");
     await refresh();
   };
@@ -122,63 +184,130 @@ function SettingsPage() {
   if (loading) return <div className="px-6 py-10 text-muted-foreground">Carregando...</div>;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-6 py-10">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">Configurações da empresa</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Complete os dados aos poucos. Tudo é opcional, exceto o nome.
-        </p>
+    <div className="mx-auto w-full max-w-2xl px-6 py-10 space-y-8">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tight text-[#0F172A]">Configurações</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Dados do proprietário e da empresa.</p>
       </header>
 
-      <form onSubmit={save} className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm">
-        <Field label="Nome da empresa" required>
-          <Input value={form.name} onChange={update("name")} required />
-        </Field>
-
-        <Field label="URL da loja" hint="uvendedor.app/store/{slug}">
-          <div className="flex overflow-hidden rounded-md border border-input">
-            <span className="flex items-center bg-muted px-3 text-sm text-muted-foreground">/store/</span>
-            <input
-              value={form.slug}
-              onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))}
-              className="flex-1 bg-background px-3 py-2 text-sm outline-none"
-              placeholder="minha-loja"
-            />
+      <form onSubmit={save} className="space-y-8">
+        {/* Proprietário */}
+        <section className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm">
+          <div>
+            <h2 className="text-base font-semibold">Proprietário</h2>
+            <p className="text-xs text-muted-foreground">Exibido como Gestor no menu lateral.</p>
           </div>
-        </Field>
 
-        <Field label="WhatsApp da loja" hint="Usado nos pedidos e na loja pública.">
-          <Input value={form.whatsapp_number} onChange={update("whatsapp_number")} placeholder="(11) 99999-9999" />
-        </Field>
-
-        <Field label="Logo" hint="PNG ou JPG. A imagem é redimensionada automaticamente.">
-          <div className="flex items-center gap-4">
-            <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">
-              {form.logo_url ? (
-                <img src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
-              ) : (
-                <span className="text-xs text-muted-foreground">Sem logo</span>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={onPickLogo}
-              />
-              <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-2">
-                <Upload className="h-4 w-4" /> {uploading ? "Processando..." : form.logo_url ? "Trocar" : "Enviar do dispositivo"}
-              </Button>
-              {form.logo_url && (
-                <Button type="button" variant="ghost" onClick={() => setForm((f) => ({ ...f, logo_url: "" }))} className="gap-2 text-destructive">
-                  <X className="h-4 w-4" /> Remover
+          {!isGoogleUser && (
+            <Field label="Foto de perfil">
+              <div className="flex items-center gap-4">
+                <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted/30">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt="Avatar" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Sem foto</span>
+                  )}
+                </div>
+                <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={onPickAvatar} />
+                <Button type="button" variant="outline" onClick={() => avatarRef.current?.click()} disabled={avatarBusy} className="gap-2">
+                  <Upload className="h-4 w-4" /> {avatarBusy ? "Enviando..." : profile?.avatar_url ? "Trocar foto" : "Adicionar foto"}
                 </Button>
-              )}
-            </div>
+              </div>
+            </Field>
+          )}
+
+          <Field label="Nome completo" required hint={isGoogleUser ? "Substitui o nome vindo da conta Google." : undefined}>
+            <Input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} required />
+          </Field>
+        </section>
+
+        {/* Empresa */}
+        <section className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm">
+          <div>
+            <h2 className="text-base font-semibold">Empresa</h2>
+            <p className="text-xs text-muted-foreground">Dados fiscais e identificação do negócio.</p>
           </div>
-        </Field>
+
+          <Field label="Tipo de pessoa">
+            <div className="grid grid-cols-2 gap-2">
+              {(["PF", "PJ"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, entity_type: t, tax_id: "" }))}
+                  className={`h-10 rounded-md border text-sm font-medium transition ${
+                    form.entity_type === t ? "border-primary bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground hover:bg-accent"
+                  }`}
+                >
+                  {t === "PF" ? "Pessoa Física" : "Pessoa Jurídica"}
+                </button>
+              ))}
+            </div>
+          </Field>
+
+          <Field label={form.entity_type === "PF" ? "CPF" : "CNPJ"}>
+            <Input
+              inputMode="numeric"
+              value={form.tax_id}
+              onChange={(e) =>
+                setForm((f) => ({
+                  ...f,
+                  tax_id: f.entity_type === "PF" ? maskCPF(e.target.value) : maskCNPJ(e.target.value),
+                }))
+              }
+              placeholder={form.entity_type === "PF" ? "000.000.000-00" : "00.000.000/0000-00"}
+            />
+          </Field>
+
+          {form.entity_type === "PJ" && (
+            <Field label="Razão social" required>
+              <Input value={form.legal_name} onChange={update("legal_name")} required />
+            </Field>
+          )}
+
+          <Field label="Nome fantasia" required hint="Aparece como nome do negócio no menu lateral.">
+            <Input value={form.name} onChange={update("name")} required />
+          </Field>
+
+          <Field label="URL da loja" hint="uvendedor.app/store/{slug}">
+            <div className="flex overflow-hidden rounded-md border border-input">
+              <span className="flex items-center bg-muted px-3 text-sm text-muted-foreground">/store/</span>
+              <input
+                value={form.slug}
+                onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))}
+                className="flex-1 bg-background px-3 py-2 text-sm outline-none"
+                placeholder="minha-loja"
+              />
+            </div>
+          </Field>
+
+          <Field label="WhatsApp da loja" hint="Usado nos pedidos e na loja pública.">
+            <Input value={form.whatsapp_number} onChange={update("whatsapp_number")} placeholder="(11) 99999-9999" />
+          </Field>
+
+          <Field label="Logo" hint="PNG ou JPG. A imagem é redimensionada automaticamente.">
+            <div className="flex items-center gap-4">
+              <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">
+                {form.logo_url ? (
+                  <img src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
+                ) : (
+                  <span className="text-xs text-muted-foreground">Sem logo</span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onPickLogo} />
+                <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-2">
+                  <Upload className="h-4 w-4" /> {uploading ? "Processando..." : form.logo_url ? "Trocar" : "Enviar do dispositivo"}
+                </Button>
+                {form.logo_url && (
+                  <Button type="button" variant="ghost" onClick={() => setForm((f) => ({ ...f, logo_url: "" }))} className="gap-2 text-destructive">
+                    <X className="h-4 w-4" /> Remover
+                  </Button>
+                )}
+              </div>
+            </div>
+          </Field>
+        </section>
 
         <div className="flex items-center justify-between border-t pt-4">
           <p className="text-xs text-muted-foreground">Slug atual: <span className="font-mono">/{slug}</span></p>

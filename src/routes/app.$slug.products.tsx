@@ -127,45 +127,29 @@ function ProductsPage() {
         />
       </div>
 
-      <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-background">
+      <div className="mt-6">
         {items === null ? (
-          <div className="p-12 text-center text-sm text-muted-foreground">
+          <div className="rounded-2xl border border-border bg-background p-12 text-center text-sm text-muted-foreground">
             <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" /> Carregando...
           </div>
         ) : filtered && filtered.length > 0 ? (
-          <ul className="divide-y divide-border">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {filtered.map((p) => (
-              <li key={p.id} className="flex items-center gap-4 px-5 py-4">
-                <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
-                  {p.image_url ? (
-                    <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <Package className="h-5 w-5 text-muted-foreground" />
-                  )}
+              <div key={p.id} className="relative">
+                <ProductCard product={p} onClick={() => { setEditing(p); setOpenForm(true); }} />
+                <div className="absolute right-1 top-1 flex gap-1 opacity-0 transition group-hover:opacity-100">
+                  <Button variant="secondary" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setEditing(p); setOpenForm(true); }} aria-label="Editar">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button variant="secondary" size="icon" className="h-7 w-7" onClick={(e) => { e.stopPropagation(); onDelete(p); }} aria-label="Excluir">
+                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  </Button>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{p.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {p.sku}{p.brand ? ` · ${p.brand}` : ""}{p.category ? ` · ${p.category}` : ""}
-                  </p>
-                </div>
-                <div className="hidden text-right sm:block">
-                  <p className="text-sm font-semibold">
-                    {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(Number(p.price))}
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{p.stock ?? 0} em estoque</p>
-                </div>
-                <Button variant="ghost" size="icon" onClick={() => { setEditing(p); setOpenForm(true); }} aria-label="Editar">
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button variant="ghost" size="icon" onClick={() => onDelete(p)} aria-label="Excluir">
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         ) : (
-          <div className="p-12 text-center">
+          <div className="rounded-2xl border border-border bg-background p-12 text-center">
             <Package className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
             <p className="text-sm text-muted-foreground">Nenhum produto ainda. Clique em "Novo Produto" para começar.</p>
           </div>

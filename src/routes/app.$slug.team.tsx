@@ -1,7 +1,7 @@
 import { createFileRoute, Navigate, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Mail, Trash2, UserPlus, Users } from "lucide-react";
+import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -102,10 +102,26 @@ function TeamPage() {
     await load();
   };
 
+  const inviteUrl = (token: string) => `${window.location.origin}/invite?token=${token}`;
+
   const copyInviteLink = (token: string) => {
-    const url = `${window.location.origin}/invite?token=${token}`;
-    navigator.clipboard.writeText(url);
+    navigator.clipboard.writeText(inviteUrl(token));
     toast.success("Link do convite copiado");
+  };
+
+  const shareWhatsApp = (token: string, email: string, inviteRole: "OWNER" | "SELLER") => {
+    const company = currentMembership?.company?.name ?? "nossa empresa";
+    const papel = inviteRole === "OWNER" ? "Proprietário" : "Vendedor";
+    const msg = `Olá! Você foi convidado para entrar em *${company}* como ${papel} no Uvendedor.\n\nAceite o convite aqui: ${inviteUrl(token)}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
+  };
+
+  const shareEmail = (token: string, email: string, inviteRole: "OWNER" | "SELLER") => {
+    const company = currentMembership?.company?.name ?? "nossa empresa";
+    const papel = inviteRole === "OWNER" ? "Proprietário" : "Vendedor";
+    const subject = `Convite para ${company} no Uvendedor`;
+    const body = `Olá!\n\nVocê foi convidado para entrar em ${company} como ${papel}.\n\nAceite o convite: ${inviteUrl(token)}`;
+    window.open(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
   };
 
   const revokeInvite = async (id: string) => {
@@ -209,6 +225,12 @@ function TeamPage() {
                         <p className="text-[11px] text-muted-foreground">{i.role === "OWNER" ? "Proprietário" : "Vendedor"}</p>
                       </div>
                       <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => shareWhatsApp(i.token, i.email, i.role)} title="Enviar por WhatsApp">
+                          <MessageCircle className="h-4 w-4 text-emerald-600" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => shareEmail(i.token, i.email, i.role)} title="Enviar por e-mail">
+                          <Mail className="h-4 w-4" />
+                        </Button>
                         <Button variant="ghost" size="sm" onClick={() => copyInviteLink(i.token)} title="Copiar link">
                           <Copy className="h-4 w-4" />
                         </Button>

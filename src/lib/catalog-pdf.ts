@@ -125,9 +125,9 @@ export async function generateCatalogPdf(
       y += rowH;
     }
   } else {
-    // grid 4 cols x 3 rows
-    const cols = 4;
-    const rows = 3;
+    // grid 3 cols x 4 rows
+    const cols = 3;
+    const rows = 4;
     const gap = 4;
     const gridW = pageW - margin * 2;
     const gridH = pageH - (margin + 10) - 12;

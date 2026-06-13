@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Package, Plus, Minus, Trash2, BellRing, ShoppingCart, FileText } from "lucide-react";
+import { Package, Plus, Minus, Trash2, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,17 +170,17 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-center gap-1">
                 <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 <Button
                   size="sm"
-                  className="h-8 min-w-0 flex-1 basis-20 gap-1 px-2 text-xs"
+                  className="h-8 min-w-0 flex-1 px-2 text-xs"
                   onClick={() => onAdd?.(qty)}
                 >
-                  {mode === "cart" ? <ShoppingCart className="h-3.5 w-3.5 shrink-0" /> : <FileText className="h-3.5 w-3.5 shrink-0" />}
-                  <span className="truncate">Adicionar</span>
+                  Adicionar
                 </Button>
               </div>
+
 
             )}
           </div>

@@ -423,28 +423,38 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
     setBusy(true);
     setStep(3);
-    const payloads = rows
+    const rawPayloads = rows
       .map((r) => buildPayload(r, mapping))
       .filter((p) => p.name && p.sku)
       .map((p) => ({ ...p, company_id: companyId }));
 
-    const chunk = 200;
+    // Deduplicate by SKU within the same upload — Postgres recusa o mesmo
+    // (company_id, sku) duas vezes num único upsert. Mantemos a última linha.
+    const bySku = new Map<string, typeof rawPayloads[number]>();
+    for (const p of rawPayloads) bySku.set(p.sku, p);
+    const payloads = Array.from(bySku.values());
+    const skipped = rawPayloads.length - payloads.length;
+
+    const chunk = 500;
     let done = 0;
     let errors = 0;
     for (let i = 0; i < payloads.length; i += chunk) {
       const slice = payloads.slice(i, i + chunk);
-      const { error } = await supabase.from("products").upsert(slice, { onConflict: "company_id,sku" } as any);
+      const { error } = await supabase
+        .from("products")
+        .upsert(slice, { onConflict: "company_id,sku" });
       if (error) {
-        // fallback: insert ignoring duplicates one-by-one if upsert constraint not present
-        const { error: insErr } = await supabase.from("products").insert(slice);
-        if (insErr) errors += slice.length;
+        errors += slice.length;
+        console.error("Falha no upsert do lote", i, error.message);
       }
       done += slice.length;
       setProgress(Math.round((done / payloads.length) * 100));
     }
     setBusy(false);
-    if (errors > 0) toast.warning(`${done - errors} importados, ${errors} com erro.`);
-    else toast.success(`${done} produtos importados.`);
+    const ok = done - errors;
+    if (errors > 0) toast.warning(`${ok} importados/atualizados, ${errors} com erro.`);
+    else toast.success(`${ok} produtos importados/atualizados${skipped ? ` (${skipped} SKU(s) duplicado(s) na planilha foram mesclados)` : ""}.`);
+
     onSaved();
   };
 

@@ -108,6 +108,7 @@ function AppLayout() {
     { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
     ...(isOwner
       ? [
+          { to: "/app/$slug/demands", label: "Demandas", icon: BellRing },
           { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]

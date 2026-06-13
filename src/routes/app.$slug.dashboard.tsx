@@ -1,6 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
 import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
@@ -278,13 +277,7 @@ function SearchPage() {
         ) : results && results.length > 0 ? (
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
             {results.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                variant="crm"
-                onAdd={(prod) => toast.success(`${prod.sku ?? prod.name} adicionado ao pedido`)}
-                onNotify={(prod) => toast.message("Avise-me registrado", { description: `${prod.sku ?? prod.name} será enviado ao relatório da empresa.` })}
-              />
+              <ProductCard key={p.id} product={p} />
             ))}
           </div>
         ) : (

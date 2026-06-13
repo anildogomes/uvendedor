@@ -161,7 +161,7 @@ function SearchPage() {
 function ActivationChecklist({ slug, companyId }: { slug: string; companyId: string | null }) {
   const [data, setData] = useState<{ whatsapp: boolean; products: boolean; logo: boolean; team: boolean } | null>(null);
   const [dismissed, setDismissed] = useState(false);
-  const [open, setOpen] = useState(false);
+  
 
   useEffect(() => {
     if (!companyId) return;

@@ -291,21 +291,6 @@ function AppLayout() {
                 <Menu className="h-5 w-5" />
               </button>
 
-              <div className="flex min-w-0 items-center gap-2 px-2 py-1.5 text-sm">
-                <div className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-primary/10 text-[11px] font-semibold text-primary">
-                  {company.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
-                </div>
-                <span className="truncate font-medium">{company.name}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                aria-label="Notificações"
-                className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition hover:bg-accent"
-              >
-                <Bell className="h-5 w-5" />
-              </button>
             </div>
           </header>
 

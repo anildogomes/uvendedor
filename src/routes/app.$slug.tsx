@@ -53,6 +53,51 @@ function AppLayout() {
   const company = membership.company!;
   const isOwner = membership.role === "OWNER";
   const initials = (profile?.name ?? profile?.email ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+  const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;
+  const googlePicture = (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
+  const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+
+  const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !profile) return;
+    if (!/^image\//.test(file.type)) { toast.error("Selecione uma imagem"); return; }
+    setAvatarBusy(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Imagem inválida"));
+          img.onload = () => {
+            const max = 256;
+            const scale = Math.min(1, max / Math.max(img.width, img.height));
+            const w = Math.round(img.width * scale);
+            const h = Math.round(img.height * scale);
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return reject(new Error("Canvas indisponível"));
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.85));
+          };
+          img.src = reader.result as string;
+        };
+        reader.readAsDataURL(file);
+      });
+      const { error } = await supabase.from("profiles").update({ avatar_url: dataUrl }).eq("id", profile.id);
+      if (error) throw error;
+      await refresh();
+      toast.success("Foto atualizada");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao atualizar foto");
+    } finally {
+      setAvatarBusy(false);
+    }
+  };
 
   const navItems = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },

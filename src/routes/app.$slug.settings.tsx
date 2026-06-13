@@ -1,7 +1,7 @@
 import { createFileRoute, useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Save } from "lucide-react";
+import { Save, Upload, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,16 +13,46 @@ export const Route = createFileRoute("/app/$slug/settings")({
   component: SettingsPage,
 });
 
+const MAX_LOGO_BYTES = 600 * 1024; // ~600 KB depois do redimensionamento
+const MAX_LOGO_DIM = 512;
+
+function fileToResizedDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(reader.error);
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Imagem inválida"));
+      img.onload = () => {
+        const scale = Math.min(1, MAX_LOGO_DIM / Math.max(img.width, img.height));
+        const w = Math.round(img.width * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas indisponível"));
+        ctx.drawImage(img, 0, 0, w, h);
+        const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
+        resolve(canvas.toDataURL(mime, 0.9));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
   const { currentCompanyId, isOwner, refresh } = useAuth();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: "",
     slug: "",
     whatsapp_number: "",
-    description: "",
     logo_url: "",
   });
 
@@ -30,7 +60,7 @@ function SettingsPage() {
     if (!currentCompanyId) return;
     supabase
       .from("companies")
-      .select("name, slug, whatsapp_number, description, logo_url")
+      .select("name, slug, whatsapp_number, logo_url")
       .eq("id", currentCompanyId)
       .maybeSingle()
       .then(({ data }) => {
@@ -38,15 +68,34 @@ function SettingsPage() {
           name: data.name ?? "",
           slug: data.slug ?? "",
           whatsapp_number: data.whatsapp_number ?? "",
-          description: data.description ?? "",
           logo_url: data.logo_url ?? "",
         });
         setLoading(false);
       });
   }, [currentCompanyId]);
 
-  const update = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+  const update = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const onPickLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) return toast.error("Selecione uma imagem");
+    setUploading(true);
+    try {
+      const dataUrl = await fileToResizedDataUrl(file);
+      if (dataUrl.length > MAX_LOGO_BYTES * 1.4) {
+        toast.error("Imagem muito grande. Tente uma menor.");
+      } else {
+        setForm((f) => ({ ...f, logo_url: dataUrl }));
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao processar imagem");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +107,6 @@ function SettingsPage() {
         name: form.name,
         slug: form.slug,
         whatsapp_number: form.whatsapp_number || null,
-        description: form.description || null,
         logo_url: form.logo_url || null,
       })
       .eq("id", currentCompanyId);
@@ -103,17 +151,33 @@ function SettingsPage() {
           <Input value={form.whatsapp_number} onChange={update("whatsapp_number")} placeholder="(11) 99999-9999" />
         </Field>
 
-        <Field label="Logo (URL)" hint="Cole o link de uma imagem hospedada.">
-          <Input value={form.logo_url} onChange={update("logo_url")} placeholder="https://..." />
-        </Field>
-
-        <Field label="Descrição">
-          <textarea
-            value={form.description}
-            onChange={update("description")}
-            className="flex min-h-[88px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            placeholder="Conte sobre sua loja..."
-          />
+        <Field label="Logo" hint="PNG ou JPG. A imagem é redimensionada automaticamente.">
+          <div className="flex items-center gap-4">
+            <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">
+              {form.logo_url ? (
+                <img src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
+              ) : (
+                <span className="text-xs text-muted-foreground">Sem logo</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={onPickLogo}
+              />
+              <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-2">
+                <Upload className="h-4 w-4" /> {uploading ? "Processando..." : form.logo_url ? "Trocar" : "Enviar do dispositivo"}
+              </Button>
+              {form.logo_url && (
+                <Button type="button" variant="ghost" onClick={() => setForm((f) => ({ ...f, logo_url: "" }))} className="gap-2 text-destructive">
+                  <X className="h-4 w-4" /> Remover
+                </Button>
+              )}
+            </div>
+          </div>
         </Field>
 
         <div className="flex items-center justify-between border-t pt-4">

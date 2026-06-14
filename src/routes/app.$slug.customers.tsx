@@ -2,7 +2,7 @@ import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { Plus, Upload, Loader2, Users, Trash2, FileSpreadsheet, Search, Pencil } from "lucide-react";
+import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";

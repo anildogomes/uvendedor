@@ -360,7 +360,7 @@ function CustomersPage() {
       let inserted = 0;
       for (let i = 0; i < rows.length; i += CHUNK) {
         const slice = rows.slice(i, i + CHUNK);
-        const { error } = await supabase.from("customers").insert(slice);
+        const { error } = await supabase.from("customers").insert(slice as never);
         if (error) throw error;
         inserted += slice.length;
         toast.message(`Importando... ${inserted}/${rows.length}`);

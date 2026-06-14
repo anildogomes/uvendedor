@@ -26,7 +26,7 @@ type Demand = {
 
 function DemandsPage() {
   const { slug } = useParams({ from: "/app/$slug/estoque/demandas" });
-  const { currentCompanyId, isOwner } = useAuth();
+  const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
 
   const load = async () => {

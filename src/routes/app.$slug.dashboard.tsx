@@ -326,13 +326,22 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
+          (() => {
+            const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
+            const multiplier = selectedList
+              ? selectedList.adjustment_type === "DECREASE"
+                ? 1 - selectedList.adjustment_percent / 100
+                : 1 + selectedList.adjustment_percent / 100
+              : 1;
+            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+            return (
           <>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">{results.length} {results.length === 1 ? "produto" : "produtos"}</p>
-            <CatalogExportButton products={results} companyId={currentCompanyId} />
+            <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+            <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-            {results.map((p) => (
+            {adjusted.map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}

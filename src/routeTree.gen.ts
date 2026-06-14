@@ -21,6 +21,7 @@ import { Route as AppSlugRouteImport } from './routes/app.$slug'
 import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
 import { Route as AppSlugSuppliersRouteImport } from './routes/app.$slug.suppliers'
 import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
+import { Route as AppSlugProductsRouteImport } from './routes/app.$slug.products'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
 import { Route as AppSlugFinanceRouteImport } from './routes/app.$slug.finance'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
@@ -89,6 +90,11 @@ const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugProductsRoute = AppSlugProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 const AppSlugOrdersRoute = AppSlugOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
@@ -140,6 +146,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
   '/app/$slug/finance': typeof AppSlugFinanceRoute
   '/app/$slug/orders': typeof AppSlugOrdersRoute
+  '/app/$slug/products': typeof AppSlugProductsRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
   '/app/$slug/finance': typeof AppSlugFinanceRoute
   '/app/$slug/orders': typeof AppSlugOrdersRoute
+  '/app/$slug/products': typeof AppSlugProductsRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
@@ -183,6 +191,7 @@ export interface FileRoutesById {
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
   '/app/$slug/finance': typeof AppSlugFinanceRoute
   '/app/$slug/orders': typeof AppSlugOrdersRoute
+  '/app/$slug/products': typeof AppSlugProductsRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
@@ -206,6 +215,7 @@ export interface FileRouteTypes {
     | '/app/$slug/dashboard'
     | '/app/$slug/finance'
     | '/app/$slug/orders'
+    | '/app/$slug/products'
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/app/$slug/dashboard'
     | '/app/$slug/finance'
     | '/app/$slug/orders'
+    | '/app/$slug/products'
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/app/$slug/dashboard'
     | '/app/$slug/finance'
     | '/app/$slug/orders'
+    | '/app/$slug/products'
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
@@ -353,6 +365,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugSettingsRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/products': {
+      id: '/app/$slug/products'
+      path: '/products'
+      fullPath: '/app/$slug/products'
+      preLoaderRoute: typeof AppSlugProductsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
     '/app/$slug/orders': {
       id: '/app/$slug/orders'
       path: '/orders'
@@ -411,6 +430,7 @@ interface AppSlugRouteChildren {
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
   AppSlugFinanceRoute: typeof AppSlugFinanceRoute
   AppSlugOrdersRoute: typeof AppSlugOrdersRoute
+  AppSlugProductsRoute: typeof AppSlugProductsRoute
   AppSlugSettingsRoute: typeof AppSlugSettingsRoute
   AppSlugSuppliersRoute: typeof AppSlugSuppliersRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
@@ -424,6 +444,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugDashboardRoute: AppSlugDashboardRoute,
   AppSlugFinanceRoute: AppSlugFinanceRoute,
   AppSlugOrdersRoute: AppSlugOrdersRoute,
+  AppSlugProductsRoute: AppSlugProductsRoute,
   AppSlugSettingsRoute: AppSlugSettingsRoute,
   AppSlugSuppliersRoute: AppSlugSuppliersRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,

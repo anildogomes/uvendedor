@@ -295,6 +295,16 @@ function CustomersPage() {
               <Label htmlFor="address">Endereço</Label>
               <Input id="address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} maxLength={200} />
             </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="neighborhood">Bairro</Label>
+                <Input id="neighborhood" value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} maxLength={80} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="seller_name">Vendedor</Label>
+                <Input id="seller_name" value={form.seller_name} onChange={(e) => setForm({ ...form, seller_name: e.target.value })} maxLength={120} />
+              </div>
+            </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
               <div className="grid gap-1.5">
                 <Label htmlFor="city">Cidade</Label>

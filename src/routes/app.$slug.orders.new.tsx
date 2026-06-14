@@ -785,7 +785,7 @@ function NewQuotePage() {
                 disabled={cart.length === 0 || !customer}
                 className="flex-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
               >
-                <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp + PDF
+                <MessageCircle className="mr-2 h-4 w-4" /> Compartilhar
               </Button>
               <Button variant="ghost" onClick={() => setStep(2)} className="flex-1">Voltar</Button>
             </>

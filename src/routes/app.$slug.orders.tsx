@@ -447,11 +447,7 @@ function OrdersPage() {
                           type="button"
                           aria-label="Editar pedido"
                           title="Editar pedido"
-                          onClick={() =>
-                            toast.info("Edição de pedido em breve.", {
-                              description: "Você poderá acrescentar/excluir itens e alterar a forma de pagamento.",
-                            })
-                          }
+                          onClick={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
                           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
                         >
                           <Pencil className="h-4 w-4" />

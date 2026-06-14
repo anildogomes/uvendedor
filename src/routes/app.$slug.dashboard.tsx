@@ -379,6 +379,13 @@ function SearchPage() {
         open={detailId !== null}
         onOpenChange={(o) => { if (!o) setDetailId(null); }}
       />
+      <AddToQuoteDialog
+        open={pendingLine !== null}
+        onOpenChange={(o) => { if (!o) setPendingLine(null); }}
+        companyId={currentCompanyId}
+        slug={slug}
+        line={pendingLine}
+      />
     </div>
   );
 }

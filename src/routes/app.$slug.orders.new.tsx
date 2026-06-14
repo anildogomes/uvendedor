@@ -131,13 +131,25 @@ function NewQuotePage() {
     if (!currentCompanyId) return;
     const q = customerQuery.trim();
     if (q.length < 2) { setCustomerResults([]); return; }
+    const safe = q.replace(/[,()]/g, " ");
     const t = setTimeout(() => {
       supabase
         .from("customers")
-        .select("id, name, document, phone")
+        .select("id, name, document, phone, trade_name, address, neighborhood, city, seller_name, price_list_id")
         .eq("company_id", currentCompanyId)
-        .or(`name.ilike.%${q}%,document.ilike.%${q}%`)
-        
+        .or(
+          [
+            `name.ilike.%${safe}%`,
+            `trade_name.ilike.%${safe}%`,
+            `document.ilike.%${safe}%`,
+            `address.ilike.%${safe}%`,
+            `neighborhood.ilike.%${safe}%`,
+            `city.ilike.%${safe}%`,
+            `seller_name.ilike.%${safe}%`,
+          ].join(","),
+        )
+        .order("name")
+        .limit(20)
         .then(({ data }) => setCustomerResults((data as Customer[]) ?? []));
     }, 250);
     return () => clearTimeout(t);

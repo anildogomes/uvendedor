@@ -43,6 +43,7 @@ function ProductDetailPage() {
   const navigate = useNavigate();
   const { currentCompanyId, isOwner } = useAuth();
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
+  const { allowed: canManageSku } = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -282,7 +283,7 @@ function ProductDetailPage() {
           <p className="text-xs text-destructive">Este produto não tem SKU cadastrado — defina um SKU antes de adicionar conversões.</p>
         ) : (
           <>
-            {(isOwner || canAddImage) && (
+            {canManageSku && (
               <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <div>
                   <Label className="text-xs">Marca</Label>
@@ -312,7 +313,7 @@ function ProductDetailPage() {
                       <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
                       <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
                     </div>
-                    {isOwner && (
+                    {canManageSku && (
                       <button
                         onClick={() => removeConversion(c.id)}
                         className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"

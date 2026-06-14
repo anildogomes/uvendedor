@@ -46,6 +46,7 @@ export function ProductDetailDialog({
 }) {
   const { currentCompanyId, isOwner } = useAuth();
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
+  const { allowed: canManageSku } = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -260,7 +261,7 @@ export function ProductDetailDialog({
                 <p className="text-xs text-destructive">Sem SKU cadastrado.</p>
               ) : (
                 <>
-                  {(isOwner || canAddImage) && (
+                  {canManageSku && (
                     <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                       <div>
                         <Label className="text-xs">Marca</Label>
@@ -289,7 +290,7 @@ export function ProductDetailDialog({
                             <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
                             <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
                           </div>
-                          {isOwner && (
+                          {canManageSku && (
                             <button
                               onClick={() => removeConversion(c.id)}
                               className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"

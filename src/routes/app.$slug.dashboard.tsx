@@ -139,6 +139,13 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
+  // Fallback: se a lista selecionada não existir mais, volta para Padrão
+  useEffect(() => {
+    if (priceList && priceListOptions.length > 0 && !priceListOptions.find((pl) => pl.id === priceList)) {
+      setPriceList(null);
+    }
+  }, [priceList, priceListOptions]);
+
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -336,8 +343,16 @@ function SearchPage() {
             const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
             return (
           <>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                Lista: {selectedList?.name ?? "Padrão"}
+                {selectedList && selectedList.adjustment_percent > 0 && (
+                  <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{selectedList.adjustment_percent}%</>
+                )}
+              </span>
+            </div>
             <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">

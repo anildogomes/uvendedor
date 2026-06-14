@@ -43,6 +43,7 @@ type Customer = {
   contact_person: string | null;
   birth_date: string | null;
   status: string;
+  price_list_id: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -67,6 +68,7 @@ type FormState = {
   seller_name: string;
   status: string;
   notes: string;
+  price_list_id: string;
 };
 
 const EMPTY: FormState = {
@@ -89,14 +91,26 @@ const EMPTY: FormState = {
   seller_name: "",
   status: "active",
   notes: "",
+  price_list_id: "",
 };
 
 const SELECT_COLS =
-  "id, name, email, phone, document, address, city, state, neighborhood, seller_name, notes, customer_type, trade_name, state_registration, zip_code, address_number, address_complement, contact_person, birth_date, status, created_at, updated_at";
+  "id, name, email, phone, document, address, city, state, neighborhood, seller_name, notes, customer_type, trade_name, state_registration, zip_code, address_number, address_complement, contact_person, birth_date, status, price_list_id, created_at, updated_at";
 
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, isOwner } = useAuth();
+  const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean }[]>([]);
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    supabase
+      .from("price_lists")
+      .select("id, name, is_default")
+      .eq("company_id", currentCompanyId)
+      .order("is_default", { ascending: false })
+      .order("name")
+      .then(({ data }) => { if (data) setPriceLists(data as any); });
+  }, [currentCompanyId]);
   const [items, setItems] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
   const [openForm, setOpenForm] = useState(false);
@@ -181,6 +195,7 @@ function CustomersPage() {
       seller_name: c.seller_name ?? "",
       status: c.status || "active",
       notes: c.notes ?? "",
+      price_list_id: c.price_list_id ?? "",
     });
     setOpenForm(true);
   }
@@ -211,6 +226,7 @@ function CustomersPage() {
       seller_name: form.seller_name.trim() || null,
       status: form.status,
       notes: form.notes.trim() || null,
+      ...(isOwner ? { price_list_id: form.price_list_id || null } : {}),
     };
     const { error } = editingId
       ? await supabase.from("customers").update(payload).eq("id", editingId)
@@ -627,6 +643,32 @@ function CustomersPage() {
               <Label htmlFor="seller_name">Vendedor responsável</Label>
               <Input id="seller_name" value={form.seller_name} onChange={(e) => setForm({ ...form, seller_name: e.target.value })} maxLength={120} />
             </div>
+
+            <div className="grid gap-1.5">
+              <Label>Lista de preço</Label>
+              <Select
+                value={form.price_list_id || "__default"}
+                onValueChange={(v) => setForm({ ...form, price_list_id: v === "__default" ? "" : v })}
+                disabled={!isOwner}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default">Padrão</SelectItem>
+                  {priceLists
+                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                    .map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              {!isOwner && (
+                <p className="text-xs text-muted-foreground">
+                  Somente o gestor pode alterar a lista de preço do cliente.
+                </p>
+              )}
+            </div>
+
+
 
             <div className="grid gap-1.5">
               <Label htmlFor="notes">Observações</Label>

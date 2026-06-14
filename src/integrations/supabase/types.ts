@@ -59,10 +59,15 @@ export type Database = {
       customers: {
         Row: {
           address: string | null
+          address_complement: string | null
+          address_number: string | null
+          birth_date: string | null
           city: string | null
           company_id: string
+          contact_person: string | null
           created_at: string
           created_by: string | null
+          customer_type: string
           document: string | null
           email: string | null
           id: string
@@ -72,14 +77,23 @@ export type Database = {
           phone: string | null
           seller_name: string | null
           state: string | null
+          state_registration: string | null
+          status: string
+          trade_name: string | null
           updated_at: string
+          zip_code: string | null
         }
         Insert: {
           address?: string | null
+          address_complement?: string | null
+          address_number?: string | null
+          birth_date?: string | null
           city?: string | null
           company_id: string
+          contact_person?: string | null
           created_at?: string
           created_by?: string | null
+          customer_type?: string
           document?: string | null
           email?: string | null
           id?: string
@@ -89,14 +103,23 @@ export type Database = {
           phone?: string | null
           seller_name?: string | null
           state?: string | null
+          state_registration?: string | null
+          status?: string
+          trade_name?: string | null
           updated_at?: string
+          zip_code?: string | null
         }
         Update: {
           address?: string | null
+          address_complement?: string | null
+          address_number?: string | null
+          birth_date?: string | null
           city?: string | null
           company_id?: string
+          contact_person?: string | null
           created_at?: string
           created_by?: string | null
+          customer_type?: string
           document?: string | null
           email?: string | null
           id?: string
@@ -106,7 +129,11 @@ export type Database = {
           phone?: string | null
           seller_name?: string | null
           state?: string | null
+          state_registration?: string | null
+          status?: string
+          trade_name?: string | null
           updated_at?: string
+          zip_code?: string | null
         }
         Relationships: [
           {

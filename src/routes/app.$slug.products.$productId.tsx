@@ -45,12 +45,15 @@ function ProductDetailPage() {
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [imageUrl, setImageUrl] = useState("");
-  const [savingImg, setSavingImg] = useState(false);
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [newBrand, setNewBrand] = useState("");
   const [newSku, setNewSku] = useState("");
   const [loading, setLoading] = useState(true);
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadFn = useServerFn(uploadProductImage);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -65,7 +68,6 @@ function ProductDetailPage() {
         .maybeSingle();
       if (!mounted) return;
       setProduct(p as Product | null);
-      setImageUrl(p?.image_url ?? "");
 
       if (p?.sku) {
         const { data: c } = await supabase
@@ -82,17 +84,42 @@ function ProductDetailPage() {
     return () => { mounted = false; };
   }, [productId, currentCompanyId]);
 
-  const saveImage = async () => {
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return toast.error("Selecione uma imagem.");
+    if (f.size > 8 * 1024 * 1024) return toast.error("Imagem muito grande (máx. 8MB).");
+    setPickedFile(f);
+    setCropOpen(true);
+    e.target.value = "";
+  };
+
+  const handleCropped = async (blob: Blob) => {
     if (!product) return;
-    setSavingImg(true);
-    const { error } = await supabase
-      .from("products")
-      .update({ image_url: imageUrl.trim() || null })
-      .eq("id", product.id);
-    setSavingImg(false);
-    if (error) return toast.error(error.message);
-    toast.success("Imagem atualizada.");
-    setProduct({ ...product, image_url: imageUrl.trim() || null });
+    setUploading(true);
+    try {
+      const buf = await blob.arrayBuffer();
+      let bin = "";
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      const dataBase64 = btoa(bin);
+      const res = await uploadFn({
+        data: {
+          productId: product.id,
+          filename: `${product.id}.jpg`,
+          contentType: "image/jpeg",
+          dataBase64,
+        },
+      });
+      setProduct({ ...product, image_url: res.url });
+      setCropOpen(false);
+      setPickedFile(null);
+      toast.success("Imagem enviada.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const addConversion = async () => {

@@ -542,13 +542,37 @@ function NewQuotePage() {
                     Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
                   </Label>
                   <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
-                    onChange={(e) => setInstallments(Math.max(1, Math.min(maxInstallments, parseInt(e.target.value) || 1)))} />
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value) || 1;
+                      setInstallments(Math.max(1, Math.min(maxInstallments, v)));
+                    }} />
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
-                  <Input type="number" min={0} value={intervalDays} className="bg-background"
-                    onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
+                  <Label className="mb-1.5 block text-sm">
+                    Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
+                  </Label>
+                  <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value) || 0;
+                      setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
+                    }} />
                 </div>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Previsão de entrega</Label>
+                  <Input type="date" value={expectedDelivery}
+                    onChange={(e) => setExpectedDelivery(e.target.value)} className="bg-background" />
+                </div>
+              </div>
+
+              <div>
+                <Label className="mb-1.5 block text-sm">Observações</Label>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value.slice(0, 2000))}
+                  placeholder="Anotações internas, condições especiais, etc."
+                  rows={3}
+                  className="bg-background"
+                />
               </div>
 
               {paymentError && (
@@ -566,6 +590,20 @@ function NewQuotePage() {
                 <div className="mt-1 text-xs text-muted-foreground">
                   {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                 </div>
+              </div>
+
+              <div className="rounded-lg border border-border bg-background p-3 text-sm">
+                <p className="mb-2 font-medium">Vencimentos</p>
+                <ul className="space-y-1">
+                  {dueDates.map((d, idx) => (
+                    <li key={idx} className="flex justify-between text-muted-foreground">
+                      <span>{idx + 1}ª parcela</span>
+                      <span className="font-medium text-foreground">
+                        {d.toLocaleDateString("pt-BR")} — {brl.format(perInstallment)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
             </div>

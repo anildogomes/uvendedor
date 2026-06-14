@@ -9,6 +9,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product-card";
 import { createQuote } from "@/lib/quotes.functions";
@@ -60,6 +61,8 @@ function NewQuotePage() {
   const [installments, setInstallments] = useState(1);
   const [intervalDays, setIntervalDays] = useState(30);
   const [validUntil, setValidUntil] = useState("");
+  const [notes, setNotes] = useState("");
+  const [expectedDelivery, setExpectedDelivery] = useState("");
   const [saving, setSaving] = useState(false);
 
   // Regras de pagamento
@@ -164,22 +167,41 @@ function NewQuotePage() {
     return Math.max(1, Math.floor(total / paymentRules.min_installment_value));
   }, [paymentRules, total]);
 
+  // Intervalo máximo permitido conforme regras (1x usa single_payment_max_days; 2x+ usa max_term/installments)
+  const maxIntervalDays = useMemo(() => {
+    if (!paymentRules) return 365;
+    if (installments === 1) {
+      return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : 365;
+    }
+    if (paymentRules.max_term_days > 0) {
+      return Math.max(1, Math.floor(paymentRules.max_term_days / installments));
+    }
+    return 365;
+  }, [paymentRules, installments]);
+
+  // Mantém intervalo sempre dentro do limite quando muda nº de parcelas
+  useEffect(() => {
+    if (intervalDays > maxIntervalDays) setIntervalDays(maxIntervalDays);
+  }, [maxIntervalDays, intervalDays]);
+
   const paymentError = useMemo(() => {
     if (!paymentRules) return null;
-    if (installments === 1) {
-      if (paymentRules.single_payment_max_days > 0 && intervalDays > paymentRules.single_payment_max_days) {
-        return `Pagamento 1x: prazo máximo de ${paymentRules.single_payment_max_days} dias.`;
-      }
-    } else {
-      if (installments > maxInstallments) {
-        return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
-      }
-      if (paymentRules.max_term_days > 0 && installments * intervalDays > paymentRules.max_term_days) {
-        return `A última parcela ultrapassa o prazo máximo de ${paymentRules.max_term_days} dias.`;
-      }
+    if (installments > 1 && installments > maxInstallments) {
+      return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
     }
     return null;
-  }, [paymentRules, installments, intervalDays, maxInstallments]);
+  }, [paymentRules, installments, maxInstallments]);
+
+  // Datas de vencimento das parcelas
+  const dueDates = useMemo(() => {
+    const dates: Date[] = [];
+    for (let i = 1; i <= installments; i++) {
+      const d = new Date(orderDate);
+      d.setDate(d.getDate() + intervalDays * i);
+      dates.push(d);
+    }
+    return dates;
+  }, [orderDate, installments, intervalDays]);
 
 
   const addProduct = (p: Product, qty = 1) => {
@@ -232,6 +254,8 @@ function NewQuotePage() {
           installments,
           interval_days: intervalDays,
           valid_until: validUntil || null,
+          notes: notes.trim() || null,
+          expected_delivery: expectedDelivery || null,
           items: cart,
         },
       });
@@ -258,8 +282,13 @@ function NewQuotePage() {
       `Desconto: ${brl.format(discount)}`,
       `*Total: ${brl.format(total)}*`,
       `${installments}x de ${brl.format(perInstallment)} a cada ${intervalDays} dias`,
+      "",
+      "*Vencimentos:*",
+      ...dueDates.map((d, idx) => `${idx + 1}ª — ${d.toLocaleDateString("pt-BR")}: ${brl.format(perInstallment)}`),
     ];
+    if (expectedDelivery) lines.push("", `Previsão de entrega: ${new Date(expectedDelivery).toLocaleDateString("pt-BR")}`);
     if (validUntil) lines.push(`Validade: ${new Date(validUntil).toLocaleDateString("pt-BR")}`);
+    if (notes.trim()) lines.push("", `Observações: ${notes.trim()}`);
     return lines.join("\n");
   };
 
@@ -518,13 +547,37 @@ function NewQuotePage() {
                     Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
                   </Label>
                   <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
-                    onChange={(e) => setInstallments(Math.max(1, Math.min(maxInstallments, parseInt(e.target.value) || 1)))} />
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value) || 1;
+                      setInstallments(Math.max(1, Math.min(maxInstallments, v)));
+                    }} />
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
-                  <Input type="number" min={0} value={intervalDays} className="bg-background"
-                    onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
+                  <Label className="mb-1.5 block text-sm">
+                    Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
+                  </Label>
+                  <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
+                    onChange={(e) => {
+                      const v = parseInt(e.target.value) || 0;
+                      setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
+                    }} />
                 </div>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Previsão de entrega</Label>
+                  <Input type="date" value={expectedDelivery}
+                    onChange={(e) => setExpectedDelivery(e.target.value)} className="bg-background" />
+                </div>
+              </div>
+
+              <div>
+                <Label className="mb-1.5 block text-sm">Observações</Label>
+                <Textarea
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value.slice(0, 2000))}
+                  placeholder="Anotações internas, condições especiais, etc."
+                  rows={3}
+                  className="bg-background"
+                />
               </div>
 
               {paymentError && (
@@ -542,6 +595,20 @@ function NewQuotePage() {
                 <div className="mt-1 text-xs text-muted-foreground">
                   {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                 </div>
+              </div>
+
+              <div className="rounded-lg border border-border bg-background p-3 text-sm">
+                <p className="mb-2 font-medium">Vencimentos</p>
+                <ul className="space-y-1">
+                  {dueDates.map((d, idx) => (
+                    <li key={idx} className="flex justify-between text-muted-foreground">
+                      <span>{idx + 1}ª parcela</span>
+                      <span className="font-medium text-foreground">
+                        {d.toLocaleDateString("pt-BR")} — {brl.format(perInstallment)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
 
             </div>

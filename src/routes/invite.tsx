@@ -33,14 +33,24 @@ function InvitePage() {
 
   useEffect(() => {
     if (!token) { setError("Token inválido."); setFetching(false); return; }
-    supabase
-      .from("invites")
-      .select("id, email, role, company_id, status, expires_at, company:companies(name, slug)")
-      .eq("token", token)
-      .maybeSingle()
+    (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("get_invite_by_token", { _token: token })
       .then(({ data, error }) => {
-        if (error || !data) setError("Convite não encontrado.");
-        else setInvite(data as unknown as InviteData);
+        const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
+        if (error || !row) {
+          setError("Convite não encontrado.");
+        } else {
+          setInvite({
+            id: row.id as string,
+            email: row.email as string,
+            role: row.role as "OWNER" | "SELLER",
+            company_id: row.company_id as string,
+            status: row.status as string,
+            expires_at: row.expires_at as string,
+            company: row.company_name
+              ? { name: row.company_name as string, slug: row.company_slug as string }
+              : null,
+          });
+        }
         setFetching(false);
       });
   }, [token]);
@@ -49,8 +59,7 @@ function InvitePage() {
     if (!invite || !user) return;
     setBusy(true);
 
-    // Revalidar o usuário no servidor — a sessão local pode estar obsoleta
-    // (usuário deletado/recriado), o que faria o FK auth.users falhar.
+    // Revalida sessão e e-mail
     const { data: fresh, error: uErr } = await supabase.auth.getUser();
     if (uErr || !fresh?.user) {
       if (typeof window !== "undefined") {
@@ -62,36 +71,33 @@ function InvitePage() {
       navigate({ to: "/auth", replace: true });
       return;
     }
-    const authUserId = fresh.user.id;
 
-    const { error: mErr } = await supabase.from("memberships").upsert(
-      { user_id: authUserId, company_id: invite.company_id, role: invite.role, status: "ACTIVE" },
-      { onConflict: "user_id,company_id" },
-    );
-    if (mErr) {
-      // FK violation = usuário não existe mais em auth.users — forçar re-login
-      if (mErr.code === "23503" || mErr.message.toLowerCase().includes("foreign key")) {
-        if (typeof window !== "undefined") {
-          window.localStorage.setItem("uvendedor.pendingInviteToken", token);
-        }
-        await supabase.auth.signOut();
-        toast.error("Conta inválida. Faça login novamente para aceitar o convite.");
-        setBusy(false);
-        navigate({ to: "/auth", replace: true });
-        return;
-      }
-      toast.error(mErr.message);
+    if ((fresh.user.email ?? "").toLowerCase() !== invite.email.toLowerCase()) {
+      toast.error(`Este convite é para ${invite.email}. Entre com essa conta para aceitar.`);
       setBusy(false);
       return;
     }
-    await supabase.from("invites").update({ status: "ACCEPTED" }).eq("id", invite.id);
+
+    const { data, error: rErr } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: { slug?: string } | null; error: { message: string } | null }>)("accept_invite", { _token: token });
+    if (rErr) {
+      const msg = rErr.message || "Falha ao aceitar convite.";
+      if (msg.includes("invite_email_mismatch")) toast.error("E-mail do convite não confere com a sua conta.");
+      else if (msg.includes("invite_expired")) toast.error("Convite expirado.");
+      else if (msg.includes("invite_not_pending")) toast.error("Convite já utilizado ou revogado.");
+      else if (msg.includes("invite_not_found")) toast.error("Convite não encontrado.");
+      else toast.error(msg);
+      setBusy(false);
+      return;
+    }
+
     if (typeof window !== "undefined") {
       window.localStorage.removeItem("uvendedor.pendingInviteToken");
     }
     await refresh();
     toast.success("Convite aceito!");
-    if (invite.company) {
-      navigate({ to: "/app/$slug/dashboard", params: { slug: invite.company.slug }, replace: true });
+    const slug = data?.slug ?? invite.company?.slug;
+    if (slug) {
+      navigate({ to: "/app/$slug/dashboard", params: { slug }, replace: true });
     } else {
       navigate({ to: "/dashboard", replace: true });
     }

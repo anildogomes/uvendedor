@@ -97,7 +97,7 @@ function OrdersPage() {
     setLoading(true);
     supabase
       .from("quotes")
-      .select("id, number, customer_name, customer_phone, total, status, created_at, quote_items(quantity)")
+      .select("id, number, customer_name, total, status, created_at, quote_items(quantity)")
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false })
       .limit(500)

@@ -2,7 +2,7 @@ import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { Plus, Upload, Loader2, Users, Trash2, FileSpreadsheet } from "lucide-react";
+import { Plus, Upload, Loader2, Users, Trash2, FileSpreadsheet, Search } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -34,30 +34,46 @@ function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [openForm, setOpenForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [importing, setImporting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  async function load() {
+  const debounced = useDebounced(search, 350);
+
+  async function runSearch(term: string) {
     if (!currentCompanyId) return;
+    const q = term.trim();
+    if (!q) {
+      setItems([]);
+      setSearched(false);
+      return;
+    }
     setLoading(true);
+    setSearched(true);
+    const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    const fields = ["name", "email", "phone", "document", "address", "city", "state", "notes"];
+    const orExpr = fields.map((f) => `${f}.ilike.${like}`).join(",");
     const { data, error } = await supabase
       .from("customers")
       .select("id, name, email, phone, document, city, state")
       .eq("company_id", currentCompanyId)
-      .order("name");
+      .or(orExpr)
+      .order("name")
+      .range(0, 49999);
     if (error) toast.error(error.message);
     else setItems(data ?? []);
     setLoading(false);
   }
 
   useEffect(() => {
-    void load();
+    void runSearch(debounced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentCompanyId]);
+  }, [debounced, currentCompanyId]);
 
   async function saveManual(e: React.FormEvent) {
     e.preventDefault();
@@ -80,7 +96,7 @@ function CustomersPage() {
     toast.success("Cliente cadastrado");
     setForm(EMPTY);
     setOpenForm(false);
-    void load();
+    void runSearch(search);
   }
 
   function downloadTemplate() {
@@ -135,7 +151,7 @@ function CustomersPage() {
         toast.message(`Importando... ${inserted}/${payload.length}`);
       }
       toast.success(`${inserted} cliente(s) importado(s)`);
-      void load();
+      void runSearch(search);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao importar");
     } finally {
@@ -183,12 +199,26 @@ function CustomersPage() {
         </div>
       </div>
 
+      <div className="mb-4 relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar por nome, CNPJ/CPF, telefone, cidade, endereço..."
+          className="pl-9"
+        />
+      </div>
+
       <div className="rounded-xl border bg-card">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Carregando...</div>
+          <div className="p-8 text-center text-sm text-muted-foreground">Buscando...</div>
+        ) : !searched ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Digite no campo acima para buscar clientes.
+          </div>
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">
-            Nenhum cliente cadastrado ainda.
+            Nenhum cliente encontrado para "{search}".
           </div>
         ) : (
           <ul className="divide-y">
@@ -265,4 +295,13 @@ function CustomersPage() {
       </Dialog>
     </div>
   );
+}
+
+function useDebounced<T>(value: T, delay = 350): T {
+  const [v, setV] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setV(value), delay);
+    return () => clearTimeout(t);
+  }, [value, delay]);
+  return v;
 }

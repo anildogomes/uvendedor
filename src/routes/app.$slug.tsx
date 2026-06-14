@@ -117,11 +117,11 @@ function AppLayout() {
           { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
           { to: "/app/$slug/team", label: "Usuários", icon: Users },
           {
-            to: "/app/$slug/products",
+            to: "/app/$slug/estoque",
             label: "Estoque",
             icon: Package,
             children: [
-              { to: "/app/$slug/demands", label: "Demandas", icon: BellRing },
+              { to: "/app/$slug/estoque/demandas", label: "Demandas", icon: BellRing },
             ],
           },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },

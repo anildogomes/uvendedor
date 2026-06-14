@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { Wallet, Tag, Receipt } from "lucide-react";
 
-export const Route = createFileRoute("/app/$slug/finance")({
+export const Route = createFileRoute("/app/$slug/finance/")({
   head: () => ({ meta: [{ title: "Financeiro — Uvendedor" }] }),
   component: FinancePage,
 });

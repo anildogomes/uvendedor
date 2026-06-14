@@ -69,7 +69,7 @@ function fileToDataUrl(file: File): Promise<string> {
 }
 
 function ProductsPage() {
-  const { slug } = useParams({ from: "/app/$slug/products" });
+  const { slug } = useParams({ from: "/app/$slug/estoque/" });
   const { currentCompanyId, isOwner } = useAuth();
   const [openForm, setOpenForm] = useState(false);
 

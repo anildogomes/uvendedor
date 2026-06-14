@@ -321,7 +321,76 @@ function SettingsPage() {
           </Button>
         </div>
       </form>
+
+      <DangerZone />
     </div>
+  );
+}
+
+function DangerZone() {
+  const [open, setOpen] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const runDelete = useServerFn(deleteMyAccount);
+
+  async function handleDelete() {
+    if (confirmText !== "EXCLUIR") return;
+    setBusy(true);
+    try {
+      await runDelete();
+      await supabase.auth.signOut();
+      toast.success("Conta excluída.");
+      navigate({ to: "/auth", replace: true });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao excluir conta");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-10 rounded-2xl border border-destructive/40 bg-destructive/5 p-5">
+      <div className="flex items-start gap-3">
+        <AlertTriangle className="mt-0.5 h-5 w-5 text-destructive" />
+        <div className="flex-1">
+          <h2 className="text-base font-semibold text-destructive">Zona de perigo</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            A exclusão da conta remove permanentemente seu cadastro, empresas das quais você é dono,
+            clientes, produtos, pedidos, orçamentos e todos os dados associados. Esta ação é
+            <strong> irreversível</strong>.
+          </p>
+          <Button variant="destructive" className="mt-3 gap-2" onClick={() => setOpen(true)}>
+            <Trash2 className="h-4 w-4" /> Excluir minha conta
+          </Button>
+        </div>
+      </div>
+
+      <Dialog open={open} onOpenChange={(o) => { if (!busy) { setOpen(o); if (!o) setConfirmText(""); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-destructive">Excluir conta permanentemente</DialogTitle>
+            <DialogDescription>
+              Esta ação NÃO pode ser desfeita. Todos os seus dados serão apagados do banco de dados,
+              incluindo empresas das quais você é proprietário e tudo que estiver vinculado a elas.
+              Digite <strong>EXCLUIR</strong> para confirmar.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            value={confirmText}
+            onChange={(e) => setConfirmText(e.target.value)}
+            placeholder="EXCLUIR"
+            autoFocus
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)} disabled={busy}>Cancelar</Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={busy || confirmText !== "EXCLUIR"}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Excluir definitivamente
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
   );
 }
 

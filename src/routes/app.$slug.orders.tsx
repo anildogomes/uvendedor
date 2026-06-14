@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { Check, ChevronDown, ChevronRight, ClipboardList, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import jsPDF from "jspdf";

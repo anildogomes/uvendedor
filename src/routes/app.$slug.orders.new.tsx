@@ -103,7 +103,7 @@ function NewQuotePage() {
       });
     supabase
       .from("price_lists")
-      .select("id, name, is_default")
+      .select("id, name, is_default, adjustment_type, adjustment_percent")
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .then(({ data }) => {

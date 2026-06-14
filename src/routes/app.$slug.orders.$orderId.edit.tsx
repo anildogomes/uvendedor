@@ -52,7 +52,7 @@ function EditQuotePage() {
     (async () => {
       const { data, error } = await supabase
         .from("quotes")
-        .select("id, number, customer_name, discount, installments, interval_days, valid_until, notes, expected_delivery, status, quote_items(product_id, product_name, product_sku, quantity, price)")
+        .select("id, number, customer_name, discount, installments, interval_days, notes, expected_delivery, status, quote_items(product_id, product_name, product_sku, quantity, price)")
         .eq("id", orderId)
         .maybeSingle();
       if (!mounted) return;

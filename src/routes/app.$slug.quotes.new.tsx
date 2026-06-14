@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createQuote } from "@/lib/quotes.functions";
+import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/quotes/new")({

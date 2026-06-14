@@ -80,6 +80,8 @@ function EditQuotePage() {
         product_sku: i.product_sku ?? null,
         quantity: Number(i.quantity),
         price: Number(i.price),
+        basePrice: Number(i.price),
+        discountPct: 0,
       })));
       setLoading(false);
     })();

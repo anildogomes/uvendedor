@@ -465,6 +465,8 @@ export type Database = {
       }
       price_lists: {
         Row: {
+          adjustment_percent: number
+          adjustment_type: string
           company_id: string
           created_at: string
           id: string
@@ -473,6 +475,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          adjustment_percent?: number
+          adjustment_type?: string
           company_id: string
           created_at?: string
           id?: string
@@ -481,6 +485,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          adjustment_percent?: number
+          adjustment_type?: string
           company_id?: string
           created_at?: string
           id?: string

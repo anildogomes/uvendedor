@@ -1,0 +1,3 @@
+ALTER TABLE public.price_lists
+  ADD COLUMN IF NOT EXISTS adjustment_type TEXT NOT NULL DEFAULT 'INCREASE' CHECK (adjustment_type IN ('INCREASE','DECREASE')),
+  ADD COLUMN IF NOT EXISTS adjustment_percent NUMERIC(6,2) NOT NULL DEFAULT 0;

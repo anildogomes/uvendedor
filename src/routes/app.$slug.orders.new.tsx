@@ -166,22 +166,41 @@ function NewQuotePage() {
     return Math.max(1, Math.floor(total / paymentRules.min_installment_value));
   }, [paymentRules, total]);
 
+  // Intervalo máximo permitido conforme regras (1x usa single_payment_max_days; 2x+ usa max_term/installments)
+  const maxIntervalDays = useMemo(() => {
+    if (!paymentRules) return 365;
+    if (installments === 1) {
+      return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : 365;
+    }
+    if (paymentRules.max_term_days > 0) {
+      return Math.max(1, Math.floor(paymentRules.max_term_days / installments));
+    }
+    return 365;
+  }, [paymentRules, installments]);
+
+  // Mantém intervalo sempre dentro do limite quando muda nº de parcelas
+  useEffect(() => {
+    if (intervalDays > maxIntervalDays) setIntervalDays(maxIntervalDays);
+  }, [maxIntervalDays, intervalDays]);
+
   const paymentError = useMemo(() => {
     if (!paymentRules) return null;
-    if (installments === 1) {
-      if (paymentRules.single_payment_max_days > 0 && intervalDays > paymentRules.single_payment_max_days) {
-        return `Pagamento 1x: prazo máximo de ${paymentRules.single_payment_max_days} dias.`;
-      }
-    } else {
-      if (installments > maxInstallments) {
-        return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
-      }
-      if (paymentRules.max_term_days > 0 && installments * intervalDays > paymentRules.max_term_days) {
-        return `A última parcela ultrapassa o prazo máximo de ${paymentRules.max_term_days} dias.`;
-      }
+    if (installments > 1 && installments > maxInstallments) {
+      return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
     }
     return null;
-  }, [paymentRules, installments, intervalDays, maxInstallments]);
+  }, [paymentRules, installments, maxInstallments]);
+
+  // Datas de vencimento das parcelas
+  const dueDates = useMemo(() => {
+    const dates: Date[] = [];
+    for (let i = 1; i <= installments; i++) {
+      const d = new Date(orderDate);
+      d.setDate(d.getDate() + intervalDays * i);
+      dates.push(d);
+    }
+    return dates;
+  }, [orderDate, installments, intervalDays]);
 
 
   const addProduct = (p: Product, qty = 1) => {

@@ -34,30 +34,46 @@ function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [openForm, setOpenForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [importing, setImporting] = useState(false);
+  const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  async function load() {
+  const debounced = useDebounced(search, 350);
+
+  async function runSearch(term: string) {
     if (!currentCompanyId) return;
+    const q = term.trim();
+    if (!q) {
+      setItems([]);
+      setSearched(false);
+      return;
+    }
     setLoading(true);
+    setSearched(true);
+    const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    const fields = ["name", "email", "phone", "document", "address", "city", "state", "notes"];
+    const orExpr = fields.map((f) => `${f}.ilike.${like}`).join(",");
     const { data, error } = await supabase
       .from("customers")
       .select("id, name, email, phone, document, city, state")
       .eq("company_id", currentCompanyId)
-      .order("name");
+      .or(orExpr)
+      .order("name")
+      .range(0, 49999);
     if (error) toast.error(error.message);
     else setItems(data ?? []);
     setLoading(false);
   }
 
   useEffect(() => {
-    void load();
+    void runSearch(debounced);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentCompanyId]);
+  }, [debounced, currentCompanyId]);
 
   async function saveManual(e: React.FormEvent) {
     e.preventDefault();

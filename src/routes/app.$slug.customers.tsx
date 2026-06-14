@@ -105,8 +105,8 @@ function CustomersPage() {
 
   function downloadTemplate() {
     const ws = XLSX.utils.aoa_to_sheet([
-      ["name", "email", "phone", "document", "address", "city", "state", "notes"],
-      ["Cliente Exemplo", "cliente@email.com", "(11) 99999-9999", "000.000.000-00", "Rua X, 123", "São Paulo", "SP", ""],
+      ["name", "email", "phone", "document", "address", "neighborhood", "city", "state", "seller_name", "notes"],
+      ["Cliente Exemplo", "cliente@email.com", "(11) 99999-9999", "000.000.000-00", "Rua X, 123", "Centro", "São Paulo", "SP", "João Vendedor", ""],
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Clientes");
@@ -130,9 +130,11 @@ function CustomersPage() {
         email: ["email", "emailcliente", "mail", "ecorreio"],
         phone: ["phone", "telefone", "fone", "celular", "whatsapp", "tel", "contato"],
         document: ["document", "documento", "cpf", "cnpj", "cpfcnpj", "cnpjcpf"],
-        address: ["address", "endereco", "logradouro", "rua", "bairro"],
+        address: ["address", "endereco", "logradouro", "rua"],
+        neighborhood: ["neighborhood", "bairro", "distrito"],
         city: ["city", "cidade", "municipio"],
         state: ["state", "estado", "uf"],
+        seller_name: ["sellername", "vendedor", "vendedorresponsavel", "responsavel", "seller", "representante"],
         notes: ["notes", "observacoes", "obs", "observacao", "comentarios"],
       };
       const payload = rows
@@ -152,12 +154,14 @@ function CustomersPage() {
             phone: pick("phone") || null,
             document: pick("document") || null,
             address: pick("address") || null,
+            neighborhood: pick("neighborhood") || null,
             city: pick("city") || null,
             state: pick("state") || null,
+            seller_name: pick("seller_name") || null,
             notes: pick("notes") || null,
           };
         })
-        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; city: string | null; state: string | null; notes: string | null }>;
+        .filter(Boolean) as Array<Record<string, string | null>>;
       if (!payload.length) {
         const cols = Object.keys(rows[0] ?? {}).join(", ") || "nenhuma";
         toast.error(`Nenhuma linha válida. Inclua uma coluna de nome (ex: "nome", "cliente", "razão social"). Colunas detectadas: ${cols}`);

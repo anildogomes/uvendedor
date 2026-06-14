@@ -374,7 +374,7 @@ function NewQuotePage() {
       ...dueDates.map((d, idx) => `${idx + 1}ª — ${d.toLocaleDateString("pt-BR")}: ${brl.format(perInstallment)}`),
     ];
     if (expectedDelivery) lines.push("", `Previsão de entrega: ${new Date(expectedDelivery).toLocaleDateString("pt-BR")}`);
-    if (validUntil) lines.push(`Validade: ${new Date(validUntil).toLocaleDateString("pt-BR")}`);
+    
     if (notes.trim()) lines.push("", `Observações: ${notes.trim()}`);
     return lines.join("\n");
   };

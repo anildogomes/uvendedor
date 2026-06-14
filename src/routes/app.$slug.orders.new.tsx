@@ -71,7 +71,7 @@ function NewQuotePage() {
   const [discount, setDiscount] = useState(0);
   const [installments, setInstallments] = useState(1);
   const [intervalDays, setIntervalDays] = useState(30);
-  const [validUntil, setValidUntil] = useState("");
+  
   const [notes, setNotes] = useState("");
   const [expectedDelivery, setExpectedDelivery] = useState("");
   const [saving, setSaving] = useState(false);
@@ -334,7 +334,7 @@ function NewQuotePage() {
           discount,
           installments,
           interval_days: intervalDays,
-          valid_until: validUntil || null,
+          
           notes: notes.trim() || null,
           expected_delivery: expectedDelivery || null,
           items: cart.map((i) => ({
@@ -374,7 +374,7 @@ function NewQuotePage() {
       ...dueDates.map((d, idx) => `${idx + 1}ª — ${d.toLocaleDateString("pt-BR")}: ${brl.format(perInstallment)}`),
     ];
     if (expectedDelivery) lines.push("", `Previsão de entrega: ${new Date(expectedDelivery).toLocaleDateString("pt-BR")}`);
-    if (validUntil) lines.push(`Validade: ${new Date(validUntil).toLocaleDateString("pt-BR")}`);
+    
     if (notes.trim()) lines.push("", `Observações: ${notes.trim()}`);
     return lines.join("\n");
   };

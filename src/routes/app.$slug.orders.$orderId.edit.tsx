@@ -39,7 +39,7 @@ function EditQuotePage() {
   const [discount, setDiscount] = useState(0);
   const [installments, setInstallments] = useState(1);
   const [intervalDays, setIntervalDays] = useState(30);
-  const [validUntil, setValidUntil] = useState("");
+  
   const [notes, setNotes] = useState("");
   const [expectedDelivery, setExpectedDelivery] = useState("");
 
@@ -52,7 +52,7 @@ function EditQuotePage() {
     (async () => {
       const { data, error } = await supabase
         .from("quotes")
-        .select("id, number, customer_name, discount, installments, interval_days, valid_until, notes, expected_delivery, status, quote_items(product_id, product_name, product_sku, quantity, price)")
+        .select("id, number, customer_name, discount, installments, interval_days, notes, expected_delivery, status, quote_items(product_id, product_name, product_sku, quantity, price)")
         .eq("id", orderId)
         .maybeSingle();
       if (!mounted) return;
@@ -71,7 +71,7 @@ function EditQuotePage() {
       setDiscount(Number(data.discount) || 0);
       setInstallments(Number(data.installments) || 1);
       setIntervalDays(Number(data.interval_days) || 30);
-      setValidUntil(data.valid_until ? String(data.valid_until).slice(0, 10) : "");
+      
       setNotes(data.notes ?? "");
       setExpectedDelivery(data.expected_delivery ? String(data.expected_delivery).slice(0, 10) : "");
       setCart(((data.quote_items as CartItem[]) ?? []).map((i) => ({
@@ -133,7 +133,7 @@ function EditQuotePage() {
           discount,
           installments,
           interval_days: intervalDays,
-          valid_until: validUntil || null,
+          
           notes: notes.trim() || null,
           expected_delivery: expectedDelivery || null,
           items: cart,

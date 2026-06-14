@@ -18,7 +18,7 @@ const createSchema = z.object({
   discount: z.number().nonnegative().default(0),
   installments: z.number().int().min(1).default(1),
   interval_days: z.number().int().min(0).default(30),
-  valid_until: z.string().nullable().optional(),
+  
   notes: z.string().max(2000).nullable().optional(),
   expected_delivery: z.string().nullable().optional(),
   items: z.array(itemSchema).min(1),
@@ -61,7 +61,7 @@ export const createQuote = createServerFn({ method: "POST" })
         discount: data.discount,
         installments: data.installments,
         interval_days: data.interval_days,
-        valid_until: data.valid_until ?? null,
+
         notes: data.notes ?? null,
         expected_delivery: data.expected_delivery ?? null,
         total,

@@ -50,7 +50,7 @@ interface QuoteRow {
   created_at: string;
   installments: number | null;
   interval_days: number | null;
-  valid_until: string | null;
+  
   expected_delivery: string | null;
   notes: string | null;
   quote_items?: QuoteItem[];
@@ -142,7 +142,7 @@ function buildWhatsAppText(r: QuoteRow): string {
     lines.push(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`);
   }
   if (r.expected_delivery) lines.push(`Previsão de entrega: ${formatDate(r.expected_delivery)}`);
-  if (r.valid_until) lines.push(`Validade: ${formatDate(r.valid_until)}`);
+  
   if (r.notes) lines.push(`Obs.: ${r.notes}`);
   return lines.join("\n");
 }
@@ -163,10 +163,6 @@ function generateOrderPdf(r: QuoteRow) {
   y += 6;
   if (r.expected_delivery) {
     doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, 14, y);
-    y += 6;
-  }
-  if (r.valid_until) {
-    doc.text(`Validade: ${formatDate(r.valid_until)}`, 14, y);
     y += 6;
   }
   y += 2;
@@ -222,7 +218,7 @@ function generateOrderPdf(r: QuoteRow) {
 }
 
 const SELECT_COLS =
-  "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, valid_until, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+  "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
 
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
@@ -499,10 +495,6 @@ function OrdersPage() {
                               ? `${r.installments}x a cada ${r.interval_days} dias`
                               : "À vista"}
                           </p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Validade</p>
-                          <p className="font-medium">{formatDate(r.valid_until)}</p>
                         </div>
                         <div>
                           <p className="text-xs text-muted-foreground">Previsão de entrega</p>

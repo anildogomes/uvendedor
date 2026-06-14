@@ -43,6 +43,7 @@ type Customer = {
   contact_person: string | null;
   birth_date: string | null;
   status: string;
+  price_list_id: string | null;
   created_at: string;
   updated_at: string;
 };

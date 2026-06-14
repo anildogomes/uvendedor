@@ -227,6 +227,7 @@ const SELECT_COLS =
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
   const { slug } = Route.useParams();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<QuoteRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabKey>("open");

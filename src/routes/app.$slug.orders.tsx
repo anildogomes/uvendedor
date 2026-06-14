@@ -165,10 +165,6 @@ function generateOrderPdf(r: QuoteRow) {
     doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, 14, y);
     y += 6;
   }
-  if (r.valid_until) {
-    doc.text(`Validade: ${formatDate(r.valid_until)}`, 14, y);
-    y += 6;
-  }
   y += 2;
   doc.setFont("helvetica", "bold");
   doc.text("Itens", 14, y);

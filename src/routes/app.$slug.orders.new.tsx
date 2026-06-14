@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { ProductCard } from "@/components/product-card";
 import { createQuote } from "@/lib/quotes.functions";
 import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,7 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 
 interface Customer { id: string; name: string; document: string | null; phone: string | null }
 interface PriceList { id: string; name: string; is_default: boolean }
-interface Product { id: string; name: string; sku: string | null; price: number | string }
+interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
 interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
 
 const STEP_LABELS = ["Dados", "Itens", "Resumo"] as const;
@@ -110,15 +111,15 @@ function NewQuotePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
-    if (q.length < 2) { setProductResults([]); return; }
     const t = setTimeout(() => {
-      supabase
+      let req = supabase
         .from("products")
-        .select("id, name, sku, price")
-        .eq("company_id", currentCompanyId)
-        .or(`name.ilike.%${q}%,sku.ilike.%${q}%`)
-        .limit(10)
-        .then(({ data }) => setProductResults((data as Product[]) ?? []));
+        .select("id, name, sku, price, brand, category, stock, image_url")
+        .eq("company_id", currentCompanyId);
+      if (q.length >= 2) {
+        req = req.or(`name.ilike.%${q}%,sku.ilike.%${q}%,brand.ilike.%${q}%`);
+      }
+      req.order("name").limit(24).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId]);
@@ -127,14 +128,13 @@ function NewQuotePage() {
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
-  const addProduct = (p: Product) => {
+  const addProduct = (p: Product, qty = 1) => {
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
-      if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: 1, price: Number(p.price) }];
+      if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price) }];
     });
-    setProductQuery("");
-    setProductResults([]);
+    toast.success(`${p.name} adicionado`);
   };
 
   const createQuickCustomer = async () => {
@@ -228,7 +228,7 @@ function NewQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="max-w-2xl gap-0 p-0">
+      <DialogContent className="max-w-4xl gap-0 p-0">
         <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
           <DialogTitle className="text-xl font-semibold">Novo orçamento</DialogTitle>
           <p className="text-sm text-muted-foreground">
@@ -353,25 +353,28 @@ function NewQuotePage() {
                 <Input
                   value={productQuery}
                   onChange={(e) => setProductQuery(e.target.value)}
-                  placeholder="Buscar produto por nome ou SKU..."
+                  placeholder="Buscar produto por nome, SKU ou marca..."
                   className="bg-background pl-9"
                 />
-                {productResults.length > 0 && (
-                  <ul className="absolute left-0 right-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
-                    {productResults.map((p) => (
-                      <li key={p.id}>
-                        <button onClick={() => addProduct(p)} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted">
-                          <div>
-                            <p className="font-medium">{p.name}</p>
-                            <p className="text-xs text-muted-foreground">{p.sku ?? "sem SKU"}</p>
-                          </div>
-                          <span className="text-sm font-semibold">{brl.format(Number(p.price))}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
+
+              {productResults.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                  {productResults.map((p) => (
+                    <ProductCard
+                      key={p.id}
+                      product={p}
+                      mode="quote"
+                      onAdd={(qty) => addProduct(p, qty)}
+                    />
+                  ))}
+                </div>
+              )}
+
 
               {cart.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">

@@ -177,24 +177,38 @@ function TeamPage() {
             <div className="p-4 text-sm text-muted-foreground">Carregando...</div>
           ) : (
             <div className="divide-y">
-              {members.map((m) => (
-                <div key={m.id} className="flex items-center justify-between p-4">
-                  <div>
-                    <p className="font-medium">{m.profile?.name ?? "—"}</p>
-                    <p className="text-xs text-muted-foreground">{m.profile?.email}</p>
+              {members.map((m) => {
+                const active = m.status === "ACTIVE";
+                const isSelf = m.user_id === currentMembership?.user_id;
+                return (
+                  <div key={m.id} className="flex items-center justify-between p-4">
+                    <div className="min-w-0">
+                      <p className="font-medium">{m.profile?.name ?? "—"}</p>
+                      <p className="truncate text-xs text-muted-foreground">{m.profile?.email}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={m.role === "OWNER" ? "default" : "secondary"}>
+                        {m.role === "OWNER" ? "Proprietário" : "Vendedor"}
+                      </Badge>
+                      {!isSelf && (
+                        <div className="flex items-center gap-1.5" title={active ? "Acesso liberado" : "Acesso negado"}>
+                          {active ? <Unlock className="h-3.5 w-3.5 text-emerald-600" /> : <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
+                          <Switch
+                            checked={active}
+                            onCheckedChange={() => toggleAccess(m.id, m.user_id, m.status)}
+                            aria-label={active ? "Negar acesso" : "Liberar acesso"}
+                          />
+                        </div>
+                      )}
+                      {!isSelf && (
+                        <Button variant="ghost" size="sm" onClick={() => removeMember(m.id, m.user_id)} title="Remover">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={m.role === "OWNER" ? "default" : "secondary"}>
-                      {m.role === "OWNER" ? "Proprietário" : "Vendedor"}
-                    </Badge>
-                    {m.user_id !== currentMembership?.user_id && (
-                      <Button variant="ghost" size="sm" onClick={() => removeMember(m.id, m.user_id)} title="Remover">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

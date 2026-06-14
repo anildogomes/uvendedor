@@ -336,7 +336,7 @@ function SearchPage() {
                 product={p}
                 mode="quote"
                 canEdit
-                onEdit={() => navigate({ to: "/app/$slug/products/$productId", params: { slug, productId: p.id } })}
+                onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
                   quoteDraft.add(currentCompanyId, {

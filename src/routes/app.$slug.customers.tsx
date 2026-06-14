@@ -645,6 +645,29 @@ function CustomersPage() {
             </div>
 
             <div className="grid gap-1.5">
+              <Label>Lista de preço</Label>
+              <Select
+                value={form.price_list_id || "__default"}
+                onValueChange={(v) => setForm({ ...form, price_list_id: v === "__default" ? "" : v })}
+                disabled={!isOwner}
+              >
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default">Padrão</SelectItem>
+                  {priceLists
+                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                    .map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              {!isOwner && (
+                <p className="text-xs text-muted-foreground">
+                  Somente o gestor pode alterar a lista de preço do cliente.
+                </p>
+              )}
+
+            <div className="grid gap-1.5">
               <Label htmlFor="notes">Observações</Label>
               <Textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={500} rows={2} />
             </div>

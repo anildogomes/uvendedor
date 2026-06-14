@@ -1,26 +1,261 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Users } from "lucide-react";
+import { createFileRoute, useParams } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import * as XLSX from "xlsx";
+import { Plus, Upload, Loader2, Users, Trash2, FileSpreadsheet } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/$slug/customers")({
   head: () => ({ meta: [{ title: "Clientes — Uvendedor" }] }),
   component: CustomersPage,
 });
 
+type Customer = {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  document: string | null;
+  city: string | null;
+  state: string | null;
+};
+
+const EMPTY = { name: "", email: "", phone: "", document: "", address: "", city: "", state: "", notes: "" };
+
 function CustomersPage() {
+  useParams({ from: "/app/$slug/customers" });
+  const { currentCompanyId } = useAuth();
+  const [items, setItems] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [openForm, setOpenForm] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState(EMPTY);
+  const [importing, setImporting] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function load() {
+    if (!currentCompanyId) return;
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("customers")
+      .select("id, name, email, phone, document, city, state")
+      .eq("company_id", currentCompanyId)
+      .order("name");
+    if (error) toast.error(error.message);
+    else setItems(data ?? []);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCompanyId]);
+
+  async function saveManual(e: React.FormEvent) {
+    e.preventDefault();
+    if (!currentCompanyId) return;
+    if (!form.name.trim()) return toast.error("Nome é obrigatório");
+    setSaving(true);
+    const { error } = await supabase.from("customers").insert({
+      company_id: currentCompanyId,
+      name: form.name.trim(),
+      email: form.email.trim() || null,
+      phone: form.phone.trim() || null,
+      document: form.document.trim() || null,
+      address: form.address.trim() || null,
+      city: form.city.trim() || null,
+      state: form.state.trim() || null,
+      notes: form.notes.trim() || null,
+    });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    toast.success("Cliente cadastrado");
+    setForm(EMPTY);
+    setOpenForm(false);
+    void load();
+  }
+
+  function downloadTemplate() {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["name", "email", "phone", "document", "address", "city", "state", "notes"],
+      ["Cliente Exemplo", "cliente@email.com", "(11) 99999-9999", "000.000.000-00", "Rua X, 123", "São Paulo", "SP", ""],
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Clientes");
+    XLSX.writeFile(wb, "modelo-clientes.xlsx");
+  }
+
+  async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !currentCompanyId) return;
+    setImporting(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
+      const payload = rows
+        .map((r) => {
+          const get = (k: string) => String(r[k] ?? r[k.toLowerCase()] ?? r[k.toUpperCase()] ?? "").trim();
+          const name = get("name") || get("nome");
+          if (!name) return null;
+          return {
+            company_id: currentCompanyId,
+            name,
+            email: get("email") || null,
+            phone: get("phone") || get("telefone") || null,
+            document: get("document") || get("documento") || get("cpf") || get("cnpj") || null,
+            address: get("address") || get("endereco") || get("endereço") || null,
+            city: get("city") || get("cidade") || null,
+            state: get("state") || get("estado") || get("uf") || null,
+            notes: get("notes") || get("observacoes") || get("observações") || null,
+          };
+        })
+        .filter(Boolean) as Array<Record<string, unknown>>;
+      if (!payload.length) {
+        toast.error("Nenhuma linha válida encontrada");
+        return;
+      }
+      const { error } = await supabase.from("customers").insert(payload);
+      if (error) throw error;
+      toast.success(`${payload.length} cliente(s) importado(s)`);
+      void load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao importar");
+    } finally {
+      setImporting(false);
+    }
+  }
+
+  async function remove(id: string) {
+    if (!confirm("Excluir este cliente?")) return;
+    const { error } = await supabase.from("customers").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    setItems((p) => p.filter((c) => c.id !== id));
+  }
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="mb-6 flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-          <Users className="h-5 w-5" />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Users className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold">Clientes</h1>
+            <p className="text-sm text-muted-foreground">Gerencie sua base de clientes.</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl font-semibold">Clientes</h1>
-          <p className="text-sm text-muted-foreground">Gerencie sua base de clientes.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={downloadTemplate}>
+            <FileSpreadsheet className="mr-2 h-4 w-4" /> Modelo
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={importing}>
+            {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+            Importar Excel
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="hidden"
+            onChange={handleImport}
+          />
+          <Button size="sm" onClick={() => setOpenForm(true)}>
+            <Plus className="mr-2 h-4 w-4" /> Novo cliente
+          </Button>
         </div>
       </div>
-      <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
-        Nenhum cliente cadastrado ainda.
+
+      <div className="rounded-xl border bg-card">
+        {loading ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">Carregando...</div>
+        ) : items.length === 0 ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Nenhum cliente cadastrado ainda.
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {items.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 p-3">
+                <div className="min-w-0">
+                  <p className="truncate font-medium">{c.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {[c.email, c.phone, c.document, [c.city, c.state].filter(Boolean).join("/")]
+                      .filter(Boolean).join(" · ") || "—"}
+                  </p>
+                </div>
+                <Button size="icon" variant="ghost" onClick={() => remove(c.id)}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
+
+      <Dialog open={openForm} onOpenChange={setOpenForm}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Novo cliente</DialogTitle>
+            <DialogDescription>Cadastro manual de cliente.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={saveManual} className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="name">Nome *</Label>
+              <Input id="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={120} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="email">E-mail</Label>
+                <Input id="email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} maxLength={150} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="phone">Telefone</Label>
+                <Input id="phone" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} maxLength={30} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="document">CPF / CNPJ</Label>
+              <Input id="document" value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} maxLength={20} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="address">Endereço</Label>
+              <Input id="address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} maxLength={200} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
+              <div className="grid gap-1.5">
+                <Label htmlFor="city">Cidade</Label>
+                <Input id="city" value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} maxLength={80} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="state">UF</Label>
+                <Input id="state" value={form.state} onChange={(e) => setForm({ ...form, state: e.target.value })} maxLength={2} />
+              </div>
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="notes">Observações</Label>
+              <Textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={500} rows={2} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setOpenForm(false)}>Cancelar</Button>
+              <Button type="submit" disabled={saving}>
+                {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Salvar
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -15,7 +15,7 @@ import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/orders/new")({
-  head: () => ({ meta: [{ title: "Novo pedido — Uvendedor" }] }),
+  head: () => ({ meta: [{ title: "Novo orçamento — Uvendedor" }] }),
   component: NewQuotePage,
 });
 

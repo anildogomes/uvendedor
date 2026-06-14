@@ -52,6 +52,7 @@ function TeamPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"SELLER" | "OWNER">("SELLER");
   const [listLoading, setListLoading] = useState(true);
+  const [permMember, setPermMember] = useState<MemberRow | null>(null);
 
   const companyId = currentMembership?.company_id;
 

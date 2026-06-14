@@ -23,7 +23,18 @@ export const Route = createFileRoute("/app/$slug/orders/new")({
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-interface Customer { id: string; name: string; document: string | null; phone: string | null }
+interface Customer {
+  id: string;
+  name: string;
+  document: string | null;
+  phone: string | null;
+  trade_name?: string | null;
+  address?: string | null;
+  neighborhood?: string | null;
+  city?: string | null;
+  seller_name?: string | null;
+  price_list_id?: string | null;
+}
 interface PriceList { id: string; name: string; is_default: boolean }
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
 interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
@@ -120,17 +131,43 @@ function NewQuotePage() {
     if (!currentCompanyId) return;
     const q = customerQuery.trim();
     if (q.length < 2) { setCustomerResults([]); return; }
+    const safe = q.replace(/[,()]/g, " ");
     const t = setTimeout(() => {
       supabase
         .from("customers")
-        .select("id, name, document, phone")
+        .select("id, name, document, phone, trade_name, address, neighborhood, city, seller_name, price_list_id")
         .eq("company_id", currentCompanyId)
-        .or(`name.ilike.%${q}%,document.ilike.%${q}%`)
-        
+        .or(
+          [
+            `name.ilike.%${safe}%`,
+            `trade_name.ilike.%${safe}%`,
+            `document.ilike.%${safe}%`,
+            `address.ilike.%${safe}%`,
+            `neighborhood.ilike.%${safe}%`,
+            `city.ilike.%${safe}%`,
+            `seller_name.ilike.%${safe}%`,
+          ].join(","),
+        )
+        .order("name")
+        .limit(20)
         .then(({ data }) => setCustomerResults((data as Customer[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [customerQuery, currentCompanyId]);
+
+  // Tarifa: padrão para todos, exceto se o gestor definiu lista personalizada no cliente
+  useEffect(() => {
+    if (priceLists.length === 0) return;
+    const def = priceLists.find((p) => p.is_default) ?? priceLists[0];
+    if (!customer) {
+      if (def) setPriceListId(def.id);
+      return;
+    }
+    const personalized = customer.price_list_id
+      ? priceLists.find((p) => p.id === customer.price_list_id)
+      : null;
+    setPriceListId((personalized ?? def)?.id ?? "");
+  }, [customer, priceLists]);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -360,10 +397,23 @@ function NewQuotePage() {
               <div>
                 <Label className="mb-1.5 block text-sm">Cliente</Label>
                 {customer ? (
-                  <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
-                    <div>
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2">
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">{customer.name}</p>
-                      <p className="text-xs text-muted-foreground">{customer.document ?? customer.phone ?? "—"}</p>
+                      {customer.trade_name && (
+                        <p className="text-xs text-muted-foreground">Fantasia: {customer.trade_name}</p>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        {[customer.document, customer.phone].filter(Boolean).join(" • ") || "—"}
+                      </p>
+                      {(customer.address || customer.neighborhood || customer.city) && (
+                        <p className="text-xs text-muted-foreground">
+                          {[customer.address, customer.neighborhood, customer.city].filter(Boolean).join(", ")}
+                        </p>
+                      )}
+                      {customer.seller_name && (
+                        <p className="text-xs text-muted-foreground">Vendedor: {customer.seller_name}</p>
+                      )}
                     </div>
                     <Button size="sm" variant="ghost" onClick={() => setCustomer(null)}>Trocar</Button>
                   </div>
@@ -375,7 +425,7 @@ function NewQuotePage() {
                         <Input
                           value={customerQuery}
                           onChange={(e) => setCustomerQuery(e.target.value)}
-                          placeholder="Buscar por nome, razão social ou CPF/CNPJ"
+                          placeholder="Buscar por razão social, fantasia, CNPJ, endereço, bairro, cidade ou vendedor"
                           className="bg-background pl-9"
                         />
                       </div>
@@ -384,7 +434,7 @@ function NewQuotePage() {
                       </Button>
                     </div>
                     {customerResults.length > 0 && (
-                      <ul className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
+                      <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
                         {customerResults.map((c) => (
                           <li key={c.id}>
                             <button
@@ -392,7 +442,20 @@ function NewQuotePage() {
                               className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
                             >
                               <p className="font-medium">{c.name}</p>
-                              <p className="text-xs text-muted-foreground">{c.document ?? c.phone ?? "—"}</p>
+                              {c.trade_name && (
+                                <p className="text-xs text-muted-foreground">Fantasia: {c.trade_name}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground">
+                                {[c.document, c.phone].filter(Boolean).join(" • ") || "—"}
+                              </p>
+                              {(c.address || c.neighborhood || c.city) && (
+                                <p className="text-xs text-muted-foreground">
+                                  {[c.address, c.neighborhood, c.city].filter(Boolean).join(", ")}
+                                </p>
+                              )}
+                              {c.seller_name && (
+                                <p className="text-xs text-muted-foreground">Vendedor: {c.seller_name}</p>
+                              )}
                             </button>
                           </li>
                         ))}

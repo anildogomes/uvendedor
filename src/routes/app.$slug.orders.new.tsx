@@ -196,7 +196,9 @@ function NewQuotePage() {
   }, [productQuery, currentCompanyId, showOutOfStock]);
 
 
-  const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
+  const itemNet = (i: CartItem) => i.quantity * i.price * (1 - (i.discount_pct || 0) / 100);
+  const subtotal = useMemo(() => cart.reduce((s, i) => s + itemNet(i), 0), [cart]);
+  const hasItemDiscount = useMemo(() => cart.some((i) => (i.discount_pct || 0) > 0), [cart]);
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
 

@@ -72,7 +72,7 @@ function OnboardingPage() {
           legal_name: entityType === "PJ" ? legalName.trim() : null,
         })
         .select("id, slug")
-        .single();
+        .maybeSingle();
       if (error || !comp) throw new Error(error?.message ?? "Erro ao criar empresa");
 
       const { error: mErr } = await supabase.from("memberships").insert({

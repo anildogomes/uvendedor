@@ -261,7 +261,7 @@ export function ProductDetailDialog({
                 <p className="text-xs text-destructive">Sem SKU cadastrado.</p>
               ) : (
                 <>
-                  {(isOwner || canAddImage) && (
+                  {canManageSku && (
                     <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                       <div>
                         <Label className="text-xs">Marca</Label>

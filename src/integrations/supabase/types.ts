@@ -221,6 +221,41 @@ export type Database = {
           },
         ]
       }
+      member_permissions: {
+        Row: {
+          allowed: boolean
+          created_at: string
+          id: string
+          membership_id: string
+          permission_key: string
+          updated_at: string
+        }
+        Insert: {
+          allowed?: boolean
+          created_at?: string
+          id?: string
+          membership_id: string
+          permission_key: string
+          updated_at?: string
+        }
+        Update: {
+          allowed?: boolean
+          created_at?: string
+          id?: string
+          membership_id?: string
+          permission_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "member_permissions_membership_id_fkey"
+            columns: ["membership_id"]
+            isOneToOne: false
+            referencedRelation: "memberships"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       memberships: {
         Row: {
           company_id: string
@@ -628,6 +663,10 @@ export type Database = {
           _company: string
           _role: Database["public"]["Enums"]["membership_role"]
         }
+        Returns: boolean
+      }
+      has_permission: {
+        Args: { _key: string; _membership_id: string }
         Returns: boolean
       }
       has_role: {

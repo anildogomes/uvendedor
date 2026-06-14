@@ -1,7 +1,8 @@
 import { createFileRoute, Navigate, useParams } from "@tanstack/react-router";
+import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock } from "lucide-react";
+import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,12 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { PERMISSIONS, PERMISSION_LABELS, type PermissionKey } from "@/hooks/use-permission";
 
 export const Route = createFileRoute("/app/$slug/team")({
   head: () => ({ meta: [{ title: "Usuários — Uvendedor" }] }),
@@ -47,6 +52,7 @@ function TeamPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<"SELLER" | "OWNER">("SELLER");
   const [listLoading, setListLoading] = useState(true);
+  const [permMember, setPermMember] = useState<MemberRow | null>(null);
 
   const companyId = currentMembership?.company_id;
 
@@ -79,7 +85,7 @@ function TeamPage() {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [companyId]);
 
   if (loading) return <div className="text-muted-foreground">Carregando...</div>;
-  if (!isOwner) return <Navigate to="/dashboard" replace />;
+  if (!isOwner) return <AccessDenied description="Apenas o gestor pode gerenciar usuários e convites." />;
 
   const sendInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,6 +206,12 @@ function TeamPage() {
                           />
                         </div>
                       )}
+                      {!isSelf && m.role !== "OWNER" && (
+                        <Button variant="outline" size="sm" onClick={() => setPermMember(m)} title="Lista de Permissão" className="gap-1.5">
+                          <ShieldCheck className="h-4 w-4" />
+                          <span className="hidden sm:inline">Lista de Permissão</span>
+                        </Button>
+                      )}
                       {!isSelf && (
                         <Button variant="ghost" size="sm" onClick={() => removeMember(m.id, m.user_id)} title="Remover">
                           <Trash2 className="h-4 w-4" />
@@ -275,6 +287,77 @@ function TeamPage() {
           </div>
         </div>
       </div>
+
+      <PermissionsDialog member={permMember} onClose={() => setPermMember(null)} />
     </>
+  );
+}
+
+function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onClose: () => void }) {
+  const [perms, setPerms] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(false);
+  const keys: PermissionKey[] = Object.values(PERMISSIONS);
+
+  useEffect(() => {
+    if (!member) return;
+    setLoading(true);
+    supabase
+      .from("member_permissions")
+      .select("permission_key, allowed")
+      .eq("membership_id", member.id)
+      .then(({ data }) => {
+        const map: Record<string, boolean> = {};
+        (data ?? []).forEach((r) => { map[r.permission_key] = r.allowed; });
+        setPerms(map);
+        setLoading(false);
+      });
+  }, [member]);
+
+  const toggle = async (key: PermissionKey, value: boolean) => {
+    if (!member) return;
+    setPerms((p) => ({ ...p, [key]: value }));
+    const { error } = await supabase
+      .from("member_permissions")
+      .upsert(
+        { membership_id: member.id, permission_key: key, allowed: value },
+        { onConflict: "membership_id,permission_key" },
+      );
+    if (error) {
+      toast.error(error.message);
+      setPerms((p) => ({ ...p, [key]: !value }));
+    } else {
+      toast.success(value ? "Permissão liberada" : "Permissão bloqueada");
+    }
+  };
+
+  return (
+    <Dialog open={!!member} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Lista de Permissão</DialogTitle>
+          <DialogDescription>
+            {member?.profile?.name ?? member?.profile?.email ?? "Vendedor"} — libere ou bloqueie ações específicas no CRM.
+          </DialogDescription>
+        </DialogHeader>
+        {loading ? (
+          <div className="py-6 text-sm text-muted-foreground">Carregando...</div>
+        ) : (
+          <div className="divide-y">
+            {keys.map((k) => (
+              <div key={k} className="flex items-center justify-between py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{PERMISSION_LABELS[k]}</p>
+                </div>
+                <Switch
+                  checked={!!perms[k]}
+                  onCheckedChange={(v) => toggle(k, v)}
+                  aria-label={PERMISSION_LABELS[k]}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

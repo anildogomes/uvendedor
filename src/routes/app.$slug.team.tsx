@@ -2,7 +2,7 @@ import { createFileRoute, Navigate, useParams } from "@tanstack/react-router";
 import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock } from "lucide-react";
+import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,12 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { PERMISSIONS, PERMISSION_LABELS, type PermissionKey } from "@/hooks/use-permission";
 
 export const Route = createFileRoute("/app/$slug/team")({
   head: () => ({ meta: [{ title: "Usuários — Uvendedor" }] }),
@@ -200,6 +204,12 @@ function TeamPage() {
                             aria-label={active ? "Negar acesso" : "Liberar acesso"}
                           />
                         </div>
+                      )}
+                      {!isSelf && m.role !== "OWNER" && (
+                        <Button variant="outline" size="sm" onClick={() => setPermMember(m)} title="Lista de Permissão" className="gap-1.5">
+                          <ShieldCheck className="h-4 w-4" />
+                          <span className="hidden sm:inline">Lista de Permissão</span>
+                        </Button>
                       )}
                       {!isSelf && (
                         <Button variant="ghost" size="sm" onClick={() => removeMember(m.id, m.user_id)} title="Remover">

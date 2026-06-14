@@ -29,7 +29,7 @@ function ContactsPage() {
       icon: Users,
     },
     {
-      to: "/app/$slug/products",
+      to: "/app/$slug/estoque",
       label: "Produtos",
       desc: "Cadastre e edite o catálogo de produtos.",
       icon: Package,

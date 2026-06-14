@@ -28,6 +28,8 @@ import { Route as AppSlugDemandsRouteImport } from './routes/app.$slug.demands'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
 import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
+import { Route as AppSlugEstoqueIndexRouteImport } from './routes/app.$slug.estoque.index'
+import { Route as AppSlugEstoqueDemandasRouteImport } from './routes/app.$slug.estoque.demandas'
 
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
   id: '/select-company',
@@ -124,6 +126,16 @@ const AppSlugContactsRoute = AppSlugContactsRouteImport.update({
   path: '/contacts',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugEstoqueIndexRoute = AppSlugEstoqueIndexRouteImport.update({
+  id: '/estoque/',
+  path: '/estoque/',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugEstoqueDemandasRoute = AppSlugEstoqueDemandasRouteImport.update({
+  id: '/estoque/demandas',
+  path: '/estoque/demandas',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -145,6 +157,8 @@ export interface FileRoutesByFullPath {
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/app/$slug/estoque/demandas': typeof AppSlugEstoqueDemandasRoute
+  '/app/$slug/estoque/': typeof AppSlugEstoqueIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -166,6 +180,8 @@ export interface FileRoutesByTo {
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/app/$slug/estoque/demandas': typeof AppSlugEstoqueDemandasRoute
+  '/app/$slug/estoque': typeof AppSlugEstoqueIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -188,6 +204,8 @@ export interface FileRoutesById {
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/app/$slug/estoque/demandas': typeof AppSlugEstoqueDemandasRoute
+  '/app/$slug/estoque/': typeof AppSlugEstoqueIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -211,6 +229,8 @@ export interface FileRouteTypes {
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/app/$slug/estoque/demandas'
+    | '/app/$slug/estoque/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -232,6 +252,8 @@ export interface FileRouteTypes {
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/app/$slug/estoque/demandas'
+    | '/app/$slug/estoque'
   id:
     | '__root__'
     | '/'
@@ -253,6 +275,8 @@ export interface FileRouteTypes {
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/app/$slug/estoque/demandas'
+    | '/app/$slug/estoque/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -402,6 +426,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugContactsRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/estoque/': {
+      id: '/app/$slug/estoque/'
+      path: '/estoque'
+      fullPath: '/app/$slug/estoque/'
+      preLoaderRoute: typeof AppSlugEstoqueIndexRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/estoque/demandas': {
+      id: '/app/$slug/estoque/demandas'
+      path: '/estoque/demandas'
+      fullPath: '/app/$slug/estoque/demandas'
+      preLoaderRoute: typeof AppSlugEstoqueDemandasRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
   }
 }
 
@@ -416,6 +454,8 @@ interface AppSlugRouteChildren {
   AppSlugSettingsRoute: typeof AppSlugSettingsRoute
   AppSlugSuppliersRoute: typeof AppSlugSuppliersRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
+  AppSlugEstoqueDemandasRoute: typeof AppSlugEstoqueDemandasRoute
+  AppSlugEstoqueIndexRoute: typeof AppSlugEstoqueIndexRoute
 }
 
 const AppSlugRouteChildren: AppSlugRouteChildren = {
@@ -429,6 +469,8 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugSettingsRoute: AppSlugSettingsRoute,
   AppSlugSuppliersRoute: AppSlugSuppliersRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,
+  AppSlugEstoqueDemandasRoute: AppSlugEstoqueDemandasRoute,
+  AppSlugEstoqueIndexRoute: AppSlugEstoqueIndexRoute,
 }
 
 const AppSlugRouteWithChildren =

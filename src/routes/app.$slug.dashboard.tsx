@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
+import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { quoteDraft } from "@/lib/cart-storage";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";

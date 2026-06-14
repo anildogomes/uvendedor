@@ -199,12 +199,26 @@ function CustomersPage() {
         </div>
       </div>
 
+      <div className="mb-4 relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar por nome, CNPJ/CPF, telefone, cidade, endereço..."
+          className="pl-9"
+        />
+      </div>
+
       <div className="rounded-xl border bg-card">
         {loading ? (
-          <div className="p-8 text-center text-sm text-muted-foreground">Carregando...</div>
+          <div className="p-8 text-center text-sm text-muted-foreground">Buscando...</div>
+        ) : !searched ? (
+          <div className="p-8 text-center text-sm text-muted-foreground">
+            Digite no campo acima para buscar clientes.
+          </div>
         ) : items.length === 0 ? (
           <div className="p-8 text-center text-sm text-muted-foreground">
-            Nenhum cliente cadastrado ainda.
+            Nenhum cliente encontrado para "{search}".
           </div>
         ) : (
           <ul className="divide-y">

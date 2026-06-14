@@ -561,22 +561,31 @@ export type Database = {
           id: string
           price: number
           product_id: string | null
+          product_name: string | null
+          product_sku: string | null
           quantity: number
           quote_id: string
+          subtotal: number | null
         }
         Insert: {
           id?: string
           price: number
           product_id?: string | null
+          product_name?: string | null
+          product_sku?: string | null
           quantity?: number
           quote_id: string
+          subtotal?: number | null
         }
         Update: {
           id?: string
           price?: number
           product_id?: string | null
+          product_name?: string | null
+          product_sku?: string | null
           quantity?: number
           quote_id?: string
+          subtotal?: number | null
         }
         Relationships: [
           {
@@ -599,32 +608,53 @@ export type Database = {
         Row: {
           company_id: string
           created_at: string
+          customer_id: string | null
           customer_name: string | null
+          discount: number
           id: string
+          installments: number
+          interval_days: number
+          number: number | null
+          price_list_id: string | null
           seller_id: string | null
           status: string | null
           total: number | null
           updated_at: string
+          valid_until: string | null
         }
         Insert: {
           company_id: string
           created_at?: string
+          customer_id?: string | null
           customer_name?: string | null
+          discount?: number
           id?: string
+          installments?: number
+          interval_days?: number
+          number?: number | null
+          price_list_id?: string | null
           seller_id?: string | null
           status?: string | null
           total?: number | null
           updated_at?: string
+          valid_until?: string | null
         }
         Update: {
           company_id?: string
           created_at?: string
+          customer_id?: string | null
           customer_name?: string | null
+          discount?: number
           id?: string
+          installments?: number
+          interval_days?: number
+          number?: number | null
+          price_list_id?: string | null
           seller_id?: string | null
           status?: string | null
           total?: number | null
           updated_at?: string
+          valid_until?: string | null
         }
         Relationships: [
           {
@@ -632,6 +662,20 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotes_price_list_id_fkey"
+            columns: ["price_list_id"]
+            isOneToOne: false
+            referencedRelation: "price_lists"
             referencedColumns: ["id"]
           },
           {
@@ -715,6 +759,7 @@ export type Database = {
         Returns: boolean
       }
       is_member_of: { Args: { _company: string }; Returns: boolean }
+      next_quote_number: { Args: { _company: string }; Returns: number }
     }
     Enums: {
       entity_type: "PF" | "PJ"

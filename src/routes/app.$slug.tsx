@@ -114,6 +114,7 @@ function AppLayout() {
     children?: Array<{ to: string; label: string; icon: typeof Search }>;
   }> = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
+    { to: "/app/$slug/quotes", label: "Orçamentos", icon: CreditCard },
     { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
     { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
     { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },

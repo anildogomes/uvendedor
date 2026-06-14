@@ -352,19 +352,34 @@ function NewQuotePage() {
           {/* Etapa 2 */}
           {step === 2 && (
             <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  value={productQuery}
-                  onChange={(e) => setProductQuery(e.target.value)}
-                  placeholder="Buscar produto por nome, SKU ou marca..."
-                  className="bg-background pl-9"
-                />
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={productQuery}
+                    onChange={(e) => setProductQuery(e.target.value)}
+                    placeholder="Buscar por nome, SKU, marca ou categoria..."
+                    className="bg-background pl-9"
+                  />
+                </div>
+                <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+                  <input
+                    type="checkbox"
+                    checked={showOutOfStock}
+                    onChange={(e) => setShowOutOfStock(e.target.checked)}
+                    className="h-4 w-4 rounded border-border"
+                  />
+                  Incluir esgotados
+                </label>
               </div>
 
-              {productResults.length === 0 ? (
+              {productQuery.trim().length < 2 ? (
                 <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
-                  Nenhum produto encontrado.
+                  Digite ao menos 2 caracteres para buscar produtos.
+                </p>
+              ) : productResults.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado{!showOutOfStock ? " em estoque. Marque \"Incluir esgotados\" para ver itens em falta." : "."}
                 </p>
               ) : (
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">

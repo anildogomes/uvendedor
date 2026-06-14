@@ -26,9 +26,11 @@ type Customer = {
   document: string | null;
   city: string | null;
   state: string | null;
+  neighborhood: string | null;
+  seller_name: string | null;
 };
 
-const EMPTY = { name: "", email: "", phone: "", document: "", address: "", city: "", state: "", notes: "" };
+const EMPTY = { name: "", email: "", phone: "", document: "", address: "", neighborhood: "", city: "", state: "", seller_name: "", notes: "" };
 
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
@@ -56,11 +58,11 @@ function CustomersPage() {
     setLoading(true);
     setSearched(true);
     const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
-    const fields = ["name", "email", "phone", "document", "address", "city", "state", "notes"];
+    const fields = ["name", "email", "phone", "document", "address", "neighborhood", "city", "state", "seller_name", "notes"];
     const orExpr = fields.map((f) => `${f}.ilike.${like}`).join(",");
     const { data, error } = await supabase
       .from("customers")
-      .select("id, name, email, phone, document, city, state")
+      .select("id, name, email, phone, document, city, state, neighborhood, seller_name")
       .eq("company_id", currentCompanyId)
       .or(orExpr)
       .order("name")
@@ -87,8 +89,10 @@ function CustomersPage() {
       phone: form.phone.trim() || null,
       document: form.document.trim() || null,
       address: form.address.trim() || null,
+      neighborhood: form.neighborhood.trim() || null,
       city: form.city.trim() || null,
       state: form.state.trim() || null,
+      seller_name: form.seller_name.trim() || null,
       notes: form.notes.trim() || null,
     });
     setSaving(false);
@@ -101,8 +105,8 @@ function CustomersPage() {
 
   function downloadTemplate() {
     const ws = XLSX.utils.aoa_to_sheet([
-      ["name", "email", "phone", "document", "address", "city", "state", "notes"],
-      ["Cliente Exemplo", "cliente@email.com", "(11) 99999-9999", "000.000.000-00", "Rua X, 123", "São Paulo", "SP", ""],
+      ["name", "email", "phone", "document", "address", "neighborhood", "city", "state", "seller_name", "notes"],
+      ["Cliente Exemplo", "cliente@email.com", "(11) 99999-9999", "000.000.000-00", "Rua X, 123", "Centro", "São Paulo", "SP", "João Vendedor", ""],
     ]);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Clientes");
@@ -126,9 +130,11 @@ function CustomersPage() {
         email: ["email", "emailcliente", "mail", "ecorreio"],
         phone: ["phone", "telefone", "fone", "celular", "whatsapp", "tel", "contato"],
         document: ["document", "documento", "cpf", "cnpj", "cpfcnpj", "cnpjcpf"],
-        address: ["address", "endereco", "logradouro", "rua", "bairro"],
+        address: ["address", "endereco", "logradouro", "rua"],
+        neighborhood: ["neighborhood", "bairro", "distrito"],
         city: ["city", "cidade", "municipio"],
         state: ["state", "estado", "uf"],
+        seller_name: ["sellername", "vendedor", "vendedorresponsavel", "responsavel", "seller", "representante"],
         notes: ["notes", "observacoes", "obs", "observacao", "comentarios"],
       };
       const payload = rows
@@ -148,12 +154,14 @@ function CustomersPage() {
             phone: pick("phone") || null,
             document: pick("document") || null,
             address: pick("address") || null,
+            neighborhood: pick("neighborhood") || null,
             city: pick("city") || null,
             state: pick("state") || null,
+            seller_name: pick("seller_name") || null,
             notes: pick("notes") || null,
           };
         })
-        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; city: string | null; state: string | null; notes: string | null }>;
+        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null; seller_name: string | null; notes: string | null }>;
       if (!payload.length) {
         const cols = Object.keys(rows[0] ?? {}).join(", ") || "nenhuma";
         toast.error(`Nenhuma linha válida. Inclua uma coluna de nome (ex: "nome", "cliente", "razão social"). Colunas detectadas: ${cols}`);
@@ -222,7 +230,7 @@ function CustomersPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por nome, CNPJ/CPF, telefone, cidade, endereço..."
+          placeholder="Buscar por nome, CNPJ/CPF, telefone, vendedor, bairro, cidade, endereço..."
           className="pl-9"
         />
       </div>
@@ -245,7 +253,7 @@ function CustomersPage() {
                 <div className="min-w-0">
                   <p className="truncate font-medium">{c.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[c.email, c.phone, c.document, [c.city, c.state].filter(Boolean).join("/")]
+                    {[c.document, c.phone, c.email, [c.neighborhood, c.city, c.state].filter(Boolean).join(" - "), c.seller_name && `Vend.: ${c.seller_name}`]
                       .filter(Boolean).join(" · ") || "—"}
                   </p>
                 </div>
@@ -286,6 +294,16 @@ function CustomersPage() {
             <div className="grid gap-1.5">
               <Label htmlFor="address">Endereço</Label>
               <Input id="address" value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} maxLength={200} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="neighborhood">Bairro</Label>
+                <Input id="neighborhood" value={form.neighborhood} onChange={(e) => setForm({ ...form, neighborhood: e.target.value })} maxLength={80} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="seller_name">Vendedor</Label>
+                <Input id="seller_name" value={form.seller_name} onChange={(e) => setForm({ ...form, seller_name: e.target.value })} maxLength={120} />
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
               <div className="grid gap-1.5">

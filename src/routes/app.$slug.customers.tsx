@@ -395,9 +395,6 @@ function CustomersPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={downloadTemplate}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" /> Modelo
-          </Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={importing}>
             {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
             Importar Excel

@@ -29,30 +29,6 @@ const RANGE_LABELS: Record<RangeKey, string> = {
   all: "Todo período",
 };
 
-const OPEN_STATUSES = ["PENDING", "PROCESSING", "SEPARATING"];
-const CLOSED_STATUSES = ["COMPLETED", "CANCELED", "DELIVERED"];
-
-function rangeBounds(range: RangeKey): { from?: string; to?: string } {
-  const now = new Date();
-  if (range === "all") return {};
-  if (range === "this_month") {
-    return { from: new Date(now.getFullYear(), now.getMonth(), 1).toISOString() };
-  }
-  if (range === "last_month") {
-    const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const to = new Date(now.getFullYear(), now.getMonth(), 1);
-    return { from: from.toISOString(), to: to.toISOString() };
-  }
-  if (range === "last_30") {
-    const from = new Date(now);
-    from.setDate(from.getDate() - 30);
-    return { from: from.toISOString() };
-  }
-  if (range === "this_year") {
-    return { from: new Date(now.getFullYear(), 0, 1).toISOString() };
-  }
-  return {};
-}
 
 interface OrderRow {
   id: string;

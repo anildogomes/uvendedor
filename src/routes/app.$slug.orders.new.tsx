@@ -337,7 +337,13 @@ function NewQuotePage() {
           valid_until: validUntil || null,
           notes: notes.trim() || null,
           expected_delivery: expectedDelivery || null,
-          items: cart,
+          items: cart.map((i) => ({
+            product_id: i.product_id,
+            product_name: i.product_name,
+            product_sku: i.product_sku,
+            quantity: i.quantity,
+            price: i.price * (1 - (i.discount_pct || 0) / 100),
+          })),
         },
       });
       toast.success(`Orçamento #${res.number} criado.`);

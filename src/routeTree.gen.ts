@@ -24,11 +24,11 @@ import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings
 import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
 import { Route as AppSlugProductsRouteImport } from './routes/app.$slug.products'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
-import { Route as AppSlugFinanceRouteImport } from './routes/app.$slug.finance'
 import { Route as AppSlugDemandsRouteImport } from './routes/app.$slug.demands'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
 import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
+import { Route as AppSlugFinanceIndexRouteImport } from './routes/app.$slug.finance.index'
 import { Route as AppSlugEstoqueIndexRouteImport } from './routes/app.$slug.estoque.index'
 import { Route as AppSlugQuotesNewRouteImport } from './routes/app.$slug.quotes.new'
 import { Route as AppSlugProductsProductIdRouteImport } from './routes/app.$slug.products.$productId'
@@ -112,11 +112,6 @@ const AppSlugOrdersRoute = AppSlugOrdersRouteImport.update({
   path: '/orders',
   getParentRoute: () => AppSlugRoute,
 } as any)
-const AppSlugFinanceRoute = AppSlugFinanceRouteImport.update({
-  id: '/finance',
-  path: '/finance',
-  getParentRoute: () => AppSlugRoute,
-} as any)
 const AppSlugDemandsRoute = AppSlugDemandsRouteImport.update({
   id: '/demands',
   path: '/demands',
@@ -135,6 +130,11 @@ const AppSlugCustomersRoute = AppSlugCustomersRouteImport.update({
 const AppSlugContactsRoute = AppSlugContactsRouteImport.update({
   id: '/contacts',
   path: '/contacts',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugFinanceIndexRoute = AppSlugFinanceIndexRouteImport.update({
+  id: '/finance/',
+  path: '/finance/',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugEstoqueIndexRoute = AppSlugEstoqueIndexRouteImport.update({
@@ -160,15 +160,15 @@ const AppSlugOrdersNewRoute = AppSlugOrdersNewRouteImport.update({
 } as any)
 const AppSlugFinancePriceListsRoute =
   AppSlugFinancePriceListsRouteImport.update({
-    id: '/price-lists',
-    path: '/price-lists',
-    getParentRoute: () => AppSlugFinanceRoute,
+    id: '/finance/price-lists',
+    path: '/finance/price-lists',
+    getParentRoute: () => AppSlugRoute,
   } as any)
 const AppSlugFinancePaymentRulesRoute =
   AppSlugFinancePaymentRulesRouteImport.update({
-    id: '/payment-rules',
-    path: '/payment-rules',
-    getParentRoute: () => AppSlugFinanceRoute,
+    id: '/finance/payment-rules',
+    path: '/finance/payment-rules',
+    getParentRoute: () => AppSlugRoute,
   } as any)
 const AppSlugEstoqueDemandasRoute = AppSlugEstoqueDemandasRouteImport.update({
   id: '/estoque/demandas',
@@ -190,7 +190,6 @@ export interface FileRoutesByFullPath {
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
   '/app/$slug/demands': typeof AppSlugDemandsRoute
-  '/app/$slug/finance': typeof AppSlugFinanceRouteWithChildren
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/products': typeof AppSlugProductsRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -204,6 +203,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/products/$productId': typeof AppSlugProductsProductIdRoute
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/estoque/': typeof AppSlugEstoqueIndexRoute
+  '/app/$slug/finance/': typeof AppSlugFinanceIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -219,7 +219,6 @@ export interface FileRoutesByTo {
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
   '/app/$slug/demands': typeof AppSlugDemandsRoute
-  '/app/$slug/finance': typeof AppSlugFinanceRouteWithChildren
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/products': typeof AppSlugProductsRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -233,6 +232,7 @@ export interface FileRoutesByTo {
   '/app/$slug/products/$productId': typeof AppSlugProductsProductIdRoute
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/estoque': typeof AppSlugEstoqueIndexRoute
+  '/app/$slug/finance': typeof AppSlugFinanceIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -249,7 +249,6 @@ export interface FileRoutesById {
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
   '/app/$slug/demands': typeof AppSlugDemandsRoute
-  '/app/$slug/finance': typeof AppSlugFinanceRouteWithChildren
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/products': typeof AppSlugProductsRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -263,6 +262,7 @@ export interface FileRoutesById {
   '/app/$slug/products/$productId': typeof AppSlugProductsProductIdRoute
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/estoque/': typeof AppSlugEstoqueIndexRoute
+  '/app/$slug/finance/': typeof AppSlugFinanceIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -280,7 +280,6 @@ export interface FileRouteTypes {
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
     | '/app/$slug/demands'
-    | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
     | '/app/$slug/quotes'
@@ -294,6 +293,7 @@ export interface FileRouteTypes {
     | '/app/$slug/products/$productId'
     | '/app/$slug/quotes/new'
     | '/app/$slug/estoque/'
+    | '/app/$slug/finance/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -309,7 +309,6 @@ export interface FileRouteTypes {
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
     | '/app/$slug/demands'
-    | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
     | '/app/$slug/quotes'
@@ -323,6 +322,7 @@ export interface FileRouteTypes {
     | '/app/$slug/products/$productId'
     | '/app/$slug/quotes/new'
     | '/app/$slug/estoque'
+    | '/app/$slug/finance'
   id:
     | '__root__'
     | '/'
@@ -338,7 +338,6 @@ export interface FileRouteTypes {
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
     | '/app/$slug/demands'
-    | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
     | '/app/$slug/quotes'
@@ -352,6 +351,7 @@ export interface FileRouteTypes {
     | '/app/$slug/products/$productId'
     | '/app/$slug/quotes/new'
     | '/app/$slug/estoque/'
+    | '/app/$slug/finance/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -473,13 +473,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugOrdersRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/app/$slug/finance': {
-      id: '/app/$slug/finance'
-      path: '/finance'
-      fullPath: '/app/$slug/finance'
-      preLoaderRoute: typeof AppSlugFinanceRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
     '/app/$slug/demands': {
       id: '/app/$slug/demands'
       path: '/demands'
@@ -506,6 +499,13 @@ declare module '@tanstack/react-router' {
       path: '/contacts'
       fullPath: '/app/$slug/contacts'
       preLoaderRoute: typeof AppSlugContactsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/finance/': {
+      id: '/app/$slug/finance/'
+      path: '/finance'
+      fullPath: '/app/$slug/finance/'
+      preLoaderRoute: typeof AppSlugFinanceIndexRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/estoque/': {
@@ -538,17 +538,17 @@ declare module '@tanstack/react-router' {
     }
     '/app/$slug/finance/price-lists': {
       id: '/app/$slug/finance/price-lists'
-      path: '/price-lists'
+      path: '/finance/price-lists'
       fullPath: '/app/$slug/finance/price-lists'
       preLoaderRoute: typeof AppSlugFinancePriceListsRouteImport
-      parentRoute: typeof AppSlugFinanceRoute
+      parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/finance/payment-rules': {
       id: '/app/$slug/finance/payment-rules'
-      path: '/payment-rules'
+      path: '/finance/payment-rules'
       fullPath: '/app/$slug/finance/payment-rules'
       preLoaderRoute: typeof AppSlugFinancePaymentRulesRouteImport
-      parentRoute: typeof AppSlugFinanceRoute
+      parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/estoque/demandas': {
       id: '/app/$slug/estoque/demandas'
@@ -559,20 +559,6 @@ declare module '@tanstack/react-router' {
     }
   }
 }
-
-interface AppSlugFinanceRouteChildren {
-  AppSlugFinancePaymentRulesRoute: typeof AppSlugFinancePaymentRulesRoute
-  AppSlugFinancePriceListsRoute: typeof AppSlugFinancePriceListsRoute
-}
-
-const AppSlugFinanceRouteChildren: AppSlugFinanceRouteChildren = {
-  AppSlugFinancePaymentRulesRoute: AppSlugFinancePaymentRulesRoute,
-  AppSlugFinancePriceListsRoute: AppSlugFinancePriceListsRoute,
-}
-
-const AppSlugFinanceRouteWithChildren = AppSlugFinanceRoute._addFileChildren(
-  AppSlugFinanceRouteChildren,
-)
 
 interface AppSlugOrdersRouteChildren {
   AppSlugOrdersNewRoute: typeof AppSlugOrdersNewRoute
@@ -615,7 +601,6 @@ interface AppSlugRouteChildren {
   AppSlugCustomersRoute: typeof AppSlugCustomersRoute
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
   AppSlugDemandsRoute: typeof AppSlugDemandsRoute
-  AppSlugFinanceRoute: typeof AppSlugFinanceRouteWithChildren
   AppSlugOrdersRoute: typeof AppSlugOrdersRouteWithChildren
   AppSlugProductsRoute: typeof AppSlugProductsRouteWithChildren
   AppSlugQuotesRoute: typeof AppSlugQuotesRouteWithChildren
@@ -623,7 +608,10 @@ interface AppSlugRouteChildren {
   AppSlugSuppliersRoute: typeof AppSlugSuppliersRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
   AppSlugEstoqueDemandasRoute: typeof AppSlugEstoqueDemandasRoute
+  AppSlugFinancePaymentRulesRoute: typeof AppSlugFinancePaymentRulesRoute
+  AppSlugFinancePriceListsRoute: typeof AppSlugFinancePriceListsRoute
   AppSlugEstoqueIndexRoute: typeof AppSlugEstoqueIndexRoute
+  AppSlugFinanceIndexRoute: typeof AppSlugFinanceIndexRoute
 }
 
 const AppSlugRouteChildren: AppSlugRouteChildren = {
@@ -631,7 +619,6 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugCustomersRoute: AppSlugCustomersRoute,
   AppSlugDashboardRoute: AppSlugDashboardRoute,
   AppSlugDemandsRoute: AppSlugDemandsRoute,
-  AppSlugFinanceRoute: AppSlugFinanceRouteWithChildren,
   AppSlugOrdersRoute: AppSlugOrdersRouteWithChildren,
   AppSlugProductsRoute: AppSlugProductsRouteWithChildren,
   AppSlugQuotesRoute: AppSlugQuotesRouteWithChildren,
@@ -639,7 +626,10 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugSuppliersRoute: AppSlugSuppliersRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,
   AppSlugEstoqueDemandasRoute: AppSlugEstoqueDemandasRoute,
+  AppSlugFinancePaymentRulesRoute: AppSlugFinancePaymentRulesRoute,
+  AppSlugFinancePriceListsRoute: AppSlugFinancePriceListsRoute,
   AppSlugEstoqueIndexRoute: AppSlugEstoqueIndexRoute,
+  AppSlugFinanceIndexRoute: AppSlugFinanceIndexRoute,
 }
 
 const AppSlugRouteWithChildren =

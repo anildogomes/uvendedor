@@ -1,13 +1,13 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { Wallet, Tag, Receipt } from "lucide-react";
 
-export const Route = createFileRoute("/app/$slug/finance")({
+export const Route = createFileRoute("/app/$slug/finance/")({
   head: () => ({ meta: [{ title: "Financeiro — Uvendedor" }] }),
   component: FinancePage,
 });
 
 function FinancePage() {
-  const { slug } = useParams({ from: "/app/$slug/finance" });
+  const { slug } = useParams({ from: "/app/$slug/finance/" });
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">

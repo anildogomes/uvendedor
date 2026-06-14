@@ -37,7 +37,7 @@ interface Customer {
 }
 interface PriceList { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number }
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
-interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; base_price: number }
+interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; base_price: number; discount_pct: number }
 
 const STEP_LABELS = ["Dados", "Itens", "Resumo"] as const;
 
@@ -123,6 +123,7 @@ function NewQuotePage() {
           quantity: d.qty,
           price: d.price,
           base_price: d.price,
+          discount_pct: 0,
         }));
       });
     }
@@ -195,7 +196,9 @@ function NewQuotePage() {
   }, [productQuery, currentCompanyId, showOutOfStock]);
 
 
-  const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
+  const itemNet = (i: CartItem) => i.quantity * i.price * (1 - (i.discount_pct || 0) / 100);
+  const subtotal = useMemo(() => cart.reduce((s, i) => s + itemNet(i), 0), [cart]);
+  const hasItemDiscount = useMemo(() => cart.some((i) => (i.discount_pct || 0) > 0), [cart]);
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
@@ -251,18 +254,42 @@ function NewQuotePage() {
 
   const priceFor = (base: number) => Math.max(0, base * priceMultiplier);
 
+  const isDefaultList = !!selectedList?.is_default;
+  const isReductionList = selectedList?.adjustment_type === "DECREASE" && Number(selectedList?.adjustment_percent) > 0;
+  const allowItemDiscount = isDefaultList && !isReductionList;
+  const allowOrderDiscount = !isReductionList;
+
   // Reprecifica itens do carrinho quando troca a lista de preço
   useEffect(() => {
-    setCart((prev) => prev.map((i) => ({ ...i, price: priceFor(i.base_price) })));
+    setCart((prev) => prev.map((i) => ({
+      ...i,
+      price: priceFor(i.base_price),
+      discount_pct: allowItemDiscount ? i.discount_pct : 0,
+    })));
+    if (!allowOrderDiscount) setDiscount(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [priceMultiplier]);
+  }, [priceMultiplier, allowItemDiscount, allowOrderDiscount]);
+
+  const setItemDiscount = (idx: number, pct: number) => {
+    const clamped = Math.max(0, Math.min(100, pct));
+    setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discount_pct: clamped } : x));
+    if (clamped > 0) setDiscount(0);
+  };
+
+  const setOrderDiscount = (v: number) => {
+    const safe = Math.max(0, v);
+    setDiscount(safe);
+    if (safe > 0) {
+      setCart((prev) => prev.map((x) => x.discount_pct ? { ...x, discount_pct: 0 } : x));
+    }
+  };
 
   const addProduct = (p: Product, qty = 1) => {
     const base = Number(p.price);
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
       if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: priceFor(base), base_price: base }];
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: priceFor(base), base_price: base, discount_pct: 0 }];
     });
     toast.success(`${p.name} adicionado`);
   };
@@ -310,7 +337,13 @@ function NewQuotePage() {
           valid_until: validUntil || null,
           notes: notes.trim() || null,
           expected_delivery: expectedDelivery || null,
-          items: cart,
+          items: cart.map((i) => ({
+            product_id: i.product_id,
+            product_name: i.product_name,
+            product_sku: i.product_sku,
+            quantity: i.quantity,
+            price: i.price * (1 - (i.discount_pct || 0) / 100),
+          })),
         },
       });
       toast.success(`Orçamento #${res.number} criado.`);
@@ -577,6 +610,7 @@ function NewQuotePage() {
                         <th className="px-2 py-2 text-left">Produto</th>
                         <th className="w-20 px-2 py-2 text-center">Qtd</th>
                         <th className="w-28 px-2 py-2 text-right">Preço</th>
+                        <th className="w-24 px-2 py-2 text-right">Desc. %</th>
                         <th className="w-28 px-2 py-2 text-right">Subtotal</th>
                         <th className="w-8" />
                       </tr>
@@ -593,12 +627,21 @@ function NewQuotePage() {
                               onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
                               className="h-8 text-center" />
                           </td>
+                          <td className="px-2 py-2 text-right">{brl.format(i.price)}</td>
                           <td className="px-2 py-2">
-                            <Input type="number" min={0} step="0.01" value={i.price}
-                              onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
-                              className="h-8 text-right" />
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step="1"
+                              value={i.discount_pct || 0}
+                              disabled={!allowItemDiscount}
+                              title={allowItemDiscount ? "Desconto por item" : "Disponível apenas na lista padrão sem redução."}
+                              onChange={(e) => setItemDiscount(idx, parseFloat(e.target.value) || 0)}
+                              className="h-8 text-right"
+                            />
                           </td>
-                          <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
+                          <td className="px-2 py-2 text-right font-medium">{brl.format(itemNet(i))}</td>
                           <td className="px-2 py-2">
                             <button onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))} className="text-destructive hover:opacity-70">
                               <Trash2 className="h-4 w-4" />
@@ -609,7 +652,7 @@ function NewQuotePage() {
                     </tbody>
                     <tfoot>
                       <tr className="bg-muted/30">
-                        <td colSpan={3} className="px-2 py-2 text-right text-sm font-medium">Subtotal</td>
+                        <td colSpan={4} className="px-2 py-2 text-right text-sm font-medium">Subtotal</td>
                         <td className="px-2 py-2 text-right text-sm font-bold">{brl.format(subtotal)}</td>
                         <td />
                       </tr>
@@ -627,7 +670,15 @@ function NewQuotePage() {
                 <div>
                   <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
                   <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
-                    onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+                    disabled={!allowOrderDiscount}
+                    title={allowOrderDiscount ? "" : "Lista com redução não permite desconto no pedido."}
+                    onChange={(e) => setOrderDiscount(parseFloat(e.target.value) || 0)} />
+                  {!allowOrderDiscount && (
+                    <p className="mt-1 text-xs text-muted-foreground">Lista com redução: descontos bloqueados.</p>
+                  )}
+                  {allowOrderDiscount && hasItemDiscount && discount === 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">Há descontos por item. Ao preencher aqui, eles serão anulados.</p>
+                  )}
                 </div>
                 <div>
                   <Label className="mb-1.5 block text-sm">Validade</Label>

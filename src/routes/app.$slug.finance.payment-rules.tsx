@@ -76,7 +76,7 @@ function PaymentRulesPage() {
     {
       key: "min_installment_value" as const,
       icon: DollarSign,
-      title: "Valor mínimo por parcela",
+      title: "Valor mínimo de pagamento",
       desc: "Define o menor valor aceito em cada parcela do pedido.",
       prefix: "R$",
       step: "0.01",
@@ -84,7 +84,7 @@ function PaymentRulesPage() {
     {
       key: "max_term_days" as const,
       icon: CalendarDays,
-      title: "Prazo máximo",
+      title: "Prazo máximo parcelamentos",
       desc: "Máximo de dias entre o pedido e a última parcela.",
       suffix: "dias",
       step: "1",
@@ -92,7 +92,7 @@ function PaymentRulesPage() {
     {
       key: "single_payment_max_days" as const,
       icon: CalendarClock,
-      title: "Pagamento 1x",
+      title: "Prazo máximo 1x",
       desc: "Dia máximo para gerar boleto em pagamento único.",
       suffix: "dias",
       step: "1",

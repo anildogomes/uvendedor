@@ -161,7 +161,7 @@ function CustomersPage() {
             notes: pick("notes") || null,
           };
         })
-        .filter(Boolean) as Array<Record<string, string | null>>;
+        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null; seller_name: string | null; notes: string | null }>;
       if (!payload.length) {
         const cols = Object.keys(rows[0] ?? {}).join(", ") || "nenhuma";
         toast.error(`Nenhuma linha válida. Inclua uma coluna de nome (ex: "nome", "cliente", "razão social"). Colunas detectadas: ${cols}`);

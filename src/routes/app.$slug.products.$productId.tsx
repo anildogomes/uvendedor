@@ -206,17 +206,22 @@ function ProductDetailPage() {
           <h2 className="text-sm font-semibold">Imagem do produto</h2>
         </div>
         {canAddImage ? (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              type="url"
-              placeholder="https://... (URL da imagem)"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={onPick}
+              className="hidden"
             />
-            <Button onClick={saveImage} disabled={savingImg}>
-              <Save className="mr-2 h-4 w-4" />
-              {savingImg ? "Salvando..." : "Salvar imagem"}
+            <Button onClick={() => fileRef.current?.click()} disabled={uploading}>
+              <Upload className="mr-2 h-4 w-4" />
+              {product.image_url ? "Trocar imagem" : "Enviar imagem"}
             </Button>
+            <p className="text-xs text-muted-foreground">
+              JPG, PNG ou WEBP até 8MB. Você poderá cortar e posicionar antes de salvar.
+            </p>
           </div>
         ) : (
           <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
@@ -225,6 +230,17 @@ function ProductDetailPage() {
           </div>
         )}
       </section>
+
+      {cropOpen && pickedFile && (
+        <ImageCropDialog
+          key={pickedFile.name + pickedFile.lastModified}
+          open={cropOpen}
+          onOpenChange={(o) => { if (!o) { setCropOpen(false); setPickedFile(null); } }}
+          file={pickedFile}
+          busy={uploading}
+          onConfirm={handleCropped}
+        />
+      )}
 
       {/* Conversões */}
       <section className="mt-4 rounded-xl border border-border bg-background p-4">

@@ -95,7 +95,7 @@ const EMPTY: FormState = {
 };
 
 const SELECT_COLS =
-  "id, name, email, phone, document, address, city, state, neighborhood, seller_name, notes, customer_type, trade_name, state_registration, zip_code, address_number, address_complement, contact_person, birth_date, status, created_at, updated_at";
+  "id, name, email, phone, document, address, city, state, neighborhood, seller_name, notes, customer_type, trade_name, state_registration, zip_code, address_number, address_complement, contact_person, birth_date, status, price_list_id, created_at, updated_at";
 
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });

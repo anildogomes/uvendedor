@@ -261,9 +261,28 @@ function NewQuotePage() {
 
   // Reprecifica itens do carrinho quando troca a lista de preço
   useEffect(() => {
-    setCart((prev) => prev.map((i) => ({ ...i, price: priceFor(i.base_price) })));
+    setCart((prev) => prev.map((i) => ({
+      ...i,
+      price: priceFor(i.base_price),
+      discount_pct: allowItemDiscount ? i.discount_pct : 0,
+    })));
+    if (!allowOrderDiscount) setDiscount(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [priceMultiplier]);
+  }, [priceMultiplier, allowItemDiscount, allowOrderDiscount]);
+
+  const setItemDiscount = (idx: number, pct: number) => {
+    const clamped = Math.max(0, Math.min(100, pct));
+    setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discount_pct: clamped } : x));
+    if (clamped > 0) setDiscount(0);
+  };
+
+  const setOrderDiscount = (v: number) => {
+    const safe = Math.max(0, v);
+    setDiscount(safe);
+    if (safe > 0) {
+      setCart((prev) => prev.map((x) => x.discount_pct ? { ...x, discount_pct: 0 } : x));
+    }
+  };
 
   const addProduct = (p: Product, qty = 1) => {
     const base = Number(p.price);

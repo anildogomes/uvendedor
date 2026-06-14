@@ -21,6 +21,7 @@ import { Route as AppSlugRouteImport } from './routes/app.$slug'
 import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
 import { Route as AppSlugSuppliersRouteImport } from './routes/app.$slug.suppliers'
 import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
+import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
 import { Route as AppSlugProductsRouteImport } from './routes/app.$slug.products'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
 import { Route as AppSlugFinanceRouteImport } from './routes/app.$slug.finance'
@@ -93,6 +94,11 @@ const AppSlugSuppliersRoute = AppSlugSuppliersRouteImport.update({
 const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugQuotesRoute = AppSlugQuotesRouteImport.update({
+  id: '/quotes',
+  path: '/quotes',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugProductsRoute = AppSlugProductsRouteImport.update({
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/finance': typeof AppSlugFinanceRouteWithChildren
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/products': typeof AppSlugProductsRouteWithChildren
+  '/app/$slug/quotes': typeof AppSlugQuotesRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
@@ -208,6 +215,7 @@ export interface FileRoutesByTo {
   '/app/$slug/finance': typeof AppSlugFinanceRouteWithChildren
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/products': typeof AppSlugProductsRouteWithChildren
+  '/app/$slug/quotes': typeof AppSlugQuotesRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/app/$slug/finance': typeof AppSlugFinanceRouteWithChildren
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/products': typeof AppSlugProductsRouteWithChildren
+  '/app/$slug/quotes': typeof AppSlugQuotesRoute
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
@@ -265,6 +274,7 @@ export interface FileRouteTypes {
     | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
+    | '/app/$slug/quotes'
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
+    | '/app/$slug/quotes'
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
+    | '/app/$slug/quotes'
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
@@ -426,6 +438,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/app/$slug/settings'
       preLoaderRoute: typeof AppSlugSettingsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/quotes': {
+      id: '/app/$slug/quotes'
+      path: '/quotes'
+      fullPath: '/app/$slug/quotes'
+      preLoaderRoute: typeof AppSlugQuotesRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/products': {
@@ -568,6 +587,7 @@ interface AppSlugRouteChildren {
   AppSlugFinanceRoute: typeof AppSlugFinanceRouteWithChildren
   AppSlugOrdersRoute: typeof AppSlugOrdersRouteWithChildren
   AppSlugProductsRoute: typeof AppSlugProductsRouteWithChildren
+  AppSlugQuotesRoute: typeof AppSlugQuotesRoute
   AppSlugSettingsRoute: typeof AppSlugSettingsRoute
   AppSlugSuppliersRoute: typeof AppSlugSuppliersRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
@@ -583,6 +603,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugFinanceRoute: AppSlugFinanceRouteWithChildren,
   AppSlugOrdersRoute: AppSlugOrdersRouteWithChildren,
   AppSlugProductsRoute: AppSlugProductsRouteWithChildren,
+  AppSlugQuotesRoute: AppSlugQuotesRoute,
   AppSlugSettingsRoute: AppSlugSettingsRoute,
   AppSlugSuppliersRoute: AppSlugSuppliersRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,

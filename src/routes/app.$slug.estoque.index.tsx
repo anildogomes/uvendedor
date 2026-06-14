@@ -74,8 +74,6 @@ function ProductsPage() {
   const { currentCompanyId, isOwner } = useAuth();
   const [openForm, setOpenForm] = useState(false);
 
-  if (!isOwner) return <AccessDenied description="Apenas o gestor pode gerenciar o estoque. Solicite permissão para liberar funções específicas." />;
-
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -83,9 +81,11 @@ function ProductsPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Estoque</h1>
           <p className="text-sm text-muted-foreground">Central de gestão do seu estoque.</p>
         </div>
-        <Button onClick={() => setOpenForm(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> Cadastrar Produto
-        </Button>
+        {isOwner && (
+          <Button onClick={() => setOpenForm(true)} className="gap-2">
+            <Plus className="h-4 w-4" /> Cadastrar Produto
+          </Button>
+        )}
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">

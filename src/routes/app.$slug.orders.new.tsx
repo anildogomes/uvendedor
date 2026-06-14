@@ -158,6 +158,30 @@ function NewQuotePage() {
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
+  // Regras de pagamento — limites
+  const maxInstallments = useMemo(() => {
+    if (!paymentRules || paymentRules.min_installment_value <= 0 || total <= 0) return 99;
+    return Math.max(1, Math.floor(total / paymentRules.min_installment_value));
+  }, [paymentRules, total]);
+
+  const paymentError = useMemo(() => {
+    if (!paymentRules) return null;
+    if (installments === 1) {
+      if (paymentRules.single_payment_max_days > 0 && intervalDays > paymentRules.single_payment_max_days) {
+        return `Pagamento 1x: prazo máximo de ${paymentRules.single_payment_max_days} dias.`;
+      }
+    } else {
+      if (installments > maxInstallments) {
+        return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
+      }
+      if (paymentRules.max_term_days > 0 && installments * intervalDays > paymentRules.max_term_days) {
+        return `A última parcela ultrapassa o prazo máximo de ${paymentRules.max_term_days} dias.`;
+      }
+    }
+    return null;
+  }, [paymentRules, installments, intervalDays, maxInstallments]);
+
+
   const addProduct = (p: Product, qty = 1) => {
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);

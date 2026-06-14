@@ -15,7 +15,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       .from("memberships")
       .select("company_id")
       .eq("user_id", userId)
-      .eq("role", "owner");
+      .eq("role", "OWNER");
     const companyIds = (ownerMemberships ?? []).map((m) => m.company_id);
 
     if (companyIds.length) {

@@ -196,7 +196,8 @@ function EditQuotePage() {
                         <tr>
                           <th className="px-2 py-2 text-left">Produto</th>
                           <th className="w-20 px-2 py-2 text-center">Qtd</th>
-                          <th className="w-28 px-2 py-2 text-right">Preço</th>
+                          <th className="w-24 px-2 py-2 text-right">Preço</th>
+                          <th className="w-24 px-2 py-2 text-center">Desc. %</th>
                           <th className="w-28 px-2 py-2 text-right">Subtotal</th>
                           <th className="w-8" />
                         </tr>
@@ -213,10 +214,23 @@ function EditQuotePage() {
                                 onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
                                 className="h-8 text-center" />
                             </td>
+                            <td className="px-2 py-2 text-right">
+                              {i.discountPct > 0 ? (
+                                <div className="flex flex-col items-end leading-tight">
+                                  <span className="text-xs text-muted-foreground line-through">{brl.format(i.basePrice)}</span>
+                                  <span className="font-medium">{brl.format(i.price)}</span>
+                                </div>
+                              ) : (
+                                <span>{brl.format(i.price)}</span>
+                              )}
+                            </td>
                             <td className="px-2 py-2">
-                              <Input type="number" min={0} step="0.01" value={i.price}
-                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
-                                className="h-8 text-right" />
+                              <Input type="number" min={0} max={100} step="0.01" value={i.discountPct}
+                                onChange={(e) => {
+                                  const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                                  setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
+                                }}
+                                className="h-8 text-center" />
                             </td>
                             <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
                             <td className="px-2 py-2">

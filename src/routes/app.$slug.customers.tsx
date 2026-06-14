@@ -26,9 +26,11 @@ type Customer = {
   document: string | null;
   city: string | null;
   state: string | null;
+  neighborhood: string | null;
+  seller_name: string | null;
 };
 
-const EMPTY = { name: "", email: "", phone: "", document: "", address: "", city: "", state: "", notes: "" };
+const EMPTY = { name: "", email: "", phone: "", document: "", address: "", neighborhood: "", city: "", state: "", seller_name: "", notes: "" };
 
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });

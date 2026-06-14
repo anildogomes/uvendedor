@@ -53,7 +53,7 @@ function SearchPage() {
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
-  const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string }[]>([]);
+  const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
 
   // hydrate filters from localStorage

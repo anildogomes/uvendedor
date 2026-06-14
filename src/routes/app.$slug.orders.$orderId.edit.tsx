@@ -47,6 +47,29 @@ function EditQuotePage() {
   const [productResults, setProductResults] = useState<Product[]>([]);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
 
+  const [paymentRules, setPaymentRules] = useState<{
+    min_installment_value: number;
+    max_term_days: number;
+    single_payment_max_days: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    supabase
+      .from("payment_rules")
+      .select("min_installment_value, max_term_days, single_payment_max_days")
+      .eq("company_id", currentCompanyId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setPaymentRules({
+          min_installment_value: Number(data.min_installment_value) || 0,
+          max_term_days: Number(data.max_term_days) || 0,
+          single_payment_max_days: Number(data.single_payment_max_days) || 0,
+        });
+      });
+  }, [currentCompanyId]);
+
+
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -108,6 +131,35 @@ function EditQuotePage() {
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
+
+  const maxInstallments = useMemo(() => {
+    if (!paymentRules || paymentRules.min_installment_value <= 0 || total <= 0) return 99;
+    return Math.max(1, Math.floor(total / paymentRules.min_installment_value));
+  }, [paymentRules, total]);
+
+  const maxIntervalDays = useMemo(() => {
+    if (!paymentRules) return 365;
+    if (installments === 1) {
+      return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : 365;
+    }
+    if (paymentRules.max_term_days > 0) {
+      return Math.max(1, Math.floor(paymentRules.max_term_days / installments));
+    }
+    return 365;
+  }, [paymentRules, installments]);
+
+  useEffect(() => {
+    if (intervalDays > maxIntervalDays) setIntervalDays(maxIntervalDays);
+  }, [maxIntervalDays, intervalDays]);
+
+  const paymentError = useMemo(() => {
+    if (!paymentRules) return null;
+    if (installments > 1 && installments > maxInstallments) {
+      return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
+    }
+    return null;
+  }, [paymentRules, installments, maxInstallments]);
+
 
   const addProduct = (p: Product, qty = 1) => {
     setCart((prev) => {
@@ -255,15 +307,26 @@ function EditQuotePage() {
                       onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
                   </div>
                   <div>
-                    <Label className="mb-1.5 block text-sm">Nº de parcelas</Label>
-                    <Input type="number" min={1} value={installments} className="bg-background"
-                      onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
+                    <Label className="mb-1.5 block text-sm">
+                      Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
+                    </Label>
+                    <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value) || 1;
+                        setInstallments(Math.max(1, Math.min(maxInstallments, v)));
+                      }} />
                   </div>
                   <div>
-                    <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
-                    <Input type="number" min={0} value={intervalDays} className="bg-background"
-                      onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
+                    <Label className="mb-1.5 block text-sm">
+                      Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
+                    </Label>
+                    <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value) || 0;
+                        setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
+                      }} />
                   </div>
+
                   <div>
                     <Label className="mb-1.5 block text-sm">Previsão de entrega</Label>
                     <Input type="date" value={expectedDelivery} onChange={(e) => setExpectedDelivery(e.target.value)} className="bg-background" />
@@ -284,6 +347,10 @@ function EditQuotePage() {
                   <div className="mt-1 text-xs text-muted-foreground">
                     {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                   </div>
+                  {paymentError && (
+                    <p className="mt-2 text-xs text-destructive">{paymentError}</p>
+                  )}
+
                 </div>
               </div>
             </>
@@ -291,7 +358,7 @@ function EditQuotePage() {
         </div>
 
         <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
-          <Button onClick={handleSave} disabled={saving || loading || cart.length === 0}
+          <Button onClick={handleSave} disabled={saving || loading || cart.length === 0 || !!paymentError}
             className="flex-1 bg-emerald-600 hover:bg-emerald-700">
             <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar alterações"}
           </Button>

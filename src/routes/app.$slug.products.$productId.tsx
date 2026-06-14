@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Save, Lock } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
@@ -8,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { uploadProductImage } from "@/lib/product-image.functions";
 
 export const Route = createFileRoute("/app/$slug/products/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),
@@ -42,12 +45,15 @@ function ProductDetailPage() {
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
 
   const [product, setProduct] = useState<Product | null>(null);
-  const [imageUrl, setImageUrl] = useState("");
-  const [savingImg, setSavingImg] = useState(false);
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [newBrand, setNewBrand] = useState("");
   const [newSku, setNewSku] = useState("");
   const [loading, setLoading] = useState(true);
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadFn = useServerFn(uploadProductImage);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -62,7 +68,6 @@ function ProductDetailPage() {
         .maybeSingle();
       if (!mounted) return;
       setProduct(p as Product | null);
-      setImageUrl(p?.image_url ?? "");
 
       if (p?.sku) {
         const { data: c } = await supabase
@@ -79,17 +84,42 @@ function ProductDetailPage() {
     return () => { mounted = false; };
   }, [productId, currentCompanyId]);
 
-  const saveImage = async () => {
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return toast.error("Selecione uma imagem.");
+    if (f.size > 8 * 1024 * 1024) return toast.error("Imagem muito grande (máx. 8MB).");
+    setPickedFile(f);
+    setCropOpen(true);
+    e.target.value = "";
+  };
+
+  const handleCropped = async (blob: Blob) => {
     if (!product) return;
-    setSavingImg(true);
-    const { error } = await supabase
-      .from("products")
-      .update({ image_url: imageUrl.trim() || null })
-      .eq("id", product.id);
-    setSavingImg(false);
-    if (error) return toast.error(error.message);
-    toast.success("Imagem atualizada.");
-    setProduct({ ...product, image_url: imageUrl.trim() || null });
+    setUploading(true);
+    try {
+      const buf = await blob.arrayBuffer();
+      let bin = "";
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      const dataBase64 = btoa(bin);
+      const res = await uploadFn({
+        data: {
+          productId: product.id,
+          filename: `${product.id}.jpg`,
+          contentType: "image/jpeg",
+          dataBase64,
+        },
+      });
+      setProduct({ ...product, image_url: res.url });
+      setCropOpen(false);
+      setPickedFile(null);
+      toast.success("Imagem enviada.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
   };
 
   const addConversion = async () => {
@@ -176,17 +206,22 @@ function ProductDetailPage() {
           <h2 className="text-sm font-semibold">Imagem do produto</h2>
         </div>
         {canAddImage ? (
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              type="url"
-              placeholder="https://... (URL da imagem)"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              onChange={onPick}
+              className="hidden"
             />
-            <Button onClick={saveImage} disabled={savingImg}>
-              <Save className="mr-2 h-4 w-4" />
-              {savingImg ? "Salvando..." : "Salvar imagem"}
+            <Button onClick={() => fileRef.current?.click()} disabled={uploading}>
+              <Upload className="mr-2 h-4 w-4" />
+              {product.image_url ? "Trocar imagem" : "Enviar imagem"}
             </Button>
+            <p className="text-xs text-muted-foreground">
+              JPG, PNG ou WEBP até 8MB. Você poderá cortar e posicionar antes de salvar.
+            </p>
           </div>
         ) : (
           <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
@@ -195,6 +230,17 @@ function ProductDetailPage() {
           </div>
         )}
       </section>
+
+      {cropOpen && pickedFile && (
+        <ImageCropDialog
+          key={pickedFile.name + pickedFile.lastModified}
+          open={cropOpen}
+          onOpenChange={(o) => { if (!o) { setCropOpen(false); setPickedFile(null); } }}
+          file={pickedFile}
+          busy={uploading}
+          onConfirm={handleCropped}
+        />
+      )}
 
       {/* Conversões */}
       <section className="mt-4 rounded-xl border border-border bg-background p-4">

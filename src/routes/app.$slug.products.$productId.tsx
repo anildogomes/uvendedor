@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
-import { uploadProductImage } from "@/lib/product-image.functions";
+import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
 
 export const Route = createFileRoute("/app/$slug/products/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),
@@ -54,6 +54,23 @@ function ProductDetailPage() {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadFn = useServerFn(uploadProductImage);
+  const removeFn = useServerFn(removeProductImage);
+  const [removing, setRemoving] = useState(false);
+
+  const handleRemoveImage = async () => {
+    if (!product || !product.image_url) return;
+    if (!confirm("Remover a imagem atual do produto?")) return;
+    setRemoving(true);
+    try {
+      await removeFn({ data: { productId: product.id } });
+      setProduct({ ...product, image_url: null });
+      toast.success("Imagem removida.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -215,10 +232,21 @@ function ProductDetailPage() {
               onChange={onPick}
               className="hidden"
             />
-            <Button onClick={() => fileRef.current?.click()} disabled={uploading}>
+            <Button onClick={() => fileRef.current?.click()} disabled={uploading || removing}>
               <Upload className="mr-2 h-4 w-4" />
               {product.image_url ? "Trocar imagem" : "Enviar imagem"}
             </Button>
+            {product.image_url && (
+              <Button
+                variant="outline"
+                onClick={handleRemoveImage}
+                disabled={uploading || removing}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {removing ? "Removendo..." : "Remover imagem"}
+              </Button>
+            )}
             <p className="text-xs text-muted-foreground">
               JPG, PNG ou WEBP até 8MB. Você poderá cortar e posicionar antes de salvar.
             </p>

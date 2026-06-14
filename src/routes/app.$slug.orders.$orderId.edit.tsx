@@ -358,7 +358,7 @@ function EditQuotePage() {
         </div>
 
         <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
-          <Button onClick={handleSave} disabled={saving || loading || cart.length === 0}
+          <Button onClick={handleSave} disabled={saving || loading || cart.length === 0 || !!paymentError}
             className="flex-1 bg-emerald-600 hover:bg-emerald-700">
             <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar alterações"}
           </Button>

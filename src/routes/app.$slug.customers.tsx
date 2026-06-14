@@ -253,7 +253,7 @@ function CustomersPage() {
                 <div className="min-w-0">
                   <p className="truncate font-medium">{c.name}</p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {[c.email, c.phone, c.document, [c.city, c.state].filter(Boolean).join("/")]
+                    {[c.document, c.phone, c.email, [c.neighborhood, c.city, c.state].filter(Boolean).join(" - "), c.seller_name && `Vend.: ${c.seller_name}`]
                       .filter(Boolean).join(" · ") || "—"}
                   </p>
                 </div>

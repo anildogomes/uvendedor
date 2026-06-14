@@ -294,6 +294,44 @@ export type Database = {
           },
         ]
       }
+      payment_rules: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          max_term_days: number
+          min_installment_value: number
+          single_payment_max_days: number
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          max_term_days?: number
+          min_installment_value?: number
+          single_payment_max_days?: number
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          max_term_days?: number
+          min_installment_value?: number
+          single_payment_max_days?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_rules_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       price_lists: {
         Row: {
           company_id: string

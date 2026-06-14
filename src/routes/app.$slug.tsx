@@ -116,7 +116,7 @@ function AppLayout() {
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     {
       to: "/app/$slug/quotes",
-      label: "Vendas",
+      label: "Pedidos",
       icon: Handshake,
       children: [
         { to: "/app/$slug/quotes", label: "Orçamentos", icon: FileText },

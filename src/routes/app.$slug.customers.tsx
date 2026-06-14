@@ -43,9 +43,20 @@ function CustomersPage() {
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState(false);
+  const [pendingImport, setPendingImport] = useState<null | {
+    rows: Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null; seller_name: string | null; notes: string | null }>;
+    fileName: string;
+  }>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const debounced = useDebounced(search, 350);
+
+  function dedupKey(r: { document: string | null; name: string; phone: string | null }) {
+    const doc = (r.document ?? "").replace(/\D/g, "");
+    if (doc) return `d:${doc}`;
+    const ph = (r.phone ?? "").replace(/\D/g, "");
+    return `n:${r.name.trim().toLowerCase()}|${ph}`;
+  }
 
   async function runSearch(term: string) {
     if (!currentCompanyId) return;

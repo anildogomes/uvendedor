@@ -99,7 +99,18 @@ const SELECT_COLS =
 
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, isOwner } = useAuth();
+  const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean }[]>([]);
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    supabase
+      .from("price_lists")
+      .select("id, name, is_default")
+      .eq("company_id", currentCompanyId)
+      .order("is_default", { ascending: false })
+      .order("name")
+      .then(({ data }) => { if (data) setPriceLists(data as any); });
+  }, [currentCompanyId]);
   const [items, setItems] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
   const [openForm, setOpenForm] = useState(false);

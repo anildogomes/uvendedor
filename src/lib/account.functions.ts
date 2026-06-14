@@ -10,11 +10,13 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
     // Apaga dados do app vinculados ao usuário (em ordem segura).
     // As empresas do usuário (owner) e suas dependências caem em cascata via FKs
     // quando o profile é removido, mas garantimos limpeza explícita aqui.
-    const { data: ownedCompanies } = await supabaseAdmin
-      .from("companies")
-      .select("id")
-      .eq("owner_id", userId);
-    const companyIds = (ownedCompanies ?? []).map((c) => c.id);
+    // Empresas onde o usuário é OWNER (via memberships).
+    const { data: ownerMemberships } = await supabaseAdmin
+      .from("memberships")
+      .select("company_id")
+      .eq("user_id", userId)
+      .eq("role", "owner");
+    const companyIds = (ownerMemberships ?? []).map((m) => m.company_id);
 
     if (companyIds.length) {
       // Tabelas que referenciam company_id

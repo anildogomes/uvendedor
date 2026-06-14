@@ -54,6 +54,23 @@ function ProductDetailPage() {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadFn = useServerFn(uploadProductImage);
+  const removeFn = useServerFn(removeProductImage);
+  const [removing, setRemoving] = useState(false);
+
+  const handleRemoveImage = async () => {
+    if (!product || !product.image_url) return;
+    if (!confirm("Remover a imagem atual do produto?")) return;
+    setRemoving(true);
+    try {
+      await removeFn({ data: { productId: product.id } });
+      setProduct({ ...product, image_url: null });
+      toast.success("Imagem removida.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   useEffect(() => {
     if (!currentCompanyId) return;

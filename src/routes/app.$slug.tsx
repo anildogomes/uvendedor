@@ -109,7 +109,10 @@ function AppLayout() {
     ...(isOwner
       ? [
           { to: "/app/$slug/demands", label: "Demandas", icon: BellRing },
-          { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
+          { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
+          { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
+          { to: "/app/$slug/team", label: "Usuários", icon: Users },
+          { to: "/app/$slug/products", label: "Produtos", icon: Package },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]
       : []),

@@ -566,7 +566,8 @@ function NewQuotePage() {
             <>
               <Button
                 onClick={handleConfirm}
-                disabled={saving || cart.length === 0}
+                disabled={saving || cart.length === 0 || !!paymentError}
+
                 className="flex-1 bg-emerald-600 hover:bg-emerald-700"
               >
                 <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar orçamento"}

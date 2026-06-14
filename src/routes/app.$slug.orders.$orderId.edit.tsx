@@ -21,7 +21,7 @@ export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
-interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
+interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; basePrice: number; discountPct: number }
 
 function EditQuotePage() {
   const { slug, orderId } = Route.useParams();

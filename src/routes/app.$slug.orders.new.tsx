@@ -128,14 +128,13 @@ function NewQuotePage() {
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
-  const addProduct = (p: Product) => {
+  const addProduct = (p: Product, qty = 1) => {
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
-      if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + 1 } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: 1, price: Number(p.price) }];
+      if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price) }];
     });
-    setProductQuery("");
-    setProductResults([]);
+    toast.success(`${p.name} adicionado`);
   };
 
   const createQuickCustomer = async () => {

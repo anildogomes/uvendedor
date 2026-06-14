@@ -177,6 +177,7 @@ function NewQuotePage() {
         },
       });
       toast.success(`Orçamento #${res.number} criado.`);
+      if (currentCompanyId) quoteDraft.clear(currentCompanyId);
       navigate({ to: "/app/$slug/quotes", params: { slug } });
     } catch (e) {
       toast.error((e as Error).message);

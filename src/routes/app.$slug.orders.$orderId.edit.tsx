@@ -132,6 +132,35 @@ function EditQuotePage() {
   const total = Math.max(0, subtotal - discount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
+  const maxInstallments = useMemo(() => {
+    if (!paymentRules || paymentRules.min_installment_value <= 0 || total <= 0) return 99;
+    return Math.max(1, Math.floor(total / paymentRules.min_installment_value));
+  }, [paymentRules, total]);
+
+  const maxIntervalDays = useMemo(() => {
+    if (!paymentRules) return 365;
+    if (installments === 1) {
+      return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : 365;
+    }
+    if (paymentRules.max_term_days > 0) {
+      return Math.max(1, Math.floor(paymentRules.max_term_days / installments));
+    }
+    return 365;
+  }, [paymentRules, installments]);
+
+  useEffect(() => {
+    if (intervalDays > maxIntervalDays) setIntervalDays(maxIntervalDays);
+  }, [maxIntervalDays, intervalDays]);
+
+  const paymentError = useMemo(() => {
+    if (!paymentRules) return null;
+    if (installments > 1 && installments > maxInstallments) {
+      return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
+    }
+    return null;
+  }, [paymentRules, installments, maxInstallments]);
+
+
   const addProduct = (p: Product, qty = 1) => {
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);

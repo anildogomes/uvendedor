@@ -232,10 +232,21 @@ function ProductDetailPage() {
               onChange={onPick}
               className="hidden"
             />
-            <Button onClick={() => fileRef.current?.click()} disabled={uploading}>
+            <Button onClick={() => fileRef.current?.click()} disabled={uploading || removing}>
               <Upload className="mr-2 h-4 w-4" />
               {product.image_url ? "Trocar imagem" : "Enviar imagem"}
             </Button>
+            {product.image_url && (
+              <Button
+                variant="outline"
+                onClick={handleRemoveImage}
+                disabled={uploading || removing}
+                className="text-destructive hover:text-destructive"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {removing ? "Removendo..." : "Remover imagem"}
+              </Button>
+            )}
             <p className="text-xs text-muted-foreground">
               JPG, PNG ou WEBP até 8MB. Você poderá cortar e posicionar antes de salvar.
             </p>

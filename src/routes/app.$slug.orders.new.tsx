@@ -103,7 +103,7 @@ function NewQuotePage() {
         .select("id, name, document, phone")
         .eq("company_id", currentCompanyId)
         .or(`name.ilike.%${q}%,document.ilike.%${q}%`)
-        .limit(8)
+        
         .then(({ data }) => setCustomerResults((data as Customer[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
@@ -123,7 +123,7 @@ function NewQuotePage() {
         .eq("company_id", currentCompanyId)
         .or(`name.ilike.%${q}%,sku.ilike.%${q}%,brand.ilike.%${q}%,category.ilike.%${q}%`);
       if (!showOutOfStock) req = req.gt("stock", 0);
-      req.order("name").limit(48).then(({ data }) => setProductResults((data as Product[]) ?? []));
+      req.order("name").then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock]);

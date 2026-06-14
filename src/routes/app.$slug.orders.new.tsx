@@ -71,7 +71,7 @@ function NewQuotePage() {
   const [discount, setDiscount] = useState(0);
   const [installments, setInstallments] = useState(1);
   const [intervalDays, setIntervalDays] = useState(30);
-  const [validUntil, setValidUntil] = useState("");
+  
   const [notes, setNotes] = useState("");
   const [expectedDelivery, setExpectedDelivery] = useState("");
   const [saving, setSaving] = useState(false);

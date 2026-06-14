@@ -91,6 +91,7 @@ const EMPTY: FormState = {
   seller_name: "",
   status: "active",
   notes: "",
+  price_list_id: "",
 };
 
 const SELECT_COLS =

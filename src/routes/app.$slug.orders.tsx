@@ -97,15 +97,16 @@ function OrdersPage() {
     setLoading(true);
     supabase
       .from("quotes")
-      .select("id, number, customer_name, total, status, created_at")
+      .select("id, number, customer_name, customer_phone, total, status, created_at, quote_items(quantity)")
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false })
       .limit(500)
       .then(({ data }) => {
         if (!mounted) return;
-        setRows((data as QuoteRow[]) ?? []);
+        setRows((data as unknown as QuoteRow[]) ?? []);
         setLoading(false);
       });
+
     return () => {
       mounted = false;
     };

@@ -253,6 +253,8 @@ function NewQuotePage() {
           installments,
           interval_days: intervalDays,
           valid_until: validUntil || null,
+          notes: notes.trim() || null,
+          expected_delivery: expectedDelivery || null,
           items: cart,
         },
       });

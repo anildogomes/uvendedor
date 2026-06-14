@@ -184,6 +184,7 @@ function CustomersPage() {
       seller_name: c.seller_name ?? "",
       status: c.status || "active",
       notes: c.notes ?? "",
+      price_list_id: c.price_list_id ?? "",
     });
     setOpenForm(true);
   }

@@ -5,7 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/app/$slug/quotes")({
+export const Route = createFileRoute("/app/$slug/orders")({
   head: () => ({ meta: [{ title: "Orçamentos — Uvendedor" }] }),
   component: QuotesPage,
 });

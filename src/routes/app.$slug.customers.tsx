@@ -151,7 +151,7 @@ function CustomersPage() {
         toast.message(`Importando... ${inserted}/${payload.length}`);
       }
       toast.success(`${inserted} cliente(s) importado(s)`);
-      void load();
+      void runSearch(search);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao importar");
     } finally {

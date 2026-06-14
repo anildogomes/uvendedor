@@ -254,7 +254,7 @@ function NewQuotePage() {
 
   const priceFor = (base: number) => Math.max(0, base * priceMultiplier);
 
-  const isDefaultList = !!selectedList?.is_default;
+  const isDefaultList = !selectedList || !!selectedList?.is_default;
   const isReductionList = selectedList?.adjustment_type === "DECREASE" && Number(selectedList?.adjustment_percent) > 0;
   const allowItemDiscount = isDefaultList && !isReductionList;
   const allowOrderDiscount = !isReductionList;

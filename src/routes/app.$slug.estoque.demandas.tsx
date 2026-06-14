@@ -29,8 +29,6 @@ function DemandsPage() {
   const { currentCompanyId, isOwner } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
 
-  if (!isOwner) return <AccessDenied description="Apenas o gestor pode visualizar demandas de estoque." />;
-
   const load = async () => {
     if (!currentCompanyId) return;
     const { data, error } = await supabase

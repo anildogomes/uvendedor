@@ -488,7 +488,16 @@ function NewQuotePage() {
                 disabled={saving || cart.length === 0}
                 className="flex-1 bg-emerald-600 hover:bg-emerald-700"
               >
-                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar pedido"}
+                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar orçamento"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={sendWhatsapp}
+                disabled={cart.length === 0 || !customer}
+                className="flex-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+              >
+                <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp + PDF
               </Button>
               <Button variant="ghost" onClick={() => setStep(2)} className="flex-1">Voltar</Button>
             </>

@@ -35,7 +35,7 @@ type Product = {
 
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
-  const navigate = useNavigate();
+  
   const { currentCompanyId, profile, isOwner } = useAuth();
 
   const [query, setQuery] = useState("");

@@ -111,15 +111,15 @@ function NewQuotePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
-    if (q.length < 2) { setProductResults([]); return; }
     const t = setTimeout(() => {
-      supabase
+      let req = supabase
         .from("products")
-        .select("id, name, sku, price")
-        .eq("company_id", currentCompanyId)
-        .or(`name.ilike.%${q}%,sku.ilike.%${q}%`)
-        .limit(10)
-        .then(({ data }) => setProductResults((data as Product[]) ?? []));
+        .select("id, name, sku, price, brand, category, stock, image_url")
+        .eq("company_id", currentCompanyId);
+      if (q.length >= 2) {
+        req = req.or(`name.ilike.%${q}%,sku.ilike.%${q}%,brand.ilike.%${q}%`);
+      }
+      req.order("name").limit(24).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId]);

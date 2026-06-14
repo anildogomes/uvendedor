@@ -604,6 +604,7 @@ function NewQuotePage() {
                         <th className="px-2 py-2 text-left">Produto</th>
                         <th className="w-20 px-2 py-2 text-center">Qtd</th>
                         <th className="w-28 px-2 py-2 text-right">Preço</th>
+                        <th className="w-24 px-2 py-2 text-right">Desc. %</th>
                         <th className="w-28 px-2 py-2 text-right">Subtotal</th>
                         <th className="w-8" />
                       </tr>
@@ -620,12 +621,21 @@ function NewQuotePage() {
                               onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
                               className="h-8 text-center" />
                           </td>
+                          <td className="px-2 py-2 text-right">{brl.format(i.price)}</td>
                           <td className="px-2 py-2">
-                            <Input type="number" min={0} step="0.01" value={i.price}
-                              onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
-                              className="h-8 text-right" />
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step="1"
+                              value={i.discount_pct || 0}
+                              disabled={!allowItemDiscount}
+                              title={allowItemDiscount ? "Desconto por item" : "Disponível apenas na lista padrão sem redução."}
+                              onChange={(e) => setItemDiscount(idx, parseFloat(e.target.value) || 0)}
+                              className="h-8 text-right"
+                            />
                           </td>
-                          <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
+                          <td className="px-2 py-2 text-right font-medium">{brl.format(itemNet(i))}</td>
                           <td className="px-2 py-2">
                             <button onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))} className="text-destructive hover:opacity-70">
                               <Trash2 className="h-4 w-4" />
@@ -636,7 +646,7 @@ function NewQuotePage() {
                     </tbody>
                     <tfoot>
                       <tr className="bg-muted/30">
-                        <td colSpan={3} className="px-2 py-2 text-right text-sm font-medium">Subtotal</td>
+                        <td colSpan={4} className="px-2 py-2 text-right text-sm font-medium">Subtotal</td>
                         <td className="px-2 py-2 text-right text-sm font-bold">{brl.format(subtotal)}</td>
                         <td />
                       </tr>

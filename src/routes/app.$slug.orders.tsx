@@ -142,7 +142,7 @@ function buildWhatsAppText(r: QuoteRow): string {
     lines.push(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`);
   }
   if (r.expected_delivery) lines.push(`Previsão de entrega: ${formatDate(r.expected_delivery)}`);
-  if (r.valid_until) lines.push(`Validade: ${formatDate(r.valid_until)}`);
+  
   if (r.notes) lines.push(`Obs.: ${r.notes}`);
   return lines.join("\n");
 }

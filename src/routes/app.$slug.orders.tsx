@@ -222,6 +222,7 @@ function OrdersPage() {
           </ul>
         )}
       </div>
+      <Outlet />
     </div>
   );
 }

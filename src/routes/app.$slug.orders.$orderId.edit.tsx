@@ -347,6 +347,10 @@ function EditQuotePage() {
                   <div className="mt-1 text-xs text-muted-foreground">
                     {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                   </div>
+                  {paymentError && (
+                    <p className="mt-2 text-xs text-destructive">{paymentError}</p>
+                  )}
+
                 </div>
               </div>
             </>

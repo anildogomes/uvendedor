@@ -79,7 +79,7 @@ function TeamPage() {
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [companyId]);
 
   if (loading) return <div className="text-muted-foreground">Carregando...</div>;
-  if (!isOwner) return <Navigate to="/dashboard" replace />;
+  if (!isOwner) return <AccessDenied description="Apenas o gestor pode gerenciar usuários e convites." />;
 
   const sendInvite = async (e: React.FormEvent) => {
     e.preventDefault();

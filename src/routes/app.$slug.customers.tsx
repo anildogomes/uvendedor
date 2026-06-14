@@ -125,9 +125,16 @@ function CustomersPage() {
         toast.error("Nenhuma linha válida encontrada");
         return;
       }
-      const { error } = await supabase.from("customers").insert(payload);
-      if (error) throw error;
-      toast.success(`${payload.length} cliente(s) importado(s)`);
+      const CHUNK = 500;
+      let inserted = 0;
+      for (let i = 0; i < payload.length; i += CHUNK) {
+        const slice = payload.slice(i, i + CHUNK);
+        const { error } = await supabase.from("customers").insert(slice);
+        if (error) throw error;
+        inserted += slice.length;
+        toast.message(`Importando... ${inserted}/${payload.length}`);
+      }
+      toast.success(`${inserted} cliente(s) importado(s)`);
       void load();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Falha ao importar");

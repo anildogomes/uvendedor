@@ -375,7 +375,7 @@ function NewQuotePage() {
 
               {cart.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
-                  Adicione produtos ao pedido.
+                  Adicione produtos ao orçamento.
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-lg border border-border bg-background">

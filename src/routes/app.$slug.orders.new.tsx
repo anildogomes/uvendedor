@@ -383,10 +383,23 @@ function NewQuotePage() {
               <div>
                 <Label className="mb-1.5 block text-sm">Cliente</Label>
                 {customer ? (
-                  <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
-                    <div>
+                  <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2">
+                    <div className="min-w-0">
                       <p className="text-sm font-medium">{customer.name}</p>
-                      <p className="text-xs text-muted-foreground">{customer.document ?? customer.phone ?? "—"}</p>
+                      {customer.trade_name && (
+                        <p className="text-xs text-muted-foreground">Fantasia: {customer.trade_name}</p>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        {[customer.document, customer.phone].filter(Boolean).join(" • ") || "—"}
+                      </p>
+                      {(customer.address || customer.neighborhood || customer.city) && (
+                        <p className="text-xs text-muted-foreground">
+                          {[customer.address, customer.neighborhood, customer.city].filter(Boolean).join(", ")}
+                        </p>
+                      )}
+                      {customer.seller_name && (
+                        <p className="text-xs text-muted-foreground">Vendedor: {customer.seller_name}</p>
+                      )}
                     </div>
                     <Button size="sm" variant="ghost" onClick={() => setCustomer(null)}>Trocar</Button>
                   </div>
@@ -398,7 +411,7 @@ function NewQuotePage() {
                         <Input
                           value={customerQuery}
                           onChange={(e) => setCustomerQuery(e.target.value)}
-                          placeholder="Buscar por nome, razão social ou CPF/CNPJ"
+                          placeholder="Buscar por razão social, fantasia, CNPJ, endereço, bairro, cidade ou vendedor"
                           className="bg-background pl-9"
                         />
                       </div>
@@ -407,7 +420,7 @@ function NewQuotePage() {
                       </Button>
                     </div>
                     {customerResults.length > 0 && (
-                      <ul className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
+                      <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
                         {customerResults.map((c) => (
                           <li key={c.id}>
                             <button
@@ -415,7 +428,20 @@ function NewQuotePage() {
                               className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
                             >
                               <p className="font-medium">{c.name}</p>
-                              <p className="text-xs text-muted-foreground">{c.document ?? c.phone ?? "—"}</p>
+                              {c.trade_name && (
+                                <p className="text-xs text-muted-foreground">Fantasia: {c.trade_name}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground">
+                                {[c.document, c.phone].filter(Boolean).join(" • ") || "—"}
+                              </p>
+                              {(c.address || c.neighborhood || c.city) && (
+                                <p className="text-xs text-muted-foreground">
+                                  {[c.address, c.neighborhood, c.city].filter(Boolean).join(", ")}
+                                </p>
+                              )}
+                              {c.seller_name && (
+                                <p className="text-xs text-muted-foreground">Vendedor: {c.seller_name}</p>
+                              )}
                             </button>
                           </li>
                         ))}

@@ -6,7 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/app/$slug/orders")({
-  head: () => ({ meta: [{ title: "Orçamentos — Uvendedor" }] }),
+  head: () => ({ meta: [{ title: "Pedidos — Uvendedor" }] }),
   component: QuotesPage,
 });
 
@@ -62,13 +62,13 @@ function QuotesPage() {
             <CreditCard className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-semibold">Orçamentos</h1>
+            <h1 className="text-xl font-semibold">Pedidos</h1>
             <p className="text-sm text-muted-foreground">Pré-pedidos / consultas dos clientes.</p>
           </div>
         </div>
         <Button asChild>
-          <Link to="/app/$slug/quotes/new" params={{ slug }}>
-            <Plus className="mr-2 h-4 w-4" /> Novo orçamento
+          <Link to="/app/$slug/orders/new" params={{ slug }}>
+            <Plus className="mr-2 h-4 w-4" /> Novo pedido
           </Link>
         </Button>
       </div>
@@ -77,7 +77,7 @@ function QuotesPage() {
         <p className="py-10 text-center text-sm text-muted-foreground">Carregando...</p>
       ) : rows.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border bg-background p-10 text-center text-sm text-muted-foreground">
-          Nenhum orçamento ainda. Clique em <strong>Novo orçamento</strong> para começar.
+          Nenhum pedido ainda. Clique em <strong>Novo pedido</strong> para começar.
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-background">

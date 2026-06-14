@@ -61,7 +61,7 @@ export function AddToQuoteDialog({ open, onOpenChange, companyId, slug, line }: 
     if (!companyId) return;
     quoteDraft.add(companyId, line);
     onOpenChange(false);
-    navigate({ to: "/app/$slug/quotes/new", params: { slug } });
+    navigate({ to: "/app/$slug/orders/new", params: { slug } });
   };
 
   const handleAddToExisting = async (q: DraftQuote) => {

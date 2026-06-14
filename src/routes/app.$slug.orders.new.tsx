@@ -14,8 +14,8 @@ import { createQuote } from "@/lib/quotes.functions";
 import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/app/$slug/quotes/new")({
-  head: () => ({ meta: [{ title: "Novo orçamento — Uvendedor" }] }),
+export const Route = createFileRoute("/app/$slug/orders/new")({
+  head: () => ({ meta: [{ title: "Novo pedido — Uvendedor" }] }),
   component: NewQuotePage,
 });
 
@@ -176,9 +176,9 @@ function NewQuotePage() {
           items: cart,
         },
       });
-      toast.success(`Orçamento #${res.number} criado.`);
+      toast.success(`Pedido #${res.number} criado.`);
       if (currentCompanyId) quoteDraft.clear(currentCompanyId);
-      navigate({ to: "/app/$slug/quotes", params: { slug } });
+      navigate({ to: "/app/$slug/orders", params: { slug } });
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -189,8 +189,8 @@ function NewQuotePage() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
       <div className="mb-4 flex items-center justify-between">
-        <Link to="/app/$slug/quotes" params={{ slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Orçamentos
+        <Link to="/app/$slug/orders" params={{ slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="h-4 w-4" /> Pedidos
         </Link>
         <span className="text-xs text-muted-foreground">
           Nº prévia: <span className="font-mono font-semibold">#{nextNumber ?? "—"}</span>
@@ -330,7 +330,7 @@ function NewQuotePage() {
 
           {cart.length === 0 ? (
             <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              Adicione produtos ao orçamento.
+              Adicione produtos ao pedido.
             </p>
           ) : (
             <div className="overflow-hidden rounded-lg border border-border">
@@ -453,7 +453,7 @@ function NewQuotePage() {
 
           <div className="flex flex-wrap gap-2">
             <Button onClick={handleConfirm} disabled={saving || cart.length === 0}>
-              <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar orçamento"}
+              <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar pedido"}
             </Button>
             <TooltipProvider>
               <Tooltip>

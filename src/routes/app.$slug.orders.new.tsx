@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, ArrowRight, Check, Plus, Search, Trash2, User, Package, FileText, MessageCircle } from "lucide-react";
+import { Check, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createQuote } from "@/lib/quotes.functions";
 import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
@@ -26,16 +25,20 @@ interface PriceList { id: string; name: string; is_default: boolean }
 interface Product { id: string; name: string; sku: string | null; price: number | string }
 interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
 
+const STEP_LABELS = ["Dados", "Itens", "Resumo"] as const;
+
 function NewQuotePage() {
   const { slug } = Route.useParams();
-  const { currentCompanyId, user } = useAuth();
+  const { currentCompanyId } = useAuth();
   const navigate = useNavigate();
   const create = useServerFn(createQuote);
 
+  const [open, setOpen] = useState(true);
   const [step, setStep] = useState<1 | 2 | 3>(1);
 
   // Etapa 1
   const [nextNumber, setNextNumber] = useState<number | null>(null);
+  const [orderDate] = useState(() => new Date());
   const [customerQuery, setCustomerQuery] = useState("");
   const [customerResults, setCustomerResults] = useState<Customer[]>([]);
   const [customer, setCustomer] = useState<Customer | null>(null);
@@ -56,7 +59,6 @@ function NewQuotePage() {
   const [validUntil, setValidUntil] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Bootstrap
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase.rpc("next_quote_number", { _company: currentCompanyId }).then(({ data }) => {
@@ -73,7 +75,6 @@ function NewQuotePage() {
         const def = list.find((p) => p.is_default) ?? list[0];
         if (def) setPriceListId(def.id);
       });
-    // Pré-carrega itens vindos da busca de produtos
     const draft = quoteDraft.get(currentCompanyId);
     if (draft.length > 0) {
       setCart((prev) => {
@@ -89,7 +90,6 @@ function NewQuotePage() {
     }
   }, [currentCompanyId]);
 
-  // Busca cliente
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = customerQuery.trim();
@@ -106,7 +106,6 @@ function NewQuotePage() {
     return () => clearTimeout(t);
   }, [customerQuery, currentCompanyId]);
 
-  // Busca produto
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
@@ -159,6 +158,11 @@ function NewQuotePage() {
 
   const canNext = (step === 1 && !!customer) || (step === 2 && cart.length > 0);
 
+  const closeAndBack = () => {
+    setOpen(false);
+    setTimeout(() => navigate({ to: "/app/$slug/orders", params: { slug } }), 120);
+  };
+
   const handleConfirm = async () => {
     if (!currentCompanyId || !customer || cart.length === 0) return;
     setSaving(true);
@@ -187,326 +191,299 @@ function NewQuotePage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-      <div className="mb-4 flex items-center justify-between">
-        <Link to="/app/$slug/orders" params={{ slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Pedidos
-        </Link>
-        <span className="text-xs text-muted-foreground">
-          Nº prévia: <span className="font-mono font-semibold">#{nextNumber ?? "—"}</span>
-        </span>
-      </div>
+    <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
+      <DialogContent className="max-w-2xl gap-0 p-0">
+        <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
+          <DialogTitle className="text-xl font-semibold">Novo pedido</DialogTitle>
+          <p className="text-sm text-muted-foreground">
+            Etapa {step} de 3 — {STEP_LABELS[step - 1]}
+          </p>
+        </DialogHeader>
 
-      {/* Stepper */}
-      <div className="mb-6 grid grid-cols-3 gap-2">
-        {[
-          { n: 1, label: "Dados", icon: User },
-          { n: 2, label: "Itens", icon: Package },
-          { n: 3, label: "Resumo", icon: FileText },
-        ].map((s) => (
-          <div key={s.n} className={cn(
-            "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm",
-            step === s.n ? "border-primary bg-primary/10 text-primary" :
-            step > s.n ? "border-border bg-muted/40 text-muted-foreground" : "border-border bg-background text-muted-foreground"
-          )}>
-            <span className={cn(
-              "grid h-6 w-6 place-items-center rounded-full text-xs font-bold",
-              step >= s.n ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
-            )}>
-              {step > s.n ? <Check className="h-3.5 w-3.5" /> : s.n}
-            </span>
-            <s.icon className="hidden h-4 w-4 sm:inline" />
-            <span className="font-medium">{s.label}</span>
-          </div>
-        ))}
-      </div>
-
-      {/* Etapa 1 */}
-      {step === 1 && (
-        <div className="space-y-4 rounded-xl border border-border bg-background p-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <Label className="text-xs">Número</Label>
-              <Input value={nextNumber ? `#${nextNumber}` : "..."} disabled />
-            </div>
-            <div>
-              <Label className="text-xs">Data</Label>
-              <Input value={new Date().toLocaleDateString("pt-BR")} disabled />
-            </div>
-            <div>
-              <Label className="text-xs">Vendedor</Label>
-              <Input value={user?.email ?? ""} disabled />
-            </div>
-          </div>
-
-          <div>
-            <Label className="text-xs">Cliente *</Label>
-            {customer ? (
-              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/30 px-3 py-2">
-                <div>
-                  <p className="text-sm font-medium">{customer.name}</p>
-                  <p className="text-xs text-muted-foreground">{customer.document ?? customer.phone ?? "—"}</p>
+        {/* Stepper em pílulas */}
+        <div className="flex items-center gap-2 px-6 pb-4">
+          {STEP_LABELS.map((label, idx) => {
+            const n = (idx + 1) as 1 | 2 | 3;
+            const active = step === n;
+            const done = step > n;
+            return (
+              <div key={label} className="flex flex-1 items-center gap-2">
+                <div
+                  className={cn(
+                    "flex items-center gap-2 rounded-full px-3 py-1.5 text-sm transition-colors",
+                    active && "bg-emerald-600 text-white",
+                    done && "bg-emerald-100 text-emerald-700",
+                    !active && !done && "bg-muted text-muted-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "grid h-5 w-5 place-items-center rounded-full text-xs font-bold",
+                      active && "bg-white/20 text-white",
+                      done && "bg-emerald-600 text-white",
+                      !active && !done && "bg-background text-muted-foreground",
+                    )}
+                  >
+                    {done ? <Check className="h-3 w-3" /> : n}
+                  </span>
+                  <span className="font-medium">{label}</span>
                 </div>
-                <Button size="sm" variant="ghost" onClick={() => setCustomer(null)}>Trocar</Button>
+                {n < 3 && <div className="h-px flex-1 bg-border" />}
               </div>
-            ) : (
-              <div className="relative">
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={customerQuery}
-                      onChange={(e) => setCustomerQuery(e.target.value)}
-                      placeholder="Buscar por nome ou documento..."
-                      className="pl-8"
-                    />
+            );
+          })}
+        </div>
+
+        <div className="max-h-[60vh] overflow-y-auto px-6 pb-2">
+          {/* Etapa 1 */}
+          {step === 1 && (
+            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div>
+                <Label className="mb-1.5 block text-sm">Cliente</Label>
+                {customer ? (
+                  <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
+                    <div>
+                      <p className="text-sm font-medium">{customer.name}</p>
+                      <p className="text-xs text-muted-foreground">{customer.document ?? customer.phone ?? "—"}</p>
+                    </div>
+                    <Button size="sm" variant="ghost" onClick={() => setCustomer(null)}>Trocar</Button>
                   </div>
-                  <Button variant="outline" size="sm" onClick={() => setNewCustOpen(true)}>
-                    <Plus className="mr-1 h-4 w-4" /> Novo
-                  </Button>
+                ) : (
+                  <div className="relative">
+                    <div className="flex gap-2">
+                      <div className="relative flex-1">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                          value={customerQuery}
+                          onChange={(e) => setCustomerQuery(e.target.value)}
+                          placeholder="Buscar por nome, razão social ou CPF/CNPJ"
+                          className="bg-background pl-9"
+                        />
+                      </div>
+                      <Button variant="outline" size="sm" onClick={() => setNewCustOpen(true)}>
+                        <Plus className="mr-1 h-4 w-4" /> Novo
+                      </Button>
+                    </div>
+                    {customerResults.length > 0 && (
+                      <ul className="absolute left-0 right-0 z-20 mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
+                        {customerResults.map((c) => (
+                          <li key={c.id}>
+                            <button
+                              onClick={() => { setCustomer(c); setCustomerQuery(""); setCustomerResults([]); }}
+                              className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                            >
+                              <p className="font-medium">{c.name}</p>
+                              <p className="text-xs text-muted-foreground">{c.document ?? c.phone ?? "—"}</p>
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <Label className="mb-1.5 block text-sm">Nº pedido</Label>
+                  <Input value={nextNumber ?? ""} disabled className="bg-background" />
                 </div>
-                {customerResults.length > 0 && (
-                  <ul className="mt-1 max-h-56 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
-                    {customerResults.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          onClick={() => { setCustomer(c); setCustomerQuery(""); setCustomerResults([]); }}
-                          className="block w-full px-3 py-2 text-left text-sm hover:bg-muted"
-                        >
-                          <p className="font-medium">{c.name}</p>
-                          <p className="text-xs text-muted-foreground">{c.document ?? c.phone ?? "—"}</p>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Data</Label>
+                  <Input value={orderDate.toLocaleDateString("pt-BR")} disabled className="bg-background" />
+                </div>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Tarifa</Label>
+                  <select
+                    value={priceListId}
+                    onChange={(e) => setPriceListId(e.target.value)}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  >
+                    {priceLists.length === 0 && <option value="">Padrão</option>}
+                    {priceLists.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Etapa 2 */}
+          {step === 2 && (
+            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={productQuery}
+                  onChange={(e) => setProductQuery(e.target.value)}
+                  placeholder="Buscar produto por nome ou SKU..."
+                  className="bg-background pl-9"
+                />
+                {productResults.length > 0 && (
+                  <ul className="absolute left-0 right-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
+                    {productResults.map((p) => (
+                      <li key={p.id}>
+                        <button onClick={() => addProduct(p)} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted">
+                          <div>
+                            <p className="font-medium">{p.name}</p>
+                            <p className="text-xs text-muted-foreground">{p.sku ?? "sem SKU"}</p>
+                          </div>
+                          <span className="text-sm font-semibold">{brl.format(Number(p.price))}</span>
                         </button>
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
-            )}
-          </div>
 
-          <div>
-            <Label className="text-xs">Lista de preços</Label>
-            <select
-              value={priceListId}
-              onChange={(e) => setPriceListId(e.target.value)}
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              {priceLists.length === 0 && <option value="">Sem listas cadastradas</option>}
-              {priceLists.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}{p.is_default ? " (padrão)" : ""}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-      )}
+              {cart.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+                  Adicione produtos ao pedido.
+                </p>
+              ) : (
+                <div className="overflow-hidden rounded-lg border border-border bg-background">
+                  <table className="w-full text-sm">
+                    <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="px-2 py-2 text-left">Produto</th>
+                        <th className="w-20 px-2 py-2 text-center">Qtd</th>
+                        <th className="w-28 px-2 py-2 text-right">Preço</th>
+                        <th className="w-28 px-2 py-2 text-right">Subtotal</th>
+                        <th className="w-8" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {cart.map((i, idx) => (
+                        <tr key={idx}>
+                          <td className="px-2 py-2">
+                            <p className="font-medium">{i.product_name}</p>
+                            <p className="text-xs text-muted-foreground">{i.product_sku ?? "—"}</p>
+                          </td>
+                          <td className="px-2 py-2">
+                            <Input type="number" min={1} value={i.quantity}
+                              onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                              className="h-8 text-center" />
+                          </td>
+                          <td className="px-2 py-2">
+                            <Input type="number" min={0} step="0.01" value={i.price}
+                              onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
+                              className="h-8 text-right" />
+                          </td>
+                          <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
+                          <td className="px-2 py-2">
+                            <button onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))} className="text-destructive hover:opacity-70">
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-muted/30">
+                        <td colSpan={3} className="px-2 py-2 text-right text-sm font-medium">Subtotal</td>
+                        <td className="px-2 py-2 text-right text-sm font-bold">{brl.format(subtotal)}</td>
+                        <td />
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
 
-      {/* Etapa 2 */}
-      {step === 2 && (
-        <div className="space-y-4 rounded-xl border border-border bg-background p-4">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={productQuery}
-              onChange={(e) => setProductQuery(e.target.value)}
-              placeholder="Buscar produto por nome ou SKU..."
-              className="pl-8"
-            />
-            {productResults.length > 0 && (
-              <ul className="absolute left-0 right-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
-                {productResults.map((p) => (
-                  <li key={p.id}>
-                    <button onClick={() => addProduct(p)} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted">
-                      <div>
-                        <p className="font-medium">{p.name}</p>
-                        <p className="text-xs text-muted-foreground">{p.sku ?? "sem SKU"}</p>
-                      </div>
-                      <span className="text-sm font-semibold">{brl.format(Number(p.price))}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          {/* Etapa 3 */}
+          {step === 3 && (
+            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
+                  <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
+                    onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+                </div>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Validade</Label>
+                  <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="bg-background" />
+                </div>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Nº de parcelas</Label>
+                  <Input type="number" min={1} value={installments} className="bg-background"
+                    onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
+                </div>
+                <div>
+                  <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
+                  <Input type="number" min={0} value={intervalDays} className="bg-background"
+                    onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
+                </div>
+              </div>
 
-          {cart.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-              Adicione produtos ao pedido.
-            </p>
-          ) : (
-            <div className="overflow-hidden rounded-lg border border-border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-2 py-2 text-left">Produto</th>
-                    <th className="px-2 py-2 text-center w-20">Qtd</th>
-                    <th className="px-2 py-2 text-right w-28">Preço</th>
-                    <th className="px-2 py-2 text-right w-28">Subtotal</th>
-                    <th className="w-8" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {cart.map((i, idx) => (
-                    <tr key={idx}>
-                      <td className="px-2 py-2">
-                        <p className="font-medium">{i.product_name}</p>
-                        <p className="text-xs text-muted-foreground">{i.product_sku ?? "—"}</p>
-                      </td>
-                      <td className="px-2 py-2">
-                        <Input
-                          type="number" min={1}
-                          value={i.quantity}
-                          onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
-                          className="h-8 text-center"
-                        />
-                      </td>
-                      <td className="px-2 py-2">
-                        <Input
-                          type="number" min={0} step="0.01"
-                          value={i.price}
-                          onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
-                          className="h-8 text-right"
-                        />
-                      </td>
-                      <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
-                      <td className="px-2 py-2">
-                        <button onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))} className="text-destructive hover:opacity-70">
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-muted/30">
-                    <td colSpan={3} className="px-2 py-2 text-right text-sm font-medium">Subtotal</td>
-                    <td className="px-2 py-2 text-right text-sm font-bold">{brl.format(subtotal)}</td>
-                    <td />
-                  </tr>
-                </tfoot>
-              </table>
+              <div className="rounded-lg border border-border bg-background p-3 text-sm">
+                <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
+                <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
+                <div className="mt-1 flex justify-between border-t border-border pt-1 text-base font-bold">
+                  <span>Total</span><span>{brl.format(total)}</span>
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
+                </div>
+              </div>
             </div>
           )}
         </div>
-      )}
 
-      {/* Etapa 3 */}
-      {step === 3 && (
-        <div className="space-y-4 rounded-xl border border-border bg-background p-4">
-          <div>
-            <h3 className="mb-2 text-sm font-semibold">Itens</h3>
-            <div className="overflow-hidden rounded-lg border border-border">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
-                  <tr>
-                    <th className="px-2 py-2 text-left">Produto</th>
-                    <th className="px-2 py-2 text-center w-16">Qtd</th>
-                    <th className="px-2 py-2 text-right w-28">Preço</th>
-                    <th className="px-2 py-2 text-right w-28">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {cart.map((i, idx) => (
-                    <tr key={idx}>
-                      <td className="px-2 py-2">{i.product_name}</td>
-                      <td className="px-2 py-2 text-center">{i.quantity}</td>
-                      <td className="px-2 py-2 text-right">{brl.format(i.price)}</td>
-                      <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+        <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
+          {step < 3 ? (
+            <>
+              <Button
+                disabled={!canNext}
+                onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+              >
+                Continuar
+              </Button>
+              <Button variant="ghost" onClick={step === 1 ? closeAndBack : () => setStep((s) => (s - 1) as 1 | 2 | 3)} className="flex-1">
+                {step === 1 ? "Cancelar" : "Voltar"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                onClick={handleConfirm}
+                disabled={saving || cart.length === 0}
+                className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+              >
+                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar pedido"}
+              </Button>
+              <Button variant="ghost" onClick={() => setStep(2)} className="flex-1">Voltar</Button>
+            </>
+          )}
+        </DialogFooter>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label className="text-xs">Desconto (R$)</Label>
-              <Input type="number" min={0} step="0.01" value={discount}
-                onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+        {/* Novo cliente rápido */}
+        <Dialog open={newCustOpen} onOpenChange={setNewCustOpen}>
+          <DialogContent className="max-w-md">
+            <DialogHeader><DialogTitle>Novo cliente rápido</DialogTitle></DialogHeader>
+            <div className="space-y-3">
+              <div>
+                <Label className="text-xs">Nome *</Label>
+                <Input value={newCust.name} onChange={(e) => setNewCust({ ...newCust, name: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs">Telefone</Label>
+                <Input value={newCust.phone} onChange={(e) => setNewCust({ ...newCust, phone: e.target.value })} />
+              </div>
+              <div>
+                <Label className="text-xs">Documento</Label>
+                <Input value={newCust.document} onChange={(e) => setNewCust({ ...newCust, document: e.target.value })} />
+              </div>
             </div>
-            <div>
-              <Label className="text-xs">Validade</Label>
-              <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-            </div>
-            <div>
-              <Label className="text-xs">Nº de parcelas</Label>
-              <Input type="number" min={1} value={installments}
-                onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
-            </div>
-            <div>
-              <Label className="text-xs">Intervalo entre parcelas (dias)</Label>
-              <Input type="number" min={0} value={intervalDays}
-                onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
-            </div>
-          </div>
-
-          <div className="rounded-lg border border-border bg-muted/30 p-3 text-sm">
-            <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
-            <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
-            <div className="mt-1 flex justify-between border-t border-border pt-1 text-base font-bold">
-              <span>Total</span><span>{brl.format(total)}</span>
-            </div>
-            <div className="mt-1 text-xs text-muted-foreground">
-              {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={handleConfirm} disabled={saving || cart.length === 0}>
-              <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar pedido"}
-            </Button>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span>
-                    <Button variant="outline" disabled>
-                      <MessageCircle className="mr-2 h-4 w-4" /> Enviar por WhatsApp
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>Em breve</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
-      )}
-
-      {/* Nav */}
-      <div className="mt-4 flex justify-between">
-        <Button variant="outline" disabled={step === 1} onClick={() => setStep((s) => (s - 1) as 1 | 2 | 3)}>
-          <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
-        </Button>
-        {step < 3 ? (
-          <Button disabled={!canNext} onClick={() => setStep((s) => (s + 1) as 1 | 2 | 3)}>
-            Avançar <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-        ) : <div />}
-      </div>
-
-      {/* Novo cliente rápido */}
-      <Dialog open={newCustOpen} onOpenChange={setNewCustOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Novo cliente rápido</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div>
-              <Label className="text-xs">Nome *</Label>
-              <Input value={newCust.name} onChange={(e) => setNewCust({ ...newCust, name: e.target.value })} />
-            </div>
-            <div>
-              <Label className="text-xs">Telefone</Label>
-              <Input value={newCust.phone} onChange={(e) => setNewCust({ ...newCust, phone: e.target.value })} />
-            </div>
-            <div>
-              <Label className="text-xs">Documento</Label>
-              <Input value={newCust.document} onChange={(e) => setNewCust({ ...newCust, document: e.target.value })} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNewCustOpen(false)}>Cancelar</Button>
-            <Button onClick={createQuickCustomer}>Criar</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setNewCustOpen(false)}>Cancelar</Button>
+              <Button onClick={createQuickCustomer}>Criar</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </DialogContent>
+    </Dialog>
   );
 }

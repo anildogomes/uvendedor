@@ -58,6 +58,7 @@ type EntityType = "PF" | "PJ";
 
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
+  const navigate = useNavigate();
   const { currentCompanyId, isOwner, profile, user, refresh } = useAuth();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -181,6 +182,9 @@ function SettingsPage() {
     if (pErr || cErr) return toast.error((pErr ?? cErr)!.message);
     toast.success("Alterações salvas");
     await refresh();
+    if (form.slug && form.slug !== slug) {
+      navigate({ to: "/app/$slug/settings", params: { slug: form.slug }, replace: true });
+    }
   };
 
   if (!isOwner) {

@@ -7,7 +7,7 @@ export const Route = createFileRoute("/app/$slug/finance/")({
 });
 
 function FinancePage() {
-  const { slug } = useParams({ from: "/app/$slug/finance" });
+  const { slug } = useParams({ from: "/app/$slug/finance/" });
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">

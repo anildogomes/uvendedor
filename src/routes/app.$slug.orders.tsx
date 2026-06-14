@@ -54,47 +54,36 @@ function rangeBounds(range: RangeKey): { from?: string; to?: string } {
   return {};
 }
 
+interface OrderRow {
+  id: string;
+  number: number | null;
+  customer_name: string | null;
+  total: number | string | null;
+  status: string;
+}
+
 function OrdersPage() {
   const { slug } = useParams({ from: "/app/$slug/orders" });
   const navigate = useNavigate();
-  const { currentCompanyId } = useAuth();
   const [tab, setTab] = useState<TabKey>("open");
   const [search, setSearch] = useState("");
   const [range, setRange] = useState<RangeKey>("this_month");
 
-  const bounds = useMemo(() => rangeBounds(range), [range]);
-
-  const { data: orders } = useQuery({
-    enabled: !!currentCompanyId,
-    queryKey: ["orders", currentCompanyId, tab, range],
-    queryFn: async () => {
-      let q = supabase
-        .from("orders")
-        .select("id, number, customer_name, total, status, created_at")
-        .eq("company_id", currentCompanyId!)
-        .in("status", tab === "open" ? OPEN_STATUSES : CLOSED_STATUSES)
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (bounds.from) q = q.gte("created_at", bounds.from);
-      if (bounds.to) q = q.lt("created_at", bounds.to);
-      const { data, error } = await q;
-      if (error) return [] as never[];
-      return data ?? [];
-    },
-  });
+  // TODO: integrar com tabela `orders` quando o fluxo de aprovação for criado.
+  const orders: OrderRow[] = [];
 
   const filtered = useMemo(() => {
-    const list = orders ?? [];
     const s = search.trim().toLowerCase();
-    if (!s) return list;
-    return list.filter((o) =>
+    if (!s) return orders;
+    return orders.filter((o) =>
       (o.customer_name ?? "").toLowerCase().includes(s) ||
       String(o.number ?? "").includes(s),
     );
   }, [orders, search]);
 
-  const openCount = tab === "open" ? (orders?.length ?? 0) : 0;
-  const closedCount = tab === "closed" ? (orders?.length ?? 0) : 0;
+  const openCount = tab === "open" ? orders.length : 0;
+  const closedCount = tab === "closed" ? orders.length : 0;
+
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">

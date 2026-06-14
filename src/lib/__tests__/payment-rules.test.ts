@@ -12,8 +12,9 @@ function assert(name: string, cond: boolean, detail?: string) {
 const r1 = validatePayment(null, { total: 1000, installments: 12, interval_days: 365 });
 assert("sem regras → válido", r1 === null, String(r1));
 
-const r2 = validatePayment(rules, { total: 500, installments: 5, interval_days: 30 });
-assert("5x de 100 → válido", r2 === null, String(r2));
+const r2 = validatePayment(rules, { total: 500, installments: 5, interval_days: 18 });
+assert("5x de 100 com intervalo 18 → válido", r2 === null, String(r2));
+
 
 const r3 = validatePayment(rules, { total: 500, installments: 6, interval_days: 30 });
 assert("6x acima do mín por parcela → erro", !!r3 && /Máximo de 5x/.test(r3), String(r3));

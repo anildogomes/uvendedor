@@ -497,10 +497,6 @@ function OrdersPage() {
                           </p>
                         </div>
                         <div>
-                          <p className="text-xs text-muted-foreground">Validade</p>
-                          <p className="font-medium">{formatDate(r.valid_until)}</p>
-                        </div>
-                        <div>
                           <p className="text-xs text-muted-foreground">Previsão de entrega</p>
                           <p className="font-medium">{formatDate(r.expected_delivery)}</p>
                         </div>

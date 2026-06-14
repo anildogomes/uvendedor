@@ -136,17 +136,23 @@ function NewQuotePage() {
       setProductResults([]);
       return;
     }
+    const tokens = q.split(/\s+/).filter((t) => t.length > 0);
     const t = setTimeout(() => {
       let req = supabase
         .from("products")
         .select("id, name, sku, price, brand, category, stock, image_url")
-        .eq("company_id", currentCompanyId)
-        .or(`name.ilike.%${q}%,sku.ilike.%${q}%,brand.ilike.%${q}%,category.ilike.%${q}%`);
+        .eq("company_id", currentCompanyId);
+      // cada token deve casar em nome, sku, marca ou categoria
+      for (const tok of tokens) {
+        const safe = tok.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
+      }
       if (!showOutOfStock) req = req.gt("stock", 0);
       req.order("name").then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock]);
+
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
   const total = Math.max(0, subtotal - discount);

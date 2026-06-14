@@ -50,7 +50,7 @@ interface QuoteRow {
   created_at: string;
   installments: number | null;
   interval_days: number | null;
-  valid_until: string | null;
+  
   expected_delivery: string | null;
   notes: string | null;
   quote_items?: QuoteItem[];

@@ -682,10 +682,6 @@ function NewQuotePage() {
                   )}
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-sm">Validade</Label>
-                  <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="bg-background" />
-                </div>
-                <div>
                   <Label className="mb-1.5 block text-sm">
                     Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
                   </Label>

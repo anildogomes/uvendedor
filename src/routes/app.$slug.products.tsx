@@ -553,13 +553,18 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
 
-        <div className="flex justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
           <Button variant="ghost" onClick={() => setStep(1)}>
             <ChevronLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
-          <Button onClick={startImport} disabled={busy}>
-            Importar {rows.length} produtos <ChevronRight className="ml-2 h-4 w-4" />
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button variant="destructive" onClick={() => startImport("replace")} disabled={busy}>
+              Substituir tudo
+            </Button>
+            <Button onClick={() => startImport("merge")} disabled={busy}>
+              Mesclar (apenas novos) <ChevronRight className="ml-2 h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </div>
     );

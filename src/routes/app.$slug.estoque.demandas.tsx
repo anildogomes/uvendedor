@@ -51,6 +51,11 @@ function DemandsPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-8">
+      <nav aria-label="breadcrumb" className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
+        <Link to="/app/$slug/estoque" params={{ slug }} className="hover:text-foreground">Estoque</Link>
+        <ChevronRight className="h-3 w-3" />
+        <span className="text-foreground">Demandas</span>
+      </nav>
       <div className="mb-6 flex items-center gap-3">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
           <BellRing className="h-5 w-5" />

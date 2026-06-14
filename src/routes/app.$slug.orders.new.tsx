@@ -107,7 +107,7 @@ function NewQuotePage() {
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .then(({ data }) => {
-        const list = (data as PriceList[]) ?? [];
+        const list = ((data as PriceList[]) ?? []).map((p) => ({ ...p, adjustment_percent: Number(p.adjustment_percent) }));
         setPriceLists(list);
         const def = list.find((p) => p.is_default) ?? list[0];
         if (def) setPriceListId(def.id);

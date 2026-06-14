@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/app/$slug/products")({
-  head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),
+  head: () => ({ meta: [{ title: "Estoque — Uvendedor" }] }),
   component: ProductsPage,
 });
 
@@ -79,7 +79,7 @@ function ProductsPage() {
     <div className="mx-auto w-full max-w-3xl px-6 py-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Cadastro de Produtos</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Estoque</h1>
           <p className="text-sm text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
         </div>
         <Button onClick={() => setOpenForm(true)} className="gap-2">

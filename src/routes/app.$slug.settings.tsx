@@ -181,6 +181,9 @@ function SettingsPage() {
     if (pErr || cErr) return toast.error((pErr ?? cErr)!.message);
     toast.success("Alterações salvas");
     await refresh();
+    if (form.slug && form.slug !== slug) {
+      navigate({ to: "/app/$slug/settings", params: { slug: form.slug }, replace: true });
+    }
   };
 
   if (!isOwner) {

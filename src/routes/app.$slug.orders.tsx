@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
 import { Check, ChevronDown, ChevronRight, ClipboardList, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
@@ -227,6 +227,7 @@ const SELECT_COLS =
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
   const { slug } = Route.useParams();
+  const navigate = useNavigate();
   const [rows, setRows] = useState<QuoteRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabKey>("open");
@@ -447,11 +448,7 @@ function OrdersPage() {
                           type="button"
                           aria-label="Editar pedido"
                           title="Editar pedido"
-                          onClick={() =>
-                            toast.info("Edição de pedido em breve.", {
-                              description: "Você poderá acrescentar/excluir itens e alterar a forma de pagamento.",
-                            })
-                          }
+                          onClick={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
                           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
                         >
                           <Pencil className="h-4 w-4" />

@@ -36,6 +36,7 @@ import { Route as AppSlugOrdersNewRouteImport } from './routes/app.$slug.orders.
 import { Route as AppSlugFinancePriceListsRouteImport } from './routes/app.$slug.finance.price-lists'
 import { Route as AppSlugFinancePaymentRulesRouteImport } from './routes/app.$slug.finance.payment-rules'
 import { Route as AppSlugEstoqueDemandasRouteImport } from './routes/app.$slug.estoque.demandas'
+import { Route as AppSlugOrdersOrderIdEditRouteImport } from './routes/app.$slug.orders.$orderId.edit'
 
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
   id: '/select-company',
@@ -175,6 +176,12 @@ const AppSlugEstoqueDemandasRoute = AppSlugEstoqueDemandasRouteImport.update({
   path: '/estoque/demandas',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugOrdersOrderIdEditRoute =
+  AppSlugOrdersOrderIdEditRouteImport.update({
+    id: '/$orderId/edit',
+    path: '/$orderId/edit',
+    getParentRoute: () => AppSlugOrdersRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -204,6 +211,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/estoque/': typeof AppSlugEstoqueIndexRoute
   '/app/$slug/finance/': typeof AppSlugFinanceIndexRoute
+  '/app/$slug/orders/$orderId/edit': typeof AppSlugOrdersOrderIdEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -233,6 +241,7 @@ export interface FileRoutesByTo {
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/estoque': typeof AppSlugEstoqueIndexRoute
   '/app/$slug/finance': typeof AppSlugFinanceIndexRoute
+  '/app/$slug/orders/$orderId/edit': typeof AppSlugOrdersOrderIdEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -263,6 +272,7 @@ export interface FileRoutesById {
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/estoque/': typeof AppSlugEstoqueIndexRoute
   '/app/$slug/finance/': typeof AppSlugFinanceIndexRoute
+  '/app/$slug/orders/$orderId/edit': typeof AppSlugOrdersOrderIdEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -294,6 +304,7 @@ export interface FileRouteTypes {
     | '/app/$slug/quotes/new'
     | '/app/$slug/estoque/'
     | '/app/$slug/finance/'
+    | '/app/$slug/orders/$orderId/edit'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -323,6 +334,7 @@ export interface FileRouteTypes {
     | '/app/$slug/quotes/new'
     | '/app/$slug/estoque'
     | '/app/$slug/finance'
+    | '/app/$slug/orders/$orderId/edit'
   id:
     | '__root__'
     | '/'
@@ -352,6 +364,7 @@ export interface FileRouteTypes {
     | '/app/$slug/quotes/new'
     | '/app/$slug/estoque/'
     | '/app/$slug/finance/'
+    | '/app/$slug/orders/$orderId/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -557,15 +570,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugEstoqueDemandasRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/orders/$orderId/edit': {
+      id: '/app/$slug/orders/$orderId/edit'
+      path: '/$orderId/edit'
+      fullPath: '/app/$slug/orders/$orderId/edit'
+      preLoaderRoute: typeof AppSlugOrdersOrderIdEditRouteImport
+      parentRoute: typeof AppSlugOrdersRoute
+    }
   }
 }
 
 interface AppSlugOrdersRouteChildren {
   AppSlugOrdersNewRoute: typeof AppSlugOrdersNewRoute
+  AppSlugOrdersOrderIdEditRoute: typeof AppSlugOrdersOrderIdEditRoute
 }
 
 const AppSlugOrdersRouteChildren: AppSlugOrdersRouteChildren = {
   AppSlugOrdersNewRoute: AppSlugOrdersNewRoute,
+  AppSlugOrdersOrderIdEditRoute: AppSlugOrdersOrderIdEditRoute,
 }
 
 const AppSlugOrdersRouteWithChildren = AppSlugOrdersRoute._addFileChildren(

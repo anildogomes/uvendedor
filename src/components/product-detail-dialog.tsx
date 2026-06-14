@@ -223,7 +223,6 @@ export function ProductDetailDialog({
                     ref={fileRef}
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
                     onChange={onPick}
                     className="hidden"
                   />

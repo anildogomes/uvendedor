@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { validatePayment } from "@/lib/payment-rules";
+
 
 const itemSchema = z.object({
   product_id: z.string().uuid().nullable().optional(),

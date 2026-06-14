@@ -23,10 +23,13 @@ interface QuoteRow {
   id: string;
   number: number | null;
   customer_name: string | null;
+  customer_phone?: string | null;
   total: number | string | null;
   status: string | null;
   created_at: string;
+  quote_items?: { quantity: number | null }[];
 }
+
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 

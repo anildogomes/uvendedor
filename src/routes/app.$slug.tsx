@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -109,7 +109,10 @@ function AppLayout() {
     ...(isOwner
       ? [
           { to: "/app/$slug/demands", label: "Demandas", icon: BellRing },
-          { to: "/app/$slug/contacts", label: "Cadastros", icon: ContactRound },
+          { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
+          { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
+          { to: "/app/$slug/team", label: "Usuários", icon: Users },
+          { to: "/app/$slug/products", label: "Produtos", icon: Package },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]
       : []),

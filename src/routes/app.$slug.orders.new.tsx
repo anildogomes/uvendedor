@@ -23,7 +23,18 @@ export const Route = createFileRoute("/app/$slug/orders/new")({
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-interface Customer { id: string; name: string; document: string | null; phone: string | null }
+interface Customer {
+  id: string;
+  name: string;
+  document: string | null;
+  phone: string | null;
+  trade_name?: string | null;
+  address?: string | null;
+  neighborhood?: string | null;
+  city?: string | null;
+  seller_name?: string | null;
+  price_list_id?: string | null;
+}
 interface PriceList { id: string; name: string; is_default: boolean }
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
 interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }

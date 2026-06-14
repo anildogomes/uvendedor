@@ -128,7 +128,6 @@ function CustomersPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !currentCompanyId) return;
-    setImporting(true);
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
@@ -148,7 +147,7 @@ function CustomersPage() {
         seller_name: ["sellername", "vendedor", "vendedorresponsavel", "responsavel", "seller", "representante"],
         notes: ["notes", "observacoes", "obs", "observacao", "comentarios"],
       };
-      const payload = rows
+      const parsed = rows
         .map((r) => {
           const map: Record<string, string> = {};
           for (const k of Object.keys(r)) map[norm(k)] = String(r[k] ?? "").trim();
@@ -172,20 +171,76 @@ function CustomersPage() {
             notes: pick("notes") || null,
           };
         })
-        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null; seller_name: string | null; notes: string | null }>;
-      if (!payload.length) {
+        .filter(Boolean) as NonNullable<typeof pendingImport>["rows"];
+      if (!parsed.length) {
         const cols = Object.keys(rows[0] ?? {}).join(", ") || "nenhuma";
-        toast.error(`Nenhuma linha válida. Inclua uma coluna de nome (ex: "nome", "cliente", "razão social"). Colunas detectadas: ${cols}`);
+        toast.error(`Nenhuma linha válida. Inclua uma coluna de nome. Colunas detectadas: ${cols}`);
         return;
       }
+      // dedup dentro do arquivo
+      const seen = new Map<string, typeof parsed[number]>();
+      for (const r of parsed) seen.set(dedupKey(r), r);
+      const unique = Array.from(seen.values());
+      setPendingImport({ rows: unique, fileName: file.name });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao ler arquivo");
+    }
+  }
+
+  async function executeImport(mode: "replace" | "merge") {
+    if (!pendingImport || !currentCompanyId) return;
+    const { rows } = pendingImport;
+    setPendingImport(null);
+    setImporting(true);
+    try {
+      if (mode === "replace") {
+        const { error: delErr } = await supabase.from("customers").delete().eq("company_id", currentCompanyId);
+        if (delErr) throw delErr;
+      } else {
+        // mesclar: buscar existentes e remover duplicados do payload (mantém os do banco)
+        const docs = rows.map((r) => (r.document ?? "").replace(/\D/g, "")).filter(Boolean);
+        const existing = new Set<string>();
+        const CHUNK_Q = 200;
+        for (let i = 0; i < docs.length; i += CHUNK_Q) {
+          const slice = docs.slice(i, i + CHUNK_Q);
+          const { data, error } = await supabase
+            .from("customers")
+            .select("name, phone, document")
+            .eq("company_id", currentCompanyId)
+            .in("document", slice);
+          if (error) throw error;
+          for (const e of data ?? []) existing.add(dedupKey(e as { document: string | null; name: string; phone: string | null }));
+        }
+        // também busca por nome para itens sem documento
+        const noDoc = rows.filter((r) => !(r.document ?? "").replace(/\D/g, "")).map((r) => r.name);
+        for (let i = 0; i < noDoc.length; i += CHUNK_Q) {
+          const slice = noDoc.slice(i, i + CHUNK_Q);
+          const { data, error } = await supabase
+            .from("customers")
+            .select("name, phone, document")
+            .eq("company_id", currentCompanyId)
+            .in("name", slice);
+          if (error) throw error;
+          for (const e of data ?? []) existing.add(dedupKey(e as { document: string | null; name: string; phone: string | null }));
+        }
+        const filtered = rows.filter((r) => !existing.has(dedupKey(r)));
+        if (!filtered.length) {
+          toast.message("Nada a importar — todos os registros já existem.");
+          setImporting(false);
+          return;
+        }
+        rows.length = 0;
+        rows.push(...filtered);
+      }
+
       const CHUNK = 500;
       let inserted = 0;
-      for (let i = 0; i < payload.length; i += CHUNK) {
-        const slice = payload.slice(i, i + CHUNK);
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const slice = rows.slice(i, i + CHUNK);
         const { error } = await supabase.from("customers").insert(slice);
         if (error) throw error;
         inserted += slice.length;
-        toast.message(`Importando... ${inserted}/${payload.length}`);
+        toast.message(`Importando... ${inserted}/${rows.length}`);
       }
       toast.success(`${inserted} cliente(s) importado(s)`);
       void runSearch(search);

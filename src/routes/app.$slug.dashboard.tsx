@@ -53,7 +53,7 @@ function SearchPage() {
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
-  const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string }[]>([]);
+  const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
 
   // hydrate filters from localStorage
@@ -128,13 +128,13 @@ function SearchPage() {
     })();
     supabase
       .from("price_lists")
-      .select("id, name, is_default")
+      .select("id, name, is_default, adjustment_type, adjustment_percent")
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .order("name")
       .then(({ data }) => {
         if (cancelled || !data) return;
-        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name })));
+        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name, adjustment_type: d.adjustment_type, adjustment_percent: Number(d.adjustment_percent) })));
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);
@@ -326,13 +326,22 @@ function SearchPage() {
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
+          (() => {
+            const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
+            const multiplier = selectedList
+              ? selectedList.adjustment_type === "DECREASE"
+                ? 1 - selectedList.adjustment_percent / 100
+                : 1 + selectedList.adjustment_percent / 100
+              : 1;
+            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+            return (
           <>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">{results.length} {results.length === 1 ? "produto" : "produtos"}</p>
-            <CatalogExportButton products={results} companyId={currentCompanyId} />
+            <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+            <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-            {results.map((p) => (
+            {adjusted.map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}
@@ -361,6 +370,8 @@ function SearchPage() {
             ))}
           </div>
           </>
+            );
+          })()
         ) : (
           <p className="text-center text-sm text-muted-foreground">
             Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.

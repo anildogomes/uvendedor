@@ -191,11 +191,46 @@ function NewQuotePage() {
     }
   };
 
+  const buildSummaryText = () => {
+    const lines = [
+      `*Orçamento${nextNumber ? " #" + nextNumber : ""}*`,
+      `Cliente: ${customer?.name ?? "—"}`,
+      `Data: ${orderDate.toLocaleDateString("pt-BR")}`,
+      "",
+      "*Itens:*",
+      ...cart.map((i) => `• ${i.quantity}x ${i.product_name} — ${brl.format(i.quantity * i.price)}`),
+      "",
+      `Subtotal: ${brl.format(subtotal)}`,
+      `Desconto: ${brl.format(discount)}`,
+      `*Total: ${brl.format(total)}*`,
+      `${installments}x de ${brl.format(perInstallment)} a cada ${intervalDays} dias`,
+    ];
+    if (validUntil) lines.push(`Validade: ${new Date(validUntil).toLocaleDateString("pt-BR")}`);
+    return lines.join("\n");
+  };
+
+  const downloadPdf = () => {
+    const doc = new jsPDF();
+    const text = buildSummaryText().replace(/\*/g, "");
+    doc.setFontSize(11);
+    doc.text(text.split("\n"), 14, 18);
+    doc.save(`orcamento${nextNumber ? "-" + nextNumber : ""}.pdf`);
+  };
+
+  const sendWhatsapp = () => {
+    if (!customer) return toast.error("Selecione um cliente.");
+    downloadPdf();
+    const phone = (customer.phone ?? "").replace(/\D/g, "");
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildSummaryText())}`;
+    window.open(url, "_blank", "noopener");
+    toast.success("PDF baixado. Anexe-o no WhatsApp aberto.");
+  };
+
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
       <DialogContent className="max-w-2xl gap-0 p-0">
         <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
-          <DialogTitle className="text-xl font-semibold">Novo pedido</DialogTitle>
+          <DialogTitle className="text-xl font-semibold">Novo orçamento</DialogTitle>
           <p className="text-sm text-muted-foreground">
             Etapa {step} de 3 — {STEP_LABELS[step - 1]}
           </p>

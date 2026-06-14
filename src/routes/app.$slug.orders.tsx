@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { ClipboardList, Plus, Search } from "lucide-react";
+import { ChevronRight, ClipboardList, Check, FileText, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";

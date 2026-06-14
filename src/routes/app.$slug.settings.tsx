@@ -58,6 +58,7 @@ type EntityType = "PF" | "PJ";
 
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
+  const navigate = useNavigate();
   const { currentCompanyId, isOwner, profile, user, refresh } = useAuth();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);

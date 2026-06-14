@@ -514,9 +514,11 @@ function NewQuotePage() {
                   <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="bg-background" />
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-sm">Nº de parcelas</Label>
-                  <Input type="number" min={1} value={installments} className="bg-background"
-                    onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
+                  <Label className="mb-1.5 block text-sm">
+                    Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
+                  </Label>
+                  <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
+                    onChange={(e) => setInstallments(Math.max(1, Math.min(maxInstallments, parseInt(e.target.value) || 1)))} />
                 </div>
                 <div>
                   <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
@@ -524,6 +526,12 @@ function NewQuotePage() {
                     onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
                 </div>
               </div>
+
+              {paymentError && (
+                <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {paymentError}
+                </div>
+              )}
 
               <div className="rounded-lg border border-border bg-background p-3 text-sm">
                 <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
@@ -535,6 +543,7 @@ function NewQuotePage() {
                   {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                 </div>
               </div>
+
             </div>
           )}
         </div>

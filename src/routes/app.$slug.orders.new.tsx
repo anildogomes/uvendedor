@@ -122,6 +122,7 @@ function NewQuotePage() {
           product_sku: d.sku ?? null,
           quantity: d.qty,
           price: d.price,
+          base_price: d.price,
         }));
       });
     }

@@ -24,6 +24,7 @@ import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings
 import { Route as AppSlugProductsRouteImport } from './routes/app.$slug.products'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
 import { Route as AppSlugFinanceRouteImport } from './routes/app.$slug.finance'
+import { Route as AppSlugDemandsRouteImport } from './routes/app.$slug.demands'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
 import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
@@ -105,6 +106,11 @@ const AppSlugFinanceRoute = AppSlugFinanceRouteImport.update({
   path: '/finance',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugDemandsRoute = AppSlugDemandsRouteImport.update({
+  id: '/demands',
+  path: '/demands',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -144,6 +150,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/demands': typeof AppSlugDemandsRoute
   '/app/$slug/finance': typeof AppSlugFinanceRoute
   '/app/$slug/orders': typeof AppSlugOrdersRoute
   '/app/$slug/products': typeof AppSlugProductsRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/demands': typeof AppSlugDemandsRoute
   '/app/$slug/finance': typeof AppSlugFinanceRoute
   '/app/$slug/orders': typeof AppSlugOrdersRoute
   '/app/$slug/products': typeof AppSlugProductsRoute
@@ -189,6 +197,7 @@ export interface FileRoutesById {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/demands': typeof AppSlugDemandsRoute
   '/app/$slug/finance': typeof AppSlugFinanceRoute
   '/app/$slug/orders': typeof AppSlugOrdersRoute
   '/app/$slug/products': typeof AppSlugProductsRoute
@@ -213,6 +222,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/demands'
     | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/demands'
     | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
@@ -257,6 +268,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/demands'
     | '/app/$slug/finance'
     | '/app/$slug/orders'
     | '/app/$slug/products'
@@ -386,6 +398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugFinanceRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/demands': {
+      id: '/app/$slug/demands'
+      path: '/demands'
+      fullPath: '/app/$slug/demands'
+      preLoaderRoute: typeof AppSlugDemandsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
     '/app/$slug/dashboard': {
       id: '/app/$slug/dashboard'
       path: '/dashboard'
@@ -428,6 +447,7 @@ interface AppSlugRouteChildren {
   AppSlugContactsRoute: typeof AppSlugContactsRoute
   AppSlugCustomersRoute: typeof AppSlugCustomersRoute
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugDemandsRoute: typeof AppSlugDemandsRoute
   AppSlugFinanceRoute: typeof AppSlugFinanceRoute
   AppSlugOrdersRoute: typeof AppSlugOrdersRoute
   AppSlugProductsRoute: typeof AppSlugProductsRoute
@@ -442,6 +462,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugContactsRoute: AppSlugContactsRoute,
   AppSlugCustomersRoute: AppSlugCustomersRoute,
   AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugDemandsRoute: AppSlugDemandsRoute,
   AppSlugFinanceRoute: AppSlugFinanceRoute,
   AppSlugOrdersRoute: AppSlugOrdersRoute,
   AppSlugProductsRoute: AppSlugProductsRoute,

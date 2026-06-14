@@ -71,7 +71,7 @@ function EditQuotePage() {
       setDiscount(Number(data.discount) || 0);
       setInstallments(Number(data.installments) || 1);
       setIntervalDays(Number(data.interval_days) || 30);
-      setValidUntil(data.valid_until ? String(data.valid_until).slice(0, 10) : "");
+      
       setNotes(data.notes ?? "");
       setExpectedDelivery(data.expected_delivery ? String(data.expected_delivery).slice(0, 10) : "");
       setCart(((data.quote_items as CartItem[]) ?? []).map((i) => ({

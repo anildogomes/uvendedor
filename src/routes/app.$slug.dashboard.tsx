@@ -341,10 +341,9 @@ function SearchPage() {
                 onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
-                  quoteDraft.add(currentCompanyId, {
+                  setPendingLine({
                     product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
                   });
-                  toast.success(`${qty}x ${p.name} adicionado ao orçamento`);
                 }}
                 onNotify={async (qty) => {
                   if (!currentCompanyId) return;

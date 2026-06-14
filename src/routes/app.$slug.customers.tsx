@@ -666,6 +666,9 @@ function CustomersPage() {
                   Somente o gestor pode alterar a lista de preço do cliente.
                 </p>
               )}
+            </div>
+
+
 
             <div className="grid gap-1.5">
               <Label htmlFor="notes">Observações</Label>

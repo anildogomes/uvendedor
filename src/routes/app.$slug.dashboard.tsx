@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
-import { quoteDraft } from "@/lib/cart-storage";
+import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
+import type { CartLine } from "@/lib/cart-storage";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
@@ -42,6 +43,7 @@ function SearchPage() {
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Product[] | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [brand, setBrand] = useState<string | null>(null);
@@ -339,10 +341,9 @@ function SearchPage() {
                 onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
-                  quoteDraft.add(currentCompanyId, {
+                  setPendingLine({
                     product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
                   });
-                  toast.success(`${qty}x ${p.name} adicionado ao orçamento`);
                 }}
                 onNotify={async (qty) => {
                   if (!currentCompanyId) return;
@@ -377,6 +378,13 @@ function SearchPage() {
         productId={detailId}
         open={detailId !== null}
         onOpenChange={(o) => { if (!o) setDetailId(null); }}
+      />
+      <AddToQuoteDialog
+        open={pendingLine !== null}
+        onOpenChange={(o) => { if (!o) setPendingLine(null); }}
+        companyId={currentCompanyId}
+        slug={slug}
+        line={pendingLine}
       />
     </div>
   );

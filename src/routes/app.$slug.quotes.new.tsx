@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { createQuote } from "@/lib/quotes.functions";
+import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/quotes/new")({
@@ -72,6 +73,20 @@ function NewQuotePage() {
         const def = list.find((p) => p.is_default) ?? list[0];
         if (def) setPriceListId(def.id);
       });
+    // Pré-carrega itens vindos da busca de produtos
+    const draft = quoteDraft.get(currentCompanyId);
+    if (draft.length > 0) {
+      setCart((prev) => {
+        if (prev.length > 0) return prev;
+        return draft.map((d) => ({
+          product_id: d.product_id,
+          product_name: d.name,
+          product_sku: d.sku ?? null,
+          quantity: d.qty,
+          price: d.price,
+        }));
+      });
+    }
   }, [currentCompanyId]);
 
   // Busca cliente
@@ -162,6 +177,7 @@ function NewQuotePage() {
         },
       });
       toast.success(`Orçamento #${res.number} criado.`);
+      if (currentCompanyId) quoteDraft.clear(currentCompanyId);
       navigate({ to: "/app/$slug/quotes", params: { slug } });
     } catch (e) {
       toast.error((e as Error).message);

@@ -24,7 +24,7 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 
 interface Customer { id: string; name: string; document: string | null; phone: string | null }
 interface PriceList { id: string; name: string; is_default: boolean }
-interface Product { id: string; name: string; sku: string | null; price: number | string }
+interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
 interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
 
 const STEP_LABELS = ["Dados", "Itens", "Resumo"] as const;

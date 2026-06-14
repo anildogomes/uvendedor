@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product-card";
 import { updateQuote } from "@/lib/quotes-update.functions";
+import { validatePayment } from "@/lib/payment-rules";
+
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
   head: () => ({ meta: [{ title: "Editar orçamento — Uvendedor" }] }),

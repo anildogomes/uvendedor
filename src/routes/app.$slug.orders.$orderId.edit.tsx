@@ -356,9 +356,15 @@ function EditQuotePage() {
                   <div className="mt-1 text-xs text-muted-foreground">
                     {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                   </div>
-                  {paymentError && (
-                    <p className="mt-2 text-xs text-destructive">{paymentError}</p>
+                  {paymentHint && !paymentError && (
+                    <p className="mt-2 text-xs text-muted-foreground">{paymentHint}</p>
                   )}
+                  {paymentError && (
+                    <p className="mt-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+                      <strong>Pagamento fora dos limites:</strong> {paymentError}
+                    </p>
+                  )}
+
 
                 </div>
               </div>

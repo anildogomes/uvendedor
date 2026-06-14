@@ -43,9 +43,20 @@ function CustomersPage() {
   const [importing, setImporting] = useState(false);
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState(false);
+  const [pendingImport, setPendingImport] = useState<null | {
+    rows: Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null; seller_name: string | null; notes: string | null }>;
+    fileName: string;
+  }>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const debounced = useDebounced(search, 350);
+
+  function dedupKey(r: { document: string | null; name: string; phone: string | null }) {
+    const doc = (r.document ?? "").replace(/\D/g, "");
+    if (doc) return `d:${doc}`;
+    const ph = (r.phone ?? "").replace(/\D/g, "");
+    return `n:${r.name.trim().toLowerCase()}|${ph}`;
+  }
 
   async function runSearch(term: string) {
     if (!currentCompanyId) return;
@@ -117,7 +128,6 @@ function CustomersPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !currentCompanyId) return;
-    setImporting(true);
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
@@ -137,7 +147,7 @@ function CustomersPage() {
         seller_name: ["sellername", "vendedor", "vendedorresponsavel", "responsavel", "seller", "representante"],
         notes: ["notes", "observacoes", "obs", "observacao", "comentarios"],
       };
-      const payload = rows
+      const parsed = rows
         .map((r) => {
           const map: Record<string, string> = {};
           for (const k of Object.keys(r)) map[norm(k)] = String(r[k] ?? "").trim();
@@ -161,20 +171,76 @@ function CustomersPage() {
             notes: pick("notes") || null,
           };
         })
-        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; neighborhood: string | null; city: string | null; state: string | null; seller_name: string | null; notes: string | null }>;
-      if (!payload.length) {
+        .filter(Boolean) as NonNullable<typeof pendingImport>["rows"];
+      if (!parsed.length) {
         const cols = Object.keys(rows[0] ?? {}).join(", ") || "nenhuma";
-        toast.error(`Nenhuma linha válida. Inclua uma coluna de nome (ex: "nome", "cliente", "razão social"). Colunas detectadas: ${cols}`);
+        toast.error(`Nenhuma linha válida. Inclua uma coluna de nome. Colunas detectadas: ${cols}`);
         return;
       }
+      // dedup dentro do arquivo
+      const seen = new Map<string, typeof parsed[number]>();
+      for (const r of parsed) seen.set(dedupKey(r), r);
+      const unique = Array.from(seen.values());
+      setPendingImport({ rows: unique, fileName: file.name });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao ler arquivo");
+    }
+  }
+
+  async function executeImport(mode: "replace" | "merge") {
+    if (!pendingImport || !currentCompanyId) return;
+    const { rows } = pendingImport;
+    setPendingImport(null);
+    setImporting(true);
+    try {
+      if (mode === "replace") {
+        const { error: delErr } = await supabase.from("customers").delete().eq("company_id", currentCompanyId);
+        if (delErr) throw delErr;
+      } else {
+        // mesclar: buscar existentes e remover duplicados do payload (mantém os do banco)
+        const docs = rows.map((r) => (r.document ?? "").replace(/\D/g, "")).filter(Boolean);
+        const existing = new Set<string>();
+        const CHUNK_Q = 200;
+        for (let i = 0; i < docs.length; i += CHUNK_Q) {
+          const slice = docs.slice(i, i + CHUNK_Q);
+          const { data, error } = await supabase
+            .from("customers")
+            .select("name, phone, document")
+            .eq("company_id", currentCompanyId)
+            .in("document", slice);
+          if (error) throw error;
+          for (const e of data ?? []) existing.add(dedupKey(e as { document: string | null; name: string; phone: string | null }));
+        }
+        // também busca por nome para itens sem documento
+        const noDoc = rows.filter((r) => !(r.document ?? "").replace(/\D/g, "")).map((r) => r.name);
+        for (let i = 0; i < noDoc.length; i += CHUNK_Q) {
+          const slice = noDoc.slice(i, i + CHUNK_Q);
+          const { data, error } = await supabase
+            .from("customers")
+            .select("name, phone, document")
+            .eq("company_id", currentCompanyId)
+            .in("name", slice);
+          if (error) throw error;
+          for (const e of data ?? []) existing.add(dedupKey(e as { document: string | null; name: string; phone: string | null }));
+        }
+        const filtered = rows.filter((r) => !existing.has(dedupKey(r)));
+        if (!filtered.length) {
+          toast.message("Nada a importar — todos os registros já existem.");
+          setImporting(false);
+          return;
+        }
+        rows.length = 0;
+        rows.push(...filtered);
+      }
+
       const CHUNK = 500;
       let inserted = 0;
-      for (let i = 0; i < payload.length; i += CHUNK) {
-        const slice = payload.slice(i, i + CHUNK);
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const slice = rows.slice(i, i + CHUNK);
         const { error } = await supabase.from("customers").insert(slice);
         if (error) throw error;
         inserted += slice.length;
-        toast.message(`Importando... ${inserted}/${payload.length}`);
+        toast.message(`Importando... ${inserted}/${rows.length}`);
       }
       toast.success(`${inserted} cliente(s) importado(s)`);
       void runSearch(search);
@@ -327,6 +393,33 @@ function CustomersPage() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!pendingImport} onOpenChange={(o) => !o && setPendingImport(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Importar clientes</DialogTitle>
+            <DialogDescription>
+              Arquivo: <strong>{pendingImport?.fileName}</strong> — {pendingImport?.rows.length ?? 0} registro(s) únicos.
+              Como deseja proceder? Duplicados (mesmo CPF/CNPJ ou mesmo nome+telefone) nunca serão criados.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+            <p><strong>Substituir:</strong> apaga todos os clientes atuais e importa os do arquivo.</p>
+            <p className="mt-1"><strong>Mesclar:</strong> mantém os existentes e adiciona apenas os que ainda não estão cadastrados.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingImport(null)} disabled={importing}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => executeImport("replace")} disabled={importing}>
+              {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Substituir
+            </Button>
+            <Button onClick={() => executeImport("merge")} disabled={importing}>
+              {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Mesclar
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

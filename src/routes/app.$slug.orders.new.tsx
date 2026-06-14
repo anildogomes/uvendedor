@@ -228,7 +228,7 @@ function NewQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="max-w-2xl gap-0 p-0">
+      <DialogContent className="max-w-4xl gap-0 p-0">
         <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
           <DialogTitle className="text-xl font-semibold">Novo orçamento</DialogTitle>
           <p className="text-sm text-muted-foreground">

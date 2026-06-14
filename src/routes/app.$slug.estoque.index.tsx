@@ -80,21 +80,68 @@ function ProductsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Estoque</h1>
-          <p className="text-sm text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
+          <p className="text-sm text-muted-foreground">Central de gestão do seu estoque.</p>
         </div>
         <Button onClick={() => setOpenForm(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> Novo Produto
+          <Plus className="h-4 w-4" /> Cadastrar Produto
         </Button>
       </div>
 
-      <div className="mt-6 rounded-2xl border border-dashed border-border bg-muted/30 p-6 text-sm text-muted-foreground">
-        <p>
-          Para consultar ou editar produtos existentes, use a{" "}
-          <Link to="/app/$slug/dashboard" params={{ slug }} className="font-medium text-primary hover:underline">
-            <Search className="mr-1 inline h-3.5 w-3.5" />busca de produtos
-          </Link>
-          . A listagem completa não é exibida aqui para evitar carregar todo o estoque.
-        </p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+        <button
+          onClick={() => setOpenForm(true)}
+          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+        >
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Plus className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-medium">Cadastrar Produto</p>
+            <p className="text-xs text-muted-foreground">Adicionar manualmente ou importar planilha.</p>
+          </div>
+        </button>
+
+        <Link
+          to="/app/$slug/dashboard"
+          params={{ slug }}
+          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+        >
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Search className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-medium">Buscar Produtos</p>
+            <p className="text-xs text-muted-foreground">Consultar, editar e gerenciar o catálogo.</p>
+          </div>
+        </Link>
+
+        <Link
+          to="/app/$slug/estoque/demandas"
+          params={{ slug }}
+          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+        >
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <BellRing className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-medium">Demandas</p>
+            <p className="text-xs text-muted-foreground">Pedidos "Avise-me" para priorizar compras.</p>
+          </div>
+        </Link>
+
+        <Link
+          to="/app/$slug/suppliers"
+          params={{ slug }}
+          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+        >
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <Package className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-medium">Fornecedores</p>
+            <p className="text-xs text-muted-foreground">Cadastro e contatos dos seus fornecedores.</p>
+          </div>
+        </Link>
       </div>
 
       <ProductFormDialog

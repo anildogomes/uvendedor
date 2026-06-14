@@ -748,9 +748,11 @@ export type Database = {
           customer_id: string | null
           customer_name: string | null
           discount: number
+          expected_delivery: string | null
           id: string
           installments: number
           interval_days: number
+          notes: string | null
           number: number | null
           price_list_id: string | null
           seller_id: string | null
@@ -765,9 +767,11 @@ export type Database = {
           customer_id?: string | null
           customer_name?: string | null
           discount?: number
+          expected_delivery?: string | null
           id?: string
           installments?: number
           interval_days?: number
+          notes?: string | null
           number?: number | null
           price_list_id?: string | null
           seller_id?: string | null
@@ -782,9 +786,11 @@ export type Database = {
           customer_id?: string | null
           customer_name?: string | null
           discount?: number
+          expected_delivery?: string | null
           id?: string
           installments?: number
           interval_days?: number
+          notes?: string | null
           number?: number | null
           price_list_id?: string | null
           seller_id?: string | null

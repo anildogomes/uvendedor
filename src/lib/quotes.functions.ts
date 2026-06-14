@@ -19,6 +19,8 @@ const createSchema = z.object({
   installments: z.number().int().min(1).default(1),
   interval_days: z.number().int().min(0).default(30),
   valid_until: z.string().nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+  expected_delivery: z.string().nullable().optional(),
   items: z.array(itemSchema).min(1),
 });
 

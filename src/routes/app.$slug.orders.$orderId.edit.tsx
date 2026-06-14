@@ -1,0 +1,291 @@
+import { useEffect, useMemo, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { Check, Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { ProductCard } from "@/components/product-card";
+import { updateQuote } from "@/lib/quotes-update.functions";
+
+export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
+  head: () => ({ meta: [{ title: "Editar orçamento — Uvendedor" }] }),
+  component: EditQuotePage,
+});
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
+interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
+
+function EditQuotePage() {
+  const { slug, orderId } = Route.useParams();
+  const { currentCompanyId } = useAuth();
+  const navigate = useNavigate();
+  const update = useServerFn(updateQuote);
+
+  const [open, setOpen] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [quoteNumber, setQuoteNumber] = useState<number | null>(null);
+
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [discount, setDiscount] = useState(0);
+  const [installments, setInstallments] = useState(1);
+  const [intervalDays, setIntervalDays] = useState(30);
+  const [validUntil, setValidUntil] = useState("");
+  const [notes, setNotes] = useState("");
+  const [expectedDelivery, setExpectedDelivery] = useState("");
+
+  const [productQuery, setProductQuery] = useState("");
+  const [productResults, setProductResults] = useState<Product[]>([]);
+  const [showOutOfStock, setShowOutOfStock] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const { data, error } = await supabase
+        .from("quotes")
+        .select("id, number, customer_name, discount, installments, interval_days, valid_until, notes, expected_delivery, status, quote_items(product_id, product_name, product_sku, quantity, price)")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (!mounted) return;
+      if (error || !data) {
+        toast.error(error?.message ?? "Orçamento não encontrado.");
+        navigate({ to: "/app/$slug/orders", params: { slug } });
+        return;
+      }
+      if (data.status === "CONVERTED") {
+        toast.error("Pedido aprovado não pode ser editado.");
+        navigate({ to: "/app/$slug/orders", params: { slug } });
+        return;
+      }
+      setQuoteNumber(data.number);
+      setCustomerName(data.customer_name ?? "");
+      setDiscount(Number(data.discount) || 0);
+      setInstallments(Number(data.installments) || 1);
+      setIntervalDays(Number(data.interval_days) || 30);
+      setValidUntil(data.valid_until ? String(data.valid_until).slice(0, 10) : "");
+      setNotes(data.notes ?? "");
+      setExpectedDelivery(data.expected_delivery ? String(data.expected_delivery).slice(0, 10) : "");
+      setCart(((data.quote_items as CartItem[]) ?? []).map((i) => ({
+        product_id: i.product_id,
+        product_name: i.product_name,
+        product_sku: i.product_sku ?? null,
+        quantity: Number(i.quantity),
+        price: Number(i.price),
+      })));
+      setLoading(false);
+    })();
+    return () => { mounted = false; };
+  }, [orderId, navigate, slug]);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    const q = productQuery.trim();
+    if (q.length < 2) { setProductResults([]); return; }
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const t = setTimeout(() => {
+      let req = supabase.from("products").select("id, name, sku, price, brand, category, stock, image_url").eq("company_id", currentCompanyId);
+      for (const tok of tokens) {
+        const safe = tok.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
+      }
+      if (!showOutOfStock) req = req.gt("stock", 0);
+      req.order("name").then(({ data }) => setProductResults((data as Product[]) ?? []));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [productQuery, currentCompanyId, showOutOfStock]);
+
+  const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
+  const total = Math.max(0, subtotal - discount);
+  const perInstallment = installments > 0 ? total / installments : 0;
+
+  const addProduct = (p: Product, qty = 1) => {
+    setCart((prev) => {
+      const found = prev.find((i) => i.product_id === p.id);
+      if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price) }];
+    });
+    toast.success(`${p.name} adicionado`);
+  };
+
+  const closeAndBack = () => {
+    setOpen(false);
+    setTimeout(() => navigate({ to: "/app/$slug/orders", params: { slug } }), 120);
+  };
+
+  const handleSave = async () => {
+    if (cart.length === 0) return toast.error("Adicione ao menos um item.");
+    setSaving(true);
+    try {
+      await update({
+        data: {
+          id: orderId,
+          discount,
+          installments,
+          interval_days: intervalDays,
+          valid_until: validUntil || null,
+          notes: notes.trim() || null,
+          expected_delivery: expectedDelivery || null,
+          items: cart,
+        },
+      });
+      toast.success("Orçamento atualizado.");
+      navigate({ to: "/app/$slug/orders", params: { slug } });
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
+      <DialogContent className="max-w-4xl gap-0 p-0">
+        <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
+          <DialogTitle className="text-xl font-semibold">
+            Editar orçamento {quoteNumber ? `#${quoteNumber}` : ""}
+          </DialogTitle>
+          <p className="text-sm text-muted-foreground">Cliente: {customerName || "—"}</p>
+        </DialogHeader>
+
+        <div className="max-h-[65vh] space-y-4 overflow-y-auto px-6 pb-2">
+          {loading ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Carregando…</p>
+          ) : (
+            <>
+              {/* Itens */}
+              <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  <div className="relative flex-1">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input value={productQuery} onChange={(e) => setProductQuery(e.target.value)}
+                      placeholder="Buscar produto para adicionar..." className="bg-background pl-9" />
+                  </div>
+                  <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
+                    <input type="checkbox" checked={showOutOfStock} onChange={(e) => setShowOutOfStock(e.target.checked)} className="h-4 w-4 rounded border-border" />
+                    Incluir esgotados
+                  </label>
+                </div>
+
+                {productQuery.trim().length >= 2 && productResults.length > 0 && (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    {productResults.map((p) => (
+                      <ProductCard key={p.id} product={p} mode="quote" onAdd={(qty) => addProduct(p, qty)} />
+                    ))}
+                  </div>
+                )}
+
+                {cart.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+                    Nenhum item no pedido.
+                  </p>
+                ) : (
+                  <div className="overflow-hidden rounded-lg border border-border bg-background">
+                    <table className="w-full text-sm">
+                      <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
+                        <tr>
+                          <th className="px-2 py-2 text-left">Produto</th>
+                          <th className="w-20 px-2 py-2 text-center">Qtd</th>
+                          <th className="w-28 px-2 py-2 text-right">Preço</th>
+                          <th className="w-28 px-2 py-2 text-right">Subtotal</th>
+                          <th className="w-8" />
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {cart.map((i, idx) => (
+                          <tr key={idx}>
+                            <td className="px-2 py-2">
+                              <p className="font-medium">{i.product_name}</p>
+                              <p className="text-xs text-muted-foreground">{i.product_sku ?? "—"}</p>
+                            </td>
+                            <td className="px-2 py-2">
+                              <Input type="number" min={1} value={i.quantity}
+                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                                className="h-8 text-center" />
+                            </td>
+                            <td className="px-2 py-2">
+                              <Input type="number" min={0} step="0.01" value={i.price}
+                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
+                                className="h-8 text-right" />
+                            </td>
+                            <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
+                            <td className="px-2 py-2">
+                              <button onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))} className="text-destructive hover:opacity-70">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+
+              {/* Pagamento / extras */}
+              <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
+                    <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
+                      onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+                  </div>
+                  <div>
+                    <Label className="mb-1.5 block text-sm">Validade</Label>
+                    <Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className="bg-background" />
+                  </div>
+                  <div>
+                    <Label className="mb-1.5 block text-sm">Nº de parcelas</Label>
+                    <Input type="number" min={1} value={installments} className="bg-background"
+                      onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
+                  </div>
+                  <div>
+                    <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
+                    <Input type="number" min={0} value={intervalDays} className="bg-background"
+                      onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
+                  </div>
+                  <div>
+                    <Label className="mb-1.5 block text-sm">Previsão de entrega</Label>
+                    <Input type="date" value={expectedDelivery} onChange={(e) => setExpectedDelivery(e.target.value)} className="bg-background" />
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="mb-1.5 block text-sm">Observações</Label>
+                  <Textarea value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 2000))} rows={3} className="bg-background" />
+                </div>
+
+                <div className="rounded-lg border border-border bg-background p-3 text-sm">
+                  <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
+                  <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
+                  <div className="mt-1 flex justify-between border-t border-border pt-1 text-base font-bold">
+                    <span>Total</span><span>{brl.format(total)}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+
+        <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
+          <Button onClick={handleSave} disabled={saving || loading || cart.length === 0}
+            className="flex-1 bg-emerald-600 hover:bg-emerald-700">
+            <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar alterações"}
+          </Button>
+          <Button variant="ghost" onClick={closeAndBack} className="flex-1">Cancelar</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { AccessDenied } from "@/components/access-denied";
+
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle } from "lucide-react";
@@ -26,10 +26,8 @@ type Demand = {
 
 function DemandsPage() {
   const { slug } = useParams({ from: "/app/$slug/estoque/demandas" });
-  const { currentCompanyId, isOwner } = useAuth();
+  const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
-
-  if (!isOwner) return <AccessDenied description="Apenas o gestor pode visualizar demandas de estoque." />;
 
   const load = async () => {
     if (!currentCompanyId) return;

@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ShoppingCart, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, Handshake, FileText,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -114,15 +114,7 @@ function AppLayout() {
     children?: Array<{ to: string; label: string; icon: typeof Search }>;
   }> = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
-    {
-      to: "/app/$slug/quotes",
-      label: "Pedidos",
-      icon: Handshake,
-      children: [
-        { to: "/app/$slug/quotes", label: "Orçamentos", icon: FileText },
-        { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
-      ],
-    },
+    { to: "/app/$slug/quotes", label: "Orçamentos", icon: FileText },
     { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
     { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
     { to: "/app/$slug/team", label: "Usuários", icon: Users },

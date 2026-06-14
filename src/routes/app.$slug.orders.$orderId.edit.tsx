@@ -260,11 +260,6 @@ function EditQuotePage() {
                       onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
                   </div>
                   <div>
-                    <Label className="mb-1.5 block text-sm">Nº de parcelas</Label>
-                    <Input type="number" min={1} value={installments} className="bg-background"
-                      onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
-                  </div>
-                  <div>
                     <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
                     <Input type="number" min={0} value={intervalDays} className="bg-background"
                       onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />

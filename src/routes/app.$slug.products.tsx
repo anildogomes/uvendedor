@@ -414,46 +414,72 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     return rows.slice(0, 5).map((r) => buildPayload(r, mapping));
   }, [rows, mapping]);
 
-  const startImport = async () => {
+  const startImport = async (mode: "replace" | "merge") => {
     if (!companyId) return;
     for (const f of TARGET_FIELDS) {
       if (f.required && (!mapping[f.key] || mapping[f.key] === "__none__")) {
         return toast.error(`Mapeie a coluna para "${f.label}".`);
       }
     }
+    if (mode === "replace" && !confirm("Isto APAGARÁ todos os produtos atuais antes de importar. Continuar?")) return;
+
     setBusy(true);
     setStep(3);
+
     const rawPayloads = rows
       .map((r) => buildPayload(r, mapping))
       .filter((p) => p.name && p.sku)
       .map((p) => ({ ...p, company_id: companyId }));
 
-    // Deduplicate by SKU within the same upload — Postgres recusa o mesmo
-    // (company_id, sku) duas vezes num único upsert. Mantemos a última linha.
+    // Dedup por SKU dentro da planilha — mantém a última ocorrência.
     const bySku = new Map<string, typeof rawPayloads[number]>();
     for (const p of rawPayloads) bySku.set(p.sku, p);
-    const payloads = Array.from(bySku.values());
-    const skipped = rawPayloads.length - payloads.length;
+    let payloads = Array.from(bySku.values());
+    const dupInFile = rawPayloads.length - payloads.length;
+
+    let skippedExisting = 0;
+    if (mode === "replace") {
+      const { error: delErr } = await supabase.from("products").delete().eq("company_id", companyId);
+      if (delErr) { setBusy(false); return toast.error(delErr.message); }
+    } else {
+      // Mesclar: descartar SKUs já existentes (nunca duplicar/sobrescrever)
+      const skus = payloads.map((p) => p.sku);
+      const existing = new Set<string>();
+      const Q = 200;
+      for (let i = 0; i < skus.length; i += Q) {
+        const slice = skus.slice(i, i + Q);
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).in("sku", slice);
+        if (error) { setBusy(false); return toast.error(error.message); }
+        for (const r of data ?? []) existing.add(r.sku);
+      }
+      const before = payloads.length;
+      payloads = payloads.filter((p) => !existing.has(p.sku));
+      skippedExisting = before - payloads.length;
+    }
 
     const chunk = 500;
     let done = 0;
     let errors = 0;
     for (let i = 0; i < payloads.length; i += chunk) {
       const slice = payloads.slice(i, i + chunk);
-      const { error } = await supabase
-        .from("products")
-        .upsert(slice, { onConflict: "company_id,sku" });
+      const { error } = await supabase.from("products").insert(slice);
       if (error) {
         errors += slice.length;
-        console.error("Falha no upsert do lote", i, error.message);
+        console.error("Falha no insert do lote", i, error.message);
       }
       done += slice.length;
-      setProgress(Math.round((done / payloads.length) * 100));
+      setProgress(payloads.length ? Math.round((done / payloads.length) * 100) : 100);
     }
     setBusy(false);
     const ok = done - errors;
-    if (errors > 0) toast.warning(`${ok} importados/atualizados, ${errors} com erro.`);
-    else toast.success(`${ok} produtos importados/atualizados${skipped ? ` (${skipped} SKU(s) duplicado(s) na planilha foram mesclados)` : ""}.`);
+    const extras = [
+      dupInFile ? `${dupInFile} SKU(s) duplicado(s) na planilha mesclado(s)` : "",
+      skippedExisting ? `${skippedExisting} já existente(s) ignorado(s)` : "",
+    ].filter(Boolean).join(" · ");
+    if (errors > 0) toast.warning(`${ok} importados, ${errors} com erro.${extras ? " " + extras : ""}`);
+    else toast.success(`${ok} produto(s) importado(s)${extras ? ` (${extras})` : ""}.`);
 
     onSaved();
   };

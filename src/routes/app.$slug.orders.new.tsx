@@ -123,6 +123,7 @@ function NewQuotePage() {
           quantity: d.qty,
           price: d.price,
           base_price: d.price,
+          discount_pct: 0,
         }));
       });
     }

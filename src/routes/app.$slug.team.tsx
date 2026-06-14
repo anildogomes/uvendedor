@@ -142,6 +142,20 @@ function TeamPage() {
     else { toast.success("Membro removido"); await load(); }
   };
 
+  const toggleAccess = async (id: string, userId: string, currentStatus: string) => {
+    if (currentMembership?.user_id === userId) {
+      toast.error("Você não pode alterar seu próprio acesso.");
+      return;
+    }
+    const newStatus = currentStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    const { error } = await supabase.from("memberships").update({ status: newStatus }).eq("id", id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(newStatus === "ACTIVE" ? "Acesso liberado" : "Acesso negado");
+      await load();
+    }
+  };
+
   return (
     <>
       <div className="mb-6 flex items-center gap-3">

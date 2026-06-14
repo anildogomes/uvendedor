@@ -74,7 +74,19 @@ function NewQuotePage() {
     if (!currentCompanyId) return;
     supabase.rpc("next_quote_number", { _company: currentCompanyId }).then(({ data }) => {
       if (data != null) setNextNumber(Number(data));
-    });
+      });
+    supabase
+      .from("payment_rules")
+      .select("min_installment_value, max_term_days, single_payment_max_days")
+      .eq("company_id", currentCompanyId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setPaymentRules({
+          min_installment_value: Number(data.min_installment_value) || 0,
+          max_term_days: Number(data.max_term_days) || 0,
+          single_payment_max_days: Number(data.single_payment_max_days) || 0,
+        });
+      });
     supabase
       .from("price_lists")
       .select("id, name, is_default")

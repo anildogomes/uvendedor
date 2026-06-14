@@ -290,7 +290,7 @@ export function ProductDetailDialog({
                             <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
                             <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
                           </div>
-                          {isOwner && (
+                          {canManageSku && (
                             <button
                               onClick={() => removeConversion(c.id)}
                               className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"

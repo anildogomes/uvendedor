@@ -88,33 +88,6 @@ function ProductsPage() {
       </div>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <button
-          onClick={() => setOpenForm(true)}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Plus className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Cadastrar Produto</p>
-            <p className="text-xs text-muted-foreground">Adicionar manualmente ou importar planilha.</p>
-          </div>
-        </button>
-
-        <Link
-          to="/app/$slug/dashboard"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Search className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Buscar Produtos</p>
-            <p className="text-xs text-muted-foreground">Consultar, editar e gerenciar o catálogo.</p>
-          </div>
-        </Link>
-
         <Link
           to="/app/$slug/estoque/demandas"
           params={{ slug }}
@@ -126,20 +99,6 @@ function ProductsPage() {
           <div>
             <p className="font-medium">Demandas</p>
             <p className="text-xs text-muted-foreground">Pedidos "Avise-me" para priorizar compras.</p>
-          </div>
-        </Link>
-
-        <Link
-          to="/app/$slug/suppliers"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Package className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Fornecedores</p>
-            <p className="text-xs text-muted-foreground">Cadastro e contatos dos seus fornecedores.</p>
           </div>
         </Link>
       </div>

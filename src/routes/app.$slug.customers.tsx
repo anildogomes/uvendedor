@@ -2,7 +2,7 @@ import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { Plus, Upload, Loader2, Users, Trash2, FileSpreadsheet, Search, Pencil } from "lucide-react";
+import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -395,9 +395,6 @@ function CustomersPage() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={downloadTemplate}>
-            <FileSpreadsheet className="mr-2 h-4 w-4" /> Modelo
-          </Button>
           <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={importing}>
             {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
             Importar Excel

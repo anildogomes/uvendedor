@@ -103,16 +103,27 @@ function AppLayout() {
     }
   };
 
-  const navItems = [
+  const navItems: Array<{
+    to: string;
+    label: string;
+    icon: typeof Search;
+    children?: Array<{ to: string; label: string; icon: typeof Search }>;
+  }> = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     { to: "/app/$slug/orders", label: "Pedidos", icon: ShoppingCart },
     ...(isOwner
       ? [
-          { to: "/app/$slug/demands", label: "Demandas", icon: BellRing },
           { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
           { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
           { to: "/app/$slug/team", label: "Usuários", icon: Users },
-          { to: "/app/$slug/products", label: "Produtos", icon: Package },
+          {
+            to: "/app/$slug/products",
+            label: "Estoque",
+            icon: Package,
+            children: [
+              { to: "/app/$slug/demands", label: "Demandas", icon: BellRing },
+            ],
+          },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]
       : []),

@@ -230,7 +230,7 @@ function CustomersPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por nome, CNPJ/CPF, telefone, cidade, endereço..."
+          placeholder="Buscar por nome, CNPJ/CPF, telefone, vendedor, bairro, cidade, endereço..."
           className="pl-9"
         />
       </div>

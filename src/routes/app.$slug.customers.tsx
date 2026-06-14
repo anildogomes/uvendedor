@@ -118,27 +118,45 @@ function CustomersPage() {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       const ws = wb.Sheets[wb.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "" });
+      const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "", raw: false });
+      const norm = (s: string) =>
+        s.toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+      const ALIASES: Record<string, string[]> = {
+        name: ["name", "nome", "cliente", "razaosocial", "nomefantasia", "fantasia", "razao"],
+        email: ["email", "emailcliente", "mail", "ecorreio"],
+        phone: ["phone", "telefone", "fone", "celular", "whatsapp", "tel", "contato"],
+        document: ["document", "documento", "cpf", "cnpj", "cpfcnpj", "cnpjcpf"],
+        address: ["address", "endereco", "logradouro", "rua", "bairro"],
+        city: ["city", "cidade", "municipio"],
+        state: ["state", "estado", "uf"],
+        notes: ["notes", "observacoes", "obs", "observacao", "comentarios"],
+      };
       const payload = rows
         .map((r) => {
-          const get = (k: string) => String(r[k] ?? r[k.toLowerCase()] ?? r[k.toUpperCase()] ?? "").trim();
-          const name = get("name") || get("nome");
+          const map: Record<string, string> = {};
+          for (const k of Object.keys(r)) map[norm(k)] = String(r[k] ?? "").trim();
+          const pick = (field: string) => {
+            for (const a of ALIASES[field]) if (map[a]) return map[a];
+            return "";
+          };
+          const name = pick("name");
           if (!name) return null;
           return {
             company_id: currentCompanyId,
             name,
-            email: get("email") || null,
-            phone: get("phone") || get("telefone") || null,
-            document: get("document") || get("documento") || get("cpf") || get("cnpj") || null,
-            address: get("address") || get("endereco") || get("endereço") || null,
-            city: get("city") || get("cidade") || null,
-            state: get("state") || get("estado") || get("uf") || null,
-            notes: get("notes") || get("observacoes") || get("observações") || null,
+            email: pick("email") || null,
+            phone: pick("phone") || null,
+            document: pick("document") || null,
+            address: pick("address") || null,
+            city: pick("city") || null,
+            state: pick("state") || null,
+            notes: pick("notes") || null,
           };
         })
         .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; city: string | null; state: string | null; notes: string | null }>;
       if (!payload.length) {
-        toast.error("Nenhuma linha válida encontrada");
+        const cols = Object.keys(rows[0] ?? {}).join(", ") || "nenhuma";
+        toast.error(`Nenhuma linha válida. Inclua uma coluna de nome (ex: "nome", "cliente", "razão social"). Colunas detectadas: ${cols}`);
         return;
       }
       const CHUNK = 500;

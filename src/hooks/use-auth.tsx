@@ -78,25 +78,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    let mounted = true;
+    let initialized = false;
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
+      if (!mounted) return;
       setSession(newSession);
+
+      if (event === "TOKEN_REFRESHED") return; // não recarrega dados em refresh silencioso
+
       if (newSession?.user) {
-        setTimeout(() => loadAll(newSession.user.id), 0);
+        loadAll(newSession.user.id).finally(() => {
+          if (mounted) setLoading(false);
+          initialized = true;
+        });
       } else {
         setProfile(null);
         setMemberships([]);
         setCurrentCompanyId(null);
         if (typeof window !== "undefined") window.localStorage.removeItem(CURRENT_COMPANY_KEY);
+        setLoading(false);
+        initialized = true;
       }
     });
 
+    // Fallback: caso INITIAL_SESSION não dispare em algum runtime
     supabase.auth.getSession().then(({ data }) => {
+      if (!mounted || initialized) return;
       setSession(data.session);
-      if (data.session?.user) loadAll(data.session.user.id).finally(() => setLoading(false));
+      if (data.session?.user) loadAll(data.session.user.id).finally(() => mounted && setLoading(false));
       else setLoading(false);
     });
 
-    return () => sub.subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
   }, [loadAll]);
 
   const signOut = async () => {

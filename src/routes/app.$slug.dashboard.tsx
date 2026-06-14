@@ -373,6 +373,11 @@ function SearchPage() {
         </div>
       )}
       </div>
+      <ProductDetailDialog
+        productId={detailId}
+        open={detailId !== null}
+        onOpenChange={(o) => { if (!o) setDetailId(null); }}
+      />
     </div>
   );
 }

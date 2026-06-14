@@ -21,7 +21,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Link } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/app/$slug/products")({
+export const Route = createFileRoute("/app/$slug/estoque/")({
   head: () => ({ meta: [{ title: "Estoque — Uvendedor" }] }),
   component: ProductsPage,
 });

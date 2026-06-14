@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { validatePayment } from "@/lib/payment-rules";
+
 
 const itemSchema = z.object({
   product_id: z.string().uuid().nullable().optional(),
@@ -48,6 +50,15 @@ export const createQuote = createServerFn({ method: "POST" })
 
     const subtotal = data.items.reduce((s, i) => s + i.quantity * i.price, 0);
     const total = Math.max(0, subtotal - data.discount);
+
+    const { data: rules } = await supabase
+      .from("payment_rules")
+      .select("min_installment_value, max_term_days, single_payment_max_days")
+      .eq("company_id", data.company_id)
+      .maybeSingle();
+    const payErr = validatePayment(rules, { total, installments: data.installments, interval_days: data.interval_days });
+    if (payErr) throw new Error(payErr);
+
 
     const { data: quote, error: qErr } = await supabase
       .from("quotes")

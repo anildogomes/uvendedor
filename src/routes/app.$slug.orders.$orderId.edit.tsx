@@ -12,6 +12,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product-card";
 import { updateQuote } from "@/lib/quotes-update.functions";
+import { validatePayment } from "@/lib/payment-rules";
+
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
   head: () => ({ meta: [{ title: "Editar orçamento — Uvendedor" }] }),
@@ -152,13 +154,20 @@ function EditQuotePage() {
     if (intervalDays > maxIntervalDays) setIntervalDays(maxIntervalDays);
   }, [maxIntervalDays, intervalDays]);
 
-  const paymentError = useMemo(() => {
+  const paymentError = useMemo(
+    () => validatePayment(paymentRules, { total, installments, interval_days: intervalDays }),
+    [paymentRules, total, installments, intervalDays],
+  );
+
+  const paymentHint = useMemo(() => {
     if (!paymentRules) return null;
-    if (installments > 1 && installments > maxInstallments) {
-      return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
-    }
-    return null;
-  }, [paymentRules, installments, maxInstallments]);
+    const tips: string[] = [];
+    if (paymentRules.min_installment_value > 0) tips.push(`Mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}`);
+    if (installments === 1 && paymentRules.single_payment_max_days > 0) tips.push(`Prazo máx. à vista: ${paymentRules.single_payment_max_days} dias`);
+    if (installments > 1 && paymentRules.max_term_days > 0) tips.push(`Prazo total máx.: ${paymentRules.max_term_days} dias`);
+    return tips.length ? tips.join(" • ") : null;
+  }, [paymentRules, installments]);
+
 
 
   const addProduct = (p: Product, qty = 1) => {
@@ -347,9 +356,15 @@ function EditQuotePage() {
                   <div className="mt-1 text-xs text-muted-foreground">
                     {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
                   </div>
-                  {paymentError && (
-                    <p className="mt-2 text-xs text-destructive">{paymentError}</p>
+                  {paymentHint && !paymentError && (
+                    <p className="mt-2 text-xs text-muted-foreground">{paymentHint}</p>
                   )}
+                  {paymentError && (
+                    <p className="mt-2 rounded border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive">
+                      <strong>Pagamento fora dos limites:</strong> {paymentError}
+                    </p>
+                  )}
+
 
                 </div>
               </div>

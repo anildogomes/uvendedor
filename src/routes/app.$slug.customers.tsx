@@ -89,8 +89,10 @@ function CustomersPage() {
       phone: form.phone.trim() || null,
       document: form.document.trim() || null,
       address: form.address.trim() || null,
+      neighborhood: form.neighborhood.trim() || null,
       city: form.city.trim() || null,
       state: form.state.trim() || null,
+      seller_name: form.seller_name.trim() || null,
       notes: form.notes.trim() || null,
     });
     setSaving(false);

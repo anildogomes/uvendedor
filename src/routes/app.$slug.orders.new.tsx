@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Plus, Search, Trash2 } from "lucide-react";
+import { Check, Plus, Search, Trash2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
+import jsPDF from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/orders/new")({
-  head: () => ({ meta: [{ title: "Novo pedido — Uvendedor" }] }),
+  head: () => ({ meta: [{ title: "Novo orçamento — Uvendedor" }] }),
   component: NewQuotePage,
 });
 
@@ -180,7 +181,7 @@ function NewQuotePage() {
           items: cart,
         },
       });
-      toast.success(`Pedido #${res.number} criado.`);
+      toast.success(`Orçamento #${res.number} criado.`);
       if (currentCompanyId) quoteDraft.clear(currentCompanyId);
       navigate({ to: "/app/$slug/orders", params: { slug } });
     } catch (e) {
@@ -190,11 +191,46 @@ function NewQuotePage() {
     }
   };
 
+  const buildSummaryText = () => {
+    const lines = [
+      `*Orçamento${nextNumber ? " #" + nextNumber : ""}*`,
+      `Cliente: ${customer?.name ?? "—"}`,
+      `Data: ${orderDate.toLocaleDateString("pt-BR")}`,
+      "",
+      "*Itens:*",
+      ...cart.map((i) => `• ${i.quantity}x ${i.product_name} — ${brl.format(i.quantity * i.price)}`),
+      "",
+      `Subtotal: ${brl.format(subtotal)}`,
+      `Desconto: ${brl.format(discount)}`,
+      `*Total: ${brl.format(total)}*`,
+      `${installments}x de ${brl.format(perInstallment)} a cada ${intervalDays} dias`,
+    ];
+    if (validUntil) lines.push(`Validade: ${new Date(validUntil).toLocaleDateString("pt-BR")}`);
+    return lines.join("\n");
+  };
+
+  const downloadPdf = () => {
+    const doc = new jsPDF();
+    const text = buildSummaryText().replace(/\*/g, "");
+    doc.setFontSize(11);
+    doc.text(text.split("\n"), 14, 18);
+    doc.save(`orcamento${nextNumber ? "-" + nextNumber : ""}.pdf`);
+  };
+
+  const sendWhatsapp = () => {
+    if (!customer) return toast.error("Selecione um cliente.");
+    downloadPdf();
+    const phone = (customer.phone ?? "").replace(/\D/g, "");
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildSummaryText())}`;
+    window.open(url, "_blank", "noopener");
+    toast.success("PDF baixado. Anexe-o no WhatsApp aberto.");
+  };
+
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
       <DialogContent className="max-w-2xl gap-0 p-0">
         <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
-          <DialogTitle className="text-xl font-semibold">Novo pedido</DialogTitle>
+          <DialogTitle className="text-xl font-semibold">Novo orçamento</DialogTitle>
           <p className="text-sm text-muted-foreground">
             Etapa {step} de 3 — {STEP_LABELS[step - 1]}
           </p>
@@ -285,7 +321,7 @@ function NewQuotePage() {
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <Label className="mb-1.5 block text-sm">Nº pedido</Label>
+                  <Label className="mb-1.5 block text-sm">Nº orçamento</Label>
                   <Input value={nextNumber ?? ""} disabled className="bg-background" />
                 </div>
                 <div>
@@ -339,7 +375,7 @@ function NewQuotePage() {
 
               {cart.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
-                  Adicione produtos ao pedido.
+                  Adicione produtos ao orçamento.
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-lg border border-border bg-background">
@@ -452,7 +488,16 @@ function NewQuotePage() {
                 disabled={saving || cart.length === 0}
                 className="flex-1 bg-emerald-600 hover:bg-emerald-700"
               >
-                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar pedido"}
+                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar orçamento"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={sendWhatsapp}
+                disabled={cart.length === 0 || !customer}
+                className="flex-1 border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+              >
+                <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp + PDF
               </Button>
               <Button variant="ghost" onClick={() => setStep(2)} className="flex-1">Voltar</Button>
             </>

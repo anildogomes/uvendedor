@@ -47,6 +47,29 @@ function EditQuotePage() {
   const [productResults, setProductResults] = useState<Product[]>([]);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
 
+  const [paymentRules, setPaymentRules] = useState<{
+    min_installment_value: number;
+    max_term_days: number;
+    single_payment_max_days: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    supabase
+      .from("payment_rules")
+      .select("min_installment_value, max_term_days, single_payment_max_days")
+      .eq("company_id", currentCompanyId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setPaymentRules({
+          min_installment_value: Number(data.min_installment_value) || 0,
+          max_term_days: Number(data.max_term_days) || 0,
+          single_payment_max_days: Number(data.single_payment_max_days) || 0,
+        });
+      });
+  }, [currentCompanyId]);
+
+
   useEffect(() => {
     let mounted = true;
     (async () => {

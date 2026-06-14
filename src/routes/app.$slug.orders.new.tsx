@@ -181,7 +181,7 @@ function NewQuotePage() {
           items: cart,
         },
       });
-      toast.success(`Pedido #${res.number} criado.`);
+      toast.success(`Orçamento #${res.number} criado.`);
       if (currentCompanyId) quoteDraft.clear(currentCompanyId);
       navigate({ to: "/app/$slug/orders", params: { slug } });
     } catch (e) {

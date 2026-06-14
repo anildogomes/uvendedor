@@ -321,7 +321,7 @@ function NewQuotePage() {
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <Label className="mb-1.5 block text-sm">Nº pedido</Label>
+                  <Label className="mb-1.5 block text-sm">Nº orçamento</Label>
                   <Input value={nextNumber ?? ""} disabled className="bg-background" />
                 </div>
                 <div>

@@ -13,7 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
-import { quoteDraft } from "@/lib/cart-storage";
+import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
+import type { CartLine } from "@/lib/cart-storage";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 

@@ -225,10 +225,23 @@ function AppLayout() {
           </div>
 
           <nav className={cn("mt-4 flex flex-1 flex-col gap-1", expanded ? "px-2" : "px-3")}>
-            {navItems.map(({ to, label, icon }) => {
+            {navItems.map(({ to, label, icon, children }) => {
               const active = pathname.startsWith(to.replace("$slug", slug));
+              const childActive = children?.some((c) => pathname.startsWith(c.to.replace("$slug", slug)));
               return (
-                <NavRow key={to} icon={icon} label={label} active={active} href={to} params={{ slug }} />
+                <div key={to}>
+                  <NavRow icon={icon} label={label} active={active && !childActive} href={to} params={{ slug }} />
+                  {children && (active || childActive) && expanded && (
+                    <div className="ml-6 mt-1 flex flex-col gap-1 border-l border-border/60 pl-2">
+                      {children.map((c) => {
+                        const cActive = pathname.startsWith(c.to.replace("$slug", slug));
+                        return (
+                          <NavRow key={c.to} icon={c.icon} label={c.label} active={cActive} href={c.to} params={{ slug }} />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               );
             })}
             <div className="my-2 h-px bg-border/60" />

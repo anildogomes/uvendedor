@@ -35,9 +35,9 @@ interface Customer {
   seller_name?: string | null;
   price_list_id?: string | null;
 }
-interface PriceList { id: string; name: string; is_default: boolean }
+interface PriceList { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number }
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
-interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
+interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; base_price: number }
 
 const STEP_LABELS = ["Dados", "Itens", "Resumo"] as const;
 
@@ -103,11 +103,11 @@ function NewQuotePage() {
       });
     supabase
       .from("price_lists")
-      .select("id, name, is_default")
+      .select("id, name, is_default, adjustment_type, adjustment_percent")
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .then(({ data }) => {
-        const list = (data as PriceList[]) ?? [];
+        const list = ((data as PriceList[]) ?? []).map((p) => ({ ...p, adjustment_percent: Number(p.adjustment_percent) }));
         setPriceLists(list);
         const def = list.find((p) => p.is_default) ?? list[0];
         if (def) setPriceListId(def.id);
@@ -122,6 +122,7 @@ function NewQuotePage() {
           product_sku: d.sku ?? null,
           quantity: d.qty,
           price: d.price,
+          base_price: d.price,
         }));
       });
     }
@@ -241,11 +242,27 @@ function NewQuotePage() {
   }, [orderDate, installments, intervalDays]);
 
 
+  const selectedList = useMemo(() => priceLists.find((p) => p.id === priceListId) ?? null, [priceLists, priceListId]);
+  const priceMultiplier = useMemo(() => {
+    if (!selectedList || !selectedList.adjustment_percent) return 1;
+    const pct = Number(selectedList.adjustment_percent) / 100;
+    return selectedList.adjustment_type === "DECREASE" ? 1 - pct : 1 + pct;
+  }, [selectedList]);
+
+  const priceFor = (base: number) => Math.max(0, base * priceMultiplier);
+
+  // Reprecifica itens do carrinho quando troca a lista de preço
+  useEffect(() => {
+    setCart((prev) => prev.map((i) => ({ ...i, price: priceFor(i.base_price) })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priceMultiplier]);
+
   const addProduct = (p: Product, qty = 1) => {
+    const base = Number(p.price);
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
       if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price) }];
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: priceFor(base), base_price: base }];
     });
     toast.success(`${p.name} adicionado`);
   };
@@ -475,7 +492,7 @@ function NewQuotePage() {
                   <Input value={orderDate.toLocaleDateString("pt-BR")} disabled className="bg-background" />
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-sm">Tarifa</Label>
+                  <Label className="mb-1.5 block text-sm">Lista de preço</Label>
                   <select
                     value={priceListId}
                     onChange={(e) => setPriceListId(e.target.value)}
@@ -483,7 +500,10 @@ function NewQuotePage() {
                   >
                     {priceLists.length === 0 && <option value="">Padrão</option>}
                     {priceLists.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
+                      <option key={p.id} value={p.id}>
+                        {p.name}{p.is_default ? " (padrão)" : ""}
+                        {p.adjustment_percent ? ` · ${p.adjustment_type === "DECREASE" ? "−" : "+"}${Number(p.adjustment_percent)}%` : ""}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -524,16 +544,24 @@ function NewQuotePage() {
                   Nenhum produto encontrado{!showOutOfStock ? " em estoque. Marque \"Incluir esgotados\" para ver itens em falta." : "."}
                 </p>
               ) : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                  {productResults.map((p) => (
-                    <ProductCard
-                      key={p.id}
-                      product={p}
-                      mode="quote"
-                      onAdd={(qty) => addProduct(p, qty)}
-                    />
-                  ))}
-                </div>
+                <>
+                  {selectedList && (
+                    <p className="text-xs text-muted-foreground">
+                      Preços exibidos conforme a lista <span className="font-medium text-foreground">{selectedList.name}</span>
+                      {selectedList.adjustment_percent ? ` (${selectedList.adjustment_type === "DECREASE" ? "−" : "+"}${Number(selectedList.adjustment_percent)}%)` : ""}.
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    {productResults.map((p) => (
+                      <ProductCard
+                        key={p.id}
+                        product={{ ...p, price: priceFor(Number(p.price)) }}
+                        mode="quote"
+                        onAdd={(qty) => addProduct(p, qty)}
+                      />
+                    ))}
+                  </div>
+                </>
               )}
 
 

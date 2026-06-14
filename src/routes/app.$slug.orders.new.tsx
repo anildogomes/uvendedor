@@ -242,11 +242,27 @@ function NewQuotePage() {
   }, [orderDate, installments, intervalDays]);
 
 
+  const selectedList = useMemo(() => priceLists.find((p) => p.id === priceListId) ?? null, [priceLists, priceListId]);
+  const priceMultiplier = useMemo(() => {
+    if (!selectedList || !selectedList.adjustment_percent) return 1;
+    const pct = Number(selectedList.adjustment_percent) / 100;
+    return selectedList.adjustment_type === "DECREASE" ? 1 - pct : 1 + pct;
+  }, [selectedList]);
+
+  const priceFor = (base: number) => Math.max(0, base * priceMultiplier);
+
+  // Reprecifica itens do carrinho quando troca a lista de preço
+  useEffect(() => {
+    setCart((prev) => prev.map((i) => ({ ...i, price: priceFor(i.base_price) })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [priceMultiplier]);
+
   const addProduct = (p: Product, qty = 1) => {
+    const base = Number(p.price);
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
       if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price) }];
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: priceFor(base), base_price: base }];
     });
     toast.success(`${p.name} adicionado`);
   };

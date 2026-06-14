@@ -62,6 +62,14 @@ function NewQuotePage() {
   const [validUntil, setValidUntil] = useState("");
   const [saving, setSaving] = useState(false);
 
+  // Regras de pagamento
+  const [paymentRules, setPaymentRules] = useState<{
+    min_installment_value: number;
+    max_term_days: number;
+    single_payment_max_days: number;
+  } | null>(null);
+
+
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase.rpc("next_quote_number", { _company: currentCompanyId }).then(({ data }) => {

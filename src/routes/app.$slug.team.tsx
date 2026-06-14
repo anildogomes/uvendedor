@@ -287,6 +287,77 @@ function TeamPage() {
           </div>
         </div>
       </div>
+
+      <PermissionsDialog member={permMember} onClose={() => setPermMember(null)} />
     </>
+  );
+}
+
+function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onClose: () => void }) {
+  const [perms, setPerms] = useState<Record<string, boolean>>({});
+  const [loading, setLoading] = useState(false);
+  const keys: PermissionKey[] = Object.values(PERMISSIONS);
+
+  useEffect(() => {
+    if (!member) return;
+    setLoading(true);
+    supabase
+      .from("member_permissions")
+      .select("permission_key, allowed")
+      .eq("membership_id", member.id)
+      .then(({ data }) => {
+        const map: Record<string, boolean> = {};
+        (data ?? []).forEach((r) => { map[r.permission_key] = r.allowed; });
+        setPerms(map);
+        setLoading(false);
+      });
+  }, [member]);
+
+  const toggle = async (key: PermissionKey, value: boolean) => {
+    if (!member) return;
+    setPerms((p) => ({ ...p, [key]: value }));
+    const { error } = await supabase
+      .from("member_permissions")
+      .upsert(
+        { membership_id: member.id, permission_key: key, allowed: value },
+        { onConflict: "membership_id,permission_key" },
+      );
+    if (error) {
+      toast.error(error.message);
+      setPerms((p) => ({ ...p, [key]: !value }));
+    } else {
+      toast.success(value ? "Permissão liberada" : "Permissão bloqueada");
+    }
+  };
+
+  return (
+    <Dialog open={!!member} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Lista de Permissão</DialogTitle>
+          <DialogDescription>
+            {member?.profile?.name ?? member?.profile?.email ?? "Vendedor"} — libere ou bloqueie ações específicas no CRM.
+          </DialogDescription>
+        </DialogHeader>
+        {loading ? (
+          <div className="py-6 text-sm text-muted-foreground">Carregando...</div>
+        ) : (
+          <div className="divide-y">
+            {keys.map((k) => (
+              <div key={k} className="flex items-center justify-between py-3">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{PERMISSION_LABELS[k]}</p>
+                </div>
+                <Switch
+                  checked={!!perms[k]}
+                  onCheckedChange={(v) => toggle(k, v)}
+                  aria-label={PERMISSION_LABELS[k]}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }

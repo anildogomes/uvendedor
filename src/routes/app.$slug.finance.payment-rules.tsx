@@ -52,7 +52,7 @@ function PaymentRulesPage() {
   }, [currentCompanyId]);
 
   if (currentMembership && !isOwner) {
-    return <AccessDenied companyName={currentMembership.company?.name ?? ""} />;
+    return <AccessDenied />;
   }
 
   const handleSave = async () => {

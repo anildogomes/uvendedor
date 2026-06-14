@@ -128,13 +128,13 @@ function SearchPage() {
     })();
     supabase
       .from("price_lists")
-      .select("id, name, is_default")
+      .select("id, name, is_default, adjustment_type, adjustment_percent")
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .order("name")
       .then(({ data }) => {
         if (cancelled || !data) return;
-        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name })));
+        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name, adjustment_type: d.adjustment_type, adjustment_percent: Number(d.adjustment_percent) })));
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);

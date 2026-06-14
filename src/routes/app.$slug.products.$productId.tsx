@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
-import { uploadProductImage } from "@/lib/product-image.functions";
+import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
 
 export const Route = createFileRoute("/app/$slug/products/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),

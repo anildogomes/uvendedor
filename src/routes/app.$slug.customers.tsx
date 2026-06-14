@@ -141,7 +141,7 @@ function CustomersPage() {
       .eq("company_id", currentCompanyId)
       .or(orExpr)
       .order("name")
-      .range(0, 49999);
+      .range(0, 199);
     if (error) toast.error(error.message);
     else setItems((data ?? []) as Customer[]);
     setLoading(false);

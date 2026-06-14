@@ -14,10 +14,11 @@ export const Route = createFileRoute("/store/$slug")({
       .eq("slug", params.slug)
       .maybeSingle();
     if (!company) throw notFound();
-    const PAGE = 1000;
+    const PAGE = 500;
+    const MAX_PAGES = 10; // teto de 5.000 itens para evitar carga abusiva no público
     let from = 0;
     const products: any[] = [];
-    while (true) {
+    for (let i = 0; i < MAX_PAGES; i++) {
       const { data, error } = await supabase
         .from("products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")

@@ -353,25 +353,28 @@ function NewQuotePage() {
                 <Input
                   value={productQuery}
                   onChange={(e) => setProductQuery(e.target.value)}
-                  placeholder="Buscar produto por nome ou SKU..."
+                  placeholder="Buscar produto por nome, SKU ou marca..."
                   className="bg-background pl-9"
                 />
-                {productResults.length > 0 && (
-                  <ul className="absolute left-0 right-0 z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-popover shadow-md">
-                    {productResults.map((p) => (
-                      <li key={p.id}>
-                        <button onClick={() => addProduct(p)} className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted">
-                          <div>
-                            <p className="font-medium">{p.name}</p>
-                            <p className="text-xs text-muted-foreground">{p.sku ?? "sem SKU"}</p>
-                          </div>
-                          <span className="text-sm font-semibold">{brl.format(Number(p.price))}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
+
+              {productResults.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                  {productResults.map((p) => (
+                    <ProductCard
+                      key={p.id}
+                      product={p}
+                      mode="quote"
+                      onAdd={(qty) => addProduct(p, qty)}
+                    />
+                  ))}
+                </div>
+              )}
+
 
               {cart.length === 0 ? (
                 <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">

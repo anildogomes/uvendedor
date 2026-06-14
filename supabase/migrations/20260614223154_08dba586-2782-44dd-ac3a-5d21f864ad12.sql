@@ -1,0 +1,1 @@
+ALTER TABLE public.quotes DROP COLUMN IF EXISTS valid_until;

@@ -544,16 +544,24 @@ function NewQuotePage() {
                   Nenhum produto encontrado{!showOutOfStock ? " em estoque. Marque \"Incluir esgotados\" para ver itens em falta." : "."}
                 </p>
               ) : (
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                  {productResults.map((p) => (
-                    <ProductCard
-                      key={p.id}
-                      product={p}
-                      mode="quote"
-                      onAdd={(qty) => addProduct(p, qty)}
-                    />
-                  ))}
-                </div>
+                <>
+                  {selectedList && (
+                    <p className="text-xs text-muted-foreground">
+                      Preços exibidos conforme a lista <span className="font-medium text-foreground">{selectedList.name}</span>
+                      {selectedList.adjustment_percent ? ` (${selectedList.adjustment_type === "DECREASE" ? "−" : "+"}${Number(selectedList.adjustment_percent)}%)` : ""}.
+                    </p>
+                  )}
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    {productResults.map((p) => (
+                      <ProductCard
+                        key={p.id}
+                        product={{ ...p, price: priceFor(Number(p.price)) }}
+                        mode="quote"
+                        onAdd={(qty) => addProduct(p, qty)}
+                      />
+                    ))}
+                  </div>
+                </>
               )}
 
 

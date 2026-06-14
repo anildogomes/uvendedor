@@ -664,7 +664,15 @@ function NewQuotePage() {
                 <div>
                   <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
                   <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
-                    onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+                    disabled={!allowOrderDiscount}
+                    title={allowOrderDiscount ? "" : "Lista com redução não permite desconto no pedido."}
+                    onChange={(e) => setOrderDiscount(parseFloat(e.target.value) || 0)} />
+                  {!allowOrderDiscount && (
+                    <p className="mt-1 text-xs text-muted-foreground">Lista com redução: descontos bloqueados.</p>
+                  )}
+                  {allowOrderDiscount && hasItemDiscount && discount === 0 && (
+                    <p className="mt-1 text-xs text-muted-foreground">Há descontos por item. Ao preencher aqui, eles serão anulados.</p>
+                  )}
                 </div>
                 <div>
                   <Label className="mb-1.5 block text-sm">Validade</Label>

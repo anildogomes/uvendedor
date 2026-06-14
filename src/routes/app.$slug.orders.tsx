@@ -250,6 +250,38 @@ function OrdersPage() {
 
   useEffect(load, [currentCompanyId]);
 
+  // Recarrega ao voltar para a aba/foco da janela (ex.: após salvar/editar pedido)
+  useEffect(() => {
+    const onFocus = () => load();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCompanyId]);
+
+  // Realtime: atualiza a lista quando quotes mudam para a empresa atual
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    const channel = supabase
+      .channel(`quotes-changes-${currentCompanyId}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "quotes", filter: `company_id=eq.${currentCompanyId}` },
+        () => load(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentCompanyId]);
+
   const filteredByPeriod = useMemo(() => {
     const start = startOfPeriod(period);
     if (!start) return rows;

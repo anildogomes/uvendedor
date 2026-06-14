@@ -1,0 +1,260 @@
+import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Save, Lock } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/app/$slug/products/$productId")({
+  head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),
+  component: ProductDetailPage,
+});
+
+interface Product {
+  id: string;
+  name: string;
+  sku: string | null;
+  brand: string | null;
+  category: string | null;
+  price: number | string;
+  stock: number | null;
+  image_url: string | null;
+  company_id: string;
+}
+
+interface Conversion {
+  id: string;
+  brand: string | null;
+  equivalent_sku: string;
+  original_sku: string;
+}
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+function ProductDetailPage() {
+  const { slug, productId } = useParams({ from: "/app/$slug/products/$productId" });
+  const navigate = useNavigate();
+  const { currentCompanyId, isOwner } = useAuth();
+  const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [imageUrl, setImageUrl] = useState("");
+  const [savingImg, setSavingImg] = useState(false);
+  const [conversions, setConversions] = useState<Conversion[]>([]);
+  const [newBrand, setNewBrand] = useState("");
+  const [newSku, setNewSku] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let mounted = true;
+    setLoading(true);
+    (async () => {
+      const { data: p } = await supabase
+        .from("products")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .eq("id", productId)
+        .eq("company_id", currentCompanyId)
+        .maybeSingle();
+      if (!mounted) return;
+      setProduct(p as Product | null);
+      setImageUrl(p?.image_url ?? "");
+
+      if (p?.sku) {
+        const { data: c } = await supabase
+          .from("product_conversions")
+          .select("id,brand,equivalent_sku,original_sku")
+          .eq("company_id", currentCompanyId)
+          .eq("original_sku", p.sku)
+          .order("created_at", { ascending: false });
+        if (!mounted) return;
+        setConversions((c as Conversion[]) ?? []);
+      }
+      setLoading(false);
+    })();
+    return () => { mounted = false; };
+  }, [productId, currentCompanyId]);
+
+  const saveImage = async () => {
+    if (!product) return;
+    setSavingImg(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ image_url: imageUrl.trim() || null })
+      .eq("id", product.id);
+    setSavingImg(false);
+    if (error) return toast.error(error.message);
+    toast.success("Imagem atualizada.");
+    setProduct({ ...product, image_url: imageUrl.trim() || null });
+  };
+
+  const addConversion = async () => {
+    if (!product || !currentCompanyId || !product.sku) return;
+    if (!newSku.trim()) return toast.error("Informe o SKU equivalente.");
+    const { data, error } = await supabase
+      .from("product_conversions")
+      .insert({
+        company_id: currentCompanyId,
+        original_sku: product.sku,
+        equivalent_sku: newSku.trim(),
+        brand: newBrand.trim() || null,
+      })
+      .select("id,brand,equivalent_sku,original_sku")
+      .single();
+    if (error) return toast.error(error.message);
+    setConversions((prev) => [data as Conversion, ...prev]);
+    setNewBrand("");
+    setNewSku("");
+    toast.success("Conversão adicionada.");
+  };
+
+  const removeConversion = async (id: string) => {
+    const { error } = await supabase.from("product_conversions").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    setConversions((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  if (loading) {
+    return <div className="mx-auto max-w-4xl px-4 py-10 text-sm text-muted-foreground">Carregando...</div>;
+  }
+  if (!product) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-10 text-center">
+        <p className="text-sm text-muted-foreground">Produto não encontrado.</p>
+        <Button className="mt-4" onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}>
+          Voltar
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-3 py-6 sm:px-6">
+      <Link
+        to="/app/$slug/dashboard"
+        params={{ slug }}
+        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" /> Buscar produtos
+      </Link>
+
+      <div className="grid gap-6 sm:grid-cols-[200px_1fr]">
+        <div className="aspect-square w-full overflow-hidden rounded-xl border border-border bg-muted">
+          {product.image_url ? (
+            <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
+          ) : (
+            <div className="grid h-full w-full place-items-center text-muted-foreground">
+              <Package className="h-10 w-10" />
+            </div>
+          )}
+        </div>
+        <div className="min-w-0">
+          {product.sku && (
+            <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+              Ref: {product.sku}
+            </span>
+          )}
+          <h1 className="mt-2 text-xl font-semibold">{product.name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
+          </p>
+          <p className="mt-3 text-2xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+          {product.stock != null && (
+            <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+          )}
+        </div>
+      </div>
+
+      {/* Imagem */}
+      <section className="mt-8 rounded-xl border border-border bg-background p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <ImageIcon className="h-4 w-4 text-primary" />
+          <h2 className="text-sm font-semibold">Imagem do produto</h2>
+        </div>
+        {canAddImage ? (
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Input
+              type="url"
+              placeholder="https://... (URL da imagem)"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+            />
+            <Button onClick={saveImage} disabled={savingImg}>
+              <Save className="mr-2 h-4 w-4" />
+              {savingImg ? "Salvando..." : "Salvar imagem"}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+            <Lock className="h-4 w-4" />
+            Sem permissão para alterar imagens. Solicite ao gestor.
+          </div>
+        )}
+      </section>
+
+      {/* Conversões */}
+      <section className="mt-4 rounded-xl border border-border bg-background p-4">
+        <div className="mb-1 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">Conversões de SKU (outras marcas)</h2>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Cadastre SKUs equivalentes de outras marcas para esse mesmo produto.
+        </p>
+
+        {!product.sku ? (
+          <p className="text-xs text-destructive">Este produto não tem SKU cadastrado — defina um SKU antes de adicionar conversões.</p>
+        ) : (
+          <>
+            {(isOwner || canAddImage) && (
+              <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                <div>
+                  <Label className="text-xs">Marca</Label>
+                  <Input value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="Ex.: Bosch" />
+                </div>
+                <div>
+                  <Label className="text-xs">SKU equivalente *</Label>
+                  <Input value={newSku} onChange={(e) => setNewSku(e.target.value)} placeholder="Ex.: 0986AB1234" />
+                </div>
+                <div className="flex items-end">
+                  <Button onClick={addConversion} className="w-full sm:w-auto">
+                    <Plus className="mr-2 h-4 w-4" /> Adicionar
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {conversions.length === 0 ? (
+              <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                Nenhuma conversão cadastrada.
+              </p>
+            ) : (
+              <ul className="divide-y divide-border rounded-lg border border-border">
+                {conversions.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
+                      <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
+                    </div>
+                    {isOwner && (
+                      <button
+                        onClick={() => removeConversion(c.id)}
+                        className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"
+                        aria-label="Remover"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

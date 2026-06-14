@@ -333,8 +333,8 @@ function SearchPage() {
                 key={p.id}
                 product={p}
                 mode="quote"
-                canEdit={isOwner}
-                onEdit={isOwner ? () => navigate({ to: "/app/$slug/estoque", params: { slug } }) : undefined}
+                canEdit
+                onEdit={() => navigate({ to: "/app/$slug/products/$productId", params: { slug, productId: p.id } })}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
                   quoteDraft.add(currentCompanyId, {

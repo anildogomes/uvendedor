@@ -1,0 +1,325 @@
+import { useEffect, useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { Package, Image as ImageIcon, Plus, Trash2, Lock, Upload } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
+
+interface Product {
+  id: string;
+  name: string;
+  sku: string | null;
+  brand: string | null;
+  category: string | null;
+  price: number | string;
+  stock: number | null;
+  image_url: string | null;
+  company_id: string;
+}
+
+interface Conversion {
+  id: string;
+  brand: string | null;
+  equivalent_sku: string;
+  original_sku: string;
+}
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+export function ProductDetailDialog({
+  productId,
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  productId: string | null;
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onChanged?: () => void;
+}) {
+  const { currentCompanyId, isOwner } = useAuth();
+  const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
+
+  const [product, setProduct] = useState<Product | null>(null);
+  const [conversions, setConversions] = useState<Conversion[]>([]);
+  const [newBrand, setNewBrand] = useState("");
+  const [newSku, setNewSku] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [pickedFile, setPickedFile] = useState<File | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadFn = useServerFn(uploadProductImage);
+  const removeFn = useServerFn(removeProductImage);
+
+  useEffect(() => {
+    if (!open || !productId || !currentCompanyId) return;
+    let mounted = true;
+    setLoading(true);
+    setProduct(null);
+    setConversions([]);
+    (async () => {
+      const { data: p } = await supabase
+        .from("products")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .eq("id", productId)
+        .eq("company_id", currentCompanyId)
+        .maybeSingle();
+      if (!mounted) return;
+      setProduct(p as Product | null);
+
+      if (p?.sku) {
+        const { data: c } = await supabase
+          .from("product_conversions")
+          .select("id,brand,equivalent_sku,original_sku")
+          .eq("company_id", currentCompanyId)
+          .eq("original_sku", p.sku)
+          .order("created_at", { ascending: false });
+        if (!mounted) return;
+        setConversions((c as Conversion[]) ?? []);
+      }
+      setLoading(false);
+    })();
+    return () => { mounted = false; };
+  }, [open, productId, currentCompanyId]);
+
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return toast.error("Selecione uma imagem.");
+    if (f.size > 8 * 1024 * 1024) return toast.error("Imagem muito grande (máx. 8MB).");
+    setPickedFile(f);
+    setCropOpen(true);
+    e.target.value = "";
+  };
+
+  const handleCropped = async (blob: Blob) => {
+    if (!product) return;
+    setUploading(true);
+    try {
+      const buf = await blob.arrayBuffer();
+      let bin = "";
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      const dataBase64 = btoa(bin);
+      const res = await uploadFn({
+        data: {
+          productId: product.id,
+          filename: `${product.id}.jpg`,
+          contentType: "image/jpeg",
+          dataBase64,
+        },
+      });
+      setProduct({ ...product, image_url: res.url });
+      setCropOpen(false);
+      setPickedFile(null);
+      toast.success("Imagem enviada.");
+      onChanged?.();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveImage = async () => {
+    if (!product || !product.image_url) return;
+    if (!confirm("Remover a imagem atual do produto?")) return;
+    setRemoving(true);
+    try {
+      await removeFn({ data: { productId: product.id } });
+      setProduct({ ...product, image_url: null });
+      toast.success("Imagem removida.");
+      onChanged?.();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  const addConversion = async () => {
+    if (!product || !currentCompanyId || !product.sku) return;
+    if (!newSku.trim()) return toast.error("Informe o SKU equivalente.");
+    const { data, error } = await supabase
+      .from("product_conversions")
+      .insert({
+        company_id: currentCompanyId,
+        original_sku: product.sku,
+        equivalent_sku: newSku.trim(),
+        brand: newBrand.trim() || null,
+      })
+      .select("id,brand,equivalent_sku,original_sku")
+      .single();
+    if (error) return toast.error(error.message);
+    setConversions((prev) => [data as Conversion, ...prev]);
+    setNewBrand("");
+    setNewSku("");
+    toast.success("Conversão adicionada.");
+  };
+
+  const removeConversion = async (id: string) => {
+    const { error } = await supabase.from("product_conversions").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    setConversions((prev) => prev.filter((c) => c.id !== id));
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
+        <DialogHeader>
+          <DialogTitle>Detalhes do produto</DialogTitle>
+        </DialogHeader>
+
+        {loading ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p>
+        ) : !product ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">Produto não encontrado.</p>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-[160px_1fr]">
+              <div className="aspect-square w-full overflow-hidden rounded-xl border border-border bg-muted">
+                {product.image_url ? (
+                  <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
+                ) : (
+                  <div className="grid h-full w-full place-items-center text-muted-foreground">
+                    <Package className="h-10 w-10" />
+                  </div>
+                )}
+              </div>
+              <div className="min-w-0">
+                {product.sku && (
+                  <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+                    Ref: {product.sku}
+                  </span>
+                )}
+                <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
+                </p>
+                <p className="mt-2 text-xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+                {product.stock != null && (
+                  <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+                )}
+              </div>
+            </div>
+
+            <section className="mt-4 rounded-xl border border-border bg-background p-3">
+              <div className="mb-2 flex items-center gap-2">
+                <ImageIcon className="h-4 w-4 text-primary" />
+                <h4 className="text-sm font-semibold">Imagem do produto</h4>
+              </div>
+              {canAddImage ? (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={onPick}
+                    className="hidden"
+                  />
+                  <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploading || removing}>
+                    <Upload className="mr-2 h-4 w-4" />
+                    {product.image_url ? "Trocar imagem" : "Enviar imagem"}
+                  </Button>
+                  {product.image_url && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleRemoveImage}
+                      disabled={uploading || removing}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      {removing ? "Removendo..." : "Remover"}
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-2 text-xs text-muted-foreground">
+                  <Lock className="h-4 w-4" />
+                  Sem permissão para alterar imagens.
+                </div>
+              )}
+            </section>
+
+            <section className="mt-3 rounded-xl border border-border bg-background p-3">
+              <h4 className="text-sm font-semibold">Conversões de SKU (outras marcas)</h4>
+              <p className="mb-3 mt-0.5 text-xs text-muted-foreground">
+                Cadastre SKUs equivalentes de outras marcas.
+              </p>
+              {!product.sku ? (
+                <p className="text-xs text-destructive">Sem SKU cadastrado.</p>
+              ) : (
+                <>
+                  {(isOwner || canAddImage) && (
+                    <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                      <div>
+                        <Label className="text-xs">Marca</Label>
+                        <Input value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="Ex.: Bosch" />
+                      </div>
+                      <div>
+                        <Label className="text-xs">SKU equivalente *</Label>
+                        <Input value={newSku} onChange={(e) => setNewSku(e.target.value)} placeholder="Ex.: 0986AB1234" />
+                      </div>
+                      <div className="flex items-end">
+                        <Button size="sm" onClick={addConversion} className="w-full sm:w-auto">
+                          <Plus className="mr-2 h-4 w-4" /> Adicionar
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                  {conversions.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                      Nenhuma conversão cadastrada.
+                    </p>
+                  ) : (
+                    <ul className="divide-y divide-border rounded-lg border border-border">
+                      {conversions.map((c) => (
+                        <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
+                            <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
+                          </div>
+                          {isOwner && (
+                            <button
+                              onClick={() => removeConversion(c.id)}
+                              className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"
+                              aria-label="Remover"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </section>
+
+            {cropOpen && pickedFile && (
+              <ImageCropDialog
+                key={pickedFile.name + pickedFile.lastModified}
+                open={cropOpen}
+                onOpenChange={(o) => { if (!o) { setCropOpen(false); setPickedFile(null); } }}
+                file={pickedFile}
+                busy={uploading}
+                onConfirm={handleCropped}
+              />
+            )}
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

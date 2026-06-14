@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown } from "lucide-react";
@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
+import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { quoteDraft } from "@/lib/cart-storage";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
@@ -34,12 +35,13 @@ type Product = {
 
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
-  const navigate = useNavigate();
+  
   const { currentCompanyId, profile, isOwner } = useAuth();
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Product[] | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [brand, setBrand] = useState<string | null>(null);
@@ -334,7 +336,7 @@ function SearchPage() {
                 product={p}
                 mode="quote"
                 canEdit
-                onEdit={() => navigate({ to: "/app/$slug/products/$productId", params: { slug, productId: p.id } })}
+                onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
                   quoteDraft.add(currentCompanyId, {
@@ -371,6 +373,11 @@ function SearchPage() {
         </div>
       )}
       </div>
+      <ProductDetailDialog
+        productId={detailId}
+        open={detailId !== null}
+        onOpenChange={(o) => { if (!o) setDetailId(null); }}
+      />
     </div>
   );
 }

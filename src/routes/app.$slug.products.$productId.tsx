@@ -283,7 +283,7 @@ function ProductDetailPage() {
           <p className="text-xs text-destructive">Este produto não tem SKU cadastrado — defina um SKU antes de adicionar conversões.</p>
         ) : (
           <>
-            {(isOwner || canAddImage) && (
+            {canManageSku && (
               <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <div>
                   <Label className="text-xs">Marca</Label>

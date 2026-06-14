@@ -395,6 +395,33 @@ function CustomersPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <Dialog open={!!pendingImport} onOpenChange={(o) => !o && setPendingImport(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Importar clientes</DialogTitle>
+            <DialogDescription>
+              Arquivo: <strong>{pendingImport?.fileName}</strong> — {pendingImport?.rows.length ?? 0} registro(s) únicos.
+              Como deseja proceder? Duplicados (mesmo CPF/CNPJ ou mesmo nome+telefone) nunca serão criados.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="rounded-md border bg-muted/30 p-3 text-sm text-muted-foreground">
+            <p><strong>Substituir:</strong> apaga todos os clientes atuais e importa os do arquivo.</p>
+            <p className="mt-1"><strong>Mesclar:</strong> mantém os existentes e adiciona apenas os que ainda não estão cadastrados.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPendingImport(null)} disabled={importing}>Cancelar</Button>
+            <Button variant="destructive" onClick={() => executeImport("replace")} disabled={importing}>
+              {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Substituir
+            </Button>
+            <Button onClick={() => executeImport("merge")} disabled={importing}>
+              {importing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Mesclar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

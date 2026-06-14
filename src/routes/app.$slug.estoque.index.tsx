@@ -1,4 +1,5 @@
-import { createFileRoute, Navigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, useParams } from "@tanstack/react-router";
+import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -73,7 +74,7 @@ function ProductsPage() {
   const { currentCompanyId, isOwner } = useAuth();
   const [openForm, setOpenForm] = useState(false);
 
-  if (!isOwner) return <Navigate to="/app/$slug/dashboard" params={{ slug }} replace />;
+  if (!isOwner) return <AccessDenied description="Apenas o gestor pode gerenciar o estoque. Solicite permissão para liberar funções específicas." />;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-8">

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { ChevronRight, ClipboardList, Check, FileText, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ClipboardList, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import jsPDF from "jspdf";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -13,34 +15,49 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/app/$slug/orders")({
   head: () => ({ meta: [{ title: "Pedidos — Uvendedor" }] }),
   component: OrdersPage,
 });
 
+interface QuoteItem {
+  id?: string;
+  product_name: string | null;
+  product_sku: string | null;
+  quantity: number | null;
+  price: number | string | null;
+}
+
 interface QuoteRow {
   id: string;
   number: number | null;
+  customer_id: string | null;
   customer_name: string | null;
-  customer_phone?: string | null;
   total: number | string | null;
+  discount: number | string | null;
   status: string | null;
   created_at: string;
-  quote_items?: { quantity: number | null }[];
+  installments: number | null;
+  interval_days: number | null;
+  valid_until: string | null;
+  expected_delivery: string | null;
+  notes: string | null;
+  quote_items?: QuoteItem[];
+  customers?: { phone: string | null } | null;
 }
 
-
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-
-const STATUS_LABELS: Record<string, string> = {
-  DRAFT: "Rascunho",
-  SENT: "Enviado",
-  APPROVED: "Aprovado",
-  REJECTED: "Rejeitado",
-  CONVERTED: "Convertido",
-  CANCELED: "Cancelado",
-};
 
 const OPEN_STATUSES = new Set(["DRAFT", "SENT", "APPROVED"]);
 const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED"]);
@@ -82,6 +99,131 @@ function startOfPeriod(p: PeriodKey): Date | null {
   }
 }
 
+// Logo oficial do WhatsApp (marca registrada — uso para ação de envio)
+function WhatsAppIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      <path
+        fill="#25D366"
+        d="M16 .5C7.44.5.5 7.44.5 16c0 2.82.74 5.47 2.04 7.77L.5 31.5l7.93-2.02A15.45 15.45 0 0 0 16 31.5C24.56 31.5 31.5 24.56 31.5 16S24.56.5 16 .5z"
+      />
+      <path
+        fill="#FFF"
+        d="M23.4 19.6c-.4-.2-2.36-1.16-2.72-1.3-.36-.13-.62-.2-.88.2-.26.4-1.02 1.3-1.25 1.56-.23.26-.46.3-.86.1-.4-.2-1.7-.62-3.22-2-1.2-1.06-2-2.37-2.24-2.77-.23-.4-.02-.62.18-.82.18-.18.4-.46.6-.7.2-.23.27-.4.4-.66.13-.26.07-.5-.03-.7-.1-.2-.88-2.12-1.2-2.9-.32-.77-.65-.67-.88-.68l-.75-.01c-.26 0-.7.1-1.06.5-.36.4-1.4 1.36-1.4 3.3 0 1.95 1.43 3.83 1.63 4.1.2.27 2.82 4.32 6.84 6.06.95.4 1.7.65 2.28.83.96.3 1.83.26 2.52.16.77-.12 2.36-.97 2.7-1.9.33-.94.33-1.74.23-1.9-.1-.18-.36-.28-.76-.48z"
+      />
+    </svg>
+  );
+}
+
+function formatDate(s: string | null): string {
+  if (!s) return "—";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleDateString("pt-BR");
+}
+
+function buildWhatsAppText(r: QuoteRow): string {
+  const items = r.quote_items ?? [];
+  const lines: string[] = [];
+  lines.push(`*Pedido #${r.number ?? "-"}*`);
+  lines.push(`Cliente: ${r.customer_name ?? "-"}`);
+  lines.push(`Data: ${formatDate(r.created_at)}`);
+  lines.push("");
+  lines.push("*Itens:*");
+  items.forEach((i) => {
+    const qty = Number(i.quantity ?? 0);
+    const price = Number(i.price ?? 0);
+    lines.push(`• ${i.product_name ?? "-"} — ${qty} x ${brl.format(price)} = ${brl.format(qty * price)}`);
+  });
+  lines.push("");
+  if (Number(r.discount ?? 0) > 0) lines.push(`Desconto: ${brl.format(Number(r.discount))}`);
+  lines.push(`*Total: ${brl.format(Number(r.total ?? 0))}*`);
+  if ((r.installments ?? 1) > 1) {
+    lines.push(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`);
+  }
+  if (r.expected_delivery) lines.push(`Previsão de entrega: ${formatDate(r.expected_delivery)}`);
+  if (r.valid_until) lines.push(`Validade: ${formatDate(r.valid_until)}`);
+  if (r.notes) lines.push(`Obs.: ${r.notes}`);
+  return lines.join("\n");
+}
+
+function generateOrderPdf(r: QuoteRow) {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  let y = 15;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text(`Pedido #${r.number ?? "-"}`, 14, y);
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.text(`Cliente: ${r.customer_name ?? "-"}`, 14, y);
+  y += 6;
+  doc.text(`Data: ${formatDate(r.created_at)}`, 14, y);
+  y += 6;
+  if (r.expected_delivery) {
+    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, 14, y);
+    y += 6;
+  }
+  if (r.valid_until) {
+    doc.text(`Validade: ${formatDate(r.valid_until)}`, 14, y);
+    y += 6;
+  }
+  y += 2;
+  doc.setFont("helvetica", "bold");
+  doc.text("Itens", 14, y);
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text("Produto", 14, y);
+  doc.text("Qtd", 110, y, { align: "right" });
+  doc.text("Preço", 140, y, { align: "right" });
+  doc.text("Subtotal", pageW - 14, y, { align: "right" });
+  y += 2;
+  doc.line(14, y, pageW - 14, y);
+  y += 5;
+  (r.quote_items ?? []).forEach((i) => {
+    const qty = Number(i.quantity ?? 0);
+    const price = Number(i.price ?? 0);
+    const name = (i.product_name ?? "-").slice(0, 60);
+    doc.text(name, 14, y);
+    doc.text(String(qty), 110, y, { align: "right" });
+    doc.text(brl.format(price), 140, y, { align: "right" });
+    doc.text(brl.format(qty * price), pageW - 14, y, { align: "right" });
+    y += 6;
+    if (y > 270) {
+      doc.addPage();
+      y = 15;
+    }
+  });
+  y += 4;
+  doc.line(14, y, pageW - 14, y);
+  y += 6;
+  doc.setFontSize(11);
+  if (Number(r.discount ?? 0) > 0) {
+    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - 14, y, { align: "right" });
+    y += 6;
+  }
+  doc.setFont("helvetica", "bold");
+  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - 14, y, { align: "right" });
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  if ((r.installments ?? 1) > 1) {
+    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, 14, y);
+    y += 6;
+  }
+  if (r.notes) {
+    doc.text("Observações:", 14, y);
+    y += 5;
+    const lines = doc.splitTextToSize(r.notes, pageW - 28);
+    doc.text(lines, 14, y);
+  }
+  doc.save(`pedido-${r.number ?? r.id}.pdf`);
+}
+
+const SELECT_COLS =
+  "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, valid_until, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
   const { slug } = Route.useParams();
@@ -90,27 +232,26 @@ function OrdersPage() {
   const [tab, setTab] = useState<TabKey>("open");
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = () => {
     if (!currentCompanyId) return;
-    let mounted = true;
     setLoading(true);
     supabase
       .from("quotes")
-      .select("id, number, customer_name, total, status, created_at, quote_items(quantity)")
+      .select(SELECT_COLS)
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false })
       .limit(500)
       .then(({ data }) => {
-        if (!mounted) return;
         setRows((data as unknown as QuoteRow[]) ?? []);
         setLoading(false);
       });
+  };
 
-    return () => {
-      mounted = false;
-    };
-  }, [currentCompanyId]);
+  useEffect(load, [currentCompanyId]);
 
   const filteredByPeriod = useMemo(() => {
     const start = startOfPeriod(period);
@@ -134,6 +275,46 @@ function OrdersPage() {
     if (!q) return list;
     return list.filter((r) => (r.customer_name ?? "").toLowerCase().includes(q));
   }, [list, query]);
+
+  const toggleExpand = (id: string) =>
+    setExpanded((e) => ({ ...e, [id]: !e[id] }));
+
+  const handleWhatsApp = (r: QuoteRow) => {
+    const phone = (r.customers?.phone ?? "").replace(/\D/g, "");
+    const text = encodeURIComponent(buildWhatsAppText(r));
+    const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+    window.open(url, "_blank", "noopener");
+  };
+
+  const handleApprove = async (r: QuoteRow) => {
+    setBusyId(r.id);
+    const { error } = await supabase
+      .from("quotes")
+      .update({ status: "CONVERTED" })
+      .eq("id", r.id);
+    setBusyId(null);
+    if (error) {
+      toast.error("Não foi possível aprovar.", { description: error.message });
+      return;
+    }
+    toast.success(`Pedido #${r.number ?? ""} aprovado e fechado.`);
+    load();
+  };
+
+  const handleDelete = async () => {
+    if (!pendingDelete) return;
+    const id = pendingDelete.id;
+    setPendingDelete(null);
+    setBusyId(id);
+    const { error } = await supabase.from("quotes").delete().eq("id", id);
+    setBusyId(null);
+    if (error) {
+      toast.error("Não foi possível excluir.", { description: error.message });
+      return;
+    }
+    toast.success("Pedido excluído.");
+    setRows((rs) => rs.filter((x) => x.id !== id));
+  };
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -216,7 +397,8 @@ function OrdersPage() {
               const items = r.quote_items ?? [];
               const itemCount = items.length;
               const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
-              const date = new Date(r.created_at).toLocaleDateString("pt-BR");
+              const isOpen = expanded[r.id];
+              const isClosed = CLOSED_STATUSES.has(r.status ?? "");
               return (
                 <li
                   key={r.id}
@@ -225,15 +407,18 @@ function OrdersPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="truncate text-base font-bold uppercase tracking-tight">
-                        {r.customer_name ?? "—"}
+                        #{r.number ?? "-"} · {r.customer_name ?? "—"}
                       </h3>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        {date} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
+                        {formatDate(r.created_at)} · {itemCount}{" "}
+                        {itemCount === 1 ? "item" : "itens"} · qtde {qty}
                       </p>
                     </div>
                     <button
                       type="button"
                       aria-label="Excluir"
+                      onClick={() => setPendingDelete(r)}
+                      disabled={busyId === r.id}
                       className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10"
                     >
                       <Trash2 className="h-5 w-5" />
@@ -243,9 +428,15 @@ function OrdersPage() {
                   <div className="mt-3 flex items-end justify-between gap-3">
                     <button
                       type="button"
+                      onClick={() => toggleExpand(r.id)}
                       className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
                     >
-                      Expandir <ChevronRight className="h-4 w-4" />
+                      {isOpen ? "Recolher" : "Expandir"}
+                      {isOpen ? (
+                        <ChevronDown className="h-4 w-4" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4" />
+                      )}
                     </button>
                     <div className="flex flex-col items-end gap-2">
                       <span className="text-lg font-bold">
@@ -254,41 +445,151 @@ function OrdersPage() {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          aria-label="Editar"
+                          aria-label="Editar pedido"
+                          title="Editar pedido"
+                          onClick={() =>
+                            toast.info("Edição de pedido em breve.", {
+                              description: "Você poderá acrescentar/excluir itens e alterar a forma de pagamento.",
+                            })
+                          }
                           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
                         >
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          aria-label="WhatsApp"
+                          aria-label="Enviar via WhatsApp"
+                          title="Enviar via WhatsApp"
+                          onClick={() => handleWhatsApp(r)}
                           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
                         >
-                          <MessageCircle className="h-4 w-4" />
+                          <WhatsAppIcon className="h-6 w-6" />
                         </button>
                         <button
                           type="button"
-                          aria-label="Documento"
+                          aria-label="Baixar PDF"
+                          title="Baixar PDF do pedido"
+                          onClick={() => generateOrderPdf(r)}
                           className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
                         >
                           <FileText className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
-                          aria-label="Aprovar"
-                          className="grid h-10 w-10 place-items-center rounded-full bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+                          aria-label="Aprovar e fechar pedido"
+                          title="Aprovar e fechar pedido"
+                          onClick={() => handleApprove(r)}
+                          disabled={busyId === r.id || isClosed}
+                          className="grid h-10 w-10 place-items-center rounded-full bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
                         >
                           <Check className="h-5 w-5" />
                         </button>
                       </div>
                     </div>
                   </div>
+
+                  {isOpen && (
+                    <div className="mt-4 rounded-xl border border-border bg-muted/30 p-4 text-sm">
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Status</p>
+                          <p className="font-medium">{r.status ?? "—"}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Pagamento</p>
+                          <p className="font-medium">
+                            {(r.installments ?? 1) > 1
+                              ? `${r.installments}x a cada ${r.interval_days} dias`
+                              : "À vista"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Validade</p>
+                          <p className="font-medium">{formatDate(r.valid_until)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
+                          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Desconto</p>
+                          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4">
+                        <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
+                          Itens
+                        </p>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead className="text-xs text-muted-foreground">
+                              <tr className="border-b border-border">
+                                <th className="py-1 text-left font-medium">Produto</th>
+                                <th className="py-1 text-right font-medium">Qtd</th>
+                                <th className="py-1 text-right font-medium">Preço</th>
+                                <th className="py-1 text-right font-medium">Subtotal</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {items.map((i, idx) => {
+                                const q = Number(i.quantity ?? 0);
+                                const p = Number(i.price ?? 0);
+                                return (
+                                  <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
+                                    <td className="py-1.5">
+                                      {i.product_name ?? "—"}
+                                      {i.product_sku && (
+                                        <span className="ml-2 text-xs text-muted-foreground">
+                                          ({i.product_sku})
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 text-right">{q}</td>
+                                    <td className="py-1.5 text-right">{brl.format(p)}</td>
+                                    <td className="py-1.5 text-right font-medium">
+                                      {brl.format(q * p)}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+
+                      {r.notes && (
+                        <div className="mt-4">
+                          <p className="text-xs font-semibold uppercase text-muted-foreground">
+                            Observações
+                          </p>
+                          <p className="mt-1 whitespace-pre-wrap">{r.notes}</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir pedido?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. O pedido #{pendingDelete?.number ?? ""} de{" "}
+              {pendingDelete?.customer_name ?? ""} será removido permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>Excluir</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Outlet />
     </div>

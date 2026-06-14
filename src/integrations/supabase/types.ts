@@ -769,7 +769,6 @@ export type Database = {
           status: string | null
           total: number | null
           updated_at: string
-          valid_until: string | null
         }
         Insert: {
           company_id: string
@@ -788,7 +787,6 @@ export type Database = {
           status?: string | null
           total?: number | null
           updated_at?: string
-          valid_until?: string | null
         }
         Update: {
           company_id?: string
@@ -807,7 +805,6 @@ export type Database = {
           status?: string | null
           total?: number | null
           updated_at?: string
-          valid_until?: string | null
         }
         Relationships: [
           {

@@ -492,7 +492,7 @@ function NewQuotePage() {
                   <Input value={orderDate.toLocaleDateString("pt-BR")} disabled className="bg-background" />
                 </div>
                 <div>
-                  <Label className="mb-1.5 block text-sm">Tarifa</Label>
+                  <Label className="mb-1.5 block text-sm">Lista de preço</Label>
                   <select
                     value={priceListId}
                     onChange={(e) => setPriceListId(e.target.value)}
@@ -500,7 +500,10 @@ function NewQuotePage() {
                   >
                     {priceLists.length === 0 && <option value="">Padrão</option>}
                     {priceLists.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
+                      <option key={p.id} value={p.id}>
+                        {p.name}{p.is_default ? " (padrão)" : ""}
+                        {p.adjustment_percent ? ` · ${p.adjustment_type === "DECREASE" ? "−" : "+"}${Number(p.adjustment_percent)}%` : ""}
+                      </option>
                     ))}
                   </select>
                 </div>

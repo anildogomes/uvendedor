@@ -157,19 +157,19 @@ function NewQuotePage() {
     return () => clearTimeout(t);
   }, [customerQuery, currentCompanyId]);
 
-  // Tarifa: padrão para todos, exceto se o gestor definiu lista personalizada no cliente
+  // Lista de preço: padrão (base) para todos, exceto se o gestor definiu lista personalizada no cliente
   useEffect(() => {
-    if (priceLists.length === 0) return;
-    const def = priceLists.find((p) => p.is_default) ?? priceLists[0];
+    const def = priceLists.find((p) => p.is_default);
     if (!customer) {
-      if (def) setPriceListId(def.id);
+      setPriceListId(def?.id ?? "");
       return;
     }
     const personalized = customer.price_list_id
       ? priceLists.find((p) => p.id === customer.price_list_id)
       : null;
-    setPriceListId((personalized ?? def)?.id ?? "");
+    setPriceListId(personalized?.id ?? def?.id ?? "");
   }, [customer, priceLists]);
+
 
   useEffect(() => {
     if (!currentCompanyId) return;

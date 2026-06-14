@@ -46,6 +46,7 @@ export function ProductDetailDialog({
 }) {
   const { currentCompanyId, isOwner } = useAuth();
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
+  const { allowed: canManageSku } = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);

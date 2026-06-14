@@ -45,7 +45,7 @@ export const updateQuote = createServerFn({ method: "POST" })
         discount: data.discount,
         installments: data.installments,
         interval_days: data.interval_days,
-        valid_until: data.valid_until ?? null,
+
         notes: data.notes ?? null,
         expected_delivery: data.expected_delivery ?? null,
         total,

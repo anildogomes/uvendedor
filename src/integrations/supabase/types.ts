@@ -75,6 +75,7 @@ export type Database = {
           neighborhood: string | null
           notes: string | null
           phone: string | null
+          price_list_id: string | null
           seller_name: string | null
           state: string | null
           state_registration: string | null
@@ -101,6 +102,7 @@ export type Database = {
           neighborhood?: string | null
           notes?: string | null
           phone?: string | null
+          price_list_id?: string | null
           seller_name?: string | null
           state?: string | null
           state_registration?: string | null
@@ -127,6 +129,7 @@ export type Database = {
           neighborhood?: string | null
           notes?: string | null
           phone?: string | null
+          price_list_id?: string | null
           seller_name?: string | null
           state?: string | null
           state_registration?: string | null
@@ -141,6 +144,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customers_price_list_id_fkey"
+            columns: ["price_list_id"]
+            isOneToOne: false
+            referencedRelation: "price_lists"
             referencedColumns: ["id"]
           },
         ]

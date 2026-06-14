@@ -139,6 +139,13 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
+  // Fallback: se a lista selecionada não existir mais, volta para Padrão
+  useEffect(() => {
+    if (priceList && priceListOptions.length > 0 && !priceListOptions.find((pl) => pl.id === priceList)) {
+      setPriceList(null);
+    }
+  }, [priceList, priceListOptions]);
+
 
   useEffect(() => {
     if (!currentCompanyId) return;

@@ -776,7 +776,7 @@ function NewQuotePage() {
 
                 className="flex-1 bg-emerald-600 hover:bg-emerald-700"
               >
-                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar orçamento"}
+                <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Confirmar"}
               </Button>
               <Button
                 type="button"

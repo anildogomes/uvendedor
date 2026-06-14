@@ -116,14 +116,7 @@ function AppLayout() {
           { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
           { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
           { to: "/app/$slug/team", label: "Usuários", icon: Users },
-          {
-            to: "/app/$slug/estoque",
-            label: "Estoque",
-            icon: Package,
-            children: [
-              { to: "/app/$slug/estoque/demandas", label: "Demandas", icon: BellRing },
-            ],
-          },
+          { to: "/app/$slug/estoque", label: "Estoque", icon: Package },
           { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
         ]
       : []),

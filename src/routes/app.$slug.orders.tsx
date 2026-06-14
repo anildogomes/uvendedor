@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { ClipboardList, Plus, Search } from "lucide-react";
+import { ChevronRight, ClipboardList, Check, FileText, MessageCircle, Pencil, Plus, Search, Trash2 } from "lucide-react";
+
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -22,10 +23,13 @@ interface QuoteRow {
   id: string;
   number: number | null;
   customer_name: string | null;
+  customer_phone?: string | null;
   total: number | string | null;
   status: string | null;
   created_at: string;
+  quote_items?: { quantity: number | null }[];
 }
+
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -93,15 +97,16 @@ function OrdersPage() {
     setLoading(true);
     supabase
       .from("quotes")
-      .select("id, number, customer_name, total, status, created_at")
+      .select("id, number, customer_name, total, status, created_at, quote_items(quantity)")
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false })
       .limit(500)
       .then(({ data }) => {
         if (!mounted) return;
-        setRows((data as QuoteRow[]) ?? []);
+        setRows((data as unknown as QuoteRow[]) ?? []);
         setLoading(false);
       });
+
     return () => {
       mounted = false;
     };
@@ -188,11 +193,13 @@ function OrdersPage() {
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl border border-dashed border-border bg-background">
+      <div className="mt-4">
         {loading ? (
-          <p className="py-16 text-center text-sm text-muted-foreground">Carregando...</p>
+          <p className="rounded-xl border border-dashed border-border bg-background py-16 text-center text-sm text-muted-foreground">
+            Carregando...
+          </p>
         ) : visible.length === 0 ? (
-          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background px-6 py-16 text-center">
             <div className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-muted text-muted-foreground">
               <ClipboardList className="h-6 w-6" />
             </div>
@@ -204,24 +211,85 @@ function OrdersPage() {
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-border">
-            {visible.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">
-                    #{r.number ?? "—"} · {r.customer_name ?? "—"}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {STATUS_LABELS[r.status ?? "DRAFT"] ?? r.status} ·{" "}
-                    {new Date(r.created_at).toLocaleDateString("pt-BR")}
-                  </p>
-                </div>
-                <span className="text-sm font-semibold">{brl.format(Number(r.total ?? 0))}</span>
-              </li>
-            ))}
+          <ul className="space-y-3">
+            {visible.map((r) => {
+              const items = r.quote_items ?? [];
+              const itemCount = items.length;
+              const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
+              const date = new Date(r.created_at).toLocaleDateString("pt-BR");
+              return (
+                <li
+                  key={r.id}
+                  className="rounded-2xl border border-border bg-background p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-base font-bold uppercase tracking-tight">
+                        {r.customer_name ?? "—"}
+                      </h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {date} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Excluir"
+                      className="grid h-9 w-9 place-items-center rounded-lg text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="h-5 w-5" />
+                    </button>
+                  </div>
+
+                  <div className="mt-3 flex items-end justify-between gap-3">
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+                    >
+                      Expandir <ChevronRight className="h-4 w-4" />
+                    </button>
+                    <div className="flex flex-col items-end gap-2">
+                      <span className="text-lg font-bold">
+                        {brl.format(Number(r.total ?? 0))}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label="Editar"
+                          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="WhatsApp"
+                          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Documento"
+                          className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background shadow-sm hover:bg-muted"
+                        >
+                          <FileText className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Aprovar"
+                          className="grid h-10 w-10 place-items-center rounded-full bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+                        >
+                          <Check className="h-5 w-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
+
       <Outlet />
     </div>
   );

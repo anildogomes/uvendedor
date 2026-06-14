@@ -154,13 +154,20 @@ function EditQuotePage() {
     if (intervalDays > maxIntervalDays) setIntervalDays(maxIntervalDays);
   }, [maxIntervalDays, intervalDays]);
 
-  const paymentError = useMemo(() => {
+  const paymentError = useMemo(
+    () => validatePayment(paymentRules, { total, installments, interval_days: intervalDays }),
+    [paymentRules, total, installments, intervalDays],
+  );
+
+  const paymentHint = useMemo(() => {
     if (!paymentRules) return null;
-    if (installments > 1 && installments > maxInstallments) {
-      return `Máximo de ${maxInstallments}x (valor mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}).`;
-    }
-    return null;
-  }, [paymentRules, installments, maxInstallments]);
+    const tips: string[] = [];
+    if (paymentRules.min_installment_value > 0) tips.push(`Mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}`);
+    if (installments === 1 && paymentRules.single_payment_max_days > 0) tips.push(`Prazo máx. à vista: ${paymentRules.single_payment_max_days} dias`);
+    if (installments > 1 && paymentRules.max_term_days > 0) tips.push(`Prazo total máx.: ${paymentRules.max_term_days} dias`);
+    return tips.length ? tips.join(" • ") : null;
+  }, [paymentRules, installments]);
+
 
 
   const addProduct = (p: Product, qty = 1) => {

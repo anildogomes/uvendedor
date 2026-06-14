@@ -156,7 +156,7 @@ export async function generateCatalogPdf(
     }
   } else {
     // grid 3 cols x 4 rows
-    const cols = 3;
+    const cols = 4;
     const rows = 4;
     const gap = 4;
     const gridW = pageW - margin * 2;

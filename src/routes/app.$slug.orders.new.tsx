@@ -112,18 +112,21 @@ function NewQuotePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
+    if (q.length < 2) {
+      setProductResults([]);
+      return;
+    }
     const t = setTimeout(() => {
       let req = supabase
         .from("products")
         .select("id, name, sku, price, brand, category, stock, image_url")
-        .eq("company_id", currentCompanyId);
-      if (q.length >= 2) {
-        req = req.or(`name.ilike.%${q}%,sku.ilike.%${q}%,brand.ilike.%${q}%`);
-      }
-      req.order("name").limit(24).then(({ data }) => setProductResults((data as Product[]) ?? []));
+        .eq("company_id", currentCompanyId)
+        .or(`name.ilike.%${q}%,sku.ilike.%${q}%,brand.ilike.%${q}%,category.ilike.%${q}%`);
+      if (!showOutOfStock) req = req.gt("stock", 0);
+      req.order("name").limit(48).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
-  }, [productQuery, currentCompanyId]);
+  }, [productQuery, currentCompanyId, showOutOfStock]);
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
   const total = Math.max(0, subtotal - discount);

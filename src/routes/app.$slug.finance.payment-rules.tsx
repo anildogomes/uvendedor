@@ -162,10 +162,37 @@ function PaymentRulesPage() {
       <div className="mt-8 rounded-xl border border-border bg-muted/30 p-4 text-sm">
         <p className="mb-2 font-medium">Como funciona</p>
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-          <li>O número máximo de parcelas é calculado por: valor do pedido ÷ valor mínimo da parcela.</li>
-          <li>O usuário não poderá escolher intervalos de parcelamento que ultrapassem o prazo máximo.</li>
-          <li>No pagamento 1x, o prazo digitado não pode passar do dia máximo configurado.</li>
+          <li>Número máximo de parcelas no pedido = valor do orçamento ÷ <strong>Valor mínimo por parcela</strong> (arredondado para baixo).</li>
+          <li>O intervalo entre parcelas não pode fazer a última parcela ultrapassar o <strong>Prazo máximo</strong> (em dias) a partir da data do pedido.</li>
+          <li>No <strong>Pagamento 1x</strong>, o prazo digitado não pode passar do dia máximo configurado para gerar o boleto único.</li>
         </ul>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-border bg-background p-4 text-sm">
+          <p className="mb-2 font-medium">Exemplo 1</p>
+          <ul className="space-y-1 text-muted-foreground">
+            <li>Valor mínimo por parcela: <strong>R$ 150</strong></li>
+            <li>Prazo máximo: <strong>60 dias</strong></li>
+            <li>Pagamento 1x: <strong>20 dias</strong></li>
+            <li>Orçamento do cliente: <strong>R$ 299</strong></li>
+          </ul>
+          <p className="mt-2 text-foreground">
+            Só permitirá selecionar <strong>1x</strong>. Se o usuário digitar mais de 20 dias para o boleto único, não será permitido.
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-background p-4 text-sm">
+          <p className="mb-2 font-medium">Exemplo 2</p>
+          <ul className="space-y-1 text-muted-foreground">
+            <li>Valor mínimo por parcela: <strong>R$ 200</strong></li>
+            <li>Prazo máximo: <strong>90 dias</strong></li>
+            <li>Pagamento 1x: <strong>20 dias</strong></li>
+            <li>Orçamento do cliente: <strong>R$ 900</strong></li>
+          </ul>
+          <p className="mt-2 text-foreground">
+            Permitirá até <strong>4x</strong>. O usuário não conseguirá escolher intervalos de parcelamento cuja última parcela ultrapasse 90 dias.
+          </p>
+        </div>
       </div>
     </div>
   );

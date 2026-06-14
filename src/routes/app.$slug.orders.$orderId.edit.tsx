@@ -307,15 +307,26 @@ function EditQuotePage() {
                       onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
                   </div>
                   <div>
-                    <Label className="mb-1.5 block text-sm">Nº de parcelas</Label>
-                    <Input type="number" min={1} value={installments} className="bg-background"
-                      onChange={(e) => setInstallments(Math.max(1, parseInt(e.target.value) || 1))} />
+                    <Label className="mb-1.5 block text-sm">
+                      Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
+                    </Label>
+                    <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value) || 1;
+                        setInstallments(Math.max(1, Math.min(maxInstallments, v)));
+                      }} />
                   </div>
                   <div>
-                    <Label className="mb-1.5 block text-sm">Intervalo (dias)</Label>
-                    <Input type="number" min={0} value={intervalDays} className="bg-background"
-                      onChange={(e) => setIntervalDays(Math.max(0, parseInt(e.target.value) || 0))} />
+                    <Label className="mb-1.5 block text-sm">
+                      Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
+                    </Label>
+                    <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
+                      onChange={(e) => {
+                        const v = parseInt(e.target.value) || 0;
+                        setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
+                      }} />
                   </div>
+
                   <div>
                     <Label className="mb-1.5 block text-sm">Previsão de entrega</Label>
                     <Input type="date" value={expectedDelivery} onChange={(e) => setExpectedDelivery(e.target.value)} className="bg-background" />

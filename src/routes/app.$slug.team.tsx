@@ -1,4 +1,5 @@
 import { createFileRoute, Navigate, useParams } from "@tanstack/react-router";
+import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock } from "lucide-react";

@@ -68,6 +68,7 @@ type FormState = {
   seller_name: string;
   status: string;
   notes: string;
+  price_list_id: string;
 };
 
 const EMPTY: FormState = {

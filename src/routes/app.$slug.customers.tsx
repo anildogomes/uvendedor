@@ -120,7 +120,7 @@ function CustomersPage() {
             notes: get("notes") || get("observacoes") || get("observações") || null,
           };
         })
-        .filter(Boolean) as Array<Record<string, unknown>>;
+        .filter(Boolean) as Array<{ company_id: string; name: string; email: string | null; phone: string | null; document: string | null; address: string | null; city: string | null; state: string | null; notes: string | null }>;
       if (!payload.length) {
         toast.error("Nenhuma linha válida encontrada");
         return;

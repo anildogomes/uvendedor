@@ -96,7 +96,7 @@ function CustomersPage() {
     toast.success("Cliente cadastrado");
     setForm(EMPTY);
     setOpenForm(false);
-    void load();
+    void runSearch(search);
   }
 
   function downloadTemplate() {

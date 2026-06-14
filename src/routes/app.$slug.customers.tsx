@@ -58,11 +58,11 @@ function CustomersPage() {
     setLoading(true);
     setSearched(true);
     const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
-    const fields = ["name", "email", "phone", "document", "address", "city", "state", "notes"];
+    const fields = ["name", "email", "phone", "document", "address", "neighborhood", "city", "state", "seller_name", "notes"];
     const orExpr = fields.map((f) => `${f}.ilike.${like}`).join(",");
     const { data, error } = await supabase
       .from("customers")
-      .select("id, name, email, phone, document, city, state")
+      .select("id, name, email, phone, document, city, state, neighborhood, seller_name")
       .eq("company_id", currentCompanyId)
       .or(orExpr)
       .order("name")

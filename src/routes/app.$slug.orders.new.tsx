@@ -35,9 +35,9 @@ interface Customer {
   seller_name?: string | null;
   price_list_id?: string | null;
 }
-interface PriceList { id: string; name: string; is_default: boolean }
+interface PriceList { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number }
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
-interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
+interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; base_price: number }
 
 const STEP_LABELS = ["Dados", "Itens", "Resumo"] as const;
 

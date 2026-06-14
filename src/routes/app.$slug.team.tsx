@@ -147,7 +147,7 @@ function TeamPage() {
       toast.error("Você não pode alterar seu próprio acesso.");
       return;
     }
-    const newStatus = currentStatus === "ACTIVE" ? "SUSPENDED" : "ACTIVE";
+    const newStatus: "ACTIVE" | "INVITED" = currentStatus === "ACTIVE" ? "INVITED" : "ACTIVE";
     const { error } = await supabase.from("memberships").update({ status: newStatus }).eq("id", id);
     if (error) toast.error(error.message);
     else {

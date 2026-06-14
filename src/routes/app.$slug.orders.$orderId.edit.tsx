@@ -21,7 +21,7 @@ export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
-interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number }
+interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; basePrice: number; discountPct: number }
 
 function EditQuotePage() {
   const { slug, orderId } = Route.useParams();
@@ -80,6 +80,8 @@ function EditQuotePage() {
         product_sku: i.product_sku ?? null,
         quantity: Number(i.quantity),
         price: Number(i.price),
+        basePrice: Number(i.price),
+        discountPct: 0,
       })));
       setLoading(false);
     })();
@@ -111,7 +113,7 @@ function EditQuotePage() {
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
       if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price) }];
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price), basePrice: Number(p.price), discountPct: 0 }];
     });
     toast.success(`${p.name} adicionado`);
   };
@@ -194,7 +196,8 @@ function EditQuotePage() {
                         <tr>
                           <th className="px-2 py-2 text-left">Produto</th>
                           <th className="w-20 px-2 py-2 text-center">Qtd</th>
-                          <th className="w-28 px-2 py-2 text-right">Preço</th>
+                          <th className="w-24 px-2 py-2 text-right">Preço</th>
+                          <th className="w-24 px-2 py-2 text-center">Desc. %</th>
                           <th className="w-28 px-2 py-2 text-right">Subtotal</th>
                           <th className="w-8" />
                         </tr>
@@ -211,10 +214,23 @@ function EditQuotePage() {
                                 onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
                                 className="h-8 text-center" />
                             </td>
+                            <td className="px-2 py-2 text-right">
+                              {i.discountPct > 0 ? (
+                                <div className="flex flex-col items-end leading-tight">
+                                  <span className="text-xs text-muted-foreground line-through">{brl.format(i.basePrice)}</span>
+                                  <span className="font-medium">{brl.format(i.price)}</span>
+                                </div>
+                              ) : (
+                                <span>{brl.format(i.price)}</span>
+                              )}
+                            </td>
                             <td className="px-2 py-2">
-                              <Input type="number" min={0} step="0.01" value={i.price}
-                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, price: Math.max(0, parseFloat(e.target.value) || 0) } : x))}
-                                className="h-8 text-right" />
+                              <Input type="number" min={0} max={100} step="0.01" value={i.discountPct}
+                                onChange={(e) => {
+                                  const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                                  setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
+                                }}
+                                className="h-8 text-center" />
                             </td>
                             <td className="px-2 py-2 text-right font-medium">{brl.format(i.quantity * i.price)}</td>
                             <td className="px-2 py-2">

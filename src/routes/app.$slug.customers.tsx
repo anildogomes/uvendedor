@@ -226,6 +226,7 @@ function CustomersPage() {
       seller_name: form.seller_name.trim() || null,
       status: form.status,
       notes: form.notes.trim() || null,
+      ...(isOwner ? { price_list_id: form.price_list_id || null } : {}),
     };
     const { error } = editingId
       ? await supabase.from("customers").update(payload).eq("id", editingId)

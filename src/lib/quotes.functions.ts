@@ -62,6 +62,8 @@ export const createQuote = createServerFn({ method: "POST" })
         installments: data.installments,
         interval_days: data.interval_days,
         valid_until: data.valid_until ?? null,
+        notes: data.notes ?? null,
+        expected_delivery: data.expected_delivery ?? null,
         total,
         status: "DRAFT",
       })

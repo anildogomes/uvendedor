@@ -531,13 +531,14 @@ function NewQuotePage() {
                     onChange={(e) => setPriceListId(e.target.value)}
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
                   >
-                    {priceLists.length === 0 && <option value="">Padrão</option>}
+                    <option value="">Padrão</option>
                     {priceLists.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name}{p.is_default ? " (padrão)" : ""}
                         {p.adjustment_percent ? ` · ${p.adjustment_type === "DECREASE" ? "−" : "+"}${Number(p.adjustment_percent)}%` : ""}
                       </option>
                     ))}
+
                   </select>
                 </div>
               </div>

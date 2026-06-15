@@ -9,6 +9,7 @@ import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
+import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -165,7 +166,7 @@ function StorePage() {
           requester_contact: contact ?? null,
         });
         if (error) toast.error(error.message);
-        else toast.success("Avisaremos quando chegar!");
+        else toast.success("Tudo certo! Avisaremos no seu WhatsApp assim que o produto estiver disponível.");
       }}
     />
   );
@@ -290,6 +291,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ open: boolean; number?: number | string }>({ open: false });
   const submit = useServerFn(submitStoreOrder);
 
   useEffect(() => {
@@ -321,6 +323,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
       storeCart.clear(slug);
       setName(""); setPhone(""); setEmail(""); setNotes("");
       setOpen(false);
+      setConfirmation({ open: true, number: res.number ?? undefined });
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao enviar pedido");
     } finally {
@@ -329,6 +332,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
   };
 
   return (
+    <>
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
@@ -417,5 +421,20 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
         )}
       </SheetContent>
     </Sheet>
+    <AlertDialog open={confirmation.open} onOpenChange={(o) => setConfirmation((c) => ({ ...c, open: o }))}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Pedido recebido com sucesso! 🎉</AlertDialogTitle>
+          <AlertDialogDescription>
+            {confirmation.number ? `Seu pedido #${confirmation.number} foi registrado. ` : ""}
+            Um de nossos consultores entrará em contato em breve para confirmar os detalhes e finalizar sua compra.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogAction>Entendi</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

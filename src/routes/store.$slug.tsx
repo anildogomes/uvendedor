@@ -166,7 +166,7 @@ function StorePage() {
           requester_contact: contact ?? null,
         });
         if (error) toast.error(error.message);
-        else toast.success("Avisaremos quando chegar!");
+        else toast.success("Tudo certo! Avisaremos no seu WhatsApp assim que o produto estiver disponível.");
       }}
     />
   );

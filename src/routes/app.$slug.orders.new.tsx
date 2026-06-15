@@ -591,7 +591,27 @@ function NewQuotePage() {
                         key={p.id}
                         product={{ ...p, price: priceFor(Number(p.price)) }}
                         mode="quote"
+                        notifyCompanyId={currentCompanyId ?? undefined}
                         onAdd={(qty) => addProduct(p, qty)}
+                        onNotify={async (qty, contact) => {
+                          if (!currentCompanyId) return;
+                          if (!contact?.customer_id) {
+                            toast.error("Selecione o cliente interessado.");
+                            return;
+                          }
+                          const { error } = await supabase.from("product_demands").insert({
+                            company_id: currentCompanyId,
+                            product_id: p.id,
+                            product_name: p.name,
+                            requested_qty: qty,
+                            source: "crm",
+                            requester_name: contact.name,
+                            requester_whatsapp: contact.whatsapp || null,
+                            requester_contact: contact.customer_id,
+                          });
+                          if (error) toast.error(error.message);
+                          else toast.success(`Demanda registrada para ${contact.name}.`);
+                        }}
                       />
                     ))}
                   </div>

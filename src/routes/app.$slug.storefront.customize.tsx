@@ -77,7 +77,7 @@ function CustomizePage() {
     (async () => {
       const [{ data: companyRow }, { data: prodRows }, { data: sectionRows }] = await Promise.all([
         supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
-        supabase.from("products").select("id, name, sku, price, image_url").eq("company_id", currentCompanyId).order("name").limit(1000),
+        supabase.from("products").select("id, name, sku, price, image_url, brand, description").eq("company_id", currentCompanyId).order("name"),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;

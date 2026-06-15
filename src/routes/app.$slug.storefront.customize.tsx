@@ -109,7 +109,7 @@ function CustomizePage() {
           accent_color: data.accent_color ?? DEFAULT_ACCENT,
         });
       }
-      setProducts((prodRows ?? []) as Product[]);
+      setProducts(prodRows);
       setSections(((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position })));
       setLoading(false);
     })();

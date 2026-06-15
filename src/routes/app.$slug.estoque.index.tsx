@@ -405,6 +405,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [mapping, setMapping] = useState<Record<TargetKey, string>>({} as any);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [doneCount, setDoneCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [etaSec, setEtaSec] = useState<number | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const quickRef = useRef<HTMLInputElement>(null);
 
@@ -476,6 +480,11 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setBusy(true);
     setStep(3);
     setProgress(0);
+    setDoneCount(0);
+    setTotalCount(0);
+    setEtaSec(null);
+    const t0 = Date.now();
+    setStartedAt(t0);
 
     const built = inputRows.map((r) => buildPayload(r, map));
     const valid = built.filter((p) => p.name && p.sku);
@@ -523,6 +532,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     let updated = 0;
     const errors: ImportReport["errors"] = [];
     const total = prepared.length;
+    setTotalCount(total);
     let done = 0;
 
     // Bulk upsert em lotes grandes com paralelismo — performático para 20k–100k+ linhas.
@@ -543,7 +553,15 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
         }
         done += slice.length;
+        setDoneCount(done);
         setProgress(total ? Math.round((done / total) * 100) : 100);
+        const elapsed = (Date.now() - t0) / 1000;
+        if (done > 0 && done < total) {
+          const rate = done / elapsed;
+          setEtaSec(Math.max(1, Math.round((total - done) / rate)));
+        } else {
+          setEtaSec(0);
+        }
       }
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, runWorker));
@@ -567,6 +585,20 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const reset = () => {
     setStep(1); setRows([]); setHeaders([]); setMapping({} as any);
     setReport(null); setProgress(0);
+    setDoneCount(0); setTotalCount(0); setStartedAt(null); setEtaSec(null);
+  };
+
+  const downloadErrorsCsv = () => {
+    if (!report || report.errors.length === 0) return;
+    const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = ["sku,nome,motivo", ...report.errors.map((e) => `${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`)];
+    const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `importacao-erros-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
   };
 
   if (step === 1) {
@@ -658,13 +690,38 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   }
 
   if (step === 3) {
+    const fmt = (s: number | null) => {
+      if (s == null) return "calculando…";
+      if (s <= 0) return "concluindo…";
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60); const ss = s % 60;
+      if (m < 60) return `${m}m ${ss}s`;
+      const h = Math.floor(m / 60); return `${h}h ${m % 60}m`;
+    };
+    const elapsed = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+    const rate = elapsed > 0 ? Math.round(doneCount / elapsed) : 0;
     return (
       <div className="space-y-3 p-6 text-center">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-        <p className="text-sm">Importando produtos... {progress}%</p>
-        <div className="mx-auto h-1.5 w-64 overflow-hidden rounded-full bg-muted">
+        <p className="text-sm font-medium">Importando produtos... {progress}%</p>
+        <div className="mx-auto h-2 w-72 overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
+        <div className="mx-auto grid max-w-sm grid-cols-3 gap-2 pt-2 text-xs">
+          <div className="rounded-md bg-muted/50 p-2">
+            <div className="text-muted-foreground">Processados</div>
+            <div className="font-semibold text-foreground">{doneCount.toLocaleString("pt-BR")} / {totalCount.toLocaleString("pt-BR")}</div>
+          </div>
+          <div className="rounded-md bg-muted/50 p-2">
+            <div className="text-muted-foreground">Velocidade</div>
+            <div className="font-semibold text-foreground">{rate.toLocaleString("pt-BR")}/s</div>
+          </div>
+          <div className="rounded-md bg-muted/50 p-2">
+            <div className="text-muted-foreground">Tempo restante</div>
+            <div className="font-semibold text-foreground">{fmt(etaSec)}</div>
+          </div>
+        </div>
+        <p className="pt-1 text-[11px] text-muted-foreground">Mantenha esta aba aberta até a conclusão.</p>
       </div>
     );
   }
@@ -727,7 +784,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         </div>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+        {r.errors.length > 0 && (
+          <Button variant="secondary" onClick={downloadErrorsCsv}>
+            Baixar erros (CSV)
+          </Button>
+        )}
         <Button variant="outline" onClick={reset}>Importar outra planilha</Button>
       </div>
     </div>

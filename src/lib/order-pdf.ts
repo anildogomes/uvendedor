@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { drawBrandHeader, loadImageDataUrl, type PdfCompany } from "./pdf-header";
+import { computeDueDates, formatDueDate } from "./due-dates";
 
 export interface OrderPdfItem {
   product_name?: string | null;

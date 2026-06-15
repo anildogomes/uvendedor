@@ -111,8 +111,52 @@ async function run() {
   if (/\bStatus\b/i.test(catalogText)) fail("catálogo: NÃO contém campo Status");
   ok("catálogo: NÃO contém campo Status");
 
-  console.log("\n✅ PDFs com cabeçalho unificado e sem campo Status.");
+  // ─── Vencimentos das parcelas no PDF ───
+  const { computeDueDates, formatDueDate } = await import("../due-dates");
+  const parcelado = {
+    ...ORDER,
+    installments: 3,
+    interval_days: 30,
+    created_at: "2025-01-10T12:00:00Z",
+  };
+  const parceladoDoc = await buildOrderPdf(parcelado, { company: COMPANY, logoDataUrl: TINY_PNG });
+  const parceladoText = extractText(parceladoDoc);
+  if (!/Vencimentos/.test(parceladoText)) fail("pedido parcelado: rótulo Vencimentos presente");
+  const dates = computeDueDates(parcelado).map(formatDueDate);
+  for (const d of dates) {
+    if (!parceladoText.includes(d)) fail(`pedido parcelado: PDF contém data ${d}`, parceladoText);
+  }
+  ok(`pedido parcelado: PDF lista todas as ${dates.length} datas de vencimento`);
+
+  const avistaDoc = await buildOrderPdf(
+    { ...ORDER, installments: 1, interval_days: 30 },
+    { company: COMPANY, logoDataUrl: TINY_PNG },
+  );
+  const avistaText = extractText(avistaDoc);
+  if (!/Vencimento:/.test(avistaText)) fail("pedido à vista: rótulo Vencimento singular");
+  ok("pedido à vista: PDF mostra um único vencimento");
+
+  // ─── Datas de vencimento aparecem na UI (desktop e mobile sheet) ───
+  const fs = await import("node:fs/promises");
+  const path = await import("node:path");
+  const src = await fs.readFile(path.resolve("src/routes/app.$slug.orders.tsx"), "utf8");
+  const usages = (src.match(/computeDueDates\s*\(/g) ?? []).length;
+  if (usages < 2) {
+    fail(
+      "UI: computeDueDates é renderizado no expandido desktop E no sheet mobile",
+      `encontradas ${usages} chamadas`,
+    );
+  }
+  ok(`UI: computeDueDates renderizado em ${usages} lugares (desktop + mobile)`);
+
+  // Bloco "Vencimentos" deve existir em ambas as listas <ul> do arquivo
+  const venc = (src.match(/Vencimentos?\b/g) ?? []).length;
+  if (venc < 2) fail("UI: rótulo Vencimento(s) presente em desktop e mobile", `encontradas ${venc}`);
+  ok("UI: rótulo Vencimento(s) presente em desktop e mobile");
+
+  console.log("\n✅ PDFs com cabeçalho unificado, sem Status, com vencimentos.");
 }
+
 
 run().catch((e) => {
   console.error(e);

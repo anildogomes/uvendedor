@@ -289,7 +289,12 @@ function DemandsPage() {
                 const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
                 return (
                   <tr key={d.id} className="border-t border-border">
-                    <td className="px-4 py-3 font-medium">{d.product_name}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {d.product_name}
+                      {d.restock_pending && stock > 0 && (
+                        <Badge className="ml-2 bg-emerald-600 hover:bg-emerald-600">Reposição</Badge>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{d.requested_qty}</td>
                     <td className="px-4 py-3">{d.requester_name ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">

@@ -605,30 +605,7 @@ function OrdersPage() {
                         {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
                       </p>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Status</p>
-                          <p className="font-medium">{r.status ?? "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Pagamento</p>
-                          <p className="font-medium">
-                            {(r.installments ?? 1) > 1
-                              ? `${r.installments}x a cada ${r.interval_days} dias`
-                              : "À vista"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
-                          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Desconto</p>
-                          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
+                      <div>
                         <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
                           Itens
                         </p>
@@ -668,6 +645,26 @@ function OrdersPage() {
                           </table>
                         </div>
                       </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Pagamento</p>
+                          <p className="font-medium">
+                            {(r.installments ?? 1) > 1
+                              ? `${r.installments}x a cada ${r.interval_days} dias`
+                              : "À vista"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
+                          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Desconto</p>
+                          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
+                        </div>
+                      </div>
+
 
                       {r.notes && (
                         <div className="mt-4">

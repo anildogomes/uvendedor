@@ -76,14 +76,14 @@ function StorefrontHub() {
         </button>
 
         <Link
-          to="/app/$slug/settings"
+          to="/app/$slug/storefront/customize"
           params={{ slug }}
           className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition hover:border-primary hover:shadow-sm"
         >
           <SettingsIcon className="h-6 w-6 text-primary" />
           <div>
             <div className="font-medium">Personalização</div>
-            <div className="text-xs text-muted-foreground">Logo, nome, URL e dados da loja.</div>
+            <div className="text-xs text-muted-foreground">Nome, cores, logo e preview ao vivo.</div>
           </div>
         </Link>
       </div>

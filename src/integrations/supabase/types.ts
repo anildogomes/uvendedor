@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       companies: {
         Row: {
+          accent_color: string | null
           created_at: string
           description: string | null
           entity_type: Database["public"]["Enums"]["entity_type"] | null
@@ -23,12 +24,15 @@ export type Database = {
           legal_name: string | null
           logo_url: string | null
           name: string
+          primary_color: string | null
           slug: string
+          store_display_name: string | null
           tax_id: string | null
           updated_at: string
           whatsapp_number: string | null
         }
         Insert: {
+          accent_color?: string | null
           created_at?: string
           description?: string | null
           entity_type?: Database["public"]["Enums"]["entity_type"] | null
@@ -36,12 +40,15 @@ export type Database = {
           legal_name?: string | null
           logo_url?: string | null
           name: string
+          primary_color?: string | null
           slug: string
+          store_display_name?: string | null
           tax_id?: string | null
           updated_at?: string
           whatsapp_number?: string | null
         }
         Update: {
+          accent_color?: string | null
           created_at?: string
           description?: string | null
           entity_type?: Database["public"]["Enums"]["entity_type"] | null
@@ -49,7 +56,9 @@ export type Database = {
           legal_name?: string | null
           logo_url?: string | null
           name?: string
+          primary_color?: string | null
           slug?: string
+          store_display_name?: string | null
           tax_id?: string | null
           updated_at?: string
           whatsapp_number?: string | null

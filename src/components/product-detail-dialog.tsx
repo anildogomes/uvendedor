@@ -326,11 +326,13 @@ export function ProductDetailDialog({
                     {product.stock != null && (
                       <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
                     )}
-                    {canEdit && (
-                      <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
-                        <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                    {canEdit ? (
+                      <Button size="sm" variant="outline" className="mt-3" onClick={startEdit} disabled={permsLoading}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        {permsLoading ? "Carregando permissões..." : "Editar produto"}
                       </Button>
-                    )}
+                    ) : null}
+
                   </>
                 ) : (
                   <div className="grid gap-2">

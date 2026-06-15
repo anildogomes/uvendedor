@@ -958,6 +958,8 @@ export type Database = {
       is_member_of: { Args: { _company: string }; Returns: boolean }
       next_order_number: { Args: { _company: string }; Returns: number }
       next_quote_number: { Args: { _company: string }; Returns: number }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       entity_type: "PF" | "PJ"

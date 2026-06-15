@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Upload, X, ExternalLink, Copy, Check } from "lucide-react";
+import { ArrowLeft, Save, Upload, X, ExternalLink, Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, Search } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,10 @@ export const Route = createFileRoute("/app/$slug/storefront/customize")({
 const MAX_LOGO_DIM = 512;
 const DEFAULT_PRIMARY = "#0F172A";
 const DEFAULT_ACCENT = "#2563EB";
+const MAX_SECTIONS = 8;
+
+type Product = { id: string; name: string; sku: string | null; price: number; image_url: string | null };
+type Section = { id: string; title: string; product_ids: string[]; position: number; _dirty?: boolean; _new?: boolean };
 
 function fileToResizedDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -62,27 +66,32 @@ function CustomizePage() {
     accent_color: DEFAULT_ACCENT,
   });
   const [slugStatus, setSlugStatus] = useState<"idle" | "checking" | "ok" | "taken" | "invalid">("idle");
+  const [products, setProducts] = useState<Product[]>([]);
+  const [sections, setSections] = useState<Section[]>([]);
 
   useEffect(() => {
     if (!currentCompanyId) return;
-    supabase
-      .from("companies")
-      .select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any)
-      .eq("id", currentCompanyId)
-      .maybeSingle()
-      .then(({ data }: any) => {
-        if (data) {
-          setForm({
-            name: data.name ?? "",
-            slug: data.slug ?? "",
-            store_display_name: data.store_display_name ?? "",
-            logo_url: data.logo_url ?? "",
-            primary_color: data.primary_color ?? DEFAULT_PRIMARY,
-            accent_color: data.accent_color ?? DEFAULT_ACCENT,
-          });
-        }
-        setLoading(false);
-      });
+    (async () => {
+      const [{ data: companyRow }, { data: prodRows }, { data: sectionRows }] = await Promise.all([
+        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
+        supabase.from("products").select("id, name, sku, price, image_url").eq("company_id", currentCompanyId).order("name").limit(1000),
+        supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
+      ]);
+      const data: any = companyRow;
+      if (data) {
+        setForm({
+          name: data.name ?? "",
+          slug: data.slug ?? "",
+          store_display_name: data.store_display_name ?? "",
+          logo_url: data.logo_url ?? "",
+          primary_color: data.primary_color ?? DEFAULT_PRIMARY,
+          accent_color: data.accent_color ?? DEFAULT_ACCENT,
+        });
+      }
+      setProducts((prodRows ?? []) as Product[]);
+      setSections(((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position })));
+      setLoading(false);
+    })();
   }, [currentCompanyId]);
 
   // Slug validation (debounced)
@@ -103,6 +112,7 @@ function CustomizePage() {
   }, [form.slug, currentCompanyId]);
 
   const storeUrl = typeof window !== "undefined" ? `${window.location.origin}/store/${form.slug || slug}` : "";
+  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const onPickLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -131,14 +141,40 @@ function CustomizePage() {
     }
   };
 
-  const save = async (e: React.FormEvent) => {
+  const addSection = () => {
+    if (sections.length >= MAX_SECTIONS) return toast.error(`Limite de ${MAX_SECTIONS} seções`);
+    setSections((s) => [...s, { id: `new-${Date.now()}`, title: "Nova seção", product_ids: [], position: s.length, _dirty: true, _new: true }]);
+  };
+  const updateSection = (id: string, patch: Partial<Section>) =>
+    setSections((s) => s.map((sec) => (sec.id === id ? { ...sec, ...patch, _dirty: true } : sec)));
+  const removeSection = async (id: string) => {
+    const sec = sections.find((s) => s.id === id);
+    if (!sec) return;
+    if (!sec._new) {
+      const { error } = await supabase.from("storefront_sections" as any).delete().eq("id", id);
+      if (error) return toast.error(error.message);
+    }
+    setSections((s) => s.filter((x) => x.id !== id).map((x, i) => ({ ...x, position: i, _dirty: true })));
+    toast.success("Seção removida");
+  };
+  const moveSection = (idx: number, dir: -1 | 1) => {
+    setSections((s) => {
+      const next = [...s];
+      const j = idx + dir;
+      if (j < 0 || j >= next.length) return s;
+      [next[idx], next[j]] = [next[j], next[idx]];
+      return next.map((x, i) => ({ ...x, position: i, _dirty: true }));
+    });
+  };
+
+  const saveAll = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!currentCompanyId) return;
     if (slugStatus === "taken") return toast.error("Esse slug já está em uso");
     if (slugStatus === "invalid") return toast.error("Slug inválido (use letras, números e hífen, 3-40 caracteres)");
 
     setBusy(true);
-    const { error } = await supabase
+    const { error: companyErr } = await supabase
       .from("companies")
       .update({
         name: form.name,
@@ -149,8 +185,34 @@ function CustomizePage() {
         accent_color: form.accent_color || null,
       } as any)
       .eq("id", currentCompanyId);
+    if (companyErr) {
+      setBusy(false);
+      return toast.error(companyErr.message);
+    }
+
+    // Sections: upsert dirty ones
+    for (const sec of sections) {
+      if (!sec._dirty) continue;
+      if (sec._new) {
+        const { data, error } = await supabase
+          .from("storefront_sections" as any)
+          .insert({ company_id: currentCompanyId, title: sec.title, product_ids: sec.product_ids, position: sec.position })
+          .select("id")
+          .single();
+        if (error) { setBusy(false); return toast.error(error.message); }
+        sec.id = (data as any).id;
+        sec._new = false;
+      } else {
+        const { error } = await supabase
+          .from("storefront_sections" as any)
+          .update({ title: sec.title, product_ids: sec.product_ids, position: sec.position })
+          .eq("id", sec.id);
+        if (error) { setBusy(false); return toast.error(error.message); }
+      }
+      sec._dirty = false;
+    }
+    setSections([...sections]);
     setBusy(false);
-    if (error) return toast.error(error.message);
     toast.success("Personalização salva");
     if (form.slug && form.slug !== slug) {
       navigate({ to: "/app/$slug/storefront/customize", params: { slug: form.slug }, replace: true });
@@ -165,7 +227,7 @@ function CustomizePage() {
   const displayName = form.store_display_name || form.name || "Sua loja";
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
+    <form onSubmit={saveAll} className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-8">
       <div className="flex items-center justify-between gap-3">
         <Link to="/app/$slug/storefront" params={{ slug }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Voltar
@@ -177,12 +239,13 @@ function CustomizePage() {
 
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">Personalização da loja</h1>
-        <p className="text-sm text-muted-foreground">Edite nome, cores e logo. As alterações ficam salvas com a sua empresa.</p>
+        <p className="text-sm text-muted-foreground">Edite identidade visual e organize a vitrine em seções de destaque.</p>
       </header>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-        {/* Form */}
-        <form onSubmit={save} className="space-y-5 rounded-2xl border bg-card p-5">
+        {/* Identity panel */}
+        <div className="space-y-5 rounded-2xl border bg-card p-5">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Identidade</h2>
           <Field label="Nome exibido na loja" hint="Se vazio, usa o nome fantasia da empresa.">
             <Input value={form.store_display_name} onChange={(e) => setForm((f) => ({ ...f, store_display_name: e.target.value }))} placeholder={form.name} />
           </Field>
@@ -241,13 +304,7 @@ function CustomizePage() {
               </div>
             </div>
           </Field>
-
-          <div className="flex justify-end border-t pt-4">
-            <Button type="submit" disabled={busy} className="gap-2">
-              <Save className="h-4 w-4" /> {busy ? "Salvando..." : "Salvar personalização"}
-            </Button>
-          </div>
-        </form>
+        </div>
 
         {/* Live preview */}
         <div className="space-y-3">
@@ -265,24 +322,167 @@ function CustomizePage() {
                 WhatsApp
               </span>
             </div>
-            <div className="space-y-4 p-6">
-              <div>
-                <h3 className="text-xl font-semibold" style={{ color: form.primary_color }}>O que você procura?</h3>
-                <p className="text-xs text-muted-foreground">Busque por nome, SKU ou marca</p>
-              </div>
+            <div className="space-y-5 p-5">
               <div className="rounded-full border bg-muted/30 px-4 py-2 text-sm text-muted-foreground">Buscar produtos...</div>
-              <div className="grid grid-cols-2 gap-3">
-                {[1, 2].map((i) => (
-                  <div key={i} className="rounded-lg border p-3 text-sm">
-                    <div className="mb-2 h-16 rounded bg-muted/40" />
-                    <div className="font-medium">Produto {i}</div>
-                    <div className="mt-1 font-semibold" style={{ color: form.accent_color }}>R$ 99,00</div>
-                  </div>
-                ))}
-              </div>
+              {sections.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Adicione seções abaixo para exibir produtos em destaque.</p>
+              ) : (
+                sections.map((sec) => {
+                  const items = sec.product_ids.map((id) => productById.get(id)).filter(Boolean) as Product[];
+                  return (
+                    <div key={sec.id} className="space-y-2">
+                      <h3 className="text-sm font-semibold" style={{ color: form.primary_color }}>{sec.title || "Sem título"}</h3>
+                      {items.length === 0 ? (
+                        <p className="text-[11px] text-muted-foreground">Sem produtos.</p>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-2">
+                          {items.slice(0, 6).map((p) => (
+                            <div key={p.id} className="rounded border p-2 text-[11px]">
+                              <div className="mb-1 h-12 overflow-hidden rounded bg-muted/40">
+                                {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
+                              </div>
+                              <div className="truncate font-medium">{p.name}</div>
+                              <div className="font-semibold" style={{ color: form.accent_color }}>R$ {Number(p.price).toFixed(2)}</div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
-          <p className="text-[11px] text-muted-foreground">As mesmas cores/logo são aplicadas em <code className="font-mono">/store/{form.slug || slug}</code> após salvar.</p>
+        </div>
+      </div>
+
+      {/* Sections manager */}
+      <div className="space-y-4 rounded-2xl border bg-card p-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Seções da vitrine</h2>
+            <p className="text-xs text-muted-foreground">Crie até {MAX_SECTIONS} seções de destaque com produtos escolhidos manualmente.</p>
+          </div>
+          <Button type="button" variant="outline" onClick={addSection} disabled={sections.length >= MAX_SECTIONS} className="gap-2">
+            <Plus className="h-4 w-4" /> Nova seção
+          </Button>
+        </div>
+
+        {sections.length === 0 ? (
+          <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+            Nenhuma seção ainda. Clique em "Nova seção" para começar.
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {sections.map((sec, idx) => (
+              <SectionEditor
+                key={sec.id}
+                section={sec}
+                products={products}
+                isFirst={idx === 0}
+                isLast={idx === sections.length - 1}
+                onChange={(patch) => updateSection(sec.id, patch)}
+                onRemove={() => removeSection(sec.id)}
+                onMoveUp={() => moveSection(idx, -1)}
+                onMoveDown={() => moveSection(idx, 1)}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="sticky bottom-4 z-10 flex justify-end">
+        <Button type="submit" disabled={busy} className="gap-2 shadow-lg">
+          <Save className="h-4 w-4" /> {busy ? "Salvando..." : "Salvar personalização"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function SectionEditor({
+  section, products, isFirst, isLast, onChange, onRemove, onMoveUp, onMoveDown,
+}: {
+  section: Section; products: Product[]; isFirst: boolean; isLast: boolean;
+  onChange: (patch: Partial<Section>) => void;
+  onRemove: () => void; onMoveUp: () => void; onMoveDown: () => void;
+}) {
+  const [search, setSearch] = useState("");
+  const selectedSet = useMemo(() => new Set(section.product_ids), [section.product_ids]);
+  const selected = useMemo(
+    () => section.product_ids.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[],
+    [section.product_ids, products],
+  );
+  const available = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products
+      .filter((p) => !selectedSet.has(p.id))
+      .filter((p) => !q || `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(q))
+      .slice(0, 50);
+  }, [products, selectedSet, search]);
+
+  const toggle = (id: string) => {
+    onChange({ product_ids: selectedSet.has(id) ? section.product_ids.filter((x) => x !== id) : [...section.product_ids, id] });
+  };
+  const moveProduct = (idx: number, dir: -1 | 1) => {
+    const next = [...section.product_ids];
+    const j = idx + dir;
+    if (j < 0 || j >= next.length) return;
+    [next[idx], next[j]] = [next[j], next[idx]];
+    onChange({ product_ids: next });
+  };
+
+  return (
+    <div className="rounded-lg border bg-background p-4">
+      <div className="mb-3 flex items-center gap-2">
+        <Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="Título da seção" className="flex-1" />
+        <Button type="button" size="icon" variant="ghost" onClick={onMoveUp} disabled={isFirst} title="Mover para cima"><ChevronUp className="h-4 w-4" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={onMoveDown} disabled={isLast} title="Mover para baixo"><ChevronDown className="h-4 w-4" /></Button>
+        <Button type="button" size="icon" variant="ghost" onClick={onRemove} className="text-destructive" title="Remover seção"><Trash2 className="h-4 w-4" /></Button>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <div>
+          <Label className="mb-1.5 block text-xs">Selecionados ({selected.length})</Label>
+          {selected.length === 0 ? (
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Nenhum produto. Escolha na lista ao lado.</p>
+          ) : (
+            <ul className="max-h-64 space-y-1 overflow-auto rounded border p-2">
+              {selected.map((p, i) => (
+                <li key={p.id} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-muted/50">
+                  <span className="w-5 shrink-0 text-center text-[11px] text-muted-foreground">{i + 1}</span>
+                  <span className="flex-1 truncate">{p.name}</span>
+                  <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => moveProduct(i, -1)} disabled={i === 0}><ChevronUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="text-muted-foreground hover:text-foreground" onClick={() => moveProduct(i, 1)} disabled={i === selected.length - 1}><ChevronDown className="h-3.5 w-3.5" /></button>
+                  <button type="button" className="text-destructive" onClick={() => toggle(p.id)}><X className="h-3.5 w-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        <div>
+          <Label className="mb-1.5 block text-xs">Adicionar produtos</Label>
+          <div className="relative mb-2">
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome ou SKU" className="pl-8" />
+          </div>
+          {available.length === 0 ? (
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">
+              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto disponível."}
+            </p>
+          ) : (
+            <ul className="max-h-64 space-y-1 overflow-auto rounded border p-2">
+              {available.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => toggle(p.id)} className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm hover:bg-muted/50">
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="flex-1 truncate">{p.name}</span>
+                    {p.sku && <span className="text-[11px] text-muted-foreground">{p.sku}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       </div>
     </div>

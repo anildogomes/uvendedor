@@ -2,14 +2,49 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck, Search, Send, Copy } from "lucide-react";
+import {
+  BellRing,
+  ChevronRight,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  MessageCircle,
+  PackageCheck,
+  Search,
+  Send,
+  Copy,
+  Clock,
+  Store,
+  Users,
+} from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/estoque/demandas")({
   head: () => ({ meta: [{ title: "Demandas — Uvendedor" }] }),
@@ -47,6 +82,16 @@ function waLink(whatsapp: string, message: string) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
 
+function relativeDate(iso: string) {
+  const d = new Date(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return "agora";
+  if (diff < 3600) return `${Math.floor(diff / 60)} min`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)} h`;
+  if (diff < 604800) return `${Math.floor(diff / 86400)} d`;
+  return d.toLocaleDateString("pt-BR");
+}
+
 const STATUS_LABEL: Record<DemandStatus, string> = {
   open: "Pendente",
   in_progress: "Em andamento",
@@ -59,10 +104,9 @@ function DemandsPage() {
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
-  const [statusFilter, setStatusFilter] = useState<"all" | DemandStatus>("open");
+  const [tab, setTab] = useState<"open" | "in_progress" | "done" | "dismissed" | "all">("open");
   const [sourceFilter, setSourceFilter] = useState<"all" | "store" | "crm">("all");
   const [restockOnly, setRestockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState<"date" | "product">("date");
   const [search, setSearch] = useState("");
   const [bulkProductId, setBulkProductId] = useState<string | null>(null);
 
@@ -70,7 +114,9 @@ function DemandsPage() {
     if (!currentCompanyId) return;
     const { data, error } = await supabase
       .from("product_demands")
-      .select("id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at")
+      .select(
+        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at",
+      )
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
@@ -107,27 +153,11 @@ function DemandsPage() {
     load();
   };
 
-  const filtered = useMemo(() => {
-    if (!items) return [];
-    const q = search.trim().toLowerCase();
-    const out = items.filter((d) => {
-      if (statusFilter !== "all" && d.status !== statusFilter) return false;
-      if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
-      if (restockOnly) {
-        if (!d.restock_pending) return false;
-        if (!d.product_id || (stockByProduct[d.product_id] ?? 0) <= 0) return false;
-      }
-      if (q) {
-        const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    });
-    if (sortBy === "product") {
-      out.sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR") || b.created_at.localeCompare(a.created_at));
-    }
-    return out;
-  }, [items, statusFilter, sourceFilter, restockOnly, sortBy, search, stockByProduct]);
+  const counts = useMemo(() => {
+    const c = { open: 0, in_progress: 0, done: 0, dismissed: 0, total: 0 };
+    (items ?? []).forEach((d) => { c[d.status]++; c.total++; });
+    return c;
+  }, [items]);
 
   const available = useMemo(() => {
     if (!items) return [];
@@ -139,7 +169,6 @@ function DemandsPage() {
     );
   }, [items, stockByProduct]);
 
-  // Agrupa disponíveis por produto para envio em lote
   const availableByProduct = useMemo(() => {
     const groups = new Map<string, { product_id: string; product_name: string; demands: Demand[] }>();
     available.forEach((d) => {
@@ -150,6 +179,39 @@ function DemandsPage() {
     });
     return Array.from(groups.values()).sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR"));
   }, [available]);
+
+  const filtered = useMemo(() => {
+    if (!items) return [];
+    const q = search.trim().toLowerCase();
+    return items.filter((d) => {
+      if (tab !== "all" && d.status !== tab) return false;
+      if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
+      if (restockOnly) {
+        if (!d.product_id || (stockByProduct[d.product_id] ?? 0) <= 0) return false;
+      }
+      if (q) {
+        const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [items, tab, sourceFilter, restockOnly, search, stockByProduct]);
+
+  // Group filtered by product for cleaner reading
+  const groupedFiltered = useMemo(() => {
+    const groups = new Map<string, { key: string; product_id: string | null; product_name: string; demands: Demand[] }>();
+    filtered.forEach((d) => {
+      const key = d.product_id ?? `name:${d.product_name}`;
+      const g = groups.get(key) ?? { key, product_id: d.product_id, product_name: d.product_name, demands: [] };
+      g.demands.push(d);
+      groups.set(key, g);
+    });
+    return Array.from(groups.values()).sort(
+      (a, b) =>
+        b.demands[0].created_at.localeCompare(a.demands[0].created_at) ||
+        a.product_name.localeCompare(b.product_name, "pt-BR"),
+    );
+  }, [filtered]);
 
   const bulkGroup = bulkProductId ? availableByProduct.find((g) => g.product_id === bulkProductId) ?? null : null;
 
@@ -166,50 +228,61 @@ function DemandsPage() {
     load();
   };
 
-  const counts = useMemo(() => {
-    const c = { open: 0, in_progress: 0, done: 0, dismissed: 0 };
-    (items ?? []).forEach((d) => { c[d.status]++; });
-    return c;
-  }, [items]);
-
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      {/* Breadcrumb + header */}
       <nav aria-label="breadcrumb" className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
         <Link to="/app/$slug/estoque" params={{ slug }} className="hover:text-foreground">Estoque</Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-foreground">Demandas</span>
       </nav>
-      <div className="mb-6 flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-          <BellRing className="h-5 w-5" />
-        </div>
-        <div>
-          <h1 className="text-xl font-semibold">Demandas de produtos</h1>
-          <p className="text-sm text-muted-foreground">Pedidos "Avise-me" da loja virtual e do CRM. Notifique o cliente quando o estoque voltar.</p>
-        </div>
-      </div>
 
-      {availableByProduct.length > 0 && (
-        <section className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
-          <div className="mb-3 flex items-center gap-2">
-            <PackageCheck className="h-5 w-5 text-emerald-700" />
-            <h2 className="text-base font-semibold text-emerald-900">Reposição — disponíveis para avisar</h2>
-            <Badge variant="secondary" className="ml-1">{available.length}</Badge>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">
+            <BellRing className="h-5 w-5" />
           </div>
-          <p className="mb-4 text-sm text-emerald-900/80">
-            Estoque foi reposto. Use o envio em lote por produto para falar com todos os interessados.
-          </p>
-          <div className="grid gap-2">
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">Demandas</h1>
+            <p className="text-sm text-muted-foreground">Pedidos "Avise-me" da loja e do CRM — notifique quando o estoque voltar.</p>
+          </div>
+        </div>
+      </header>
+
+      {/* KPI cards */}
+      <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <KpiCard icon={<Clock className="h-4 w-4" />} label="Pendentes" value={counts.open} tone="default" active={tab === "open"} onClick={() => setTab("open")} />
+        <KpiCard icon={<MessageCircle className="h-4 w-4" />} label="Em andamento" value={counts.in_progress} tone="default" active={tab === "in_progress"} onClick={() => setTab("in_progress")} />
+        <KpiCard icon={<PackageCheck className="h-4 w-4" />} label="Prontas p/ avisar" value={available.length} tone="success" active={restockOnly} onClick={() => setRestockOnly((v) => !v)} />
+        <KpiCard icon={<CheckCircle2 className="h-4 w-4" />} label="Notificadas" value={counts.done} tone="default" active={tab === "done"} onClick={() => setTab("done")} />
+      </section>
+
+      {/* Restock highlight */}
+      {availableByProduct.length > 0 && (
+        <section className="mb-6 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/30">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <PackageCheck className="h-5 w-5 text-emerald-700 dark:text-emerald-400" />
+              <h2 className="text-sm font-semibold text-emerald-900 dark:text-emerald-100">
+                Reposição disponível
+              </h2>
+              <Badge variant="secondary">{availableByProduct.length} produto(s)</Badge>
+            </div>
+            <span className="text-xs text-emerald-900/70 dark:text-emerald-200/70">
+              Estoque voltou — avise os interessados em lote.
+            </span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
             {availableByProduct.map((g) => (
-              <div key={g.product_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm">
+              <div key={g.product_id} className="flex items-center justify-between gap-2 rounded-lg border border-emerald-200/70 bg-background px-3 py-2 text-sm dark:border-emerald-900/40">
                 <div className="min-w-0">
                   <div className="truncate font-medium">{g.product_name}</div>
                   <div className="text-xs text-muted-foreground">
-                    {g.demands.length} interessado(s) · estoque {stockByProduct[g.product_id] ?? 0} un.
+                    {g.demands.length} interessado(s) · {stockByProduct[g.product_id] ?? 0} em estoque
                   </div>
                 </div>
-                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setBulkProductId(g.product_id)}>
-                  <Send className="mr-1 h-4 w-4" /> Avisar todos ({g.demands.length})
+                <Button size="sm" className="shrink-0 bg-emerald-600 hover:bg-emerald-700" onClick={() => setBulkProductId(g.product_id)}>
+                  <Send className="mr-1 h-4 w-4" /> Avisar todos
                 </Button>
               </div>
             ))}
@@ -217,146 +290,140 @@ function DemandsPage() {
         </section>
       )}
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar produto, nome ou WhatsApp" className="pl-8" />
+      {/* Toolbar */}
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)}>
+          <TabsList>
+            <TabsTrigger value="open">Pendentes</TabsTrigger>
+            <TabsTrigger value="in_progress">Em andamento</TabsTrigger>
+            <TabsTrigger value="done">Notificadas</TabsTrigger>
+            <TabsTrigger value="dismissed">Descartadas</TabsTrigger>
+            <TabsTrigger value="all">Todas</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1 sm:flex-initial">
+            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar produto ou cliente" className="pl-8" />
+          </div>
+          <Select value={sourceFilter} onValueChange={(v) => setSourceFilter(v as typeof sourceFilter)}>
+            <SelectTrigger className="w-[140px]"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas origens</SelectItem>
+              <SelectItem value="store">Loja virtual</SelectItem>
+              <SelectItem value="crm">CRM</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <Button
-          size="sm"
-          variant={restockOnly ? "default" : "outline"}
-          onClick={() => setRestockOnly((v) => !v)}
-          className={restockOnly ? "bg-emerald-600 hover:bg-emerald-700" : ""}
-        >
-          <PackageCheck className="mr-1 h-4 w-4" /> Apenas reposição
-        </Button>
-        <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="date">Mais recentes</SelectItem>
-            <SelectItem value="product">Por produto</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
-          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos status</SelectItem>
-            <SelectItem value="open">Pendentes ({counts.open})</SelectItem>
-            <SelectItem value="in_progress">Em andamento ({counts.in_progress})</SelectItem>
-            <SelectItem value="done">Notificados ({counts.done})</SelectItem>
-            <SelectItem value="dismissed">Descartadas ({counts.dismissed})</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={sourceFilter} onValueChange={(v) => setSourceFilter(v as typeof sourceFilter)}>
-          <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas origens</SelectItem>
-            <SelectItem value="store">Loja virtual</SelectItem>
-            <SelectItem value="crm">CRM</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
 
+      {/* List */}
       {items === null ? (
-        <div className="rounded-2xl border border-border bg-background p-12 text-center text-sm text-muted-foreground">
+        <EmptyCard>
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" /> Carregando...
-        </div>
+        </EmptyCard>
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border bg-background p-12 text-center text-sm text-muted-foreground">
-          Nenhuma demanda encontrada com esses filtros.
-        </div>
+        <EmptyCard>
+          <BellRing className="mx-auto mb-2 h-6 w-6 text-muted-foreground/60" />
+          Nenhuma demanda nesta visualização.
+        </EmptyCard>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border bg-background">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/40 text-left text-xs uppercase text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3">Produto</th>
-                <th className="px-4 py-3">Qtd.</th>
-                <th className="px-4 py-3">Cliente</th>
-                <th className="px-4 py-3">WhatsApp</th>
-                <th className="px-4 py-3">Origem</th>
-                <th className="px-4 py-3">Data</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Estoque</th>
-                <th className="px-4 py-3 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((d) => {
-                const stock = d.product_id ? stockByProduct[d.product_id] ?? 0 : 0;
-                const phone = fmtPhone(d.requester_whatsapp);
-                const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! Sobre o produto "${d.product_name}" que você pediu aviso...`;
-                const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
-                return (
-                  <tr key={d.id} className="border-t border-border">
-                    <td className="px-4 py-3 font-medium">
-                      {d.product_name}
-                      {d.restock_pending && stock > 0 && (
-                        <Badge className="ml-2 bg-emerald-600 hover:bg-emerald-600">Reposição</Badge>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">{d.requested_qty}</td>
-                    <td className="px-4 py-3">{d.requester_name ?? "—"}</td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {link ? (
-                        <a href={link} target="_blank" rel="noreferrer" className="text-primary hover:underline">{phone}</a>
-                      ) : (
-                        phone || d.requester_contact || "—"
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={d.source === "store" ? "secondary" : "outline"}>
-                        {d.source === "store" ? "Loja virtual" : "CRM"}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{new Date(d.created_at).toLocaleDateString("pt-BR")}</td>
-                    <td className="px-4 py-3">
-                      <Badge
-                        variant={d.status === "done" ? "default" : d.status === "dismissed" ? "outline" : "secondary"}
-                      >
-                        {STATUS_LABEL[d.status]}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      {stock > 0 ? (
-                        <Badge className="bg-emerald-600 hover:bg-emerald-600">{stock} disp.</Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Sem estoque</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex justify-end gap-1">
-                        {d.status === "open" && (
-                          <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "in_progress")} title="Em andamento">
-                            <MessageCircle className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {d.status !== "done" && (
-                          <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")} title="Marcar como notificado">
-                            <CheckCircle2 className="h-4 w-4" />
-                          </Button>
-                        )}
-                        {d.status !== "dismissed" && (
-                          <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "dismissed")} title="Descartar">
-                            <XCircle className="h-4 w-4" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="space-y-3">
+          {groupedFiltered.map((group) => {
+            const stock = group.product_id ? stockByProduct[group.product_id] ?? 0 : 0;
+            return (
+              <article key={group.key} className="overflow-hidden rounded-xl border border-border bg-background">
+                <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium">{group.product_name}</span>
+                    <Badge variant="outline" className="shrink-0">{group.demands.length}</Badge>
+                    {stock > 0 ? (
+                      <Badge className="shrink-0 bg-emerald-600 hover:bg-emerald-600">{stock} disp.</Badge>
+                    ) : (
+                      <Badge variant="secondary" className="shrink-0">Sem estoque</Badge>
+                    )}
+                  </div>
+                  {stock > 0 && group.product_id && (
+                    <Button size="sm" variant="outline" onClick={() => setBulkProductId(group.product_id!)}>
+                      <Send className="mr-1 h-4 w-4" /> Avisar todos
+                    </Button>
+                  )}
+                </header>
+                <ul className="divide-y divide-border">
+                  {group.demands.map((d) => {
+                    const phone = fmtPhone(d.requester_whatsapp);
+                    const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! Sobre o produto "${d.product_name}" que você pediu aviso...`;
+                    const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
+                    return (
+                      <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium">{d.requester_name ?? "Sem nome"}</span>
+                            <Badge variant="outline" className="gap-1 text-xs">
+                              {d.source === "store" ? <Store className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+                              {d.source === "store" ? "Loja" : "CRM"}
+                            </Badge>
+                            <StatusBadge status={d.status} />
+                          </div>
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            {phone || d.requester_contact || "sem contato"} · {d.requested_qty} un. · {relativeDate(d.created_at)}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          {link && (
+                            <Button size="sm" asChild variant="outline">
+                              <a href={link} target="_blank" rel="noreferrer">
+                                <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
+                              </a>
+                            </Button>
+                          )}
+                          {d.status !== "done" && (
+                            <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")} title="Marcar como notificada">
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            </Button>
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button size="sm" variant="ghost" title="Mais ações">
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              {d.status !== "in_progress" && d.status !== "done" && (
+                                <DropdownMenuItem onClick={() => setStatus(d.id, "in_progress")}>
+                                  <MessageCircle className="mr-2 h-4 w-4" /> Em andamento
+                                </DropdownMenuItem>
+                              )}
+                              {d.status !== "open" && (
+                                <DropdownMenuItem onClick={() => setStatus(d.id, "open")}>
+                                  <Clock className="mr-2 h-4 w-4" /> Reabrir
+                                </DropdownMenuItem>
+                              )}
+                              {d.status !== "dismissed" && (
+                                <DropdownMenuItem onClick={() => setStatus(d.id, "dismissed")}>
+                                  <XCircle className="mr-2 h-4 w-4" /> Descartar
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </article>
+            );
+          })}
         </div>
       )}
 
+      {/* Bulk dialog */}
       <Dialog open={!!bulkProductId} onOpenChange={(o) => !o && setBulkProductId(null)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Avisar em lote — {bulkGroup?.product_name}</DialogTitle>
             <DialogDescription>
-              Clique em cada WhatsApp para abrir a conversa pré-preenchida. Os navegadores bloqueiam abrir todas de uma vez, então abra uma por uma e depois marque todas como notificadas.
+              Abra cada WhatsApp pré-preenchido e, ao final, marque todos como notificados.
             </DialogDescription>
           </DialogHeader>
           {bulkGroup && (
@@ -409,4 +476,57 @@ function DemandsPage() {
       </Dialog>
     </div>
   );
+}
+
+function KpiCard({
+  icon,
+  label,
+  value,
+  tone,
+  active,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: number;
+  tone: "default" | "success";
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const toneCls =
+    tone === "success"
+      ? "text-emerald-700 dark:text-emerald-400"
+      : "text-foreground";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl border bg-background p-3 text-left transition hover:border-foreground/30 ${active ? "border-foreground/40 ring-1 ring-foreground/10" : "border-border"}`}
+    >
+      <div className="flex items-center justify-between">
+        <span className="text-xs text-muted-foreground">{label}</span>
+        <span className={`grid h-7 w-7 place-items-center rounded-md bg-muted/60 ${toneCls}`}>{icon}</span>
+      </div>
+      <div className={`mt-1 text-2xl font-semibold ${toneCls}`}>{value}</div>
+    </button>
+  );
+}
+
+function EmptyCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-background p-12 text-center text-sm text-muted-foreground">
+      {children}
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: DemandStatus }) {
+  const map: Record<DemandStatus, { label: string; cls: string }> = {
+    open: { label: STATUS_LABEL.open, cls: "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" },
+    in_progress: { label: STATUS_LABEL.in_progress, cls: "bg-blue-100 text-blue-900 dark:bg-blue-900/30 dark:text-blue-200" },
+    done: { label: STATUS_LABEL.done, cls: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/30 dark:text-emerald-200" },
+    dismissed: { label: STATUS_LABEL.dismissed, cls: "bg-muted text-muted-foreground" },
+  };
+  const s = map[status];
+  return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${s.cls}`}>{s.label}</span>;
 }

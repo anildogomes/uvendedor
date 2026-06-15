@@ -44,6 +44,16 @@ function addLine(key: string, line: CartLine) {
 export const storeCart = {
   get: (slug: string) => read(STORE_CART_KEY(slug)),
   add: (slug: string, line: CartLine) => addLine(STORE_CART_KEY(slug), line),
+  setQty: (slug: string, productId: string, qty: number) => {
+    const lines = read(STORE_CART_KEY(slug));
+    const next = lines
+      .map((l) => (l.product_id === productId ? { ...l, qty } : l))
+      .filter((l) => l.qty > 0);
+    write(STORE_CART_KEY(slug), next);
+  },
+  remove: (slug: string, productId: string) => {
+    write(STORE_CART_KEY(slug), read(STORE_CART_KEY(slug)).filter((l) => l.product_id !== productId));
+  },
   clear: (slug: string) => write(STORE_CART_KEY(slug), []),
 };
 

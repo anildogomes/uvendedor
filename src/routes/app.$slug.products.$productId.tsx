@@ -69,6 +69,7 @@ function ProductDetailPage() {
   const { currentCompanyId, isOwner } = useAuth();
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
   const { allowed: canManageSku } = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
+  const { allowed: canEditProducts } = usePermission(PERMISSIONS.EDIT_PRODUCTS);
 
   const [product, setProduct] = useState<Product | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -88,7 +89,7 @@ function ProductDetailPage() {
     name: "", sku: "", brand: "", category: "", price: "", stock: "",
   });
 
-  const canEdit = isOwner;
+  const canEdit = isOwner || canEditProducts;
 
   const startEdit = () => {
     if (!product) return;

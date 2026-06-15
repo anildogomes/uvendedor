@@ -508,7 +508,7 @@ function OrdersPage() {
                   onApprove={() => handleApprove(r)}
                   onDelete={() => setPendingDelete(r)}
                   onWhats={() => handleWhatsApp(r)}
-                  onPdf={() => generateOrderPdf(r)}
+                  onPdf={() => handlePdf(r)}
                 />
               );
             })}
@@ -570,7 +570,7 @@ function OrdersPage() {
                         type="button"
                         aria-label="Baixar PDF"
                         title="Baixar PDF"
-                        onClick={() => generateOrderPdf(r)}
+                        onClick={() => handlePdf(r)}
                         className="hidden h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:grid"
                       >
                         <FileText className="h-3.5 w-3.5" />
@@ -713,7 +713,7 @@ function OrdersPage() {
         onApprove={(r) => { setMobileDetail(null); handleApprove(r); }}
         onDelete={(r) => { setMobileDetail(null); setPendingDelete(r); }}
         onWhats={handleWhatsApp}
-        onPdf={generateOrderPdf}
+        onPdf={handlePdf}
       />
 
       <Outlet />

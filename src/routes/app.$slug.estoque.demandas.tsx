@@ -2,13 +2,14 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck, Search } from "lucide-react";
+import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck, Search, Send, Copy } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/$slug/estoque/demandas")({
   head: () => ({ meta: [{ title: "Demandas — Uvendedor" }] }),
@@ -26,6 +27,7 @@ type Demand = {
   requester_whatsapp: string | null;
   requester_contact: string | null;
   status: DemandStatus;
+  restock_pending: boolean;
   created_at: string;
 };
 

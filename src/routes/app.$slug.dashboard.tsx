@@ -348,6 +348,7 @@ function SearchPage() {
                 mode="quote"
                 canEdit
                 customers={customers}
+                notifyCompanyId={currentCompanyId ?? undefined}
                 onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;

@@ -90,6 +90,7 @@ function ProductDetailPage() {
   });
 
   const canEdit = isOwner || canEditProducts;
+  const canChangeImage = canEdit || canAddImage;
 
   const startEdit = () => {
     if (!product) return;

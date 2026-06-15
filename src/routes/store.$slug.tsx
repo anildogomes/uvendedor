@@ -15,9 +15,12 @@ export const Route = createFileRoute("/store/$slug")({
       .from("companies")
       .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name")
       .eq("slug", params.slug)
-      .maybeSingle()
-      .overrideTypes<{ id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null }>();
-    const company = companyRow;
+      .maybeSingle();
+    const company = companyRow as unknown as {
+      id: string; name: string; slug: string;
+      logo_url: string | null; whatsapp_number: string | null;
+      primary_color: string | null; accent_color: string | null; store_display_name: string | null;
+    } | null;
     if (!company) throw notFound();
     const PAGE = 500;
     const MAX_PAGES = 10;

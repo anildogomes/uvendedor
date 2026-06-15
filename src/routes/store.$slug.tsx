@@ -1,13 +1,11 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductCard } from "@/components/product-card";
 import { storeCart } from "@/lib/cart-storage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-const STORE_LIST_KEY = (slug: string) => `uv:store:${slug}:price_list`;
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
@@ -38,19 +36,13 @@ export const Route = createFileRoute("/store/$slug")({
       if (data.length < PAGE) break;
       from += PAGE;
     }
-    const { data: priceLists } = await supabase
-      .from("price_lists")
-      .select("id, name, is_default, adjustment_type, adjustment_percent")
-      .eq("company_id", company.id)
-      .order("is_default", { ascending: false })
-      .order("name");
     const { data: sectionRows } = await supabase
       .from("storefront_sections" as any)
       .select("id, title, product_ids, position")
       .eq("company_id", company.id)
       .order("position");
     const sections = ((sectionRows ?? []) as any[]) as { id: string; title: string; product_ids: string[]; position: number }[];
-    return { company, products, priceLists: priceLists ?? [], sections };
+    return { company, products, sections };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -70,50 +62,34 @@ export const Route = createFileRoute("/store/$slug")({
 });
 
 function StorePage() {
-  const { company, products, priceLists, sections } = Route.useLoaderData();
+  const { company, products, sections } = Route.useLoaderData();
   const [query, setQuery] = useState("");
-  const [priceListId, setPriceListId] = useState<string | null>(null);
-
-  // hydrate / persist selection
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem(STORE_LIST_KEY(company.slug));
-      if (v) setPriceListId(v);
-    } catch {}
-  }, [company.slug]);
-  useEffect(() => {
-    try {
-      if (priceListId) localStorage.setItem(STORE_LIST_KEY(company.slug), priceListId);
-      else localStorage.removeItem(STORE_LIST_KEY(company.slug));
-    } catch {}
-  }, [company.slug, priceListId]);
-
-  // fallback: if stored id is no longer available, reset
-  useEffect(() => {
-    if (priceListId && !priceLists.find((pl: any) => pl.id === priceListId)) setPriceListId(null);
-  }, [priceListId, priceLists]);
-
-  const selectedList = useMemo(
-    () => (priceListId ? priceLists.find((pl: any) => pl.id === priceListId) : null) as any,
-    [priceListId, priceLists],
-  );
-  const multiplier = selectedList
-    ? selectedList.adjustment_type === "DECREASE"
-      ? 1 - Number(selectedList.adjustment_percent) / 100
-      : 1 + Number(selectedList.adjustment_percent) / 100
-    : 1;
+  const [stockFilter, setStockFilter] = useState<"available" | "all">("available");
+  const [brand, setBrand] = useState<string>("__all");
 
   const hasQuery = query.trim().length > 0;
+
+  const brands = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p: any) => { if (p.brand) set.add(p.brand); });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [products]);
+
+  const matchesFilters = (p: any) => {
+    if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
+    if (brand !== "__all" && p.brand !== brand) return false;
+    return true;
+  };
 
   const filtered = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (tokens.length === 0) return [];
-    const base = products.filter((p: any) => {
+    return products.filter((p: any) => {
+      if (!matchesFilters(p)) return false;
       const haystack = [p.name, p.sku, p.brand].filter(Boolean).join(" ").toLowerCase();
       return tokens.every((t) => haystack.includes(t));
     });
-    return multiplier === 1 ? base : base.map((p: any) => ({ ...p, price: Number(p.price) * multiplier }));
-  }, [products, query, multiplier]);
+  }, [products, query, stockFilter, brand]);
 
   const productById = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
 
@@ -197,36 +173,33 @@ function StorePage() {
               />
             </div>
 
-            {priceLists.length > 0 && (
-              <div className="mt-3 flex justify-center">
-                <Select value={priceListId ?? "__default"} onValueChange={(v) => setPriceListId(v === "__default" ? null : v)}>
-                  <SelectTrigger className="w-auto min-w-[180px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
+                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Apenas disponíveis</SelectItem>
+                  <SelectItem value="all">Todos os produtos</SelectItem>
+                </SelectContent>
+              </Select>
+              {brands.length > 0 && (
+                <Select value={brand} onValueChange={setBrand}>
+                  <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__default">Lista: Padrão</SelectItem>
-                    {priceLists
-                      .filter((pl: any) => pl.name.toLowerCase() !== "padrão")
-                      .map((pl: any) => (
-                        <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
-                      ))}
+                    <SelectItem value="__all">Todas as marcas</SelectItem>
+                    {brands.map((b) => (
+                      <SelectItem key={b} value={b}>{b}</SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <div className="mt-10 w-full max-w-5xl">
             {hasQuery ? (
               filtered.length > 0 ? (
                 <>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "produto" : "produtos"}</p>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                      Lista: {selectedList?.name ?? "Padrão"}
-                      {selectedList && Number(selectedList.adjustment_percent) > 0 && (
-                        <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{Number(selectedList.adjustment_percent)}%</>
-                      )}
-                    </span>
-                  </div>
+                  <p className="mb-3 text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "produto" : "produtos"}</p>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                     {filtered.map((p: any) => renderCard(p))}
                   </div>
@@ -245,7 +218,7 @@ function StorePage() {
                     const items = (sec.product_ids as string[])
                       .map((id) => productById.get(id))
                       .filter(Boolean)
-                      .map((p: any) => (multiplier === 1 ? p : { ...p, price: Number(p.price) * multiplier }));
+                      .filter((p: any) => matchesFilters(p));
                     if (items.length === 0) return null;
                     return (
                       <section key={sec.id}>

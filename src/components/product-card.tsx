@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Package, Plus, Minus, Trash2, BellRing } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
+
+type CustomerOption = {
+  id: string;
+  name: string;
+  phone?: string | null;
+  trade_name?: string | null;
+  document?: string | null;
+  address?: string | null;
+  neighborhood?: string | null;
+  city?: string | null;
+  state?: string | null;
+  seller_name?: string | null;
+};
 
 export type ProductCardData = {
   id: string;

@@ -109,11 +109,6 @@ function StorePage() {
     return multiplier === 1 ? base : base.map((p: any) => ({ ...p, price: Number(p.price) * multiplier }));
   }, [products, query, multiplier]);
 
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
-          <div className="flex min-w-0 items-center gap-3">
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;

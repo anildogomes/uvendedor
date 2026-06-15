@@ -281,3 +281,141 @@ function StorePage() {
     </div>
   );
 }
+
+function CartButton({ slug, accent }: { slug: string; accent?: string }) {
+  const [lines, setLines] = useState<CartLine[]>(() => storeCart.get(slug));
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
+  const [notes, setNotes] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submit = useServerFn(submitStoreOrder);
+
+  useEffect(() => {
+    const refresh = () => setLines(storeCart.get(slug));
+    window.addEventListener("uv:cart-changed", refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener("uv:cart-changed", refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, [slug]);
+
+  const count = lines.reduce((s, l) => s + l.qty, 0);
+  const total = lines.reduce((s, l) => s + l.qty * Number(l.price), 0);
+
+  const handleSubmit = async () => {
+    if (!name.trim()) { toast.error("Informe seu nome"); return; }
+    if (lines.length === 0) { toast.error("Carrinho vazio"); return; }
+    setSubmitting(true);
+    try {
+      const res = await submit({
+        data: {
+          slug,
+          customer: { name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, notes: notes.trim() || null },
+          items: lines.map((l) => ({ product_id: l.product_id, name: l.name, sku: l.sku ?? null, price: Number(l.price), qty: l.qty })),
+        },
+      });
+      toast.success(`Pedido #${res.number ?? ""} enviado!`);
+      storeCart.clear(slug);
+      setName(""); setPhone(""); setEmail(""); setNotes("");
+      setOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar pedido");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button
+          className="relative inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium"
+          style={accent ? { backgroundColor: accent, color: "#fff" } : undefined}
+          aria-label="Abrir carrinho"
+        >
+          <ShoppingCart className="h-4 w-4" />
+          Carrinho
+          {count > 0 && (
+            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-foreground">
+              {count}
+            </span>
+          )}
+        </button>
+      </SheetTrigger>
+      <SheetContent className="flex w-full flex-col gap-4 sm:max-w-md">
+        <SheetHeader><SheetTitle>Seu carrinho</SheetTitle></SheetHeader>
+        <div className="flex-1 overflow-y-auto">
+          {lines.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Adicione produtos para começar.</p>
+          ) : (
+            <ul className="space-y-3">
+              {lines.map((l) => (
+                <li key={l.product_id} className="flex gap-3 rounded-lg border p-2">
+                  {l.image_url ? (
+                    <img src={l.image_url} alt={l.name} className="h-14 w-14 rounded object-cover" />
+                  ) : (
+                    <div className="h-14 w-14 rounded bg-muted" />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{l.name}</p>
+                    <p className="text-xs text-muted-foreground">{BRL(Number(l.price))}</p>
+                    <div className="mt-1 flex items-center gap-1">
+                      <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => storeCart.setQty(slug, l.product_id, l.qty - 1)}>
+                        <Minus className="h-3 w-3" />
+                      </Button>
+                      <span className="w-8 text-center text-sm">{l.qty}</span>
+                      <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => storeCart.setQty(slug, l.product_id, l.qty + 1)}>
+                        <Plus className="h-3 w-3" />
+                      </Button>
+                      <Button size="icon" variant="ghost" className="ml-auto h-7 w-7 text-destructive" onClick={() => storeCart.remove(slug, l.product_id)}>
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </div>
+                  <div className="text-right text-sm font-semibold">{BRL(l.qty * Number(l.price))}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {lines.length > 0 && (
+          <div className="space-y-3 border-t pt-3">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Total</span>
+              <span className="text-lg font-semibold">{BRL(total)}</span>
+            </div>
+            <div className="space-y-2">
+              <div>
+                <Label htmlFor="cart-name">Nome *</Label>
+                <Input id="cart-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label htmlFor="cart-phone">Telefone</Label>
+                  <Input id="cart-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(00) 00000-0000" />
+                </div>
+                <div>
+                  <Label htmlFor="cart-email">E-mail</Label>
+                  <Input id="cart-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="opcional" />
+                </div>
+              </div>
+              <div>
+                <Label htmlFor="cart-notes">Observações</Label>
+                <Textarea id="cart-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="opcional" />
+              </div>
+            </div>
+            <SheetFooter>
+              <Button className="w-full" onClick={handleSubmit} disabled={submitting}>
+                {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                Concluir pedido
+              </Button>
+            </SheetFooter>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

@@ -54,12 +54,29 @@ export function ProductDetailDialog({
   onOpenChange: (o: boolean) => void;
   onChanged?: () => void;
 }) {
-  const { currentCompanyId, isOwner } = useAuth();
-  const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
-  const { allowed: canManageSku } = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
-  const { allowed: canEditProducts } = usePermission(PERMISSIONS.EDIT_PRODUCTS);
-  const canEdit = isOwner || canEditProducts;
-  const canChangeImage = canEdit || canAddImage;
+  const { currentCompanyId, isOwner, refresh: refreshAuth } = useAuth();
+  const addImagePerm = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
+  const manageSkuPerm = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
+  const editProductsPerm = usePermission(PERMISSIONS.EDIT_PRODUCTS);
+  const canAddImage = addImagePerm.allowed;
+  const canManageSku = manageSkuPerm.allowed;
+  // Fallback: while permissions are still loading, assume access so the
+  // edit affordance doesn't flicker off for users that actually have it.
+  const canEdit = isOwner || editProductsPerm.allowed || !editProductsPerm.ready;
+  const canChangeImage = isOwner || editProductsPerm.allowed || canAddImage || !addImagePerm.ready;
+  const permsLoading = editProductsPerm.loading || addImagePerm.loading;
+
+  // Revalidate permissions + auth whenever the modal reopens so a recent
+  // role/company change is reflected immediately in the UI.
+  useEffect(() => {
+    if (!open) return;
+    refreshAuth?.();
+    editProductsPerm.refetch();
+    addImagePerm.refetch();
+    manageSkuPerm.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
 
   const [product, setProduct] = useState<Product | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);
@@ -309,11 +326,13 @@ export function ProductDetailDialog({
                     {product.stock != null && (
                       <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
                     )}
-                    {canEdit && (
-                      <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
-                        <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                    {canEdit ? (
+                      <Button size="sm" variant="outline" className="mt-3" onClick={startEdit} disabled={permsLoading}>
+                        <Pencil className="mr-2 h-4 w-4" />
+                        {permsLoading ? "Carregando permissões..." : "Editar produto"}
                       </Button>
-                    )}
+                    ) : null}
+
                   </>
                 ) : (
                   <div className="grid gap-2">

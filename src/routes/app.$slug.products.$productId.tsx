@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload } from "lucide-react";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
@@ -57,6 +57,73 @@ function ProductDetailPage() {
   const uploadFn = useServerFn(uploadProductImage);
   const removeFn = useServerFn(removeProductImage);
   const [removing, setRemoving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; stock: string }>({
+    name: "", sku: "", brand: "", category: "", price: "", stock: "",
+  });
+
+  const canEdit = isOwner;
+
+  const startEdit = () => {
+    if (!product) return;
+    setForm({
+      name: product.name ?? "",
+      sku: product.sku ?? "",
+      brand: product.brand ?? "",
+      category: product.category ?? "",
+      price: String(product.price ?? ""),
+      stock: product.stock == null ? "" : String(product.stock),
+    });
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (!product || !currentCompanyId) return;
+    if (!form.name.trim()) return toast.error("Informe o nome do produto.");
+    const priceNum = Number(String(form.price).replace(",", "."));
+    if (!Number.isFinite(priceNum) || priceNum < 0) return toast.error("Preço inválido.");
+    const stockNum = form.stock === "" ? null : Number(form.stock);
+    if (stockNum != null && (!Number.isFinite(stockNum) || stockNum < 0)) return toast.error("Estoque inválido.");
+    setSaving(true);
+    const prevStock = Number(product.stock ?? 0);
+    const { data, error } = await supabase
+      .from("products")
+      .update({
+        name: form.name.trim(),
+        sku: form.sku.trim(),
+        brand: form.brand.trim() || null,
+        category: form.category.trim() || null,
+        price: priceNum,
+        stock: stockNum,
+      })
+      .eq("id", product.id)
+      .eq("company_id", currentCompanyId)
+      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .single();
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    setProduct(data as Product);
+    setEditing(false);
+    toast.success("Produto atualizado.");
+    if (prevStock <= 0 && stockNum != null && stockNum > 0) {
+      const { count } = await supabase
+        .from("product_demands")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", currentCompanyId)
+        .eq("product_id", product.id)
+        .in("status", ["open", "in_progress"]);
+      if (count && count > 0) {
+        toast.info(`Estoque reposto! ${count} cliente(s) aguardando aviso.`, {
+          action: {
+            label: "Ver demandas",
+            onClick: () => navigate({ to: "/app/$slug/estoque/demandas", params: { slug } }),
+          },
+          duration: 8000,
+        });
+      }
+    }
+  };
 
   const handleRemoveImage = async () => {
     if (!product || !product.image_url) return;
@@ -201,18 +268,66 @@ function ProductDetailPage() {
           )}
         </div>
         <div className="min-w-0">
-          {product.sku && (
-            <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
-              Ref: {product.sku}
-            </span>
-          )}
-          <h1 className="mt-2 text-xl font-semibold">{product.name}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
-          </p>
-          <p className="mt-3 text-2xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
-          {product.stock != null && (
-            <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+          {!editing ? (
+            <>
+              {product.sku && (
+                <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+                  Ref: {product.sku}
+                </span>
+              )}
+              <h1 className="mt-2 text-xl font-semibold">{product.name}</h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
+              </p>
+              <p className="mt-3 text-2xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+              {product.stock != null && (
+                <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+              )}
+              {canEdit && (
+                <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
+                  <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                </Button>
+              )}
+            </>
+          ) : (
+            <div className="grid gap-2">
+              <div>
+                <Label className="text-xs">Nome *</Label>
+                <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs">SKU</Label>
+                  <Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+                </div>
+                <div>
+                  <Label className="text-xs">Marca</Label>
+                  <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs">Categoria</Label>
+                <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs">Preço (R$) *</Label>
+                  <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                </div>
+                <div>
+                  <Label className="text-xs">Estoque</Label>
+                  <Input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="Vazio = não controlar" />
+                </div>
+              </div>
+              <div className="mt-2 flex gap-2">
+                <Button size="sm" onClick={saveEdit} disabled={saving}>
+                  <Save className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar"}
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={saving}>
+                  <X className="mr-2 h-4 w-4" /> Cancelar
+                </Button>
+              </div>
+            </div>
           )}
         </div>
       </div>

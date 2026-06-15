@@ -85,7 +85,8 @@ export async function buildOrderPdf(
   y += 5;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  // Colunas: #  SKU  Produto  Preço  Qtd  Subtotal
+  // Colunas: Nº  Ref  Produto  Preço  Qtd  Subtotal
+
   const colNum = margin;
   const colSku = margin + 8;
   const colName = margin + 32;

@@ -483,7 +483,12 @@ function SectionEditor({
   }, [debounced, companyId, selectedSet]);
 
   const toggle = (id: string) => {
-    onChange({ product_ids: selectedSet.has(id) ? section.product_ids.filter((x) => x !== id) : [...section.product_ids, id] });
+    const inSel = selectedSet.has(id);
+    if (!inSel) {
+      const p = available.find((x) => x.id === id);
+      if (p) onDiscoverProducts([p]);
+    }
+    onChange({ product_ids: inSel ? section.product_ids.filter((x) => x !== id) : [...section.product_ids, id] });
   };
   const moveProduct = (idx: number, dir: -1 | 1) => {
     const next = [...section.product_ids];

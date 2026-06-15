@@ -45,6 +45,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
         status: "PENDING",
         number,
         notes: notesParts.join("\n"),
+        origin: "STORE",
       })
       .select("id, number")
       .single();

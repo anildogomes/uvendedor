@@ -8,7 +8,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
+import { generateOrderPdf } from "@/lib/order-pdf";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -153,121 +153,7 @@ function buildWhatsAppText(r: QuoteRow): string {
   return lines.join("\n");
 }
 
-async function loadImageDataUrl(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(url, { mode: "cors" });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const r = new FileReader();
-      r.onloadend = () => resolve(typeof r.result === "string" ? r.result : null);
-      r.onerror = () => resolve(null);
-      r.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
 
-async function generateOrderPdf(
-  r: QuoteRow,
-  company?: { name?: string | null; logoUrl?: string | null } | null,
-) {
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
-  const pageW = doc.internal.pageSize.getWidth();
-  const isClosed = CLOSED_STATUSES.has(r.status ?? "");
-  const docTitle = `${isClosed ? "Pedido" : "Orçamento"} Nº ${r.number ?? "-"}`;
-  const margin = 14;
-  let y = 15;
-
-  // Brand header (logo + company name)
-  const logoDataUrl = company?.logoUrl ? await loadImageDataUrl(company.logoUrl) : null;
-  const companyName = company?.name ?? "";
-  if (logoDataUrl || companyName) {
-    let textX = margin;
-    if (logoDataUrl) {
-      try {
-        doc.addImage(logoDataUrl, "PNG", margin, y - 4, 14, 14);
-        textX = margin + 17;
-      } catch {}
-    }
-    if (companyName) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(13);
-      doc.text(String(companyName), textX, y + 1);
-    }
-    y += 14;
-    doc.setDrawColor(220);
-    doc.line(margin, y, pageW - margin, y);
-    doc.setDrawColor(0);
-    y += 6;
-  }
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text(docTitle, margin, y);
-  y += 8;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(11);
-  doc.text(`Cliente: ${r.customer_name ?? "-"}`, margin, y);
-  y += 6;
-  doc.text(`Data: ${formatDate(r.created_at)}`, margin, y);
-  y += 6;
-  if (r.expected_delivery) {
-    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, margin, y);
-    y += 6;
-  }
-  y += 2;
-  doc.setFont("helvetica", "bold");
-  doc.text("Itens", margin, y);
-  y += 5;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.text("Produto", margin, y);
-  doc.text("Qtd", 110, y, { align: "right" });
-  doc.text("Preço", 140, y, { align: "right" });
-  doc.text("Subtotal", pageW - margin, y, { align: "right" });
-  y += 2;
-  doc.line(margin, y, pageW - margin, y);
-  y += 5;
-  (r.quote_items ?? []).forEach((i) => {
-    const qty = Number(i.quantity ?? 0);
-    const price = Number(i.price ?? 0);
-    const name = (i.product_name ?? "-").slice(0, 60);
-    doc.text(name, margin, y);
-    doc.text(String(qty), 110, y, { align: "right" });
-    doc.text(brl.format(price), 140, y, { align: "right" });
-    doc.text(brl.format(qty * price), pageW - margin, y, { align: "right" });
-    y += 6;
-    if (y > 270) {
-      doc.addPage();
-      y = 15;
-    }
-  });
-  y += 4;
-  doc.line(margin, y, pageW - margin, y);
-  y += 6;
-  doc.setFontSize(11);
-  if (Number(r.discount ?? 0) > 0) {
-    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - margin, y, { align: "right" });
-    y += 6;
-  }
-  doc.setFont("helvetica", "bold");
-  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - margin, y, { align: "right" });
-  y += 8;
-  doc.setFont("helvetica", "normal");
-  if ((r.installments ?? 1) > 1) {
-    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, margin, y);
-    y += 6;
-  }
-  if (r.notes) {
-    doc.text("Observações:", margin, y);
-    y += 5;
-    const lines = doc.splitTextToSize(r.notes, pageW - 28);
-    doc.text(lines, margin, y);
-  }
-  doc.save(`${isClosed ? "pedido" : "orcamento"}-${r.number ?? r.id}.pdf`);
-}
 
 
 const SELECT_COLS =
@@ -601,14 +487,15 @@ function OrdersPage() {
 
                   {isOpen && (
                     <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
-                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
-                      </p>
-
                       <div>
-                        <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
-                          Itens
-                        </p>
+                        <div className="mb-2 flex items-baseline justify-between gap-2">
+                          <p className="text-xs font-semibold uppercase text-muted-foreground">
+                            Itens
+                          </p>
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/80">
+                            {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
+                          </span>
+                        </div>
                         <div className="overflow-x-auto">
                           <table className="w-full text-sm">
                             <thead className="text-xs text-muted-foreground">

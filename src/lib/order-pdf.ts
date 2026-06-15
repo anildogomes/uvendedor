@@ -1,0 +1,141 @@
+import jsPDF from "jspdf";
+import { drawBrandHeader, loadImageDataUrl, type PdfCompany } from "./pdf-header";
+
+export interface OrderPdfItem {
+  product_name?: string | null;
+  product_sku?: string | null;
+  quantity?: number | string | null;
+  price?: number | string | null;
+}
+
+export interface OrderPdfRow {
+  id: string;
+  number: number | null;
+  customer_name: string | null;
+  total: number | string | null;
+  discount: number | string | null;
+  status: string | null;
+  created_at: string;
+  installments: number | null;
+  interval_days: number | null;
+  expected_delivery: string | null;
+  notes: string | null;
+  quote_items?: OrderPdfItem[];
+}
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED"]);
+
+function formatDate(s: string | null): string {
+  if (!s) return "—";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleDateString("pt-BR");
+}
+
+export interface BuildOrderPdfOptions {
+  company?: PdfCompany | null;
+  /** Provide a pre-loaded logo data URL to skip network in tests. */
+  logoDataUrl?: string | null;
+}
+
+/**
+ * Build the jsPDF document for an order/quote. Pure (returns the doc) so it
+ * can be unit-tested without writing to disk. Header is delegated to the
+ * shared brand-header component to guarantee consistency with the catalog.
+ *
+ * The document NEVER prints the internal "status" field.
+ */
+export async function buildOrderPdf(
+  r: OrderPdfRow,
+  opts: BuildOrderPdfOptions = {},
+): Promise<jsPDF> {
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const pageW = doc.internal.pageSize.getWidth();
+  const margin = 14;
+
+  const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+  const docTitle = `${isClosed ? "Pedido" : "Orçamento"} Nº ${r.number ?? "-"}`;
+
+  const logoDataUrl =
+    opts.logoDataUrl !== undefined
+      ? opts.logoDataUrl
+      : await loadImageDataUrl(opts.company?.logoUrl ?? null);
+
+  let y = drawBrandHeader(doc, opts.company, { margin, logoDataUrl, subtitle: docTitle });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.text(docTitle, margin, y);
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(11);
+  doc.text(`Cliente: ${r.customer_name ?? "-"}`, margin, y);
+  y += 6;
+  doc.text(`Data: ${formatDate(r.created_at)}`, margin, y);
+  y += 6;
+  if (r.expected_delivery) {
+    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, margin, y);
+    y += 6;
+  }
+  y += 2;
+  doc.setFont("helvetica", "bold");
+  doc.text("Itens", margin, y);
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(10);
+  doc.text("Produto", margin, y);
+  doc.text("Qtd", 110, y, { align: "right" });
+  doc.text("Preço", 140, y, { align: "right" });
+  doc.text("Subtotal", pageW - margin, y, { align: "right" });
+  y += 2;
+  doc.line(margin, y, pageW - margin, y);
+  y += 5;
+  (r.quote_items ?? []).forEach((i) => {
+    const qty = Number(i.quantity ?? 0);
+    const price = Number(i.price ?? 0);
+    const name = (i.product_name ?? "-").slice(0, 60);
+    doc.text(name, margin, y);
+    doc.text(String(qty), 110, y, { align: "right" });
+    doc.text(brl.format(price), 140, y, { align: "right" });
+    doc.text(brl.format(qty * price), pageW - margin, y, { align: "right" });
+    y += 6;
+    if (y > 270) {
+      doc.addPage();
+      y = 15;
+    }
+  });
+  y += 4;
+  doc.line(margin, y, pageW - margin, y);
+  y += 6;
+  doc.setFontSize(11);
+  if (Number(r.discount ?? 0) > 0) {
+    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - margin, y, { align: "right" });
+    y += 6;
+  }
+  doc.setFont("helvetica", "bold");
+  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - margin, y, { align: "right" });
+  y += 8;
+  doc.setFont("helvetica", "normal");
+  if ((r.installments ?? 1) > 1) {
+    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, margin, y);
+    y += 6;
+  }
+  if (r.notes) {
+    doc.text("Observações:", margin, y);
+    y += 5;
+    const lines = doc.splitTextToSize(r.notes, pageW - 28);
+    doc.text(lines, margin, y);
+  }
+  return doc;
+}
+
+/** Browser entry point: builds the PDF and triggers a download. */
+export async function generateOrderPdf(
+  r: OrderPdfRow,
+  company?: PdfCompany | null,
+): Promise<void> {
+  const doc = await buildOrderPdf(r, { company });
+  const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+  doc.save(`${isClosed ? "pedido" : "orcamento"}-${r.number ?? r.id}.pdf`);
+}

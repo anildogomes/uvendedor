@@ -44,7 +44,13 @@ export const Route = createFileRoute("/store/$slug")({
       .eq("company_id", company.id)
       .order("is_default", { ascending: false })
       .order("name");
-    return { company, products, priceLists: priceLists ?? [] };
+    const { data: sectionRows } = await supabase
+      .from("storefront_sections" as any)
+      .select("id, title, product_ids, position")
+      .eq("company_id", company.id)
+      .order("position");
+    const sections = ((sectionRows ?? []) as any[]) as { id: string; title: string; product_ids: string[]; position: number }[];
+    return { company, products, priceLists: priceLists ?? [], sections };
   },
   head: ({ loaderData }) => ({
     meta: [

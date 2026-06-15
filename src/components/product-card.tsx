@@ -91,7 +91,7 @@ export function ProductCard({
   showStock?: boolean;
   canEdit?: boolean;
   onAdd?: (qty: number) => void;
-  onNotify?: (qty: number, contact?: string) => Promise<void> | void;
+  onNotify?: (qty: number, contact?: { name: string; whatsapp: string }) => Promise<void> | void;
   onEdit?: () => void;
   onDelete?: () => void;
   className?: string;

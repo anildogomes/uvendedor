@@ -123,7 +123,7 @@ function AppLayout() {
   ];
 
   const extraItems = [
-    ...(isOwner ? [{ to: "/store/$slug", label: "Loja Virtual", icon: Store, params: { slug } as Record<string, string> }] : []),
+    ...(isOwner ? [{ to: "/app/$slug/storefront", label: "Loja Virtual", icon: Store, params: { slug } as Record<string, string> }] : []),
     ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin", icon: Shield, params: {} as Record<string, string> }] : []),
   ];
 

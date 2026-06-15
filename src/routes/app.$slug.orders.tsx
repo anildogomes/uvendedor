@@ -460,6 +460,11 @@ function OrdersPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
                           <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
+                          {(r.origin ?? "CRM") === "STORE" && (
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              Loja virtual
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           {formatDate(r.created_at)} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}

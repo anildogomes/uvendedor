@@ -75,27 +75,8 @@ function CustomizePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     (async () => {
-      const fetchAllProducts = async () => {
-        const pageSize = 1000;
-        let from = 0;
-        const all: Product[] = [];
-        while (true) {
-          const { data, error } = await supabase
-            .from("products")
-            .select("id, name, sku, price, image_url, brand, description")
-            .eq("company_id", currentCompanyId)
-            .order("name")
-            .range(from, from + pageSize - 1);
-          if (error || !data || data.length === 0) break;
-          all.push(...(data as Product[]));
-          if (data.length < pageSize) break;
-          from += pageSize;
-        }
-        return all;
-      };
-      const [{ data: companyRow }, prodRows, { data: sectionRows }] = await Promise.all([
+      const [{ data: companyRow }, { data: sectionRows }] = await Promise.all([
         supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
-        fetchAllProducts(),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;
@@ -109,8 +90,22 @@ function CustomizePage() {
           accent_color: data.accent_color ?? DEFAULT_ACCENT,
         });
       }
-      setProducts(prodRows);
-      setSections(((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position })));
+      const sectionsList = ((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position }));
+      setSections(sectionsList);
+
+      // Carrega apenas os produtos referenciados nas seções (catálogo pode ser muito grande)
+      const ids = Array.from(new Set(sectionsList.flatMap((s) => s.product_ids)));
+      const fetched: Product[] = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const slice = ids.slice(i, i + 200);
+        const { data: rows } = await supabase
+          .from("products")
+          .select("id, name, sku, price, image_url, brand, description")
+          .eq("company_id", currentCompanyId)
+          .in("id", slice);
+        if (rows) fetched.push(...(rows as Product[]));
+      }
+      setProducts(fetched);
       setLoading(false);
     })();
   }, [currentCompanyId]);

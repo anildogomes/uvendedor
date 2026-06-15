@@ -54,6 +54,7 @@ function SearchPage() {
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
+  const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
 
   // hydrate filters from localStorage
@@ -117,6 +118,24 @@ function SearchPage() {
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);
+
+  // load customers (for "Avise-me" -> selecionar cliente interessado)
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancelled = false;
+    supabase
+      .from("customers")
+      .select("id, name, phone")
+      .eq("company_id", currentCompanyId)
+      .order("name")
+      .limit(1000)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setCustomers(data.map((d) => ({ id: d.id, name: d.name, phone: d.phone })));
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
 
   // Fallback: se a lista selecionada não existir mais, volta para Padrão
   useEffect(() => {
@@ -328,6 +347,7 @@ function SearchPage() {
                 product={p}
                 mode="quote"
                 canEdit
+                customers={customers}
                 onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
@@ -335,17 +355,24 @@ function SearchPage() {
                     product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
                   });
                 }}
-                onNotify={async (qty) => {
+                onNotify={async (qty, contact) => {
                   if (!currentCompanyId) return;
+                  if (!contact?.customer_id) {
+                    toast.error("Selecione o cliente interessado.");
+                    return;
+                  }
                   const { error } = await supabase.from("product_demands").insert({
                     company_id: currentCompanyId,
                     product_id: p.id,
                     product_name: p.name,
                     requested_qty: qty,
                     source: "crm",
+                    requester_name: contact.name,
+                    requester_whatsapp: contact.whatsapp || null,
+                    requester_contact: contact.customer_id,
                   });
                   if (error) toast.error(error.message);
-                  else toast.success("Demanda registrada");
+                  else toast.success(`Demanda registrada para ${contact.name}.`);
                 }}
               />
             ))}

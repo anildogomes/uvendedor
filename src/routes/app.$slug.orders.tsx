@@ -263,11 +263,20 @@ function OrdersPage() {
   );
 
   const list = tab === "open" ? open : closed;
+  const storeCount = useMemo(
+    () => filteredByPeriod.filter((r) => (r.origin ?? "CRM") === "STORE").length,
+    [filteredByPeriod],
+  );
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((r) => (r.customer_name ?? "").toLowerCase().includes(q));
-  }, [list, query]);
+    let out = list;
+    if (originFilter !== "all") {
+      const want = originFilter === "store" ? "STORE" : "CRM";
+      out = out.filter((r) => (r.origin ?? "CRM") === want);
+    }
+    if (!q) return out;
+    return out.filter((r) => (r.customer_name ?? "").toLowerCase().includes(q));
+  }, [list, query, originFilter]);
 
   const toggleExpand = (id: string) =>
     setExpanded((e) => ({ ...e, [id]: !e[id] }));

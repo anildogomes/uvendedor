@@ -234,31 +234,50 @@ function NotifyMeDialog({
   onOpenChange,
   product,
   askContact,
+  customers,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   product: ProductCardData;
   askContact: boolean;
-  onSubmit: (qty: number, contact?: { name: string; whatsapp: string }) => Promise<void> | void;
+  customers?: Array<{ id: string; name: string; phone?: string | null }>;
+  onSubmit: (qty: number, contact?: { name: string; whatsapp: string; customer_id?: string }) => Promise<void> | void;
 }) {
   const [qty, setQty] = useState(1);
   const [name, setName] = useState("");
   const [whats, setWhats] = useState("");
+  const [customerId, setCustomerId] = useState<string>("");
+  const [customerQuery, setCustomerQuery] = useState("");
   const [busy, setBusy] = useState(false);
+  const useCustomerPicker = !!customers;
   const whatsOk = !askContact || isValidWhats(whats);
   const nameOk = !askContact || name.trim().length >= 2;
-  const canSubmit = nameOk && whatsOk && !busy;
+  const customerOk = !useCustomerPicker || customerId.length > 0;
+  const canSubmit = nameOk && whatsOk && customerOk && !busy;
+
+  const filteredCustomers = (customers ?? []).filter((c) =>
+    c.name.toLowerCase().includes(customerQuery.trim().toLowerCase()),
+  ).slice(0, 50);
 
   const submit = async () => {
     if (!canSubmit) return;
     setBusy(true);
     try {
-      const contact = askContact
-        ? { name: name.trim(), whatsapp: whats.replace(/\D+/g, "") }
-        : undefined;
+      let contact: { name: string; whatsapp: string; customer_id?: string } | undefined;
+      if (useCustomerPicker) {
+        const c = customers!.find((x) => x.id === customerId);
+        if (!c) { setBusy(false); return; }
+        contact = {
+          name: c.name,
+          whatsapp: (c.phone ?? "").replace(/\D+/g, ""),
+          customer_id: c.id,
+        };
+      } else if (askContact) {
+        contact = { name: name.trim(), whatsapp: whats.replace(/\D+/g, "") };
+      }
       await onSubmit(qty, contact);
-      setName(""); setWhats(""); setQty(1);
+      setName(""); setWhats(""); setQty(1); setCustomerId(""); setCustomerQuery("");
     } finally {
       setBusy(false);
     }
@@ -270,7 +289,11 @@ function NotifyMeDialog({
         <DialogHeader>
           <DialogTitle>Avise-me quando chegar</DialogTitle>
           <DialogDescription>
-            Deixe seu contato e avisaremos assim que <span className="font-medium text-foreground">{product.name}</span> estiver disponível.
+            {useCustomerPicker ? (
+              <>Selecione o cliente interessado em <span className="font-medium text-foreground">{product.name}</span>.</>
+            ) : (
+              <>Deixe seu contato e avisaremos assim que <span className="font-medium text-foreground">{product.name}</span> estiver disponível.</>
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -278,7 +301,38 @@ function NotifyMeDialog({
             <Label>Quantidade desejada</Label>
             <div className="mt-1"><QtyStepper value={qty} onChange={setQty} /></div>
           </div>
-          {askContact && (
+          {useCustomerPicker && (
+            <div>
+              <Label>Cliente interessado *</Label>
+              <Input
+                value={customerQuery}
+                onChange={(e) => setCustomerQuery(e.target.value)}
+                placeholder="Buscar cliente por nome..."
+                className="mt-1"
+              />
+              <div className="mt-2 max-h-48 overflow-auto rounded-md border">
+                {filteredCustomers.length === 0 ? (
+                  <p className="p-3 text-xs text-muted-foreground">Nenhum cliente encontrado.</p>
+                ) : (
+                  filteredCustomers.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setCustomerId(c.id)}
+                      className={cn(
+                        "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-accent",
+                        customerId === c.id && "bg-accent",
+                      )}
+                    >
+                      <span className="truncate">{c.name}</span>
+                      {c.phone && <span className="text-xs text-muted-foreground">{c.phone}</span>}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+          {askContact && !useCustomerPicker && (
             <>
               <div>
                 <Label>Seu nome *</Label>

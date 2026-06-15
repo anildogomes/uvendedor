@@ -161,7 +161,9 @@ function buildWhatsAppText(r: QuoteRow): string {
 
 
 const SELECT_COLS =
-  "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+  "id, number, customer_id, customer_name, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+
+type OriginKey = "all" | "store" | "crm";
 
 function OrdersPage() {
   const { currentCompanyId } = useAuth();

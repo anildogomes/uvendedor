@@ -54,9 +54,11 @@ interface QuoteRow {
   total: number | string | null;
   discount: number | string | null;
   status: string | null;
+  origin: string | null;
   created_at: string;
   installments: number | null;
   interval_days: number | null;
+  
   
   expected_delivery: string | null;
   notes: string | null;

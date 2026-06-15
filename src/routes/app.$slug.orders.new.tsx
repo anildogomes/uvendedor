@@ -190,7 +190,7 @@ function NewQuotePage() {
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
       }
       if (!showOutOfStock) req = req.gt("stock", 0);
-      req.order("name").then(({ data }) => setProductResults((data as Product[]) ?? []));
+      req.order("name").limit(50).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock]);

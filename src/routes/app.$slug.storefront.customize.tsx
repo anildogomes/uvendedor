@@ -21,7 +21,7 @@ const DEFAULT_PRIMARY = "#0F172A";
 const DEFAULT_ACCENT = "#2563EB";
 const MAX_SECTIONS = 8;
 
-type Product = { id: string; name: string; sku: string | null; price: number; image_url: string | null };
+type Product = { id: string; name: string; sku: string | null; price: number; image_url: string | null; brand: string | null; description: string | null };
 type Section = { id: string; title: string; product_ids: string[]; position: number; _dirty?: boolean; _new?: boolean };
 
 function fileToResizedDataUrl(file: File): Promise<string> {

@@ -61,13 +61,16 @@ function DemandsPage() {
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | DemandStatus>("open");
   const [sourceFilter, setSourceFilter] = useState<"all" | "store" | "crm">("all");
+  const [restockOnly, setRestockOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"date" | "product">("date");
   const [search, setSearch] = useState("");
+  const [bulkProductId, setBulkProductId] = useState<string | null>(null);
 
   const load = async () => {
     if (!currentCompanyId) return;
     const { data, error } = await supabase
       .from("product_demands")
-      .select("id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, created_at")
+      .select("id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at")
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
@@ -93,7 +96,12 @@ function DemandsPage() {
   useEffect(() => { load(); }, [currentCompanyId]);
 
   const setStatus = async (id: string, status: DemandStatus) => {
-    const { error } = await supabase.from("product_demands").update({ status }).eq("id", id);
+    const patch: { status: DemandStatus; restock_pending?: boolean; restock_notified_at?: string } = { status };
+    if (status === "done") {
+      patch.restock_pending = false;
+      patch.restock_notified_at = new Date().toISOString();
+    }
+    const { error } = await supabase.from("product_demands").update(patch).eq("id", id);
     if (error) return toast.error(error.message);
     toast.success(status === "done" ? "Marcada como notificada." : "Status atualizado.");
     load();

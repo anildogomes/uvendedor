@@ -444,14 +444,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     let payloads = Array.from(bySku.values());
     const dupInFile = rawPayloads.length - payloads.length;
 
-    let skippedExisting = 0;
+    let updatedExisting = 0;
+    const existing = new Set<string>();
     if (mode === "replace") {
       const { error: delErr } = await supabase.from("products").delete().eq("company_id", companyId);
       if (delErr) { setBusy(false); return toast.error(delErr.message); }
     } else {
-      // Mesclar: descartar SKUs já existentes (nunca duplicar/sobrescrever)
+      // Mesclar: identificar SKUs já existentes para atualizar (sobrescrever valores, incl. estoque)
       const skus = payloads.map((p) => p.sku);
-      const existing = new Set<string>();
       const Q = 200;
       for (let i = 0; i < skus.length; i += Q) {
         const slice = skus.slice(i, i + Q);
@@ -461,32 +461,52 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         if (error) { setBusy(false); return toast.error(error.message); }
         for (const r of data ?? []) existing.add(r.sku);
       }
-      const before = payloads.length;
-      payloads = payloads.filter((p) => !existing.has(p.sku));
-      skippedExisting = before - payloads.length;
     }
+
+    const toInsert = payloads.filter((p) => !existing.has(p.sku));
+    const toUpdate = payloads.filter((p) => existing.has(p.sku));
 
     const chunk = 500;
     let done = 0;
     let errors = 0;
-    for (let i = 0; i < payloads.length; i += chunk) {
-      const slice = payloads.slice(i, i + chunk);
+    const total = payloads.length;
+
+    for (let i = 0; i < toInsert.length; i += chunk) {
+      const slice = toInsert.slice(i, i + chunk);
       const { error } = await supabase.from("products").insert(slice);
       if (error) {
         errors += slice.length;
         console.error("Falha no insert do lote", i, error.message);
       }
       done += slice.length;
-      setProgress(payloads.length ? Math.round((done / payloads.length) * 100) : 100);
+      setProgress(total ? Math.round((done / total) * 100) : 100);
     }
+
+    for (const p of toUpdate) {
+      const { company_id: _cid, sku, ...fields } = p;
+      const { error } = await supabase
+        .from("products")
+        .update(fields)
+        .eq("company_id", companyId)
+        .eq("sku", sku);
+      if (error) {
+        errors += 1;
+        console.error("Falha no update do SKU", sku, error.message);
+      } else {
+        updatedExisting += 1;
+      }
+      done += 1;
+      setProgress(total ? Math.round((done / total) * 100) : 100);
+    }
+
     setBusy(false);
     const ok = done - errors;
     const extras = [
       dupInFile ? `${dupInFile} SKU(s) duplicado(s) na planilha mesclado(s)` : "",
-      skippedExisting ? `${skippedExisting} já existente(s) ignorado(s)` : "",
+      updatedExisting ? `${updatedExisting} atualizado(s)` : "",
     ].filter(Boolean).join(" · ");
     if (errors > 0) toast.warning(`${ok} importados, ${errors} com erro.${extras ? " " + extras : ""}`);
-    else toast.success(`${ok} produto(s) importado(s)${extras ? ` (${extras})` : ""}.`);
+    else toast.success(`${ok} produto(s) processado(s)${extras ? ` (${extras})` : ""}.`);
 
     onSaved();
   };

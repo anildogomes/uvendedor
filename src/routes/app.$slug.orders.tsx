@@ -346,6 +346,27 @@ function OrdersPage() {
           </button>
         </div>
 
+        <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-1">
+          {([
+            { k: "all", label: `Todos (${filteredByPeriod.length})` },
+            { k: "store", label: `Loja virtual (${storeCount})` },
+            { k: "crm", label: `CRM (${filteredByPeriod.length - storeCount})` },
+          ] as { k: OriginKey; label: string }[]).map((o) => (
+            <button
+              key={o.k}
+              onClick={() => setOriginFilter(o.k)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                originFilter === o.k
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+
+
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

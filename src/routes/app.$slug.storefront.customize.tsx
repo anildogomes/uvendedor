@@ -544,10 +544,10 @@ function SectionEditor({
           </div>
           {!search.trim() ? (
             <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Digite para buscar produtos.</p>
+          ) : searching ? (
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Buscando...</p>
           ) : available.length === 0 ? (
-            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">
-              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto encontrado."}
-            </p>
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Nenhum produto encontrado.</p>
           ) : (
             <ul className="max-h-64 space-y-1 overflow-auto rounded border p-2">
               {available.map((p) => (

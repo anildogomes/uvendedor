@@ -54,9 +54,11 @@ interface QuoteRow {
   total: number | string | null;
   discount: number | string | null;
   status: string | null;
+  origin: string | null;
   created_at: string;
   installments: number | null;
   interval_days: number | null;
+  
   
   expected_delivery: string | null;
   notes: string | null;
@@ -159,7 +161,9 @@ function buildWhatsAppText(r: QuoteRow): string {
 
 
 const SELECT_COLS =
-  "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+  "id, number, customer_id, customer_name, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+
+type OriginKey = "all" | "store" | "crm";
 
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
@@ -170,6 +174,7 @@ function OrdersPage() {
   const [tab, setTab] = useState<TabKey>("open");
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [query, setQuery] = useState("");
+  const [originFilter, setOriginFilter] = useState<OriginKey>("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -258,11 +263,20 @@ function OrdersPage() {
   );
 
   const list = tab === "open" ? open : closed;
+  const storeCount = useMemo(
+    () => filteredByPeriod.filter((r) => (r.origin ?? "CRM") === "STORE").length,
+    [filteredByPeriod],
+  );
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((r) => (r.customer_name ?? "").toLowerCase().includes(q));
-  }, [list, query]);
+    let out = list;
+    if (originFilter !== "all") {
+      const want = originFilter === "store" ? "STORE" : "CRM";
+      out = out.filter((r) => (r.origin ?? "CRM") === want);
+    }
+    if (!q) return out;
+    return out.filter((r) => (r.customer_name ?? "").toLowerCase().includes(q));
+  }, [list, query, originFilter]);
 
   const toggleExpand = (id: string) =>
     setExpanded((e) => ({ ...e, [id]: !e[id] }));
@@ -331,6 +345,27 @@ function OrdersPage() {
             Fechado <span className="text-muted-foreground">({closed.length})</span>
           </button>
         </div>
+
+        <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-1">
+          {([
+            { k: "all", label: `Todos (${filteredByPeriod.length})` },
+            { k: "store", label: `Loja virtual (${storeCount})` },
+            { k: "crm", label: `CRM (${filteredByPeriod.length - storeCount})` },
+          ] as { k: OriginKey; label: string }[]).map((o) => (
+            <button
+              key={o.k}
+              onClick={() => setOriginFilter(o.k)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                originFilter === o.k
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+
 
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
@@ -425,6 +460,11 @@ function OrdersPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
                           <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
+                          {(r.origin ?? "CRM") === "STORE" && (
+                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              Loja virtual
+                            </span>
+                          )}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           {formatDate(r.created_at)} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
@@ -739,6 +779,11 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
+            {(r.origin ?? "CRM") === "STORE" && (
+              <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                Loja
+              </span>
+            )}
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {formatDate(r.created_at)} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}

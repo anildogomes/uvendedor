@@ -787,9 +787,15 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                     const p = Number(i.price ?? 0);
                     return (
                       <li key={i.id ?? idx} className="flex items-start justify-between gap-3 px-3 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{i.product_name ?? "—"}</p>
-                          <p className="text-xs text-muted-foreground">{q} × {brl.format(p)}</p>
+                        <div className="min-w-0 flex gap-2">
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums pt-0.5">{idx + 1}.</span>
+                          <div className="min-w-0">
+                            {i.product_sku && (
+                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{i.product_sku}</p>
+                            )}
+                            <p className="truncate font-medium">{i.product_name ?? "—"}</p>
+                            <p className="text-xs text-muted-foreground">{q} × {brl.format(p)}</p>
+                          </div>
                         </div>
                         <span className="shrink-0 font-semibold tabular-nums">{brl.format(q * p)}</span>
                       </li>

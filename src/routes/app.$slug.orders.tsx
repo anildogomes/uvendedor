@@ -436,8 +436,11 @@ function OrdersPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="truncate text-base font-bold uppercase tracking-tight">
-                        {isClosed ? "Pedido Nº" : "Orçamento Nº"} {r.number ?? "-"} · {r.customer_name ?? "—"}
+                        {r.customer_name ?? "—"}
                       </h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        {isClosed ? "Pedido Nº" : "Orçamento Nº"} {r.number ?? "-"}
+                      </p>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {formatDate(r.created_at)} · {itemCount}{" "}
                         {itemCount === 1 ? "item" : "itens"} · qtde {qty}

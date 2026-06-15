@@ -421,5 +421,20 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
         )}
       </SheetContent>
     </Sheet>
+    <AlertDialog open={confirmation.open} onOpenChange={(o) => setConfirmation((c) => ({ ...c, open: o }))}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Pedido recebido com sucesso! 🎉</AlertDialogTitle>
+          <AlertDialogDescription>
+            {confirmation.number ? `Seu pedido #${confirmation.number} foi registrado. ` : ""}
+            Um de nossos consultores entrará em contato em breve para confirmar os detalhes e finalizar sua compra.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogAction>Entendi</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

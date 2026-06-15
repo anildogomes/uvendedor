@@ -44,7 +44,13 @@ export const Route = createFileRoute("/store/$slug")({
       .eq("company_id", company.id)
       .order("is_default", { ascending: false })
       .order("name");
-    return { company, products, priceLists: priceLists ?? [] };
+    const { data: sectionRows } = await supabase
+      .from("storefront_sections" as any)
+      .select("id, title, product_ids, position")
+      .eq("company_id", company.id)
+      .order("position");
+    const sections = ((sectionRows ?? []) as any[]) as { id: string; title: string; product_ids: string[]; position: number }[];
+    return { company, products, priceLists: priceLists ?? [], sections };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -64,7 +70,7 @@ export const Route = createFileRoute("/store/$slug")({
 });
 
 function StorePage() {
-  const { company, products, priceLists } = Route.useLoaderData();
+  const { company, products, priceLists, sections } = Route.useLoaderData();
   const [query, setQuery] = useState("");
   const [priceListId, setPriceListId] = useState<string | null>(null);
 
@@ -109,9 +115,38 @@ function StorePage() {
     return multiplier === 1 ? base : base.map((p: any) => ({ ...p, price: Number(p.price) * multiplier }));
   }, [products, query, multiplier]);
 
+  const productById = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
+
+  const renderCard = (p: any) => (
+    <ProductCard
+      key={p.id}
+      product={p}
+      mode="cart"
+      showStock={false}
+      onAdd={(qty) => {
+        storeCart.add(company.slug, {
+          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+        });
+        toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
+      }}
+      onNotify={async (qty, contact) => {
+        const { error } = await supabase.from("product_demands").insert({
+          company_id: company.id,
+          product_id: p.id,
+          product_name: p.name,
+          requested_qty: qty,
+          source: "store",
+          requester_contact: contact ?? null,
+        });
+        if (error) toast.error(error.message);
+        else toast.success("Avisaremos quando chegar!");
+      }}
+    />
+  );
 
   return (
     <div className="min-h-screen bg-background">
@@ -179,51 +214,50 @@ function StorePage() {
             )}
           </div>
 
-          <div className="mt-10 w-full max-w-3xl">
-            {!hasQuery ? null : filtered.length > 0 ? (
-              <>
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "produto" : "produtos"}</p>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                    Lista: {selectedList?.name ?? "Padrão"}
-                    {selectedList && Number(selectedList.adjustment_percent) > 0 && (
-                      <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{Number(selectedList.adjustment_percent)}%</>
-                    )}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                  {filtered.map((p: any) => (
-                    <ProductCard
-                      key={p.id}
-                      product={p}
-                      mode="cart"
-                      showStock={false}
-                      onAdd={(qty) => {
-                        storeCart.add(company.slug, {
-                          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                        });
-                        toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
-                      }}
-                      onNotify={async (qty, contact) => {
-                        const { error } = await supabase.from("product_demands").insert({
-                          company_id: company.id,
-                          product_id: p.id,
-                          product_name: p.name,
-                          requested_qty: qty,
-                          source: "store",
-                          requester_contact: contact ?? null,
-                        });
-                        if (error) toast.error(error.message);
-                        else toast.success("Avisaremos quando chegar!");
-                      }}
-                    />
-                  ))}
-                </div>
-              </>
+          <div className="mt-10 w-full max-w-5xl">
+            {hasQuery ? (
+              filtered.length > 0 ? (
+                <>
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "produto" : "produtos"}</p>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                      Lista: {selectedList?.name ?? "Padrão"}
+                      {selectedList && Number(selectedList.adjustment_percent) > 0 && (
+                        <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{Number(selectedList.adjustment_percent)}%</>
+                      )}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    {filtered.map((p: any) => renderCard(p))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado para "<span className="text-foreground">{query}</span>".
+                </p>
+              )
             ) : (
-              <p className="text-center text-sm text-muted-foreground">
-                Nenhum produto encontrado para "<span className="text-foreground">{query}</span>".
-              </p>
+              <div className="space-y-10">
+                {sections.length === 0 ? (
+                  <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
+                ) : (
+                  sections.map((sec: any) => {
+                    const items = (sec.product_ids as string[])
+                      .map((id) => productById.get(id))
+                      .filter(Boolean)
+                      .map((p: any) => (multiplier === 1 ? p : { ...p, price: Number(p.price) * multiplier }));
+                    if (items.length === 0) return null;
+                    return (
+                      <section key={sec.id}>
+                        <h3 className="mb-3 text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                          {items.map((p: any) => renderCard(p))}
+                        </div>
+                      </section>
+                    );
+                  })
+                )}
+              </div>
             )}
           </div>
         </div>

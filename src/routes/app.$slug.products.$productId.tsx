@@ -90,6 +90,7 @@ function ProductDetailPage() {
   });
 
   const canEdit = isOwner || canEditProducts;
+  const canChangeImage = canEdit || canAddImage;
 
   const startEdit = () => {
     if (!product) return;
@@ -443,7 +444,7 @@ function ProductDetailPage() {
           <ImageIcon className="h-4 w-4 text-primary" />
           <h2 className="text-sm font-semibold">Imagem do produto</h2>
         </div>
-        {canAddImage ? (
+        {canChangeImage ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <input
               ref={fileRef}

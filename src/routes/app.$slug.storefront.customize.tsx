@@ -1,7 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Upload, X, ExternalLink, Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, Search } from "lucide-react";
+import { ArrowLeft, Save, Upload, X, ExternalLink, Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, Search, GripVertical } from "lucide-react";
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -164,6 +167,17 @@ function CustomizePage() {
       if (j < 0 || j >= next.length) return s;
       [next[idx], next[j]] = [next[j], next[idx]];
       return next.map((x, i) => ({ ...x, position: i, _dirty: true }));
+    });
+  };
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    setSections((s) => {
+      const oldIdx = s.findIndex((x) => x.id === active.id);
+      const newIdx = s.findIndex((x) => x.id === over.id);
+      if (oldIdx < 0 || newIdx < 0) return s;
+      return arrayMove(s, oldIdx, newIdx).map((x, i) => ({ ...x, position: i, _dirty: true }));
     });
   };
 
@@ -373,21 +387,25 @@ function CustomizePage() {
             Nenhuma seção ainda. Clique em "Nova seção" para começar.
           </div>
         ) : (
-          <div className="space-y-3">
-            {sections.map((sec, idx) => (
-              <SectionEditor
-                key={sec.id}
-                section={sec}
-                products={products}
-                isFirst={idx === 0}
-                isLast={idx === sections.length - 1}
-                onChange={(patch) => updateSection(sec.id, patch)}
-                onRemove={() => removeSection(sec.id)}
-                onMoveUp={() => moveSection(idx, -1)}
-                onMoveDown={() => moveSection(idx, 1)}
-              />
-            ))}
-          </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-3">
+                {sections.map((sec, idx) => (
+                  <SectionEditor
+                    key={sec.id}
+                    section={sec}
+                    products={products}
+                    isFirst={idx === 0}
+                    isLast={idx === sections.length - 1}
+                    onChange={(patch) => updateSection(sec.id, patch)}
+                    onRemove={() => removeSection(sec.id)}
+                    onMoveUp={() => moveSection(idx, -1)}
+                    onMoveDown={() => moveSection(idx, 1)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
 
@@ -432,9 +450,19 @@ function SectionEditor({
     onChange({ product_ids: next });
   };
 
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
+  };
+
   return (
-    <div className="rounded-lg border bg-background p-4">
+    <div ref={setNodeRef} style={style} className="rounded-lg border bg-background p-4">
       <div className="mb-3 flex items-center gap-2">
+        <button type="button" {...attributes} {...listeners} className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing" title="Arrastar para reordenar" aria-label="Arrastar seção">
+          <GripVertical className="h-4 w-4" />
+        </button>
         <Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="Título da seção" className="flex-1" />
         <Button type="button" size="icon" variant="ghost" onClick={onMoveUp} disabled={isFirst} title="Mover para cima"><ChevronUp className="h-4 w-4" /></Button>
         <Button type="button" size="icon" variant="ghost" onClick={onMoveDown} disabled={isLast} title="Mover para baixo"><ChevronDown className="h-4 w-4" /></Button>

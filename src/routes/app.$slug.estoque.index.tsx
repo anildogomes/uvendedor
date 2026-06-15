@@ -784,7 +784,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         </div>
       )}
 
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
+        {r.errors.length > 0 && (
+          <Button variant="secondary" onClick={downloadErrorsCsv}>
+            Baixar erros (CSV)
+          </Button>
+        )}
         <Button variant="outline" onClick={reset}>Importar outra planilha</Button>
       </div>
     </div>

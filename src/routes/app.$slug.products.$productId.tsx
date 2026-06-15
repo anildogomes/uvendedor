@@ -91,7 +91,7 @@ function ProductDetailPage() {
       .from("products")
       .update({
         name: form.name.trim(),
-        sku: form.sku.trim() || null,
+        sku: form.sku.trim(),
         brand: form.brand.trim() || null,
         category: form.category.trim() || null,
         price: priceNum,

@@ -91,7 +91,7 @@ export function ProductCard({
   showStock?: boolean;
   canEdit?: boolean;
   onAdd?: (qty: number) => void;
-  onNotify?: (qty: number, contact?: string) => Promise<void> | void;
+  onNotify?: (qty: number, contact?: { name: string; whatsapp: string }) => Promise<void> | void;
   onEdit?: () => void;
   onDelete?: () => void;
   className?: string;
@@ -214,6 +214,18 @@ export function ProductCard({
   );
 }
 
+function formatWhats(v: string) {
+  const d = v.replace(/\D+/g, "").slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : "";
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+}
+const isValidWhats = (v: string) => {
+  const d = v.replace(/\D+/g, "");
+  return d.length === 10 || d.length === 11;
+};
+
 function NotifyMeDialog({
   open,
   onOpenChange,
@@ -225,18 +237,23 @@ function NotifyMeDialog({
   onOpenChange: (o: boolean) => void;
   product: ProductCardData;
   askContact: boolean;
-  onSubmit: (qty: number, contact?: string) => Promise<void> | void;
+  onSubmit: (qty: number, contact?: { name: string; whatsapp: string }) => Promise<void> | void;
 }) {
   const [qty, setQty] = useState(1);
   const [name, setName] = useState("");
   const [whats, setWhats] = useState("");
   const [busy, setBusy] = useState(false);
+  const whatsOk = !askContact || isValidWhats(whats);
+  const nameOk = !askContact || name.trim().length >= 2;
+  const canSubmit = nameOk && whatsOk && !busy;
 
   const submit = async () => {
-    if (askContact && (!name.trim() || !whats.trim())) return;
+    if (!canSubmit) return;
     setBusy(true);
     try {
-      const contact = askContact ? `${name.trim()} — ${whats.trim()}` : undefined;
+      const contact = askContact
+        ? { name: name.trim(), whatsapp: whats.replace(/\D+/g, "") }
+        : undefined;
       await onSubmit(qty, contact);
       setName(""); setWhats(""); setQty(1);
     } finally {
@@ -273,18 +290,21 @@ function NotifyMeDialog({
                 <Label>WhatsApp para contato *</Label>
                 <Input
                   value={whats}
-                  onChange={(e) => setWhats(e.target.value)}
+                  onChange={(e) => setWhats(formatWhats(e.target.value))}
                   placeholder="(11) 99999-9999"
                   inputMode="tel"
                   className="mt-1"
                 />
+                {whats && !whatsOk && (
+                  <p className="mt-1 text-xs text-destructive">Informe DDD + número (10 ou 11 dígitos).</p>
+                )}
               </div>
             </>
           )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={submit} disabled={busy || (askContact && (!name.trim() || !whats.trim()))}>
+          <Button onClick={submit} disabled={!canSubmit}>
             {busy ? "Enviando..." : "Quero ser avisado"}
           </Button>
         </DialogFooter>

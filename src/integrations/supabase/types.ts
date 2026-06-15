@@ -568,7 +568,9 @@ export type Database = {
           product_name: string
           requested_qty: number
           requester_contact: string | null
+          requester_name: string | null
           requester_user_id: string | null
+          requester_whatsapp: string | null
           source: string
           status: string
           updated_at: string
@@ -582,7 +584,9 @@ export type Database = {
           product_name: string
           requested_qty?: number
           requester_contact?: string | null
+          requester_name?: string | null
           requester_user_id?: string | null
+          requester_whatsapp?: string | null
           source?: string
           status?: string
           updated_at?: string
@@ -596,7 +600,9 @@ export type Database = {
           product_name?: string
           requested_qty?: number
           requester_contact?: string | null
+          requester_name?: string | null
           requester_user_id?: string | null
+          requester_whatsapp?: string | null
           source?: string
           status?: string
           updated_at?: string

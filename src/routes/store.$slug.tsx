@@ -13,7 +13,7 @@ export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
     const { data: company } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number")
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name" as any)
       .eq("slug", params.slug)
       .maybeSingle();
     if (!company) throw notFound();

@@ -128,6 +128,21 @@ function formatDate(s: string | null): string {
   return d.toLocaleDateString("pt-BR");
 }
 
+/** Calcula as datas de vencimento das parcelas a partir da emissão. */
+function computeDueDates(r: Pick<QuoteRow, "created_at" | "installments" | "interval_days">): Date[] {
+  const n = Math.max(1, Number(r.installments ?? 1));
+  const interval = Math.max(0, Number(r.interval_days ?? 0));
+  const base = new Date(r.created_at);
+  if (Number.isNaN(base.getTime())) return [];
+  const out: Date[] = [];
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(base);
+    d.setDate(d.getDate() + interval * i);
+    out.push(d);
+  }
+  return out;
+}
+
 function buildWhatsAppText(r: QuoteRow): string {
   const items = r.quote_items ?? [];
   const lines: string[] = [];
@@ -552,6 +567,26 @@ function OrdersPage() {
                         </div>
                       </div>
 
+                      <div className="mt-4">
+                        <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+                          {(r.installments ?? 1) > 1 ? "Vencimentos" : "Vencimento"}
+                        </p>
+                        <ul className="flex flex-wrap gap-1.5">
+                          {computeDueDates(r).map((d, idx, arr) => (
+                            <li
+                              key={idx}
+                              className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
+                            >
+                              {arr.length > 1 && (
+                                <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
+                              )}
+                              {d.toLocaleDateString("pt-BR")}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+
 
                       {r.notes && (
                         <div className="mt-4">
@@ -797,6 +832,27 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                   </p>
                 </div>
               </div>
+
+              <div>
+                <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+                  {(row.installments ?? 1) > 1 ? "Vencimentos" : "Vencimento"}
+                </p>
+                <ul className="flex flex-wrap gap-1.5">
+                  {computeDueDates(row).map((d, idx, arr) => (
+                    <li
+                      key={idx}
+                      className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
+                    >
+                      {arr.length > 1 && (
+                        <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
+                      )}
+                      {d.toLocaleDateString("pt-BR")}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+
 
 
               {row.notes && (

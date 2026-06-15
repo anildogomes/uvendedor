@@ -150,7 +150,13 @@ function AppLayout() {
     );
 
     const wrapped = href ? (
-      <Link to={href as never} params={params as never} aria-label={label} className="block">
+      <Link
+        to={href as never}
+        params={params as never}
+        aria-label={label}
+        className="block"
+        onClick={() => setMobileOpen(false)}
+      >
         {inner}
       </Link>
     ) : (

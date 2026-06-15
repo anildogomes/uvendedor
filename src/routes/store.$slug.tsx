@@ -11,11 +11,16 @@ const STORE_LIST_KEY = (slug: string) => `uv:store:${slug}:price_list`;
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
-    const { data: company } = await supabase
+    const { data: companyRow } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number")
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name")
       .eq("slug", params.slug)
       .maybeSingle();
+    const company = companyRow as unknown as {
+      id: string; name: string; slug: string;
+      logo_url: string | null; whatsapp_number: string | null;
+      primary_color: string | null; accent_color: string | null; store_display_name: string | null;
+    } | null;
     if (!company) throw notFound();
     const PAGE = 500;
     const MAX_PAGES = 10;
@@ -104,20 +109,25 @@ function StorePage() {
     return multiplier === 1 ? base : base.map((p: any) => ({ ...p, price: Number(p.price) * multiplier }));
   }, [products, query, multiplier]);
 
+  const displayName = company.store_display_name || company.name;
+  const primary = company.primary_color || undefined;
+  const accent = company.accent_color || undefined;
+
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b">
+      <header className="border-b" style={primary ? { backgroundColor: primary, color: "#fff" } : undefined}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
           <div className="flex min-w-0 items-center gap-3">
-            {company.logo_url && <img src={company.logo_url} alt={company.name} className="h-10 w-10 shrink-0 rounded object-cover" />}
-            <h1 className="truncate text-2xl font-bold">{company.name}</h1>
+            {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-10 w-10 shrink-0 rounded object-cover" />}
+            <h1 className="truncate text-2xl font-bold">{displayName}</h1>
           </div>
           {company.whatsapp_number && (
             <a
               href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, "")}`}
               target="_blank"
               rel="noreferrer"
-              className="shrink-0 text-sm text-primary hover:underline"
+              className="shrink-0 rounded-full px-3 py-1 text-sm font-medium hover:underline"
+              style={accent ? { backgroundColor: accent, color: "#fff" } : undefined}
             >
               Falar no WhatsApp
             </a>
@@ -128,7 +138,7 @@ function StorePage() {
       <main className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
         <div className="flex flex-col items-center">
           <div className="w-full text-center">
-            <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" style={primary ? { color: primary } : undefined}>
               O que você procura?
             </h2>
             <p className="mt-3 text-base text-[#64748B]">

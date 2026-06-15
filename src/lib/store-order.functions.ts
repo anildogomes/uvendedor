@@ -58,7 +58,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       product_sku: l.sku ?? null,
       quantity: l.qty,
       price: l.price,
-      subtotal: Number(l.price) * Number(l.qty),
+      
     }));
     const { error: iErr } = await supabaseAdmin.from("quote_items").insert(itemsPayload);
     if (iErr) throw new Error(iErr.message);

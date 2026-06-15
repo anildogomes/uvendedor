@@ -169,6 +169,17 @@ function CustomizePage() {
       return next.map((x, i) => ({ ...x, position: i, _dirty: true }));
     });
   };
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
+  const onDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    setSections((s) => {
+      const oldIdx = s.findIndex((x) => x.id === active.id);
+      const newIdx = s.findIndex((x) => x.id === over.id);
+      if (oldIdx < 0 || newIdx < 0) return s;
+      return arrayMove(s, oldIdx, newIdx).map((x, i) => ({ ...x, position: i, _dirty: true }));
+    });
+  };
 
   const saveAll = async (e: React.FormEvent) => {
     e.preventDefault();

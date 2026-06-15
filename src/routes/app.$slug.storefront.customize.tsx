@@ -450,9 +450,19 @@ function SectionEditor({
     onChange({ product_ids: next });
   };
 
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.id });
+  const style: React.CSSProperties = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.6 : 1,
+  };
+
   return (
-    <div className="rounded-lg border bg-background p-4">
+    <div ref={setNodeRef} style={style} className="rounded-lg border bg-background p-4">
       <div className="mb-3 flex items-center gap-2">
+        <button type="button" {...attributes} {...listeners} className="cursor-grab touch-none rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing" title="Arrastar para reordenar" aria-label="Arrastar seção">
+          <GripVertical className="h-4 w-4" />
+        </button>
         <Input value={section.title} onChange={(e) => onChange({ title: e.target.value })} placeholder="Título da seção" className="flex-1" />
         <Button type="button" size="icon" variant="ghost" onClick={onMoveUp} disabled={isFirst} title="Mover para cima"><ChevronUp className="h-4 w-4" /></Button>
         <Button type="button" size="icon" variant="ghost" onClick={onMoveDown} disabled={isLast} title="Mover para baixo"><ChevronDown className="h-4 w-4" /></Button>

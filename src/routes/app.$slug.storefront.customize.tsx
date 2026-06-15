@@ -21,7 +21,7 @@ const DEFAULT_PRIMARY = "#0F172A";
 const DEFAULT_ACCENT = "#2563EB";
 const MAX_SECTIONS = 8;
 
-type Product = { id: string; name: string; sku: string | null; price: number; image_url: string | null };
+type Product = { id: string; name: string; sku: string | null; price: number; image_url: string | null; brand: string | null; description: string | null };
 type Section = { id: string; title: string; product_ids: string[]; position: number; _dirty?: boolean; _new?: boolean };
 
 function fileToResizedDataUrl(file: File): Promise<string> {
@@ -77,7 +77,7 @@ function CustomizePage() {
     (async () => {
       const [{ data: companyRow }, { data: prodRows }, { data: sectionRows }] = await Promise.all([
         supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
-        supabase.from("products").select("id, name, sku, price, image_url").eq("company_id", currentCompanyId).order("name").limit(1000),
+        supabase.from("products").select("id, name, sku, price, image_url, brand, description").eq("company_id", currentCompanyId).order("name"),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;
@@ -433,10 +433,12 @@ function SectionEditor({
   );
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
+    if (!q) return [] as Product[];
     return products
       .filter((p) => !selectedSet.has(p.id))
-      .filter((p) => !q || `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(q))
-      .slice(0, 50);
+      .filter((p) =>
+        `${p.name} ${p.sku ?? ""} ${p.brand ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q),
+      );
   }, [products, selectedSet, search]);
 
   const toggle = (id: string) => {
@@ -492,11 +494,13 @@ function SectionEditor({
           <Label className="mb-1.5 block text-xs">Adicionar produtos</Label>
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome ou SKU" className="pl-8" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, SKU, marca ou descrição" className="pl-8" />
           </div>
-          {available.length === 0 ? (
+          {!search.trim() ? (
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Digite para buscar produtos.</p>
+          ) : available.length === 0 ? (
             <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">
-              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto disponível."}
+              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto encontrado."}
             </p>
           ) : (
             <ul className="max-h-64 space-y-1 overflow-auto rounded border p-2">

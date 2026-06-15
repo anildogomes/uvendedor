@@ -639,7 +639,255 @@ function OrdersPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <MobileDetailSheet
+        row={mobileDetail}
+        onClose={() => setMobileDetail(null)}
+        onEdit={(r) => {
+          setMobileDetail(null);
+          navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } });
+        }}
+        onApprove={(r) => { setMobileDetail(null); handleApprove(r); }}
+        onDelete={(r) => { setMobileDetail(null); setPendingDelete(r); }}
+        onWhats={handleWhatsApp}
+        onPdf={generateOrderPdf}
+      />
+
       <Outlet />
     </div>
+  );
+}
+
+interface MobileRowProps {
+  r: QuoteRow;
+  isClosed: boolean;
+  busy: boolean;
+  onOpen: () => void;
+  onEdit: () => void;
+  onApprove: () => void;
+  onDelete: () => void;
+  onWhats: () => void;
+  onPdf: () => void;
+}
+
+function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileRowProps) {
+  const ACTIONS_W = 192; // 4 botões * 48
+  const [dx, setDx] = useState(0);
+  const startX = useRef(0);
+  const startY = useRef(0);
+  const baseDx = useRef(0);
+  const dragging = useRef(false);
+  const moved = useRef(false);
+  const axisLocked = useRef<"x" | "y" | null>(null);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    startX.current = e.touches[0].clientX;
+    startY.current = e.touches[0].clientY;
+    baseDx.current = dx;
+    dragging.current = true;
+    moved.current = false;
+    axisLocked.current = null;
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (!dragging.current) return;
+    const dxRaw = e.touches[0].clientX - startX.current;
+    const dyRaw = e.touches[0].clientY - startY.current;
+    if (!axisLocked.current) {
+      if (Math.abs(dxRaw) < 6 && Math.abs(dyRaw) < 6) return;
+      axisLocked.current = Math.abs(dxRaw) > Math.abs(dyRaw) ? "x" : "y";
+    }
+    if (axisLocked.current !== "x") return;
+    moved.current = true;
+    let next = baseDx.current + dxRaw;
+    if (next > 0) next = next / 4;
+    if (next < -ACTIONS_W - 30) next = -ACTIONS_W - 30 + (next + ACTIONS_W + 30) / 4;
+    setDx(next);
+  };
+  const onTouchEnd = () => {
+    dragging.current = false;
+    setDx((cur) => {
+      if (cur < -ACTIONS_W / 2) return -ACTIONS_W;
+      return 0;
+    });
+  };
+
+  const handleClick = () => {
+    if (moved.current) return;
+    if (dx !== 0) { setDx(0); return; }
+    onOpen();
+  };
+
+  const items = r.quote_items ?? [];
+  const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
+
+  return (
+    <li className="relative overflow-hidden bg-background">
+      {/* Action layer behind */}
+      <div className="absolute inset-y-0 right-0 flex" style={{ width: ACTIONS_W }}>
+        <button
+          type="button"
+          onClick={() => { setDx(0); onWhats(); }}
+          className="grid w-12 place-items-center bg-[#25D366] text-white"
+          aria-label="WhatsApp"
+        >
+          <WhatsAppIcon className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => { setDx(0); onPdf(); }}
+          className="grid w-12 place-items-center bg-slate-600 text-white"
+          aria-label="PDF"
+        >
+          <FileText className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          disabled={isClosed || busy}
+          onClick={() => { setDx(0); onApprove(); }}
+          className="grid w-12 place-items-center bg-emerald-600 text-white disabled:opacity-40"
+          aria-label="Aprovar"
+        >
+          <Check className="h-5 w-5" />
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => { setDx(0); onDelete(); }}
+          className="grid w-12 place-items-center bg-destructive text-white"
+          aria-label="Excluir"
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Foreground row */}
+      <button
+        type="button"
+        onClick={handleClick}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        className="relative flex w-full items-center gap-3 bg-background px-3 py-3 text-left transition-transform"
+        style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
+            <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">
+              {isClosed ? "Ped." : "Orç."} {r.number ?? "-"}
+            </span>
+          </div>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {formatDate(r.created_at)} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}
+          </p>
+        </div>
+        <span className="shrink-0 text-sm font-bold tabular-nums">
+          {brl.format(Number(r.total ?? 0))}
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/60" />
+      </button>
+    </li>
+  );
+}
+
+interface MobileSheetProps {
+  row: QuoteRow | null;
+  onClose: () => void;
+  onEdit: (r: QuoteRow) => void;
+  onApprove: (r: QuoteRow) => void;
+  onDelete: (r: QuoteRow) => void;
+  onWhats: (r: QuoteRow) => void;
+  onPdf: (r: QuoteRow) => void;
+}
+
+function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileSheetProps) {
+  const isClosed = row ? CLOSED_STATUSES.has(row.status ?? "") : false;
+  const items = row?.quote_items ?? [];
+  return (
+    <Sheet open={!!row} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl p-0">
+        {row && (
+          <>
+            <SheetHeader className="border-b border-border px-4 py-3 text-left">
+              <SheetTitle className="text-base">
+                {isClosed ? "Pedido" : "Orçamento"} Nº {row.number ?? "-"}
+              </SheetTitle>
+              <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}</p>
+            </SheetHeader>
+
+            <div className="space-y-4 px-4 py-4 text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">Data</p>
+                  <p className="font-medium">{formatDate(row.created_at)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Total</p>
+                  <p className="font-semibold">{brl.format(Number(row.total ?? 0))}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Status</p>
+                  <p className="font-medium">{row.status ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Pagamento</p>
+                  <p className="font-medium">
+                    {(row.installments ?? 1) > 1
+                      ? `${row.installments}x / ${row.interval_days}d`
+                      : "À vista"}
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Itens</p>
+                <ul className="divide-y divide-border/60 rounded-lg border border-border/60">
+                  {items.map((i, idx) => {
+                    const q = Number(i.quantity ?? 0);
+                    const p = Number(i.price ?? 0);
+                    return (
+                      <li key={i.id ?? idx} className="flex items-start justify-between gap-3 px-3 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{i.product_name ?? "—"}</p>
+                          <p className="text-xs text-muted-foreground">{q} × {brl.format(p)}</p>
+                        </div>
+                        <span className="shrink-0 font-semibold tabular-nums">{brl.format(q * p)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              {row.notes && (
+                <div>
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">Observações</p>
+                  <p className="mt-1 whitespace-pre-wrap">{row.notes}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t border-border bg-background/95 p-3 backdrop-blur">
+              <Button variant="outline" onClick={() => onEdit(row)}>
+                <Pencil className="mr-1 h-4 w-4" /> Editar
+              </Button>
+              <Button variant="outline" onClick={() => onWhats(row)}>
+                <WhatsAppIcon className="mr-1 h-4 w-4" /> WhatsApp
+              </Button>
+              <Button variant="outline" onClick={() => onPdf(row)}>
+                <FileText className="mr-1 h-4 w-4" /> PDF
+              </Button>
+              {!isClosed ? (
+                <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => onApprove(row)}>
+                  <Check className="mr-1 h-4 w-4" /> Aprovar
+                </Button>
+              ) : (
+                <Button variant="outline" className="text-destructive" onClick={() => onDelete(row)}>
+                  <Trash2 className="mr-1 h-4 w-4" /> Excluir
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+      </SheetContent>
+    </Sheet>
   );
 }

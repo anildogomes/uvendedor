@@ -42,7 +42,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
         company_id: company.id,
         customer_name: data.customer.name,
         total,
-        status: "PENDING",
+        status: "SENT",
         number,
         notes: notesParts.join("\n"),
         origin: "STORE",

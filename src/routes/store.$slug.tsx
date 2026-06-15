@@ -11,11 +11,13 @@ const STORE_LIST_KEY = (slug: string) => `uv:store:${slug}:price_list`;
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
-    const { data: company } = await supabase
+    const { data: companyRow } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name" as any)
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name")
       .eq("slug", params.slug)
-      .maybeSingle();
+      .maybeSingle()
+      .overrideTypes<{ id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null }>();
+    const company = companyRow;
     if (!company) throw notFound();
     const PAGE = 500;
     const MAX_PAGES = 10;

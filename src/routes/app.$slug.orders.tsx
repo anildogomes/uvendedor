@@ -153,45 +153,91 @@ function buildWhatsAppText(r: QuoteRow): string {
   return lines.join("\n");
 }
 
-function generateOrderPdf(r: QuoteRow) {
+async function loadImageDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onloadend = () => resolve(typeof r.result === "string" ? r.result : null);
+      r.onerror = () => resolve(null);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function generateOrderPdf(
+  r: QuoteRow,
+  company?: { name?: string | null; logoUrl?: string | null } | null,
+) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
+  const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+  const docTitle = `${isClosed ? "Pedido" : "Orçamento"} Nº ${r.number ?? "-"}`;
+  const margin = 14;
   let y = 15;
+
+  // Brand header (logo + company name)
+  const logoDataUrl = company?.logoUrl ? await loadImageDataUrl(company.logoUrl) : null;
+  const companyName = company?.name ?? "";
+  if (logoDataUrl || companyName) {
+    let textX = margin;
+    if (logoDataUrl) {
+      try {
+        doc.addImage(logoDataUrl, "PNG", margin, y - 4, 14, 14);
+        textX = margin + 17;
+      } catch {}
+    }
+    if (companyName) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text(String(companyName), textX, y + 1);
+    }
+    y += 14;
+    doc.setDrawColor(220);
+    doc.line(margin, y, pageW - margin, y);
+    doc.setDrawColor(0);
+    y += 6;
+  }
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text(`Pedido #${r.number ?? "-"}`, 14, y);
+  doc.text(docTitle, margin, y);
   y += 8;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  doc.text(`Cliente: ${r.customer_name ?? "-"}`, 14, y);
+  doc.text(`Cliente: ${r.customer_name ?? "-"}`, margin, y);
   y += 6;
-  doc.text(`Data: ${formatDate(r.created_at)}`, 14, y);
+  doc.text(`Data: ${formatDate(r.created_at)}`, margin, y);
   y += 6;
   if (r.expected_delivery) {
-    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, 14, y);
+    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, margin, y);
     y += 6;
   }
   y += 2;
   doc.setFont("helvetica", "bold");
-  doc.text("Itens", 14, y);
+  doc.text("Itens", margin, y);
   y += 5;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text("Produto", 14, y);
+  doc.text("Produto", margin, y);
   doc.text("Qtd", 110, y, { align: "right" });
   doc.text("Preço", 140, y, { align: "right" });
-  doc.text("Subtotal", pageW - 14, y, { align: "right" });
+  doc.text("Subtotal", pageW - margin, y, { align: "right" });
   y += 2;
-  doc.line(14, y, pageW - 14, y);
+  doc.line(margin, y, pageW - margin, y);
   y += 5;
   (r.quote_items ?? []).forEach((i) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
     const name = (i.product_name ?? "-").slice(0, 60);
-    doc.text(name, 14, y);
+    doc.text(name, margin, y);
     doc.text(String(qty), 110, y, { align: "right" });
     doc.text(brl.format(price), 140, y, { align: "right" });
-    doc.text(brl.format(qty * price), pageW - 14, y, { align: "right" });
+    doc.text(brl.format(qty * price), pageW - margin, y, { align: "right" });
     y += 6;
     if (y > 270) {
       doc.addPage();
@@ -199,29 +245,30 @@ function generateOrderPdf(r: QuoteRow) {
     }
   });
   y += 4;
-  doc.line(14, y, pageW - 14, y);
+  doc.line(margin, y, pageW - margin, y);
   y += 6;
   doc.setFontSize(11);
   if (Number(r.discount ?? 0) > 0) {
-    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - 14, y, { align: "right" });
+    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - margin, y, { align: "right" });
     y += 6;
   }
   doc.setFont("helvetica", "bold");
-  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - 14, y, { align: "right" });
+  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - margin, y, { align: "right" });
   y += 8;
   doc.setFont("helvetica", "normal");
   if ((r.installments ?? 1) > 1) {
-    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, 14, y);
+    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, margin, y);
     y += 6;
   }
   if (r.notes) {
-    doc.text("Observações:", 14, y);
+    doc.text("Observações:", margin, y);
     y += 5;
     const lines = doc.splitTextToSize(r.notes, pageW - 28);
-    doc.text(lines, 14, y);
+    doc.text(lines, margin, y);
   }
-  doc.save(`pedido-${r.number ?? r.id}.pdf`);
+  doc.save(`${isClosed ? "pedido" : "orcamento"}-${r.number ?? r.id}.pdf`);
 }
+
 
 const SELECT_COLS =
   "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
@@ -239,6 +286,23 @@ function OrdersPage() {
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
+  const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    supabase
+      .from("companies")
+      .select("name, logo_url")
+      .eq("id", currentCompanyId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setCompanyInfo({ name: data.name, logoUrl: data.logo_url });
+      });
+  }, [currentCompanyId]);
+
+  const handlePdf = (r: QuoteRow) => {
+    void generateOrderPdf(r, companyInfo);
+  };
 
   const load = () => {
     if (!currentCompanyId) return;
@@ -444,7 +508,7 @@ function OrdersPage() {
                   onApprove={() => handleApprove(r)}
                   onDelete={() => setPendingDelete(r)}
                   onWhats={() => handleWhatsApp(r)}
-                  onPdf={() => generateOrderPdf(r)}
+                  onPdf={() => handlePdf(r)}
                 />
               );
             })}
@@ -506,7 +570,7 @@ function OrdersPage() {
                         type="button"
                         aria-label="Baixar PDF"
                         title="Baixar PDF"
-                        onClick={() => generateOrderPdf(r)}
+                        onClick={() => handlePdf(r)}
                         className="hidden h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:grid"
                       >
                         <FileText className="h-3.5 w-3.5" />
@@ -541,30 +605,7 @@ function OrdersPage() {
                         {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
                       </p>
 
-                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Status</p>
-                          <p className="font-medium">{r.status ?? "—"}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Pagamento</p>
-                          <p className="font-medium">
-                            {(r.installments ?? 1) > 1
-                              ? `${r.installments}x a cada ${r.interval_days} dias`
-                              : "À vista"}
-                          </p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
-                          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Desconto</p>
-                          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
+                      <div>
                         <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
                           Itens
                         </p>
@@ -604,6 +645,26 @@ function OrdersPage() {
                           </table>
                         </div>
                       </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                        <div>
+                          <p className="text-xs text-muted-foreground">Pagamento</p>
+                          <p className="font-medium">
+                            {(r.installments ?? 1) > 1
+                              ? `${r.installments}x a cada ${r.interval_days} dias`
+                              : "À vista"}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
+                          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-muted-foreground">Desconto</p>
+                          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
+                        </div>
+                      </div>
+
 
                       {r.notes && (
                         <div className="mt-4">
@@ -649,7 +710,7 @@ function OrdersPage() {
         onApprove={(r) => { setMobileDetail(null); handleApprove(r); }}
         onDelete={(r) => { setMobileDetail(null); setPendingDelete(r); }}
         onWhats={handleWhatsApp}
-        onPdf={generateOrderPdf}
+        onPdf={handlePdf}
       />
 
       <Outlet />
@@ -812,29 +873,6 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
             </SheetHeader>
 
             <div className="space-y-4 px-4 py-4 text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Data</p>
-                  <p className="font-medium">{formatDate(row.created_at)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Total</p>
-                  <p className="font-semibold">{brl.format(Number(row.total ?? 0))}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Status</p>
-                  <p className="font-medium">{row.status ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Pagamento</p>
-                  <p className="font-medium">
-                    {(row.installments ?? 1) > 1
-                      ? `${row.installments}x / ${row.interval_days}d`
-                      : "À vista"}
-                  </p>
-                </div>
-              </div>
-
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Itens</p>
                 <ul className="divide-y divide-border/60 rounded-lg border border-border/60">
@@ -853,6 +891,26 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                   })}
                 </ul>
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">Data</p>
+                  <p className="font-medium">{formatDate(row.created_at)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Total</p>
+                  <p className="font-semibold">{brl.format(Number(row.total ?? 0))}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Pagamento</p>
+                  <p className="font-medium">
+                    {(row.installments ?? 1) > 1
+                      ? `${row.installments}x / ${row.interval_days}d`
+                      : "À vista"}
+                  </p>
+                </div>
+              </div>
+
 
               {row.notes && (
                 <div>

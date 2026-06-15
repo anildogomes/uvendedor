@@ -75,27 +75,8 @@ function CustomizePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     (async () => {
-      const fetchAllProducts = async () => {
-        const pageSize = 1000;
-        let from = 0;
-        const all: Product[] = [];
-        while (true) {
-          const { data, error } = await supabase
-            .from("products")
-            .select("id, name, sku, price, image_url, brand, description")
-            .eq("company_id", currentCompanyId)
-            .order("name")
-            .range(from, from + pageSize - 1);
-          if (error || !data || data.length === 0) break;
-          all.push(...(data as Product[]));
-          if (data.length < pageSize) break;
-          from += pageSize;
-        }
-        return all;
-      };
-      const [{ data: companyRow }, prodRows, { data: sectionRows }] = await Promise.all([
+      const [{ data: companyRow }, { data: sectionRows }] = await Promise.all([
         supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
-        fetchAllProducts(),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;
@@ -109,8 +90,22 @@ function CustomizePage() {
           accent_color: data.accent_color ?? DEFAULT_ACCENT,
         });
       }
-      setProducts(prodRows);
-      setSections(((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position })));
+      const sectionsList = ((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position }));
+      setSections(sectionsList);
+
+      // Carrega apenas os produtos referenciados nas seções (catálogo pode ser muito grande)
+      const ids = Array.from(new Set(sectionsList.flatMap((s) => s.product_ids)));
+      const fetched: Product[] = [];
+      for (let i = 0; i < ids.length; i += 200) {
+        const slice = ids.slice(i, i + 200);
+        const { data: rows } = await supabase
+          .from("products")
+          .select("id, name, sku, price, image_url, brand, description")
+          .eq("company_id", currentCompanyId)
+          .in("id", slice);
+        if (rows) fetched.push(...(rows as Product[]));
+      }
+      setProducts(fetched);
       setLoading(false);
     })();
   }, [currentCompanyId]);
@@ -413,12 +408,18 @@ function CustomizePage() {
                     key={sec.id}
                     section={sec}
                     products={products}
+                    companyId={currentCompanyId}
                     isFirst={idx === 0}
                     isLast={idx === sections.length - 1}
                     onChange={(patch) => updateSection(sec.id, patch)}
                     onRemove={() => removeSection(sec.id)}
                     onMoveUp={() => moveSection(idx, -1)}
                     onMoveDown={() => moveSection(idx, 1)}
+                    onDiscoverProducts={(items) => setProducts((prev) => {
+                      const map = new Map(prev.map((p) => [p.id, p]));
+                      for (const it of items) if (!map.has(it.id)) map.set(it.id, it);
+                      return Array.from(map.values());
+                    })}
                   />
                 ))}
               </div>
@@ -437,30 +438,57 @@ function CustomizePage() {
 }
 
 function SectionEditor({
-  section, products, isFirst, isLast, onChange, onRemove, onMoveUp, onMoveDown,
+  section, products, companyId, isFirst, isLast, onChange, onRemove, onMoveUp, onMoveDown, onDiscoverProducts,
 }: {
-  section: Section; products: Product[]; isFirst: boolean; isLast: boolean;
+  section: Section; products: Product[]; companyId: string | null; isFirst: boolean; isLast: boolean;
   onChange: (patch: Partial<Section>) => void;
   onRemove: () => void; onMoveUp: () => void; onMoveDown: () => void;
+  onDiscoverProducts: (items: Product[]) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [available, setAvailable] = useState<Product[]>([]);
+  const [searching, setSearching] = useState(false);
   const selectedSet = useMemo(() => new Set(section.product_ids), [section.product_ids]);
   const selected = useMemo(
     () => section.product_ids.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[],
     [section.product_ids, products],
   );
-  const available = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return [] as Product[];
-    return products
-      .filter((p) => !selectedSet.has(p.id))
-      .filter((p) =>
-        `${p.name} ${p.sku ?? ""} ${p.brand ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q),
-      );
-  }, [products, selectedSet, search]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    if (!companyId || !debounced) { setAvailable([]); return; }
+    let cancelled = false;
+    setSearching(true);
+    const tokens = debounced.split(/\s+/).filter(Boolean);
+    (async () => {
+      let req = supabase
+        .from("products")
+        .select("id, name, sku, price, image_url, brand, description")
+        .eq("company_id", companyId);
+      for (const tok of tokens) {
+        const safe = tok.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
+      const { data } = await req.order("name").limit(100);
+      if (cancelled) return;
+      setAvailable(((data as Product[]) ?? []).filter((p) => !selectedSet.has(p.id)));
+      setSearching(false);
+    })();
+    return () => { cancelled = true; };
+  }, [debounced, companyId, selectedSet]);
 
   const toggle = (id: string) => {
-    onChange({ product_ids: selectedSet.has(id) ? section.product_ids.filter((x) => x !== id) : [...section.product_ids, id] });
+    const inSel = selectedSet.has(id);
+    if (!inSel) {
+      const p = available.find((x) => x.id === id);
+      if (p) onDiscoverProducts([p]);
+    }
+    onChange({ product_ids: inSel ? section.product_ids.filter((x) => x !== id) : [...section.product_ids, id] });
   };
   const moveProduct = (idx: number, dir: -1 | 1) => {
     const next = [...section.product_ids];
@@ -516,10 +544,10 @@ function SectionEditor({
           </div>
           {!search.trim() ? (
             <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Digite para buscar produtos.</p>
+          ) : searching ? (
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Buscando...</p>
           ) : available.length === 0 ? (
-            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">
-              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto encontrado."}
-            </p>
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Nenhum produto encontrado.</p>
           ) : (
             <ul className="max-h-64 space-y-1 overflow-auto rounded border p-2">
               {available.map((p) => (

@@ -101,31 +101,10 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // load category & price list options (brands are contextual to current search)
+  // load price list options (categorias/marcas viram contextuais ao resultado)
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
-    (async () => {
-      const PAGE = 1000;
-      let from = 0;
-      const cats = new Set<string>();
-      // paginate to bypass the per-request row cap
-      // so empresas com 100k+ produtos tenham todas as categorias listadas
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        const { data, error } = await supabase
-          .from("products")
-          .select("category")
-          .eq("company_id", currentCompanyId)
-          .not("category", "is", null)
-          .range(from, from + PAGE - 1);
-        if (cancelled || error || !data) break;
-        for (const d of data) if (d.category) cats.add(d.category);
-        if (data.length < PAGE) break;
-        from += PAGE;
-      }
-      if (!cancelled) setCategoryOptions(Array.from(cats).sort());
-    })();
     supabase
       .from("price_lists")
       .select("id, name, is_default, adjustment_type, adjustment_percent")
@@ -147,52 +126,39 @@ function SearchPage() {
   }, [priceList, priceListOptions]);
 
 
+  // Busca server-side ilimitada (limitada a 200 por consulta — usuário refina por texto)
   useEffect(() => {
     if (!currentCompanyId) return;
     if (debounced.length === 0 && !brand && !category) {
       setResults(null);
       setBrandOptions([]);
+      setCategoryOptions([]);
       return;
     }
     let cancelled = false;
     setLoading(true);
     (async () => {
-      const PAGE = 1000;
-      let from = 0;
-      const all: Product[] = [];
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        // Fetch matching products WITHOUT brand filter so we can derive contextual brand options
-        let req = supabase
-          .from("products")
-          .select("id, name, sku, brand, category, price, stock, image_url")
-          .eq("company_id", currentCompanyId);
-        if (debounced.length > 0) {
-          const tokens = debounced.split(/\s+/).filter(Boolean);
-          for (const t of tokens) {
-            const q = `%${t}%`;
-            req = req.or(`name.ilike.${q},sku.ilike.${q},brand.ilike.${q},description.ilike.${q}`);
-          }
+      let req = supabase
+        .from("products")
+        .select("id, name, sku, brand, category, price, stock, image_url")
+        .eq("company_id", currentCompanyId);
+      if (debounced.length > 0) {
+        const tokens = debounced.split(/\s+/).filter(Boolean);
+        for (const t of tokens) {
+          const safe = t.replace(/[,()]/g, " ");
+          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
         }
-        if (category) req = req.eq("category", category);
-        if (availability === "available") req = req.gt("stock", 0);
-        const { data, error } = await req.order("name").range(from, from + PAGE - 1);
-        if (cancelled) return;
-        if (error || !data) break;
-        all.push(...(data as Product[]));
-        if (data.length < PAGE) break;
-        from += PAGE;
       }
+      if (category) req = req.eq("category", category);
+      if (brand) req = req.eq("brand", brand);
+      if (availability === "available") req = req.gt("stock", 0);
+      const { data, error } = await req.order("name").limit(200);
       if (cancelled) return;
-      const brands = Array.from(new Set(all.map((p) => p.brand).filter((v): v is string => !!v))).sort();
-      setBrandOptions(brands);
-      if (brand && !brands.includes(brand)) {
-        setBrand(null);
-        setResults(all);
-      } else {
-        const filtered = brand ? all.filter((p) => p.brand === brand) : all;
-        setResults(filtered);
-      }
+      if (error || !data) { setResults([]); setLoading(false); return; }
+      const rows = data as Product[];
+      setResults(rows);
+      setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
+      setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
       setLoading(false);
     })();
     return () => { cancelled = true; };

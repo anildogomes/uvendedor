@@ -1,11 +1,19 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Search, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductCard } from "@/components/product-card";
 import { storeCart } from "@/lib/cart-storage";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+const SEARCH_LIMIT = 200;
+
+type StoreProduct = {
+  id: string; name: string; brand: string | null; category: string | null;
+  description: string | null; price: number; stock: number | null;
+  image_url: string | null; sku: string | null;
+};
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
@@ -20,29 +28,27 @@ export const Route = createFileRoute("/store/$slug")({
       primary_color: string | null; accent_color: string | null; store_display_name: string | null;
     } | null;
     if (!company) throw notFound();
-    const PAGE = 500;
-    const MAX_PAGES = 10;
-    let from = 0;
-    const products: any[] = [];
-    for (let i = 0; i < MAX_PAGES; i++) {
-      const { data, error } = await supabase
-        .from("products")
-        .select("id, name, brand, category, description, price, stock, image_url, sku")
-        .eq("company_id", company.id)
-        .order("name")
-        .range(from, from + PAGE - 1);
-      if (error || !data) break;
-      products.push(...data);
-      if (data.length < PAGE) break;
-      from += PAGE;
-    }
+
     const { data: sectionRows } = await supabase
       .from("storefront_sections" as any)
       .select("id, title, product_ids, position")
       .eq("company_id", company.id)
       .order("position");
     const sections = ((sectionRows ?? []) as any[]) as { id: string; title: string; product_ids: string[]; position: number }[];
-    return { company, products, sections };
+
+    // Carrega apenas os produtos referenciados nas seções (catálogo pode ter centenas de milhares)
+    const ids = Array.from(new Set(sections.flatMap((s) => s.product_ids ?? [])));
+    const featured: StoreProduct[] = [];
+    for (let i = 0; i < ids.length; i += 200) {
+      const slice = ids.slice(i, i + 200);
+      const { data } = await supabase
+        .from("products")
+        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .eq("company_id", company.id)
+        .in("id", slice);
+      if (data) featured.push(...(data as StoreProduct[]));
+    }
+    return { company, featured, sections };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -62,42 +68,74 @@ export const Route = createFileRoute("/store/$slug")({
 });
 
 function StorePage() {
-  const { company, products, sections } = Route.useLoaderData();
+  const loaderData = Route.useLoaderData() as {
+    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null };
+    featured: StoreProduct[];
+    sections: { id: string; title: string; product_ids: string[]; position: number }[];
+  };
+  const { company, featured, sections } = loaderData;
   const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
   const [stockFilter, setStockFilter] = useState<"available" | "all">("available");
   const [brand, setBrand] = useState<string>("__all");
+  const [results, setResults] = useState<StoreProduct[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [brandOptions, setBrandOptions] = useState<string[]>(() =>
+    Array.from(new Set(featured.map((p) => p.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b)),
+  );
 
-  const hasQuery = query.trim().length > 0;
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
 
-  const brands = useMemo(() => {
-    const set = new Set<string>();
-    products.forEach((p: any) => { if (p.brand) set.add(p.brand); });
-    return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [products]);
+  const hasQuery = debounced.length > 0;
 
-  const matchesFilters = (p: any) => {
+  // Busca server-side ilimitada por nome, SKU, marca, categoria e descrição
+  useEffect(() => {
+    if (!hasQuery) { setResults(null); return; }
+    let cancelled = false;
+    setLoading(true);
+    const tokens = debounced.split(/\s+/).filter(Boolean);
+    (async () => {
+      let req = supabase
+        .from("products")
+        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .eq("company_id", company.id);
+      for (const tok of tokens) {
+        const safe = tok.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
+      if (stockFilter === "available") req = req.gt("stock", 0);
+      if (brand !== "__all") req = req.eq("brand", brand);
+      const { data } = await req.order("name").limit(SEARCH_LIMIT);
+      if (cancelled) return;
+      const rows = (data as StoreProduct[]) ?? [];
+      setResults(rows);
+      // marcas contextuais — derivadas do resultado atual
+      const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
+      setBrandOptions((prev) => {
+        const merged = new Set([...opts, ...(brand !== "__all" ? [brand] : [])]);
+        return Array.from(merged).sort((a, b) => a.localeCompare(b));
+      });
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [debounced, stockFilter, brand, company.id, hasQuery]);
+
+  const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
     if (brand !== "__all" && p.brand !== brand) return false;
     return true;
   };
 
-  const filtered = useMemo(() => {
-    const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) return [];
-    return products.filter((p: any) => {
-      if (!matchesFilters(p)) return false;
-      const haystack = [p.name, p.sku, p.brand].filter(Boolean).join(" ").toLowerCase();
-      return tokens.every((t) => haystack.includes(t));
-    });
-  }, [products, query, stockFilter, brand]);
-
-  const productById = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+  const productById = useMemo(() => new Map(featured.map((p) => [p.id, p])), [featured]);
 
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
 
-  const renderCard = (p: any) => (
+  const renderCard = (p: StoreProduct) => (
     <ProductCard
       key={p.id}
       product={p}
@@ -153,7 +191,7 @@ function StorePage() {
               O que você procura?
             </h2>
             <p className="mt-3 text-base text-[#64748B]">
-              Busque por nome, SKU ou marca
+              Busque por nome, SKU, marca, categoria ou descrição
             </p>
           </div>
 
@@ -181,12 +219,12 @@ function StorePage() {
                   <SelectItem value="all">Todos os produtos</SelectItem>
                 </SelectContent>
               </Select>
-              {brands.length > 0 && (
+              {brandOptions.length > 0 && (
                 <Select value={brand} onValueChange={setBrand}>
                   <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__all">Todas as marcas</SelectItem>
-                    {brands.map((b) => (
+                    {brandOptions.map((b) => (
                       <SelectItem key={b} value={b}>{b}</SelectItem>
                     ))}
                   </SelectContent>
@@ -197,16 +235,23 @@ function StorePage() {
 
           <div className="mt-10 w-full max-w-5xl">
             {hasQuery ? (
-              filtered.length > 0 ? (
+              loading ? (
+                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
+                </p>
+              ) : results && results.length > 0 ? (
                 <>
-                  <p className="mb-3 text-xs text-muted-foreground">{filtered.length} {filtered.length === 1 ? "produto" : "produtos"}</p>
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    {results.length}{results.length >= SEARCH_LIMIT ? "+" : ""} {results.length === 1 ? "produto" : "produtos"}
+                    {results.length >= SEARCH_LIMIT && " — refine sua busca para ver mais"}
+                  </p>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                    {filtered.map((p: any) => renderCard(p))}
+                    {results.map((p) => renderCard(p))}
                   </div>
                 </>
               ) : (
                 <p className="text-center text-sm text-muted-foreground">
-                  Nenhum produto encontrado para "<span className="text-foreground">{query}</span>".
+                  Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
                 </p>
               )
             ) : (
@@ -214,17 +259,17 @@ function StorePage() {
                 {sections.length === 0 ? (
                   <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
                 ) : (
-                  sections.map((sec: any) => {
-                    const items = (sec.product_ids as string[])
+                  sections.map((sec) => {
+                    const items = (sec.product_ids ?? [])
                       .map((id) => productById.get(id))
-                      .filter(Boolean)
-                      .filter((p: any) => matchesFilters(p));
+                      .filter((p): p is StoreProduct => !!p)
+                      .filter(matchesFilters);
                     if (items.length === 0) return null;
                     return (
                       <section key={sec.id}>
                         <h3 className="mb-3 text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                          {items.map((p: any) => renderCard(p))}
+                          {items.map((p) => renderCard(p))}
                         </div>
                       </section>
                     );
@@ -235,7 +280,6 @@ function StorePage() {
           </div>
         </div>
       </main>
-
     </div>
   );
 }

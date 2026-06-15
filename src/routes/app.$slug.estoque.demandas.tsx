@@ -2,13 +2,14 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck, Search } from "lucide-react";
+import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck, Search, Send, Copy } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/$slug/estoque/demandas")({
   head: () => ({ meta: [{ title: "Demandas — Uvendedor" }] }),
@@ -26,6 +27,7 @@ type Demand = {
   requester_whatsapp: string | null;
   requester_contact: string | null;
   status: DemandStatus;
+  restock_pending: boolean;
   created_at: string;
 };
 
@@ -59,13 +61,16 @@ function DemandsPage() {
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
   const [statusFilter, setStatusFilter] = useState<"all" | DemandStatus>("open");
   const [sourceFilter, setSourceFilter] = useState<"all" | "store" | "crm">("all");
+  const [restockOnly, setRestockOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<"date" | "product">("date");
   const [search, setSearch] = useState("");
+  const [bulkProductId, setBulkProductId] = useState<string | null>(null);
 
   const load = async () => {
     if (!currentCompanyId) return;
     const { data, error } = await supabase
       .from("product_demands")
-      .select("id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, created_at")
+      .select("id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at")
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
@@ -91,7 +96,12 @@ function DemandsPage() {
   useEffect(() => { load(); }, [currentCompanyId]);
 
   const setStatus = async (id: string, status: DemandStatus) => {
-    const { error } = await supabase.from("product_demands").update({ status }).eq("id", id);
+    const patch: { status: DemandStatus; restock_pending?: boolean; restock_notified_at?: string } = { status };
+    if (status === "done") {
+      patch.restock_pending = false;
+      patch.restock_notified_at = new Date().toISOString();
+    }
+    const { error } = await supabase.from("product_demands").update(patch).eq("id", id);
     if (error) return toast.error(error.message);
     toast.success(status === "done" ? "Marcada como notificada." : "Status atualizado.");
     load();
@@ -100,16 +110,24 @@ function DemandsPage() {
   const filtered = useMemo(() => {
     if (!items) return [];
     const q = search.trim().toLowerCase();
-    return items.filter((d) => {
+    const out = items.filter((d) => {
       if (statusFilter !== "all" && d.status !== statusFilter) return false;
       if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
+      if (restockOnly) {
+        if (!d.restock_pending) return false;
+        if (!d.product_id || (stockByProduct[d.product_id] ?? 0) <= 0) return false;
+      }
       if (q) {
         const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, statusFilter, sourceFilter, search]);
+    if (sortBy === "product") {
+      out.sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR") || b.created_at.localeCompare(a.created_at));
+    }
+    return out;
+  }, [items, statusFilter, sourceFilter, restockOnly, sortBy, search, stockByProduct]);
 
   const available = useMemo(() => {
     if (!items) return [];
@@ -120,6 +138,33 @@ function DemandsPage() {
         (stockByProduct[d.product_id] ?? 0) > 0,
     );
   }, [items, stockByProduct]);
+
+  // Agrupa disponíveis por produto para envio em lote
+  const availableByProduct = useMemo(() => {
+    const groups = new Map<string, { product_id: string; product_name: string; demands: Demand[] }>();
+    available.forEach((d) => {
+      if (!d.product_id) return;
+      const g = groups.get(d.product_id) ?? { product_id: d.product_id, product_name: d.product_name, demands: [] };
+      g.demands.push(d);
+      groups.set(d.product_id, g);
+    });
+    return Array.from(groups.values()).sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR"));
+  }, [available]);
+
+  const bulkGroup = bulkProductId ? availableByProduct.find((g) => g.product_id === bulkProductId) ?? null : null;
+
+  const markBulkNotified = async () => {
+    if (!bulkGroup) return;
+    const ids = bulkGroup.demands.map((d) => d.id);
+    const { error } = await supabase
+      .from("product_demands")
+      .update({ status: "done", restock_pending: false, restock_notified_at: new Date().toISOString() })
+      .in("id", ids);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} demanda(s) marcadas como notificadas.`);
+    setBulkProductId(null);
+    load();
+  };
 
   const counts = useMemo(() => {
     const c = { open: 0, in_progress: 0, done: 0, dismissed: 0 };
@@ -144,45 +189,30 @@ function DemandsPage() {
         </div>
       </div>
 
-      {available.length > 0 && (
+      {availableByProduct.length > 0 && (
         <section className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
           <div className="mb-3 flex items-center gap-2">
             <PackageCheck className="h-5 w-5 text-emerald-700" />
-            <h2 className="text-base font-semibold text-emerald-900">Disponíveis para avisar</h2>
+            <h2 className="text-base font-semibold text-emerald-900">Reposição — disponíveis para avisar</h2>
             <Badge variant="secondary" className="ml-1">{available.length}</Badge>
           </div>
           <p className="mb-4 text-sm text-emerald-900/80">
-            Estoque foi reposto. Avise os clientes pelo WhatsApp que o produto já está disponível.
+            Estoque foi reposto. Use o envio em lote por produto para falar com todos os interessados.
           </p>
           <div className="grid gap-2">
-            {available.map((d) => {
-              const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! O produto "${d.product_name}" que você pediu já está disponível. Posso reservar ${d.requested_qty} unidade(s) para você?`;
-              const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
-              return (
-                <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{d.product_name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {d.requested_qty} un. · {d.requester_name ?? "—"} · {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {d.source === "store" ? "Loja virtual" : "CRM"}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    {link ? (
-                      <Button size="sm" asChild className="bg-emerald-600 hover:bg-emerald-700">
-                        <a href={link} target="_blank" rel="noreferrer" onClick={() => setStatus(d.id, "done")}>
-                          <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
-                        </a>
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="outline" disabled>Sem contato</Button>
-                    )}
-                    <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Notificado
-                    </Button>
+            {availableByProduct.map((g) => (
+              <div key={g.product_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{g.product_name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {g.demands.length} interessado(s) · estoque {stockByProduct[g.product_id] ?? 0} un.
                   </div>
                 </div>
-              );
-            })}
+                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setBulkProductId(g.product_id)}>
+                  <Send className="mr-1 h-4 w-4" /> Avisar todos ({g.demands.length})
+                </Button>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -192,6 +222,21 @@ function DemandsPage() {
           <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar produto, nome ou WhatsApp" className="pl-8" />
         </div>
+        <Button
+          size="sm"
+          variant={restockOnly ? "default" : "outline"}
+          onClick={() => setRestockOnly((v) => !v)}
+          className={restockOnly ? "bg-emerald-600 hover:bg-emerald-700" : ""}
+        >
+          <PackageCheck className="mr-1 h-4 w-4" /> Apenas reposição
+        </Button>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date">Mais recentes</SelectItem>
+            <SelectItem value="product">Por produto</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
           <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -244,7 +289,12 @@ function DemandsPage() {
                 const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
                 return (
                   <tr key={d.id} className="border-t border-border">
-                    <td className="px-4 py-3 font-medium">{d.product_name}</td>
+                    <td className="px-4 py-3 font-medium">
+                      {d.product_name}
+                      {d.restock_pending && stock > 0 && (
+                        <Badge className="ml-2 bg-emerald-600 hover:bg-emerald-600">Reposição</Badge>
+                      )}
+                    </td>
                     <td className="px-4 py-3">{d.requested_qty}</td>
                     <td className="px-4 py-3">{d.requester_name ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">
@@ -300,6 +350,63 @@ function DemandsPage() {
           </table>
         </div>
       )}
+
+      <Dialog open={!!bulkProductId} onOpenChange={(o) => !o && setBulkProductId(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Avisar em lote — {bulkGroup?.product_name}</DialogTitle>
+            <DialogDescription>
+              Clique em cada WhatsApp para abrir a conversa pré-preenchida. Os navegadores bloqueiam abrir todas de uma vez, então abra uma por uma e depois marque todas como notificadas.
+            </DialogDescription>
+          </DialogHeader>
+          {bulkGroup && (
+            <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+              {bulkGroup.demands.map((d) => {
+                const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! O produto "${d.product_name}" que você pediu já está disponível. Posso reservar ${d.requested_qty} unidade(s) para você?`;
+                const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
+                return (
+                  <div key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{d.requester_name ?? "—"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {d.requested_qty} un.
+                      </div>
+                    </div>
+                    {link ? (
+                      <Button size="sm" asChild className="bg-emerald-600 hover:bg-emerald-700">
+                        <a href={link} target="_blank" rel="noreferrer">
+                          <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
+                        </a>
+                      </Button>
+                    ) : (
+                      <Badge variant="outline">Sem contato</Badge>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!bulkGroup) return;
+                const list = bulkGroup.demands
+                  .map((d) => `${d.requester_name ?? ""} ${fmtPhone(d.requester_whatsapp) || d.requester_contact || ""}`.trim())
+                  .filter(Boolean)
+                  .join("\n");
+                navigator.clipboard?.writeText(list);
+                toast.success("Contatos copiados.");
+              }}
+            >
+              <Copy className="mr-1 h-4 w-4" /> Copiar lista
+            </Button>
+            <Button onClick={markBulkNotified} className="bg-emerald-600 hover:bg-emerald-700">
+              <CheckCircle2 className="mr-1 h-4 w-4" /> Marcar todos como notificados
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

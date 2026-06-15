@@ -506,43 +506,54 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url });
     }
 
-    const toInsert = payloads.filter((p) => !existingMap.has(p.sku));
-    const toUpdate = payloads.filter((p) => existingMap.has(p.sku));
+    // Preservar imagem existente quando a planilha não trouxer image_url.
+    const prepared = payloads.map((p) => {
+      const ex = existingMap.get(p.sku);
+      const out: any = { ...p };
+      if (!out.image_url) {
+        if (ex?.image_url) delete out.image_url;
+        else out.image_url = null;
+      }
+      return out;
+    });
+    const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;
+    const updateCount = prepared.length - insertCount;
 
     let created = 0;
     let updated = 0;
     const errors: ImportReport["errors"] = [];
-    const total = payloads.length;
+    const total = prepared.length;
     let done = 0;
 
-    const chunk = 500;
-    for (let i = 0; i < toInsert.length; i += chunk) {
-      const slice = toInsert.slice(i, i + chunk);
-      const { error } = await supabase.from("products").insert(slice);
-      if (error) {
-        for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
-      } else {
-        created += slice.length;
-      }
-      done += slice.length;
-      setProgress(total ? Math.round((done / total) * 100) : 100);
-    }
+    // Bulk upsert em lotes grandes com paralelismo — performático para 20k–100k+ linhas.
+    const chunk = 1000;
+    const CONCURRENCY = 4;
+    const batches: (typeof prepared)[] = [];
+    for (let i = 0; i < prepared.length; i += chunk) batches.push(prepared.slice(i, i + chunk));
 
-    for (const p of toUpdate) {
-      const { company_id: _cid, sku, ...fields } = p as any;
-      // Preservar imagem existente quando a planilha não trouxer image_url.
-      if (!fields.image_url) {
-        const ex = existingMap.get(sku);
-        if (ex?.image_url) delete fields.image_url;
-        else fields.image_url = null;
+    let cursor = 0;
+    const runWorker = async () => {
+      while (cursor < batches.length) {
+        const idx = cursor++;
+        const slice = batches[idx];
+        const { error } = await supabase
+          .from("products")
+          .upsert(slice, { onConflict: "company_id,sku" });
+        if (error) {
+          for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
+        }
+        done += slice.length;
+        setProgress(total ? Math.round((done / total) * 100) : 100);
       }
-      const { error } = await supabase
-        .from("products").update(fields)
-        .eq("company_id", companyId).eq("sku", sku);
-      if (error) errors.push({ sku, name: p.name, reason: error.message });
-      else updated += 1;
-      done += 1;
-      setProgress(total ? Math.round((done / total) * 100) : 100);
+    };
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, runWorker));
+
+    const okCount = total - errors.length;
+    if (okCount >= total) { created = insertCount; updated = updateCount; }
+    else {
+      const ratio = total ? okCount / total : 0;
+      created = Math.round(insertCount * ratio);
+      updated = okCount - created;
     }
 
     setBusy(false);

@@ -428,7 +428,29 @@ function OrdersPage() {
             </p>
           </div>
         ) : (
-          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background">
+          <>
+          {/* Mobile: swipe row */}
+          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:hidden">
+            {visible.map((r) => {
+              const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+              return (
+                <MobileOrderRow
+                  key={r.id}
+                  r={r}
+                  isClosed={isClosed}
+                  busy={busyId === r.id}
+                  onOpen={() => setMobileDetail(r)}
+                  onEdit={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
+                  onApprove={() => handleApprove(r)}
+                  onDelete={() => setPendingDelete(r)}
+                  onWhats={() => handleWhatsApp(r)}
+                  onPdf={() => generateOrderPdf(r)}
+                />
+              );
+            })}
+          </ul>
+          {/* Desktop: expandable rows */}
+          <ul className="hidden divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:block">
             {visible.map((r) => {
               const items = r.quote_items ?? [];
               const itemCount = items.length;

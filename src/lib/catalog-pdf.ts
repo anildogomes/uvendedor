@@ -1,34 +1,6 @@
 import jsPDF from "jspdf";
+import { drawBrandHeader, loadImageDataUrl } from "./pdf-header";
 
-export type CatalogProduct = {
-  id: string;
-  name: string;
-  sku?: string | null;
-  brand?: string | null;
-  price: number | string;
-  stock?: number | null;
-  image_url?: string | null;
-};
-
-export type CatalogFormat = "list" | "grid" | "grid-no-price";
-
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-
-async function loadImage(url: string): Promise<string | null> {
-  try {
-    const res = await fetch(url, { mode: "cors" });
-    if (!res.ok) return null;
-    const blob = await res.blob();
-    return await new Promise((resolve) => {
-      const r = new FileReader();
-      r.onloadend = () => resolve(typeof r.result === "string" ? r.result : null);
-      r.onerror = () => resolve(null);
-      r.readAsDataURL(blob);
-    });
-  } catch {
-    return null;
-  }
-}
 
 export async function generateCatalogPdf(
   products: CatalogProduct[],

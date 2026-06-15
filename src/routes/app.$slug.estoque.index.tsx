@@ -676,13 +676,38 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   }
 
   if (step === 3) {
+    const fmt = (s: number | null) => {
+      if (s == null) return "calculando…";
+      if (s <= 0) return "concluindo…";
+      if (s < 60) return `${s}s`;
+      const m = Math.floor(s / 60); const ss = s % 60;
+      if (m < 60) return `${m}m ${ss}s`;
+      const h = Math.floor(m / 60); return `${h}h ${m % 60}m`;
+    };
+    const elapsed = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+    const rate = elapsed > 0 ? Math.round(doneCount / elapsed) : 0;
     return (
       <div className="space-y-3 p-6 text-center">
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-        <p className="text-sm">Importando produtos... {progress}%</p>
-        <div className="mx-auto h-1.5 w-64 overflow-hidden rounded-full bg-muted">
+        <p className="text-sm font-medium">Importando produtos... {progress}%</p>
+        <div className="mx-auto h-2 w-72 overflow-hidden rounded-full bg-muted">
           <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
         </div>
+        <div className="mx-auto grid max-w-sm grid-cols-3 gap-2 pt-2 text-xs">
+          <div className="rounded-md bg-muted/50 p-2">
+            <div className="text-muted-foreground">Processados</div>
+            <div className="font-semibold text-foreground">{doneCount.toLocaleString("pt-BR")} / {totalCount.toLocaleString("pt-BR")}</div>
+          </div>
+          <div className="rounded-md bg-muted/50 p-2">
+            <div className="text-muted-foreground">Velocidade</div>
+            <div className="font-semibold text-foreground">{rate.toLocaleString("pt-BR")}/s</div>
+          </div>
+          <div className="rounded-md bg-muted/50 p-2">
+            <div className="text-muted-foreground">Tempo restante</div>
+            <div className="font-semibold text-foreground">{fmt(etaSec)}</div>
+          </div>
+        </div>
+        <p className="pt-1 text-[11px] text-muted-foreground">Mantenha esta aba aberta até a conclusão.</p>
       </div>
     );
   }

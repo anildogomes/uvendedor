@@ -1,13 +1,21 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2 } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { ProductCard } from "@/components/product-card";
-import { storeCart } from "@/lib/cart-storage";
+import { storeCart, type CartLine } from "@/lib/cart-storage";
+import { submitStoreOrder } from "@/lib/store-order.functions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 
 const SEARCH_LIMIT = 200;
+const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 type StoreProduct = {
   id: string; name: string; brand: string | null; category: string | null;
@@ -170,17 +178,7 @@ function StorePage() {
             {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-10 w-10 shrink-0 rounded object-cover" />}
             <h1 className="truncate text-2xl font-bold">{displayName}</h1>
           </div>
-          {company.whatsapp_number && (
-            <a
-              href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, "")}`}
-              target="_blank"
-              rel="noreferrer"
-              className="shrink-0 rounded-full px-3 py-1 text-sm font-medium hover:underline"
-              style={accent ? { backgroundColor: accent, color: "#fff" } : undefined}
-            >
-              Falar no WhatsApp
-            </a>
-          )}
+          <CartButton slug={company.slug} accent={accent} />
         </div>
       </header>
 
@@ -191,7 +189,7 @@ function StorePage() {
               O que você procura?
             </h2>
             <p className="mt-3 text-base text-[#64748B]">
-              Busque por nome, SKU, marca, categoria ou descrição
+              Busque por descrição, referencia ou marca
             </p>
           </div>
 

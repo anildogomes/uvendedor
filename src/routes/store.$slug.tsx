@@ -70,7 +70,7 @@ export const Route = createFileRoute("/store/$slug")({
 });
 
 function StorePage() {
-  const { company, products, priceLists } = Route.useLoaderData();
+  const { company, products, priceLists, sections } = Route.useLoaderData();
   const [query, setQuery] = useState("");
   const [priceListId, setPriceListId] = useState<string | null>(null);
 

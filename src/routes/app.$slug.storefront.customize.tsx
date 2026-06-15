@@ -494,11 +494,13 @@ function SectionEditor({
           <Label className="mb-1.5 block text-xs">Adicionar produtos</Label>
           <div className="relative mb-2">
             <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome ou SKU" className="pl-8" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome, SKU, marca ou descrição" className="pl-8" />
           </div>
-          {available.length === 0 ? (
+          {!search.trim() ? (
+            <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">Digite para buscar produtos.</p>
+          ) : available.length === 0 ? (
             <p className="rounded border border-dashed p-3 text-xs text-muted-foreground">
-              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto disponível."}
+              {products.length === 0 ? "Cadastre produtos primeiro." : "Nenhum produto encontrado."}
             </p>
           ) : (
             <ul className="max-h-64 space-y-1 overflow-auto rounded border p-2">

@@ -30,6 +30,8 @@ function AppLayout() {
     const v = window.localStorage.getItem(SIDEBAR_KEY);
     return v === null ? true : v === "1";
   });
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -64,8 +66,6 @@ function AppLayout() {
     (user?.app_metadata as { provider?: string; providers?: string[] } | undefined)?.provider === "google" ||
     ((user?.app_metadata as { providers?: string[] } | undefined)?.providers ?? []).includes("google") ||
     user?.identities?.some((i) => i.provider === "google") === true;
-  const avatarFileRef = useRef<HTMLInputElement>(null);
-  const [avatarBusy, setAvatarBusy] = useState(false);
 
   const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

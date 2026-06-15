@@ -1,6 +1,19 @@
 import jsPDF from "jspdf";
 import { drawBrandHeader, loadImageDataUrl } from "./pdf-header";
 
+export type CatalogProduct = {
+  id: string;
+  name: string;
+  sku?: string | null;
+  brand?: string | null;
+  price: number | string;
+  stock?: number | null;
+  image_url?: string | null;
+};
+
+export type CatalogFormat = "list" | "grid" | "grid-no-price";
+
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export async function generateCatalogPdf(
   products: CatalogProduct[],
@@ -13,52 +26,36 @@ export async function generateCatalogPdf(
   const margin = 10;
   const title = opts.title ?? "Catálogo de Produtos";
   const companyName = opts.company?.name ?? "";
-  const logoDataUrl = opts.company?.logoUrl ? await loadImage(opts.company.logoUrl) : null;
+  const logoDataUrl = opts.company?.logoUrl ? await loadImageDataUrl(opts.company.logoUrl) : null;
   const hasBrand = !!(logoDataUrl || companyName);
   const headerH = hasBrand ? 20 : 10;
 
-  // Pre-load images (skip for list format — text only)
+  // Pre-load product images (skip for list format — text only)
   const imageCache = new Map<string, string | null>();
   if (format !== "list") {
     await Promise.all(
       products.map(async (p) => {
         if (p.image_url && !imageCache.has(p.image_url)) {
-          imageCache.set(p.image_url, await loadImage(p.image_url));
+          imageCache.set(p.image_url, await loadImageDataUrl(p.image_url));
         }
       }),
     );
   }
 
+  // Unified brand header used in every CRM PDF (logo + company trade name).
   const drawHeader = () => {
-    let textX = margin;
-    if (logoDataUrl) {
-      try {
-        doc.addImage(logoDataUrl, "PNG", margin, margin - 1, 14, 14);
-        textX = margin + 17;
-      } catch {}
-    }
-    if (companyName) {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.text(String(companyName), textX, margin + 4);
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(9);
-      doc.setTextColor(120);
-      doc.text(title, textX, margin + 9);
-      doc.setTextColor(0);
-    } else {
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.text(title, textX, margin + 4);
-    }
+    drawBrandHeader(doc, { name: companyName, logoUrl: opts.company?.logoUrl ?? null }, {
+      margin,
+      logoDataUrl,
+      subtitle: title,
+    });
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
     doc.setTextColor(120);
     doc.text(new Date().toLocaleDateString("pt-BR"), pageW - margin, margin + 4, { align: "right" });
     doc.setTextColor(0);
-    doc.setDrawColor(220);
-    doc.line(margin, margin + headerH - 3, pageW - margin, margin + headerH - 3);
   };
+
 
   const drawFooter = (page: number, total: number) => {
     doc.setFont("helvetica", "normal");

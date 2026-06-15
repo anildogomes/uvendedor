@@ -286,6 +286,23 @@ function OrdersPage() {
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
+  const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    supabase
+      .from("companies")
+      .select("name, logo_url")
+      .eq("id", currentCompanyId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (data) setCompanyInfo({ name: data.name, logoUrl: data.logo_url });
+      });
+  }, [currentCompanyId]);
+
+  const handlePdf = (r: QuoteRow) => {
+    void generateOrderPdf(r, companyInfo);
+  };
 
   const load = () => {
     if (!currentCompanyId) return;

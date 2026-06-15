@@ -548,6 +548,47 @@ function ProductDetailPage() {
           </>
         )}
       </section>
+
+      {canEdit && (
+        <section className="mt-4 rounded-xl border border-border bg-background p-4">
+          <button
+            onClick={() => { const next = !historyOpen; setHistoryOpen(next); if (next) loadHistory(); }}
+            className="flex w-full items-center justify-between gap-2 text-left"
+          >
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <History className="h-4 w-4 text-primary" /> Histórico de alterações
+            </span>
+            <span className="text-xs text-muted-foreground">{historyOpen ? "Ocultar" : "Mostrar"}</span>
+          </button>
+          {historyOpen && (
+            <div className="mt-3">
+              {history.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                  Nenhuma alteração registrada.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border rounded-lg border border-border text-sm">
+                  {history.map((h) => (
+                    <li key={h.id} className="px-3 py-2">
+                      <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <span className="font-medium">{FIELD_LABEL[h.field] ?? h.field}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {h.user_name ?? "—"} · {new Date(h.created_at).toLocaleString("pt-BR")}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-xs text-muted-foreground">
+                        <span className="line-through">{h.old_value ?? "—"}</span>
+                        <span className="mx-2">→</span>
+                        <span className="text-foreground">{h.new_value ?? "—"}</span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }

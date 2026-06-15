@@ -129,15 +129,19 @@ function DemandsPage() {
     if (productIds.length) {
       const { data: prods } = await supabase
         .from("products")
-        .select("id, stock")
+        .select("id, stock, brand")
         .in("id", productIds);
       const map: Record<string, number> = {};
-      (prods ?? []).forEach((p: { id: string; stock: number | null }) => {
+      const bmap: Record<string, string> = {};
+      (prods ?? []).forEach((p: { id: string; stock: number | null; brand: string | null }) => {
         map[p.id] = Number(p.stock ?? 0);
+        if (p.brand) bmap[p.id] = p.brand;
       });
       setStockByProduct(map);
+      setBrandByProduct(bmap);
     } else {
       setStockByProduct({});
+      setBrandByProduct({});
     }
   };
 

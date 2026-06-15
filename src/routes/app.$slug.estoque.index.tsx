@@ -389,142 +389,196 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   return map;
 }
 
+type ImportReport = {
+  created: number;
+  updated: number;
+  errors: { sku: string; name: string; reason: string }[];
+  dupInFile: number;
+  invalidRows: number;
+  total: number;
+};
+
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [rows, setRows] = useState<Record<string, any>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<Record<TargetKey, string>>({} as any);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [report, setReport] = useState<ImportReport | null>(null);
+  const quickRef = useRef<HTMLInputElement>(null);
 
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {
     try {
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf, { type: "array" });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: "" });
-      if (json.length === 0) return toast.error("Planilha vazia.");
-      const hs = Object.keys(json[0]);
-      setHeaders(hs);
-      setRows(json);
-      setMapping(guessMap(hs));
-      setStep(2);
+      if (json.length === 0) { toast.error("Planilha vazia."); return null; }
+      return { json, hs: Object.keys(json[0]) };
     } catch (err: any) {
       toast.error(err?.message ?? "Falha ao ler XLSX.");
+      return null;
     }
+  };
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const res = await readFile(file);
+    if (!res) return;
+    setHeaders(res.hs);
+    setRows(res.json);
+    setMapping(guessMap(res.hs));
+    setStep(2);
+  };
+
+  const onQuickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !companyId) return;
+    const res = await readFile(file);
+    if (!res) return;
+    const map = guessMap(res.hs);
+    const missing = TARGET_FIELDS.filter(f => f.required && map[f.key] === "__none__");
+    if (missing.length > 0) {
+      toast.message("Importação rápida indisponível", {
+        description: `Não identificamos: ${missing.map(m => m.label.replace(" *","")).join(", ")}. Use o assistente de mapeamento.`,
+      });
+      setHeaders(res.hs);
+      setRows(res.json);
+      setMapping(map);
+      setStep(2);
+      return;
+    }
+    setHeaders(res.hs);
+    setRows(res.json);
+    setMapping(map);
+    await runImport(res.json, map);
   };
 
   const parsedPreview = useMemo(() => {
     return rows.slice(0, 5).map((r) => buildPayload(r, mapping));
   }, [rows, mapping]);
 
-  const startImport = async (mode: "replace" | "merge") => {
+  const runImport = async (
+    inputRows: Record<string, any>[],
+    map: Record<TargetKey, string>,
+  ) => {
     if (!companyId) return;
     for (const f of TARGET_FIELDS) {
-      if (f.required && (!mapping[f.key] || mapping[f.key] === "__none__")) {
+      if (f.required && (!map[f.key] || map[f.key] === "__none__")) {
         return toast.error(`Mapeie a coluna para "${f.label}".`);
       }
     }
-    if (mode === "replace" && !confirm("Isto APAGARÁ todos os produtos atuais antes de importar. Continuar?")) return;
 
     setBusy(true);
     setStep(3);
+    setProgress(0);
 
-    const rawPayloads = rows
-      .map((r) => buildPayload(r, mapping))
-      .filter((p) => p.name && p.sku)
-      .map((p) => ({ ...p, company_id: companyId }));
+    const built = inputRows.map((r) => buildPayload(r, map));
+    const valid = built.filter((p) => p.name && p.sku);
+    const invalidRows = built.length - valid.length;
+    const withCompany = valid.map((p) => ({ ...p, company_id: companyId }));
 
-    // Dedup por SKU dentro da planilha — mantém a última ocorrência.
-    const bySku = new Map<string, typeof rawPayloads[number]>();
-    for (const p of rawPayloads) bySku.set(p.sku, p);
-    let payloads = Array.from(bySku.values());
-    const dupInFile = rawPayloads.length - payloads.length;
+    const bySku = new Map<string, typeof withCompany[number]>();
+    for (const p of withCompany) bySku.set(p.sku, p);
+    const payloads = Array.from(bySku.values());
+    const dupInFile = withCompany.length - payloads.length;
 
-    let updatedExisting = 0;
-    const existing = new Set<string>();
-    if (mode === "replace") {
-      const { error: delErr } = await supabase.from("products").delete().eq("company_id", companyId);
-      if (delErr) { setBusy(false); return toast.error(delErr.message); }
-    } else {
-      // Mesclar: identificar SKUs já existentes para atualizar (sobrescrever valores, incl. estoque)
-      const skus = payloads.map((p) => p.sku);
-      const Q = 200;
-      for (let i = 0; i < skus.length; i += Q) {
-        const slice = skus.slice(i, i + Q);
-        const { data, error } = await supabase
-          .from("products").select("sku")
-          .eq("company_id", companyId).in("sku", slice);
-        if (error) { setBusy(false); return toast.error(error.message); }
-        for (const r of data ?? []) existing.add(r.sku);
+    // Fetch existing (sku + image_url) to know what's update vs insert,
+    // and to preserve image when planilha não trouxer imagem.
+    const existingMap = new Map<string, { image_url: string | null }>();
+    const skus = payloads.map((p) => p.sku);
+    const Q = 200;
+    for (let i = 0; i < skus.length; i += Q) {
+      const slice = skus.slice(i, i + Q);
+      const { data, error } = await supabase
+        .from("products").select("sku,image_url")
+        .eq("company_id", companyId).in("sku", slice);
+      if (error) {
+        setBusy(false);
+        setReport({ created: 0, updated: 0, errors: [{ sku: "-", name: "-", reason: error.message }], dupInFile, invalidRows, total: payloads.length });
+        setStep(4);
+        return;
       }
+      for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url });
     }
 
-    const toInsert = payloads.filter((p) => !existing.has(p.sku));
-    const toUpdate = payloads.filter((p) => existing.has(p.sku));
+    const toInsert = payloads.filter((p) => !existingMap.has(p.sku));
+    const toUpdate = payloads.filter((p) => existingMap.has(p.sku));
+
+    let created = 0;
+    let updated = 0;
+    const errors: ImportReport["errors"] = [];
+    const total = payloads.length;
+    let done = 0;
 
     const chunk = 500;
-    let done = 0;
-    let errors = 0;
-    const total = payloads.length;
-
     for (let i = 0; i < toInsert.length; i += chunk) {
       const slice = toInsert.slice(i, i + chunk);
       const { error } = await supabase.from("products").insert(slice);
       if (error) {
-        errors += slice.length;
-        console.error("Falha no insert do lote", i, error.message);
+        for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
+      } else {
+        created += slice.length;
       }
       done += slice.length;
       setProgress(total ? Math.round((done / total) * 100) : 100);
     }
 
     for (const p of toUpdate) {
-      const { company_id: _cid, sku, ...fields } = p;
-      const { error } = await supabase
-        .from("products")
-        .update(fields)
-        .eq("company_id", companyId)
-        .eq("sku", sku);
-      if (error) {
-        errors += 1;
-        console.error("Falha no update do SKU", sku, error.message);
-      } else {
-        updatedExisting += 1;
+      const { company_id: _cid, sku, ...fields } = p as any;
+      // Preservar imagem existente quando a planilha não trouxer image_url.
+      if (!fields.image_url) {
+        const ex = existingMap.get(sku);
+        if (ex?.image_url) delete fields.image_url;
+        else fields.image_url = null;
       }
+      const { error } = await supabase
+        .from("products").update(fields)
+        .eq("company_id", companyId).eq("sku", sku);
+      if (error) errors.push({ sku, name: p.name, reason: error.message });
+      else updated += 1;
       done += 1;
       setProgress(total ? Math.round((done / total) * 100) : 100);
     }
 
     setBusy(false);
-    const ok = done - errors;
-    const extras = [
-      dupInFile ? `${dupInFile} SKU(s) duplicado(s) na planilha mesclado(s)` : "",
-      updatedExisting ? `${updatedExisting} atualizado(s)` : "",
-    ].filter(Boolean).join(" · ");
-    if (errors > 0) toast.warning(`${ok} importados, ${errors} com erro.${extras ? " " + extras : ""}`);
-    else toast.success(`${ok} produto(s) processado(s)${extras ? ` (${extras})` : ""}.`);
-
+    setReport({ created, updated, errors, dupInFile, invalidRows, total });
+    setStep(4);
+    if (errors.length === 0) toast.success(`${created + updated} produto(s) processado(s).`);
+    else toast.warning(`${created + updated} ok · ${errors.length} com erro.`);
     onSaved();
+  };
+
+  const reset = () => {
+    setStep(1); setRows([]); setHeaders([]); setMapping({} as any);
+    setReport(null); setProgress(0);
   };
 
   if (step === 1) {
     return (
-      <div className="rounded-xl border border-dashed border-border p-8 text-center">
-        <FileSpreadsheet className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
-        <p className="mb-1 text-sm font-medium">Selecione um arquivo .xlsx</p>
-        <p className="mb-4 text-xs text-muted-foreground">
-          Sem limite de colunas ou linhas. Você escolhe o que importar no próximo passo.
-        </p>
-        <label className="inline-flex">
-          <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onFile} />
-          <span className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            <Upload className="h-4 w-4" /> Escolher arquivo
-          </span>
-        </label>
+      <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:border-primary hover:bg-primary/10">
+            <input ref={quickRef} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onQuickFile} />
+            <Upload className="mb-2 h-7 w-7 text-primary" />
+            <p className="text-sm font-semibold">Importação rápida</p>
+            <p className="mt-1 text-xs text-muted-foreground">Detecta colunas automaticamente e processa em 1 clique.</p>
+          </label>
+          <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center transition hover:border-foreground/40 hover:bg-muted/40">
+            <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onFile} />
+            <FileSpreadsheet className="mb-2 h-7 w-7 text-muted-foreground" />
+            <p className="text-sm font-semibold">Mapear colunas</p>
+            <p className="mt-1 text-xs text-muted-foreground">Revise o mapeamento e a pré-visualização antes de importar.</p>
+          </label>
+        </div>
+        <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
+          <p className="font-medium text-foreground">Como funciona a mesclagem por SKU</p>
+          <p className="mt-1">SKUs existentes são <b>atualizados</b> (nome, preço, estoque, marca, etc. são sobrescritos pelos valores novos). A imagem do produto só é alterada se a planilha trouxer uma nova URL — caso contrário, a imagem cadastrada é preservada.</p>
+        </div>
       </div>
     );
   }
@@ -581,32 +635,90 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
-          <Button variant="ghost" onClick={() => setStep(1)}>
+          <Button variant="ghost" onClick={reset}>
             <ChevronLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button variant="destructive" onClick={() => startImport("replace")} disabled={busy}>
-              Substituir tudo
-            </Button>
-            <Button onClick={() => startImport("merge")} disabled={busy}>
-              Mesclar (apenas novos) <ChevronRight className="ml-2 h-4 w-4" />
-            </Button>
-          </div>
+          <Button onClick={() => runImport(rows, mapping)} disabled={busy}>
+            Importar {rows.length} linha(s) <ChevronRight className="ml-2 h-4 w-4" />
+          </Button>
         </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-3 p-6 text-center">
-      <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-      <p className="text-sm">Importando produtos... {progress}%</p>
-      <div className="mx-auto h-1.5 w-64 overflow-hidden rounded-full bg-muted">
-        <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+  if (step === 3) {
+    return (
+      <div className="space-y-3 p-6 text-center">
+        <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+        <p className="text-sm">Importando produtos... {progress}%</p>
+        <div className="mx-auto h-1.5 w-64 overflow-hidden rounded-full bg-muted">
+          <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />
+        </div>
       </div>
-      {!busy && (
-        <Badge variant="secondary" className="mt-3">Concluído</Badge>
+    );
+  }
+
+  // step 4 — relatório
+  const r = report!;
+  const okCount = r.created + r.updated;
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <Badge variant={r.errors.length ? "secondary" : "default"}>
+          {r.errors.length ? "Concluído com avisos" : "Concluído"}
+        </Badge>
+        <span className="text-xs text-muted-foreground">{okCount} de {r.total} processado(s)</span>
+      </div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Criados</p>
+          <p className="text-lg font-semibold text-emerald-600">{r.created}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Atualizados</p>
+          <p className="text-lg font-semibold text-sky-600">{r.updated}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Duplicados na planilha</p>
+          <p className="text-lg font-semibold">{r.dupInFile}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Linhas inválidas</p>
+          <p className="text-lg font-semibold">{r.invalidRows}</p>
+        </div>
+      </div>
+
+      {r.errors.length > 0 && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5">
+          <div className="border-b border-destructive/30 px-4 py-2 text-xs font-medium text-destructive">
+            {r.errors.length} erro(s)
+          </div>
+          <div className="max-h-56 overflow-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-destructive/10 text-destructive">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">SKU</th>
+                  <th className="px-3 py-2 text-left font-medium">Nome</th>
+                  <th className="px-3 py-2 text-left font-medium">Motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.errors.slice(0, 200).map((e, i) => (
+                  <tr key={i} className="border-t border-destructive/20">
+                    <td className="px-3 py-2 font-mono">{e.sku}</td>
+                    <td className="px-3 py-2">{e.name}</td>
+                    <td className="px-3 py-2 text-destructive/80">{e.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
+
+      <div className="flex justify-end gap-2">
+        <Button variant="outline" onClick={reset}>Importar outra planilha</Button>
+      </div>
     </div>
   );
 }

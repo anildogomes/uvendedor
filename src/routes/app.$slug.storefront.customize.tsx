@@ -438,27 +438,49 @@ function CustomizePage() {
 }
 
 function SectionEditor({
-  section, products, isFirst, isLast, onChange, onRemove, onMoveUp, onMoveDown,
+  section, products, companyId, isFirst, isLast, onChange, onRemove, onMoveUp, onMoveDown, onDiscoverProducts,
 }: {
-  section: Section; products: Product[]; isFirst: boolean; isLast: boolean;
+  section: Section; products: Product[]; companyId: string | null; isFirst: boolean; isLast: boolean;
   onChange: (patch: Partial<Section>) => void;
   onRemove: () => void; onMoveUp: () => void; onMoveDown: () => void;
+  onDiscoverProducts: (items: Product[]) => void;
 }) {
   const [search, setSearch] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [available, setAvailable] = useState<Product[]>([]);
+  const [searching, setSearching] = useState(false);
   const selectedSet = useMemo(() => new Set(section.product_ids), [section.product_ids]);
   const selected = useMemo(
     () => section.product_ids.map((id) => products.find((p) => p.id === id)).filter(Boolean) as Product[],
     [section.product_ids, products],
   );
-  const available = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return [] as Product[];
-    return products
-      .filter((p) => !selectedSet.has(p.id))
-      .filter((p) =>
-        `${p.name} ${p.sku ?? ""} ${p.brand ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q),
-      );
-  }, [products, selectedSet, search]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 250);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    if (!companyId || !debounced) { setAvailable([]); return; }
+    let cancelled = false;
+    setSearching(true);
+    const tokens = debounced.split(/\s+/).filter(Boolean);
+    (async () => {
+      let req = supabase
+        .from("products")
+        .select("id, name, sku, price, image_url, brand, description")
+        .eq("company_id", companyId);
+      for (const tok of tokens) {
+        const safe = tok.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
+      const { data } = await req.order("name").limit(100);
+      if (cancelled) return;
+      setAvailable(((data as Product[]) ?? []).filter((p) => !selectedSet.has(p.id)));
+      setSearching(false);
+    })();
+    return () => { cancelled = true; };
+  }, [debounced, companyId, selectedSet]);
 
   const toggle = (id: string) => {
     onChange({ product_ids: selectedSet.has(id) ? section.product_ids.filter((x) => x !== id) : [...section.product_ids, id] });

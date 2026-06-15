@@ -408,12 +408,18 @@ function CustomizePage() {
                     key={sec.id}
                     section={sec}
                     products={products}
+                    companyId={currentCompanyId}
                     isFirst={idx === 0}
                     isLast={idx === sections.length - 1}
                     onChange={(patch) => updateSection(sec.id, patch)}
                     onRemove={() => removeSection(sec.id)}
                     onMoveUp={() => moveSection(idx, -1)}
                     onMoveDown={() => moveSection(idx, 1)}
+                    onDiscoverProducts={(items) => setProducts((prev) => {
+                      const map = new Map(prev.map((p) => [p.id, p]));
+                      for (const it of items) if (!map.has(it.id)) map.set(it.id, it);
+                      return Array.from(map.values());
+                    })}
                   />
                 ))}
               </div>

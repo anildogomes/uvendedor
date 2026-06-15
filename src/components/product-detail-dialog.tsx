@@ -364,7 +364,7 @@ export function ProductDetailDialog({
                 <ImageIcon className="h-4 w-4 text-primary" />
                 <h4 className="text-sm font-semibold">Imagem do produto</h4>
               </div>
-              {canAddImage ? (
+              {canChangeImage ? (
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <input
                     ref={fileRef}

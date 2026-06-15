@@ -332,6 +332,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
   };
 
   return (
+    <>
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button

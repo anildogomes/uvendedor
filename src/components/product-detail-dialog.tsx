@@ -57,9 +57,15 @@ export function ProductDetailDialog({
   const { currentCompanyId, isOwner } = useAuth();
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
   const { allowed: canManageSku } = usePermission(PERMISSIONS.MANAGE_SKU_CONVERSIONS);
+  const { allowed: canEditProducts } = usePermission(PERMISSIONS.EDIT_PRODUCTS);
+  const canEdit = isOwner || canEditProducts;
+  const canChangeImage = canEdit || canAddImage;
 
   const [product, setProduct] = useState<Product | null>(null);
   const [conversions, setConversions] = useState<Conversion[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ name: "", sku: "", brand: "", category: "", price: "", stock: "" });
   const [newBrand, setNewBrand] = useState("");
   const [newSku, setNewSku] = useState("");
   const [loading, setLoading] = useState(true);

@@ -57,6 +57,73 @@ function ProductDetailPage() {
   const uploadFn = useServerFn(uploadProductImage);
   const removeFn = useServerFn(removeProductImage);
   const [removing, setRemoving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; stock: string }>({
+    name: "", sku: "", brand: "", category: "", price: "", stock: "",
+  });
+
+  const canEdit = isOwner;
+
+  const startEdit = () => {
+    if (!product) return;
+    setForm({
+      name: product.name ?? "",
+      sku: product.sku ?? "",
+      brand: product.brand ?? "",
+      category: product.category ?? "",
+      price: String(product.price ?? ""),
+      stock: product.stock == null ? "" : String(product.stock),
+    });
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (!product || !currentCompanyId) return;
+    if (!form.name.trim()) return toast.error("Informe o nome do produto.");
+    const priceNum = Number(String(form.price).replace(",", "."));
+    if (!Number.isFinite(priceNum) || priceNum < 0) return toast.error("Preço inválido.");
+    const stockNum = form.stock === "" ? null : Number(form.stock);
+    if (stockNum != null && (!Number.isFinite(stockNum) || stockNum < 0)) return toast.error("Estoque inválido.");
+    setSaving(true);
+    const prevStock = Number(product.stock ?? 0);
+    const { data, error } = await supabase
+      .from("products")
+      .update({
+        name: form.name.trim(),
+        sku: form.sku.trim() || null,
+        brand: form.brand.trim() || null,
+        category: form.category.trim() || null,
+        price: priceNum,
+        stock: stockNum,
+      })
+      .eq("id", product.id)
+      .eq("company_id", currentCompanyId)
+      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .single();
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    setProduct(data as Product);
+    setEditing(false);
+    toast.success("Produto atualizado.");
+    if (prevStock <= 0 && stockNum != null && stockNum > 0) {
+      const { count } = await supabase
+        .from("product_demands")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", currentCompanyId)
+        .eq("product_id", product.id)
+        .in("status", ["open", "in_progress"]);
+      if (count && count > 0) {
+        toast.info(`Estoque reposto! ${count} cliente(s) aguardando aviso.`, {
+          action: {
+            label: "Ver demandas",
+            onClick: () => navigate({ to: "/app/$slug/estoque/demandas", params: { slug } }),
+          },
+          duration: 8000,
+        });
+      }
+    }
+  };
 
   const handleRemoveImage = async () => {
     if (!product || !product.image_url) return;

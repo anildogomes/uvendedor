@@ -252,13 +252,15 @@ function NotifyMeDialog({
   product,
   askContact,
   customers,
+  notifyCompanyId,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   product: ProductCardData;
   askContact: boolean;
-  customers?: Array<{ id: string; name: string; phone?: string | null }>;
+  customers?: CustomerOption[];
+  notifyCompanyId?: string;
   onSubmit: (qty: number, contact?: { name: string; whatsapp: string; customer_id?: string }) => Promise<void> | void;
 }) {
   const [qty, setQty] = useState(1);
@@ -267,15 +269,49 @@ function NotifyMeDialog({
   const [customerId, setCustomerId] = useState<string>("");
   const [customerQuery, setCustomerQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const useCustomerPicker = !!customers;
+  const [remoteResults, setRemoteResults] = useState<CustomerOption[]>([]);
+  const [searching, setSearching] = useState(false);
+  const useCustomerPicker = !!customers || !!notifyCompanyId;
   const whatsOk = !askContact || isValidWhats(whats);
   const nameOk = !askContact || name.trim().length >= 2;
   const customerOk = !useCustomerPicker || customerId.length > 0;
   const canSubmit = nameOk && whatsOk && customerOk && !busy;
 
-  const filteredCustomers = (customers ?? []).filter((c) =>
-    c.name.toLowerCase().includes(customerQuery.trim().toLowerCase()),
-  ).slice(0, 50);
+  // Debounced server-side search when companyId is provided (mesmo mecanismo do SaaS)
+  useEffect(() => {
+    if (!notifyCompanyId || !open) return;
+    const q = customerQuery.trim();
+    if (!q) { setRemoteResults([]); return; }
+    let cancelled = false;
+    setSearching(true);
+    const t = setTimeout(async () => {
+      const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
+      const fields = ["name", "trade_name", "document", "address", "neighborhood", "city", "state", "seller_name", "contact_person", "phone", "email"];
+      const orExpr = fields.map((f) => `${f}.ilike.${like}`).join(",");
+      const { data } = await supabase
+        .from("customers")
+        .select("id, name, phone, trade_name, document, address, neighborhood, city, state, seller_name")
+        .eq("company_id", notifyCompanyId)
+        .or(orExpr)
+        .order("name")
+        .range(0, 49);
+      if (cancelled) return;
+      setRemoteResults((data ?? []) as CustomerOption[]);
+      setSearching(false);
+    }, 250);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [customerQuery, notifyCompanyId, open]);
+
+  const localFiltered = (customers ?? []).filter((c) => {
+    const q = customerQuery.trim().toLowerCase();
+    if (!q) return true;
+    return [c.name, c.trade_name, c.document, c.address, c.neighborhood, c.city, c.state, c.seller_name, c.phone]
+      .some((v) => (v ?? "").toLowerCase().includes(q));
+  }).slice(0, 50);
+
+  const displayList: CustomerOption[] = notifyCompanyId ? remoteResults : localFiltered;
+  const selectedCustomer = displayList.find((x) => x.id === customerId)
+    ?? (customers ?? []).find((x) => x.id === customerId);
 
   const submit = async () => {
     if (!canSubmit) return;
@@ -283,7 +319,7 @@ function NotifyMeDialog({
     try {
       let contact: { name: string; whatsapp: string; customer_id?: string } | undefined;
       if (useCustomerPicker) {
-        const c = customers!.find((x) => x.id === customerId);
+        const c = selectedCustomer;
         if (!c) { setBusy(false); return; }
         contact = {
           name: c.name,
@@ -294,7 +330,7 @@ function NotifyMeDialog({
         contact = { name: name.trim(), whatsapp: whats.replace(/\D+/g, "") };
       }
       await onSubmit(qty, contact);
-      setName(""); setWhats(""); setQty(1); setCustomerId(""); setCustomerQuery("");
+      setName(""); setWhats(""); setQty(1); setCustomerId(""); setCustomerQuery(""); setRemoteResults([]);
     } finally {
       setBusy(false);
     }
@@ -324,27 +360,38 @@ function NotifyMeDialog({
               <Input
                 value={customerQuery}
                 onChange={(e) => setCustomerQuery(e.target.value)}
-                placeholder="Buscar cliente por nome..."
+                placeholder="Buscar por razão social, fantasia, CNPJ, cidade, bairro, vendedor..."
                 className="mt-1"
               />
-              <div className="mt-2 max-h-48 overflow-auto rounded-md border">
-                {filteredCustomers.length === 0 ? (
+              <div className="mt-2 max-h-56 overflow-auto rounded-md border">
+                {notifyCompanyId && !customerQuery.trim() ? (
+                  <p className="p-3 text-xs text-muted-foreground">Digite para buscar clientes.</p>
+                ) : searching ? (
+                  <p className="p-3 text-xs text-muted-foreground">Buscando...</p>
+                ) : displayList.length === 0 ? (
                   <p className="p-3 text-xs text-muted-foreground">Nenhum cliente encontrado.</p>
                 ) : (
-                  filteredCustomers.map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => setCustomerId(c.id)}
-                      className={cn(
-                        "flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-accent",
-                        customerId === c.id && "bg-accent",
-                      )}
-                    >
-                      <span className="truncate">{c.name}</span>
-                      {c.phone && <span className="text-xs text-muted-foreground">{c.phone}</span>}
-                    </button>
-                  ))
+                  displayList.map((c) => {
+                    const sub = [c.trade_name, c.document, [c.city, c.state].filter(Boolean).join("/"), c.seller_name && `Vend.: ${c.seller_name}`]
+                      .filter(Boolean).join(" · ");
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setCustomerId(c.id)}
+                        className={cn(
+                          "flex w-full flex-col items-start gap-0.5 px-3 py-2 text-left text-sm hover:bg-accent",
+                          customerId === c.id && "bg-accent",
+                        )}
+                      >
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="truncate font-medium">{c.name}</span>
+                          {c.phone && <span className="shrink-0 text-xs text-muted-foreground">{c.phone}</span>}
+                        </div>
+                        {sub && <span className="line-clamp-1 text-[11px] text-muted-foreground">{sub}</span>}
+                      </button>
+                    );
+                  })
                 )}
               </div>
             </div>

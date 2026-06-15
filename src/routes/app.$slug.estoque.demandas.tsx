@@ -186,22 +186,36 @@ function DemandsPage() {
     return Array.from(groups.values()).sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR"));
   }, [available]);
 
+  const brandsAvailable = useMemo(() => {
+    const set = new Set<string>();
+    (items ?? []).forEach((d) => {
+      const b = d.product_id ? brandByProduct[d.product_id] : undefined;
+      if (b) set.add(b);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [items, brandByProduct]);
+
   const filtered = useMemo(() => {
     if (!items) return [];
     const q = search.trim().toLowerCase();
     return items.filter((d) => {
       if (tab !== "all" && d.status !== tab) return false;
       if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
+      if (brandFilter !== "all") {
+        const b = d.product_id ? brandByProduct[d.product_id] : undefined;
+        if ((b ?? "") !== brandFilter) return false;
+      }
       if (restockOnly) {
         if (!d.product_id || (stockByProduct[d.product_id] ?? 0) <= 0) return false;
       }
       if (q) {
-        const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
+        const brand = d.product_id ? brandByProduct[d.product_id] ?? "" : "";
+        const hay = `${d.product_name} ${brand} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, tab, sourceFilter, restockOnly, search, stockByProduct]);
+  }, [items, tab, sourceFilter, brandFilter, restockOnly, search, stockByProduct, brandByProduct]);
 
   // Group filtered by product for cleaner reading
   const groupedFiltered = useMemo(() => {

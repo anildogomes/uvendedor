@@ -523,6 +523,47 @@ export type Database = {
           },
         ]
       }
+      product_audit_log: {
+        Row: {
+          company_id: string
+          created_at: string
+          field: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+          product_id: string
+          user_id: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          field: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          product_id: string
+          user_id?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          field?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          product_id?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_audit_log_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_conversions: {
         Row: {
           brand: string | null
@@ -571,6 +612,8 @@ export type Database = {
           requester_name: string | null
           requester_user_id: string | null
           requester_whatsapp: string | null
+          restock_notified_at: string | null
+          restock_pending: boolean
           source: string
           status: string
           updated_at: string
@@ -587,6 +630,8 @@ export type Database = {
           requester_name?: string | null
           requester_user_id?: string | null
           requester_whatsapp?: string | null
+          restock_notified_at?: string | null
+          restock_pending?: boolean
           source?: string
           status?: string
           updated_at?: string
@@ -603,6 +648,8 @@ export type Database = {
           requester_name?: string | null
           requester_user_id?: string | null
           requester_whatsapp?: string | null
+          restock_notified_at?: string | null
+          restock_pending?: boolean
           source?: string
           status?: string
           updated_at?: string

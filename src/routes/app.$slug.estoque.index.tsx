@@ -532,6 +532,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     let updated = 0;
     const errors: ImportReport["errors"] = [];
     const total = prepared.length;
+    setTotalCount(total);
     let done = 0;
 
     // Bulk upsert em lotes grandes com paralelismo — performático para 20k–100k+ linhas.

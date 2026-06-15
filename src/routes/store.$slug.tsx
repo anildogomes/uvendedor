@@ -115,9 +115,38 @@ function StorePage() {
     return multiplier === 1 ? base : base.map((p: any) => ({ ...p, price: Number(p.price) * multiplier }));
   }, [products, query, multiplier]);
 
+  const productById = useMemo(() => new Map(products.map((p: any) => [p.id, p])), [products]);
+
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
+
+  const renderCard = (p: any) => (
+    <ProductCard
+      key={p.id}
+      product={p}
+      mode="cart"
+      showStock={false}
+      onAdd={(qty) => {
+        storeCart.add(company.slug, {
+          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+        });
+        toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
+      }}
+      onNotify={async (qty, contact) => {
+        const { error } = await supabase.from("product_demands").insert({
+          company_id: company.id,
+          product_id: p.id,
+          product_name: p.name,
+          requested_qty: qty,
+          source: "store",
+          requester_contact: contact ?? null,
+        });
+        if (error) toast.error(error.message);
+        else toast.success("Avisaremos quando chegar!");
+      }}
+    />
+  );
 
   return (
     <div className="min-h-screen bg-background">

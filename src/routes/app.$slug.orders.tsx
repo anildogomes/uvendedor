@@ -502,9 +502,11 @@ function OrdersPage() {
                           <table className="w-full text-sm">
                             <thead className="text-xs text-muted-foreground">
                               <tr className="border-b border-border">
+                                <th className="py-1 text-left font-medium w-8">#</th>
+                                <th className="py-1 text-left font-medium">SKU</th>
                                 <th className="py-1 text-left font-medium">Produto</th>
-                                <th className="py-1 text-right font-medium">Qtd</th>
                                 <th className="py-1 text-right font-medium">Preço</th>
+                                <th className="py-1 text-right font-medium">Qtd</th>
                                 <th className="py-1 text-right font-medium">Subtotal</th>
                               </tr>
                             </thead>
@@ -514,17 +516,12 @@ function OrdersPage() {
                                 const p = Number(i.price ?? 0);
                                 return (
                                   <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
-                                    <td className="py-1.5">
-                                      {i.product_name ?? "—"}
-                                      {i.product_sku && (
-                                        <span className="ml-2 text-xs text-muted-foreground">
-                                          ({i.product_sku})
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td className="py-1.5 text-right">{q}</td>
-                                    <td className="py-1.5 text-right">{brl.format(p)}</td>
-                                    <td className="py-1.5 text-right font-medium">
+                                    <td className="py-1.5 text-muted-foreground tabular-nums">{idx + 1}</td>
+                                    <td className="py-1.5 text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
+                                    <td className="py-1.5">{i.product_name ?? "—"}</td>
+                                    <td className="py-1.5 text-right tabular-nums">{brl.format(p)}</td>
+                                    <td className="py-1.5 text-right tabular-nums">{q}</td>
+                                    <td className="py-1.5 text-right font-medium tabular-nums">
                                       {brl.format(q * p)}
                                     </td>
                                   </tr>
@@ -790,9 +787,15 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                     const p = Number(i.price ?? 0);
                     return (
                       <li key={i.id ?? idx} className="flex items-start justify-between gap-3 px-3 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{i.product_name ?? "—"}</p>
-                          <p className="text-xs text-muted-foreground">{q} × {brl.format(p)}</p>
+                        <div className="min-w-0 flex gap-2">
+                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums pt-0.5">{idx + 1}.</span>
+                          <div className="min-w-0">
+                            {i.product_sku && (
+                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{i.product_sku}</p>
+                            )}
+                            <p className="truncate font-medium">{i.product_name ?? "—"}</p>
+                            <p className="text-xs text-muted-foreground">{q} × {brl.format(p)}</p>
+                          </div>
                         </div>
                         <span className="shrink-0 font-semibold tabular-nums">{brl.format(q * p)}</span>
                       </li>

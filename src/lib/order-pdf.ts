@@ -85,21 +85,33 @@ export async function buildOrderPdf(
   y += 5;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text("Produto", margin, y);
-  doc.text("Qtd", 110, y, { align: "right" });
-  doc.text("Preço", 140, y, { align: "right" });
-  doc.text("Subtotal", pageW - margin, y, { align: "right" });
+  // Colunas: #  SKU  Produto  Preço  Qtd  Subtotal
+  const colNum = margin;
+  const colSku = margin + 8;
+  const colName = margin + 32;
+  const colPrice = 130;
+  const colQty = 152;
+  const colSub = pageW - margin;
+  doc.text("#", colNum, y);
+  doc.text("SKU", colSku, y);
+  doc.text("Produto", colName, y);
+  doc.text("Preço", colPrice, y, { align: "right" });
+  doc.text("Qtd", colQty, y, { align: "right" });
+  doc.text("Subtotal", colSub, y, { align: "right" });
   y += 2;
   doc.line(margin, y, pageW - margin, y);
   y += 5;
-  (r.quote_items ?? []).forEach((i) => {
+  (r.quote_items ?? []).forEach((i, idx) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
-    const name = (i.product_name ?? "-").slice(0, 60);
-    doc.text(name, margin, y);
-    doc.text(String(qty), 110, y, { align: "right" });
-    doc.text(brl.format(price), 140, y, { align: "right" });
-    doc.text(brl.format(qty * price), pageW - margin, y, { align: "right" });
+    const name = (i.product_name ?? "-").slice(0, 50);
+    const sku = (i.product_sku ?? "—").slice(0, 14);
+    doc.text(String(idx + 1), colNum, y);
+    doc.text(sku, colSku, y);
+    doc.text(name, colName, y);
+    doc.text(brl.format(price), colPrice, y, { align: "right" });
+    doc.text(String(qty), colQty, y, { align: "right" });
+    doc.text(brl.format(qty * price), colSub, y, { align: "right" });
     y += 6;
     if (y > 270) {
       doc.addPage();

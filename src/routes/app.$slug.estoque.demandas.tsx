@@ -2,48 +2,70 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck } from "lucide-react";
+import { BellRing, ChevronRight, Loader2, CheckCircle2, XCircle, MessageCircle, PackageCheck, Search } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/app/$slug/estoque/demandas")({
   head: () => ({ meta: [{ title: "Demandas — Uvendedor" }] }),
   component: DemandsPage,
 });
 
+type DemandStatus = "open" | "in_progress" | "done" | "dismissed";
 type Demand = {
   id: string;
   product_id: string | null;
   product_name: string;
   requested_qty: number;
   source: "crm" | "store";
+  requester_name: string | null;
+  requester_whatsapp: string | null;
   requester_contact: string | null;
-  status: "open" | "in_progress" | "done" | "dismissed";
+  status: DemandStatus;
   created_at: string;
 };
 
 const onlyDigits = (s: string) => s.replace(/\D+/g, "");
+const fmtPhone = (d: string | null) => {
+  if (!d) return "";
+  const x = onlyDigits(d);
+  if (x.length === 11) return `(${x.slice(0, 2)}) ${x.slice(2, 7)}-${x.slice(7)}`;
+  if (x.length === 10) return `(${x.slice(0, 2)}) ${x.slice(2, 6)}-${x.slice(6)}`;
+  return d;
+};
 
-function waLink(contact: string, message: string) {
-  const digits = onlyDigits(contact);
+function waLink(whatsapp: string, message: string) {
+  const digits = onlyDigits(whatsapp);
   if (!digits) return null;
   const phone = digits.length <= 11 ? `55${digits}` : digits;
   return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
 }
+
+const STATUS_LABEL: Record<DemandStatus, string> = {
+  open: "Pendente",
+  in_progress: "Em andamento",
+  done: "Notificado",
+  dismissed: "Descartada",
+};
 
 function DemandsPage() {
   const { slug } = useParams({ from: "/app/$slug/estoque/demandas" });
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
+  const [statusFilter, setStatusFilter] = useState<"all" | DemandStatus>("open");
+  const [sourceFilter, setSourceFilter] = useState<"all" | "store" | "crm">("all");
+  const [search, setSearch] = useState("");
 
   const load = async () => {
     if (!currentCompanyId) return;
     const { data, error } = await supabase
       .from("product_demands")
-      .select("id, product_id, product_name, requested_qty, source, requester_contact, status, created_at")
+      .select("id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, created_at")
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
@@ -68,11 +90,26 @@ function DemandsPage() {
 
   useEffect(() => { load(); }, [currentCompanyId]);
 
-  const setStatus = async (id: string, status: Demand["status"]) => {
+  const setStatus = async (id: string, status: DemandStatus) => {
     const { error } = await supabase.from("product_demands").update({ status }).eq("id", id);
     if (error) return toast.error(error.message);
+    toast.success(status === "done" ? "Marcada como notificada." : "Status atualizado.");
     load();
   };
+
+  const filtered = useMemo(() => {
+    if (!items) return [];
+    const q = search.trim().toLowerCase();
+    return items.filter((d) => {
+      if (statusFilter !== "all" && d.status !== statusFilter) return false;
+      if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
+      if (q) {
+        const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [items, statusFilter, sourceFilter, search]);
 
   const available = useMemo(() => {
     if (!items) return [];
@@ -83,6 +120,12 @@ function DemandsPage() {
         (stockByProduct[d.product_id] ?? 0) > 0,
     );
   }, [items, stockByProduct]);
+
+  const counts = useMemo(() => {
+    const c = { open: 0, in_progress: 0, done: 0, dismissed: 0 };
+    (items ?? []).forEach((d) => { c[d.status]++; });
+    return c;
+  }, [items]);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-6 py-8">
@@ -97,7 +140,7 @@ function DemandsPage() {
         </div>
         <div>
           <h1 className="text-xl font-semibold">Demandas de produtos</h1>
-          <p className="text-sm text-muted-foreground">Pedidos "Avise-me" para você priorizar compras com fornecedores.</p>
+          <p className="text-sm text-muted-foreground">Pedidos "Avise-me" da loja virtual e do CRM. Notifique o cliente quando o estoque voltar.</p>
         </div>
       </div>
 
@@ -113,20 +156,20 @@ function DemandsPage() {
           </p>
           <div className="grid gap-2">
             {available.map((d) => {
-              const msg = `Olá! O produto "${d.product_name}" que você pediu já está disponível. Posso reservar ${d.requested_qty} unidade(s) para você?`;
-              const link = d.requester_contact ? waLink(d.requester_contact, msg) : null;
+              const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! O produto "${d.product_name}" que você pediu já está disponível. Posso reservar ${d.requested_qty} unidade(s) para você?`;
+              const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
               return (
                 <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm">
                   <div className="min-w-0">
                     <div className="truncate font-medium">{d.product_name}</div>
                     <div className="text-xs text-muted-foreground">
-                      {d.requested_qty} un. · {d.requester_contact ?? "sem contato"} · {d.source === "store" ? "Loja virtual" : "CRM"}
+                      {d.requested_qty} un. · {d.requester_name ?? "—"} · {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {d.source === "store" ? "Loja virtual" : "CRM"}
                     </div>
                   </div>
                   <div className="flex gap-2">
                     {link ? (
                       <Button size="sm" asChild className="bg-emerald-600 hover:bg-emerald-700">
-                        <a href={link} target="_blank" rel="noreferrer">
+                        <a href={link} target="_blank" rel="noreferrer" onClick={() => setStatus(d.id, "done")}>
                           <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
                         </a>
                       </Button>
@@ -134,7 +177,7 @@ function DemandsPage() {
                       <Button size="sm" variant="outline" disabled>Sem contato</Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Atendida
+                      <CheckCircle2 className="mr-1 h-4 w-4" /> Notificado
                     </Button>
                   </div>
                 </div>
@@ -144,13 +187,38 @@ function DemandsPage() {
         </section>
       )}
 
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar produto, nome ou WhatsApp" className="pl-8" />
+        </div>
+        <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
+          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todos status</SelectItem>
+            <SelectItem value="open">Pendentes ({counts.open})</SelectItem>
+            <SelectItem value="in_progress">Em andamento ({counts.in_progress})</SelectItem>
+            <SelectItem value="done">Notificados ({counts.done})</SelectItem>
+            <SelectItem value="dismissed">Descartadas ({counts.dismissed})</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={sourceFilter} onValueChange={(v) => setSourceFilter(v as typeof sourceFilter)}>
+          <SelectTrigger className="w-[150px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todas origens</SelectItem>
+            <SelectItem value="store">Loja virtual</SelectItem>
+            <SelectItem value="crm">CRM</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       {items === null ? (
         <div className="rounded-2xl border border-border bg-background p-12 text-center text-sm text-muted-foreground">
           <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" /> Carregando...
         </div>
-      ) : items.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-background p-12 text-center text-sm text-muted-foreground">
-          Nenhuma demanda registrada ainda.
+          Nenhuma demanda encontrada com esses filtros.
         </div>
       ) : (
         <div className="overflow-hidden rounded-xl border border-border bg-background">
@@ -159,8 +227,9 @@ function DemandsPage() {
               <tr>
                 <th className="px-4 py-3">Produto</th>
                 <th className="px-4 py-3">Qtd.</th>
+                <th className="px-4 py-3">Cliente</th>
+                <th className="px-4 py-3">WhatsApp</th>
                 <th className="px-4 py-3">Origem</th>
-                <th className="px-4 py-3">Contato</th>
                 <th className="px-4 py-3">Data</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Estoque</th>
@@ -168,24 +237,34 @@ function DemandsPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((d) => {
+              {filtered.map((d) => {
                 const stock = d.product_id ? stockByProduct[d.product_id] ?? 0 : 0;
+                const phone = fmtPhone(d.requester_whatsapp);
+                const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! Sobre o produto "${d.product_name}" que você pediu aviso...`;
+                const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
                 return (
                   <tr key={d.id} className="border-t border-border">
                     <td className="px-4 py-3 font-medium">{d.product_name}</td>
                     <td className="px-4 py-3">{d.requested_qty}</td>
+                    <td className="px-4 py-3">{d.requester_name ?? "—"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {link ? (
+                        <a href={link} target="_blank" rel="noreferrer" className="text-primary hover:underline">{phone}</a>
+                      ) : (
+                        phone || d.requester_contact || "—"
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <Badge variant={d.source === "store" ? "secondary" : "outline"}>
                         {d.source === "store" ? "Loja virtual" : "CRM"}
                       </Badge>
                     </td>
-                    <td className="px-4 py-3 text-muted-foreground">{d.requester_contact ?? "—"}</td>
                     <td className="px-4 py-3 text-muted-foreground">{new Date(d.created_at).toLocaleDateString("pt-BR")}</td>
                     <td className="px-4 py-3">
                       <Badge
                         variant={d.status === "done" ? "default" : d.status === "dismissed" ? "outline" : "secondary"}
                       >
-                        {d.status === "open" ? "Aberta" : d.status === "in_progress" ? "Em andamento" : d.status === "done" ? "Atendida" : "Descartada"}
+                        {STATUS_LABEL[d.status]}
                       </Badge>
                     </td>
                     <td className="px-4 py-3">
@@ -197,8 +276,13 @@ function DemandsPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex justify-end gap-1">
+                        {d.status === "open" && (
+                          <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "in_progress")} title="Em andamento">
+                            <MessageCircle className="h-4 w-4" />
+                          </Button>
+                        )}
                         {d.status !== "done" && (
-                          <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")} title="Marcar como atendida">
+                          <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")} title="Marcar como notificado">
                             <CheckCircle2 className="h-4 w-4" />
                           </Button>
                         )}

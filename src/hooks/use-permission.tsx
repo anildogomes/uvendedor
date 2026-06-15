@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -16,20 +16,42 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   [PERMISSIONS.EDIT_PRODUCTS]: "Editar dados de produtos (nome, SKU, preço, estoque)",
 };
 
-export function usePermission(key: PermissionKey): { allowed: boolean; loading: boolean } {
-  const { currentMembership, isOwner } = useAuth();
-  const [allowed, setAllowed] = useState(isOwner);
-  const [loading, setLoading] = useState(!isOwner);
+export function usePermission(key: PermissionKey): {
+  allowed: boolean;
+  loading: boolean;
+  ready: boolean;
+  refetch: () => void;
+} {
+  const { currentMembership, isOwner, loading: authLoading } = useAuth();
+  const [allowed, setAllowed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [tick, setTick] = useState(0);
+
+  const refetch = useCallback(() => setTick((t) => t + 1), []);
 
   useEffect(() => {
+    // Still resolving auth/membership — keep loading, don't lock to false.
+    if (authLoading) {
+      setLoading(true);
+      setReady(false);
+      return;
+    }
     if (isOwner) {
       setAllowed(true);
+      setReady(true);
       setLoading(false);
       return;
     }
-    if (!currentMembership) return;
+    if (!currentMembership) {
+      setAllowed(false);
+      setReady(true);
+      setLoading(false);
+      return;
+    }
     let mounted = true;
     setLoading(true);
+    setReady(false);
     supabase
       .from("member_permissions")
       .select("allowed")
@@ -39,10 +61,13 @@ export function usePermission(key: PermissionKey): { allowed: boolean; loading: 
       .then(({ data }) => {
         if (!mounted) return;
         setAllowed(Boolean(data?.allowed));
+        setReady(true);
         setLoading(false);
       });
-    return () => { mounted = false; };
-  }, [currentMembership, isOwner, key]);
+    return () => {
+      mounted = false;
+    };
+  }, [currentMembership, isOwner, authLoading, key, tick]);
 
-  return { allowed, loading };
+  return { allowed, loading, ready, refetch };
 }

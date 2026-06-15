@@ -228,9 +228,7 @@ function StorePage() {
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                    {filtered.map((p: any) => (
-                      <StoreProductCard key={p.id} product={p} company={company} />
-                    ))}
+                    {filtered.map((p: any) => renderCard(p))}
                   </div>
                 </>
               ) : (
@@ -243,8 +241,8 @@ function StorePage() {
                 {sections.length === 0 ? (
                   <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
                 ) : (
-                  sections.map((sec) => {
-                    const items = sec.product_ids
+                  sections.map((sec: any) => {
+                    const items = (sec.product_ids as string[])
                       .map((id) => productById.get(id))
                       .filter(Boolean)
                       .map((p: any) => (multiplier === 1 ? p : { ...p, price: Number(p.price) * multiplier }));
@@ -253,9 +251,7 @@ function StorePage() {
                       <section key={sec.id}>
                         <h3 className="mb-3 text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                          {items.map((p: any) => (
-                            <StoreProductCard key={p.id} product={p} company={company} />
-                          ))}
+                          {items.map((p: any) => renderCard(p))}
                         </div>
                       </section>
                     );

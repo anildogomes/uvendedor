@@ -189,45 +189,30 @@ function DemandsPage() {
         </div>
       </div>
 
-      {available.length > 0 && (
+      {availableByProduct.length > 0 && (
         <section className="mb-8 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-5">
           <div className="mb-3 flex items-center gap-2">
             <PackageCheck className="h-5 w-5 text-emerald-700" />
-            <h2 className="text-base font-semibold text-emerald-900">Disponíveis para avisar</h2>
+            <h2 className="text-base font-semibold text-emerald-900">Reposição — disponíveis para avisar</h2>
             <Badge variant="secondary" className="ml-1">{available.length}</Badge>
           </div>
           <p className="mb-4 text-sm text-emerald-900/80">
-            Estoque foi reposto. Avise os clientes pelo WhatsApp que o produto já está disponível.
+            Estoque foi reposto. Use o envio em lote por produto para falar com todos os interessados.
           </p>
           <div className="grid gap-2">
-            {available.map((d) => {
-              const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! O produto "${d.product_name}" que você pediu já está disponível. Posso reservar ${d.requested_qty} unidade(s) para você?`;
-              const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
-              return (
-                <div key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <div className="truncate font-medium">{d.product_name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {d.requested_qty} un. · {d.requester_name ?? "—"} · {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {d.source === "store" ? "Loja virtual" : "CRM"}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    {link ? (
-                      <Button size="sm" asChild className="bg-emerald-600 hover:bg-emerald-700">
-                        <a href={link} target="_blank" rel="noreferrer" onClick={() => setStatus(d.id, "done")}>
-                          <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
-                        </a>
-                      </Button>
-                    ) : (
-                      <Button size="sm" variant="outline" disabled>Sem contato</Button>
-                    )}
-                    <Button size="sm" variant="ghost" onClick={() => setStatus(d.id, "done")}>
-                      <CheckCircle2 className="mr-1 h-4 w-4" /> Notificado
-                    </Button>
+            {availableByProduct.map((g) => (
+              <div key={g.product_id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-background px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <div className="truncate font-medium">{g.product_name}</div>
+                  <div className="text-xs text-muted-foreground">
+                    {g.demands.length} interessado(s) · estoque {stockByProduct[g.product_id] ?? 0} un.
                   </div>
                 </div>
-              );
-            })}
+                <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => setBulkProductId(g.product_id)}>
+                  <Send className="mr-1 h-4 w-4" /> Avisar todos ({g.demands.length})
+                </Button>
+              </div>
+            ))}
           </div>
         </section>
       )}
@@ -237,6 +222,21 @@ function DemandsPage() {
           <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar produto, nome ou WhatsApp" className="pl-8" />
         </div>
+        <Button
+          size="sm"
+          variant={restockOnly ? "default" : "outline"}
+          onClick={() => setRestockOnly((v) => !v)}
+          className={restockOnly ? "bg-emerald-600 hover:bg-emerald-700" : ""}
+        >
+          <PackageCheck className="mr-1 h-4 w-4" /> Apenas reposição
+        </Button>
+        <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+          <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="date">Mais recentes</SelectItem>
+            <SelectItem value="product">Por produto</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as typeof statusFilter)}>
           <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
           <SelectContent>

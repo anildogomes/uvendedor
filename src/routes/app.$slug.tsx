@@ -30,6 +30,8 @@ function AppLayout() {
     const v = window.localStorage.getItem(SIDEBAR_KEY);
     return v === null ? true : v === "1";
   });
+  const avatarFileRef = useRef<HTMLInputElement>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {

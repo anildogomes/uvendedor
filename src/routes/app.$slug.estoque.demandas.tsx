@@ -110,16 +110,24 @@ function DemandsPage() {
   const filtered = useMemo(() => {
     if (!items) return [];
     const q = search.trim().toLowerCase();
-    return items.filter((d) => {
+    const out = items.filter((d) => {
       if (statusFilter !== "all" && d.status !== statusFilter) return false;
       if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
+      if (restockOnly) {
+        if (!d.restock_pending) return false;
+        if (!d.product_id || (stockByProduct[d.product_id] ?? 0) <= 0) return false;
+      }
       if (q) {
         const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, statusFilter, sourceFilter, search]);
+    if (sortBy === "product") {
+      out.sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR") || b.created_at.localeCompare(a.created_at));
+    }
+    return out;
+  }, [items, statusFilter, sourceFilter, restockOnly, sortBy, search, stockByProduct]);
 
   const available = useMemo(() => {
     if (!items) return [];
@@ -130,6 +138,33 @@ function DemandsPage() {
         (stockByProduct[d.product_id] ?? 0) > 0,
     );
   }, [items, stockByProduct]);
+
+  // Agrupa disponíveis por produto para envio em lote
+  const availableByProduct = useMemo(() => {
+    const groups = new Map<string, { product_id: string; product_name: string; demands: Demand[] }>();
+    available.forEach((d) => {
+      if (!d.product_id) return;
+      const g = groups.get(d.product_id) ?? { product_id: d.product_id, product_name: d.product_name, demands: [] };
+      g.demands.push(d);
+      groups.set(d.product_id, g);
+    });
+    return Array.from(groups.values()).sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR"));
+  }, [available]);
+
+  const bulkGroup = bulkProductId ? availableByProduct.find((g) => g.product_id === bulkProductId) ?? null : null;
+
+  const markBulkNotified = async () => {
+    if (!bulkGroup) return;
+    const ids = bulkGroup.demands.map((d) => d.id);
+    const { error } = await supabase
+      .from("product_demands")
+      .update({ status: "done", restock_pending: false, restock_notified_at: new Date().toISOString() })
+      .in("id", ids);
+    if (error) return toast.error(error.message);
+    toast.success(`${ids.length} demanda(s) marcadas como notificadas.`);
+    setBulkProductId(null);
+    load();
+  };
 
   const counts = useMemo(() => {
     const c = { open: 0, in_progress: 0, done: 0, dismissed: 0 };

@@ -350,6 +350,63 @@ function DemandsPage() {
           </table>
         </div>
       )}
+
+      <Dialog open={!!bulkProductId} onOpenChange={(o) => !o && setBulkProductId(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Avisar em lote — {bulkGroup?.product_name}</DialogTitle>
+            <DialogDescription>
+              Clique em cada WhatsApp para abrir a conversa pré-preenchida. Os navegadores bloqueiam abrir todas de uma vez, então abra uma por uma e depois marque todas como notificadas.
+            </DialogDescription>
+          </DialogHeader>
+          {bulkGroup && (
+            <div className="max-h-[50vh] space-y-2 overflow-y-auto">
+              {bulkGroup.demands.map((d) => {
+                const msg = `Olá${d.requester_name ? ` ${d.requester_name}` : ""}! O produto "${d.product_name}" que você pediu já está disponível. Posso reservar ${d.requested_qty} unidade(s) para você?`;
+                const link = d.requester_whatsapp ? waLink(d.requester_whatsapp, msg) : null;
+                return (
+                  <div key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm">
+                    <div className="min-w-0">
+                      <div className="truncate font-medium">{d.requester_name ?? "—"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {d.requested_qty} un.
+                      </div>
+                    </div>
+                    {link ? (
+                      <Button size="sm" asChild className="bg-emerald-600 hover:bg-emerald-700">
+                        <a href={link} target="_blank" rel="noreferrer">
+                          <MessageCircle className="mr-1 h-4 w-4" /> WhatsApp
+                        </a>
+                      </Button>
+                    ) : (
+                      <Badge variant="outline">Sem contato</Badge>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!bulkGroup) return;
+                const list = bulkGroup.demands
+                  .map((d) => `${d.requester_name ?? ""} ${fmtPhone(d.requester_whatsapp) || d.requester_contact || ""}`.trim())
+                  .filter(Boolean)
+                  .join("\n");
+                navigator.clipboard?.writeText(list);
+                toast.success("Contatos copiados.");
+              }}
+            >
+              <Copy className="mr-1 h-4 w-4" /> Copiar lista
+            </Button>
+            <Button onClick={markBulkNotified} className="bg-emerald-600 hover:bg-emerald-700">
+              <CheckCircle2 className="mr-1 h-4 w-4" /> Marcar todos como notificados
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

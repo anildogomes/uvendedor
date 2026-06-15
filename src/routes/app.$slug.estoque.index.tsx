@@ -553,7 +553,15 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
         }
         done += slice.length;
+        setDoneCount(done);
         setProgress(total ? Math.round((done / total) * 100) : 100);
+        const elapsed = (Date.now() - t0) / 1000;
+        if (done > 0 && done < total) {
+          const rate = done / elapsed;
+          setEtaSec(Math.max(1, Math.round((total - done) / rate)));
+        } else {
+          setEtaSec(0);
+        }
       }
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, runWorker));

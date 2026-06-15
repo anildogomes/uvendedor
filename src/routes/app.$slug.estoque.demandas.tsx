@@ -104,8 +104,10 @@ function DemandsPage() {
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
+  const [brandByProduct, setBrandByProduct] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<"open" | "in_progress" | "done" | "dismissed" | "all">("open");
   const [sourceFilter, setSourceFilter] = useState<"all" | "store" | "crm">("all");
+  const [brandFilter, setBrandFilter] = useState<string>("all");
   const [restockOnly, setRestockOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [bulkProductId, setBulkProductId] = useState<string | null>(null);
@@ -127,15 +129,19 @@ function DemandsPage() {
     if (productIds.length) {
       const { data: prods } = await supabase
         .from("products")
-        .select("id, stock")
+        .select("id, stock, brand")
         .in("id", productIds);
       const map: Record<string, number> = {};
-      (prods ?? []).forEach((p: { id: string; stock: number | null }) => {
+      const bmap: Record<string, string> = {};
+      (prods ?? []).forEach((p: { id: string; stock: number | null; brand: string | null }) => {
         map[p.id] = Number(p.stock ?? 0);
+        if (p.brand) bmap[p.id] = p.brand;
       });
       setStockByProduct(map);
+      setBrandByProduct(bmap);
     } else {
       setStockByProduct({});
+      setBrandByProduct({});
     }
   };
 
@@ -180,22 +186,36 @@ function DemandsPage() {
     return Array.from(groups.values()).sort((a, b) => a.product_name.localeCompare(b.product_name, "pt-BR"));
   }, [available]);
 
+  const brandsAvailable = useMemo(() => {
+    const set = new Set<string>();
+    (items ?? []).forEach((d) => {
+      const b = d.product_id ? brandByProduct[d.product_id] : undefined;
+      if (b) set.add(b);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  }, [items, brandByProduct]);
+
   const filtered = useMemo(() => {
     if (!items) return [];
     const q = search.trim().toLowerCase();
     return items.filter((d) => {
       if (tab !== "all" && d.status !== tab) return false;
       if (sourceFilter !== "all" && d.source !== sourceFilter) return false;
+      if (brandFilter !== "all") {
+        const b = d.product_id ? brandByProduct[d.product_id] : undefined;
+        if ((b ?? "") !== brandFilter) return false;
+      }
       if (restockOnly) {
         if (!d.product_id || (stockByProduct[d.product_id] ?? 0) <= 0) return false;
       }
       if (q) {
-        const hay = `${d.product_name} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
+        const brand = d.product_id ? brandByProduct[d.product_id] ?? "" : "";
+        const hay = `${d.product_name} ${brand} ${d.requester_name ?? ""} ${d.requester_whatsapp ?? ""} ${d.requester_contact ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [items, tab, sourceFilter, restockOnly, search, stockByProduct]);
+  }, [items, tab, sourceFilter, brandFilter, restockOnly, search, stockByProduct, brandByProduct]);
 
   // Group filtered by product for cleaner reading
   const groupedFiltered = useMemo(() => {
@@ -244,7 +264,7 @@ function DemandsPage() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Demandas</h1>
-            <p className="text-sm text-muted-foreground">Pedidos "Avise-me" da loja e do CRM — notifique quando o estoque voltar.</p>
+            <p className="text-sm text-muted-foreground">Itens com demanda — filtre por marca para fazer pedido com o fornecedor e avise os clientes via WhatsApp quando chegar.</p>
           </div>
         </div>
       </header>
@@ -314,6 +334,15 @@ function DemandsPage() {
               <SelectItem value="crm">CRM</SelectItem>
             </SelectContent>
           </Select>
+          <Select value={brandFilter} onValueChange={setBrandFilter}>
+            <SelectTrigger className="w-[180px]"><SelectValue placeholder="Marca" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas as marcas</SelectItem>
+              {brandsAvailable.map((b) => (
+                <SelectItem key={b} value={b}>{b}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -331,12 +360,14 @@ function DemandsPage() {
         <div className="space-y-3">
           {groupedFiltered.map((group) => {
             const stock = group.product_id ? stockByProduct[group.product_id] ?? 0 : 0;
+            const brand = group.product_id ? brandByProduct[group.product_id] : undefined;
             return (
               <article key={group.key} className="overflow-hidden rounded-xl border border-border bg-background">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-medium">{group.product_name}</span>
-                    <Badge variant="outline" className="shrink-0">{group.demands.length}</Badge>
+                    {brand && <Badge variant="outline" className="shrink-0">{brand}</Badge>}
+                    <Badge variant="outline" className="shrink-0">{group.demands.length} pedidos</Badge>
                     {stock > 0 ? (
                       <Badge className="shrink-0 bg-emerald-600 hover:bg-emerald-600">{stock} disp.</Badge>
                     ) : (

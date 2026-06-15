@@ -328,6 +328,7 @@ function SearchPage() {
                 product={p}
                 mode="quote"
                 canEdit
+                customers={customers}
                 onEdit={() => setDetailId(p.id)}
                 onAdd={(qty) => {
                   if (!currentCompanyId) return;
@@ -335,17 +336,24 @@ function SearchPage() {
                     product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
                   });
                 }}
-                onNotify={async (qty) => {
+                onNotify={async (qty, contact) => {
                   if (!currentCompanyId) return;
+                  if (!contact?.customer_id) {
+                    toast.error("Selecione o cliente interessado.");
+                    return;
+                  }
                   const { error } = await supabase.from("product_demands").insert({
                     company_id: currentCompanyId,
                     product_id: p.id,
                     product_name: p.name,
                     requested_qty: qty,
                     source: "crm",
+                    requester_name: contact.name,
+                    requester_whatsapp: contact.whatsapp || null,
+                    requester_contact: contact.customer_id,
                   });
                   if (error) toast.error(error.message);
-                  else toast.success("Demanda registrada");
+                  else toast.success(`Demanda registrada para ${contact.name}.`);
                 }}
               />
             ))}

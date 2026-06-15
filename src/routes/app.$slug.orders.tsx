@@ -153,45 +153,91 @@ function buildWhatsAppText(r: QuoteRow): string {
   return lines.join("\n");
 }
 
-function generateOrderPdf(r: QuoteRow) {
+async function loadImageDataUrl(url: string): Promise<string | null> {
+  try {
+    const res = await fetch(url, { mode: "cors" });
+    if (!res.ok) return null;
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const r = new FileReader();
+      r.onloadend = () => resolve(typeof r.result === "string" ? r.result : null);
+      r.onerror = () => resolve(null);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+async function generateOrderPdf(
+  r: QuoteRow,
+  company?: { name?: string | null; logoUrl?: string | null } | null,
+) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
+  const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+  const docTitle = `${isClosed ? "Pedido" : "Orçamento"} Nº ${r.number ?? "-"}`;
+  const margin = 14;
   let y = 15;
+
+  // Brand header (logo + company name)
+  const logoDataUrl = company?.logoUrl ? await loadImageDataUrl(company.logoUrl) : null;
+  const companyName = company?.name ?? "";
+  if (logoDataUrl || companyName) {
+    let textX = margin;
+    if (logoDataUrl) {
+      try {
+        doc.addImage(logoDataUrl, "PNG", margin, y - 4, 14, 14);
+        textX = margin + 17;
+      } catch {}
+    }
+    if (companyName) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(13);
+      doc.text(String(companyName), textX, y + 1);
+    }
+    y += 14;
+    doc.setDrawColor(220);
+    doc.line(margin, y, pageW - margin, y);
+    doc.setDrawColor(0);
+    y += 6;
+  }
+
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text(`Pedido #${r.number ?? "-"}`, 14, y);
+  doc.text(docTitle, margin, y);
   y += 8;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
-  doc.text(`Cliente: ${r.customer_name ?? "-"}`, 14, y);
+  doc.text(`Cliente: ${r.customer_name ?? "-"}`, margin, y);
   y += 6;
-  doc.text(`Data: ${formatDate(r.created_at)}`, 14, y);
+  doc.text(`Data: ${formatDate(r.created_at)}`, margin, y);
   y += 6;
   if (r.expected_delivery) {
-    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, 14, y);
+    doc.text(`Previsão de entrega: ${formatDate(r.expected_delivery)}`, margin, y);
     y += 6;
   }
   y += 2;
   doc.setFont("helvetica", "bold");
-  doc.text("Itens", 14, y);
+  doc.text("Itens", margin, y);
   y += 5;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  doc.text("Produto", 14, y);
+  doc.text("Produto", margin, y);
   doc.text("Qtd", 110, y, { align: "right" });
   doc.text("Preço", 140, y, { align: "right" });
-  doc.text("Subtotal", pageW - 14, y, { align: "right" });
+  doc.text("Subtotal", pageW - margin, y, { align: "right" });
   y += 2;
-  doc.line(14, y, pageW - 14, y);
+  doc.line(margin, y, pageW - margin, y);
   y += 5;
   (r.quote_items ?? []).forEach((i) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
     const name = (i.product_name ?? "-").slice(0, 60);
-    doc.text(name, 14, y);
+    doc.text(name, margin, y);
     doc.text(String(qty), 110, y, { align: "right" });
     doc.text(brl.format(price), 140, y, { align: "right" });
-    doc.text(brl.format(qty * price), pageW - 14, y, { align: "right" });
+    doc.text(brl.format(qty * price), pageW - margin, y, { align: "right" });
     y += 6;
     if (y > 270) {
       doc.addPage();
@@ -199,29 +245,30 @@ function generateOrderPdf(r: QuoteRow) {
     }
   });
   y += 4;
-  doc.line(14, y, pageW - 14, y);
+  doc.line(margin, y, pageW - margin, y);
   y += 6;
   doc.setFontSize(11);
   if (Number(r.discount ?? 0) > 0) {
-    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - 14, y, { align: "right" });
+    doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - margin, y, { align: "right" });
     y += 6;
   }
   doc.setFont("helvetica", "bold");
-  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - 14, y, { align: "right" });
+  doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - margin, y, { align: "right" });
   y += 8;
   doc.setFont("helvetica", "normal");
   if ((r.installments ?? 1) > 1) {
-    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, 14, y);
+    doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, margin, y);
     y += 6;
   }
   if (r.notes) {
-    doc.text("Observações:", 14, y);
+    doc.text("Observações:", margin, y);
     y += 5;
     const lines = doc.splitTextToSize(r.notes, pageW - 28);
-    doc.text(lines, 14, y);
+    doc.text(lines, margin, y);
   }
-  doc.save(`pedido-${r.number ?? r.id}.pdf`);
+  doc.save(`${isClosed ? "pedido" : "orcamento"}-${r.number ?? r.id}.pdf`);
 }
+
 
 const SELECT_COLS =
   "id, number, customer_id, customer_name, total, discount, status, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";

@@ -207,6 +207,7 @@ export function ProductCard({
         onOpenChange={setNotifyOpen}
         product={product}
         askContact={mode === "cart"}
+        customers={mode === "quote" ? customers : undefined}
         onSubmit={async (q, contact) => {
           await onNotify?.(q, contact);
           setNotifyOpen(false);

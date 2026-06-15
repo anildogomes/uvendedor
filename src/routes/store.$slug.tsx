@@ -68,7 +68,12 @@ export const Route = createFileRoute("/store/$slug")({
 });
 
 function StorePage() {
-  const { company, featured, sections } = Route.useLoaderData();
+  const loaderData = Route.useLoaderData() as {
+    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null };
+    featured: StoreProduct[];
+    sections: { id: string; title: string; product_ids: string[]; position: number }[];
+  };
+  const { company, featured, sections } = loaderData;
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [stockFilter, setStockFilter] = useState<"available" | "all">("available");

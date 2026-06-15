@@ -387,21 +387,25 @@ function CustomizePage() {
             Nenhuma seção ainda. Clique em "Nova seção" para começar.
           </div>
         ) : (
-          <div className="space-y-3">
-            {sections.map((sec, idx) => (
-              <SectionEditor
-                key={sec.id}
-                section={sec}
-                products={products}
-                isFirst={idx === 0}
-                isLast={idx === sections.length - 1}
-                onChange={(patch) => updateSection(sec.id, patch)}
-                onRemove={() => removeSection(sec.id)}
-                onMoveUp={() => moveSection(idx, -1)}
-                onMoveDown={() => moveSection(idx, 1)}
-              />
-            ))}
-          </div>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+              <div className="space-y-3">
+                {sections.map((sec, idx) => (
+                  <SectionEditor
+                    key={sec.id}
+                    section={sec}
+                    products={products}
+                    isFirst={idx === 0}
+                    isLast={idx === sections.length - 1}
+                    onChange={(patch) => updateSection(sec.id, patch)}
+                    onRemove={() => removeSection(sec.id)}
+                    onMoveUp={() => moveSection(idx, -1)}
+                    onMoveDown={() => moveSection(idx, 1)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
       </div>
 

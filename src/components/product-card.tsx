@@ -84,6 +84,7 @@ export function ProductCard({
   onNotify,
   onEdit,
   onDelete,
+  customers,
   className,
 }: {
   product: ProductCardData;
@@ -91,9 +92,10 @@ export function ProductCard({
   showStock?: boolean;
   canEdit?: boolean;
   onAdd?: (qty: number) => void;
-  onNotify?: (qty: number, contact?: { name: string; whatsapp: string }) => Promise<void> | void;
+  onNotify?: (qty: number, contact?: { name: string; whatsapp: string; customer_id?: string }) => Promise<void> | void;
   onEdit?: () => void;
   onDelete?: () => void;
+  customers?: Array<{ id: string; name: string; phone?: string | null }>;
   className?: string;
 }) {
   const [qty, setQty] = useState(1);

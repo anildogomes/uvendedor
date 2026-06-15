@@ -510,7 +510,8 @@ function OrdersPage() {
 
 
                   {isOpen && (
-                    <div className="mt-4 rounded-xl border border-border bg-muted/30 p-4 text-sm">
+                    <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
+
                       <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
                         <div>
                           <p className="text-xs text-muted-foreground">Status</p>

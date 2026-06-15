@@ -157,13 +157,31 @@ function StorePage() {
         toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
       }}
       onNotify={async (qty, contact) => {
+        if (!contact) return;
+        // Dedupe: mesma loja+produto+WhatsApp nos últimos 7 dias
+        const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const { data: existing } = await supabase
+          .from("product_demands")
+          .select("id, status")
+          .eq("company_id", company.id)
+          .eq("product_id", p.id)
+          .eq("requester_whatsapp", contact.whatsapp)
+          .gte("created_at", since)
+          .in("status", ["open", "in_progress"])
+          .limit(1);
+        if (existing && existing.length > 0) {
+          toast.info("Você já solicitou aviso para este produto recentemente. Vamos te avisar assim que chegar!");
+          return;
+        }
         const { error } = await supabase.from("product_demands").insert({
           company_id: company.id,
           product_id: p.id,
           product_name: p.name,
           requested_qty: qty,
           source: "store",
-          requester_contact: contact ?? null,
+          requester_name: contact.name,
+          requester_whatsapp: contact.whatsapp,
+          requester_contact: `${contact.name} — ${contact.whatsapp}`,
         });
         if (error) toast.error(error.message);
         else toast.success("Tudo certo! Avisaremos no seu WhatsApp assim que o produto estiver disponível.");

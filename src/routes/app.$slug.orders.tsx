@@ -567,6 +567,26 @@ function OrdersPage() {
                         </div>
                       </div>
 
+                      <div className="mt-4">
+                        <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+                          {(r.installments ?? 1) > 1 ? "Vencimentos" : "Vencimento"}
+                        </p>
+                        <ul className="flex flex-wrap gap-1.5">
+                          {computeDueDates(r).map((d, idx, arr) => (
+                            <li
+                              key={idx}
+                              className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
+                            >
+                              {arr.length > 1 && (
+                                <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
+                              )}
+                              {d.toLocaleDateString("pt-BR")}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+
 
                       {r.notes && (
                         <div className="mt-4">

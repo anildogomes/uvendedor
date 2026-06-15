@@ -291,6 +291,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [confirmation, setConfirmation] = useState<{ open: boolean; number?: number | string }>({ open: false });
   const submit = useServerFn(submitStoreOrder);
 
   useEffect(() => {

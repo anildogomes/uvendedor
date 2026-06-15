@@ -873,29 +873,6 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
             </SheetHeader>
 
             <div className="space-y-4 px-4 py-4 text-sm">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <p className="text-xs text-muted-foreground">Data</p>
-                  <p className="font-medium">{formatDate(row.created_at)}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Total</p>
-                  <p className="font-semibold">{brl.format(Number(row.total ?? 0))}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Status</p>
-                  <p className="font-medium">{row.status ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Pagamento</p>
-                  <p className="font-medium">
-                    {(row.installments ?? 1) > 1
-                      ? `${row.installments}x / ${row.interval_days}d`
-                      : "À vista"}
-                  </p>
-                </div>
-              </div>
-
               <div>
                 <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">Itens</p>
                 <ul className="divide-y divide-border/60 rounded-lg border border-border/60">
@@ -914,6 +891,26 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                   })}
                 </ul>
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">Data</p>
+                  <p className="font-medium">{formatDate(row.created_at)}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Total</p>
+                  <p className="font-semibold">{brl.format(Number(row.total ?? 0))}</p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Pagamento</p>
+                  <p className="font-medium">
+                    {(row.installments ?? 1) > 1
+                      ? `${row.installments}x / ${row.interval_days}d`
+                      : "À vista"}
+                  </p>
+                </div>
+              </div>
+
 
               {row.notes && (
                 <div>

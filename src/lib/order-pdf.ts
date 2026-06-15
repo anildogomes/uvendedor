@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { drawBrandHeader, loadImageDataUrl, type PdfCompany } from "./pdf-header";
+import { computeDueDates, formatDueDate } from "./due-dates";
 
 export interface OrderPdfItem {
   product_name?: string | null;
@@ -121,6 +122,22 @@ export async function buildOrderPdf(
     doc.text(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`, margin, y);
     y += 6;
   }
+
+  // Datas de vencimento das parcelas — mesma fonte de verdade da UI.
+  const dueDates = computeDueDates(r);
+  if (dueDates.length > 0) {
+    doc.setFont("helvetica", "bold");
+    doc.text(dueDates.length > 1 ? "Vencimentos:" : "Vencimento:", margin, y);
+    y += 5;
+    doc.setFont("helvetica", "normal");
+    const formatted = dueDates.map((d, i) =>
+      dueDates.length > 1 ? `${i + 1}/${dueDates.length} ${formatDueDate(d)}` : formatDueDate(d),
+    );
+    const wrapped = doc.splitTextToSize(formatted.join("   •   "), pageW - 28);
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * 5 + 2;
+  }
+
   if (r.notes) {
     doc.text("Observações:", margin, y);
     y += 5;

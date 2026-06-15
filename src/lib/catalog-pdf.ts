@@ -196,5 +196,9 @@ export async function generateCatalogPdf(
   }
 
   const stamp = new Date().toISOString().slice(0, 10);
-  doc.save(`catalogo-${stamp}.pdf`);
+  // Browser-only side-effect: trigger download. In Node (tests) just return.
+  if (typeof window !== "undefined") {
+    doc.save(`catalogo-${stamp}.pdf`);
+  }
+  return doc;
 }

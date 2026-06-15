@@ -264,7 +264,7 @@ function DemandsPage() {
           </div>
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Demandas</h1>
-            <p className="text-sm text-muted-foreground">Pedidos "Avise-me" da loja e do CRM — notifique quando o estoque voltar.</p>
+            <p className="text-sm text-muted-foreground">Itens com demanda — filtre por marca para fazer pedido com o fornecedor e avise os clientes via WhatsApp quando chegar.</p>
           </div>
         </div>
       </header>

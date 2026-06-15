@@ -128,6 +128,21 @@ function formatDate(s: string | null): string {
   return d.toLocaleDateString("pt-BR");
 }
 
+/** Calcula as datas de vencimento das parcelas a partir da emissão. */
+function computeDueDates(r: Pick<QuoteRow, "created_at" | "installments" | "interval_days">): Date[] {
+  const n = Math.max(1, Number(r.installments ?? 1));
+  const interval = Math.max(0, Number(r.interval_days ?? 0));
+  const base = new Date(r.created_at);
+  if (Number.isNaN(base.getTime())) return [];
+  const out: Date[] = [];
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(base);
+    d.setDate(d.getDate() + interval * i);
+    out.push(d);
+  }
+  return out;
+}
+
 function buildWhatsAppText(r: QuoteRow): string {
   const items = r.quote_items ?? [];
   const lines: string[] = [];

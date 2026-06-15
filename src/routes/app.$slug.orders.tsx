@@ -537,6 +537,9 @@ function OrdersPage() {
 
                   {isOpen && (
                     <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
+                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
+                      </p>
 
                       <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
                         <div>

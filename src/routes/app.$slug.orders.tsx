@@ -487,14 +487,15 @@ function OrdersPage() {
 
                   {isOpen && (
                     <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
-                      <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
-                      </p>
-
                       <div>
-                        <p className="mb-2 text-xs font-semibold uppercase text-muted-foreground">
-                          Itens
-                        </p>
+                        <div className="mb-2 flex items-baseline justify-between gap-2">
+                          <p className="text-xs font-semibold uppercase text-muted-foreground">
+                            Itens
+                          </p>
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/80">
+                            {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
+                          </span>
+                        </div>
                         <div className="overflow-x-auto">
                           <table className="w-full text-sm">
                             <thead className="text-xs text-muted-foreground">

@@ -405,6 +405,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [mapping, setMapping] = useState<Record<TargetKey, string>>({} as any);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [doneCount, setDoneCount] = useState(0);
+  const [totalCount, setTotalCount] = useState(0);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [etaSec, setEtaSec] = useState<number | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
   const quickRef = useRef<HTMLInputElement>(null);
 

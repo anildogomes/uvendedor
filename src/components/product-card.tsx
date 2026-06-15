@@ -228,16 +228,17 @@ function NotifyMeDialog({
   onSubmit: (qty: number, contact?: string) => Promise<void> | void;
 }) {
   const [qty, setQty] = useState(1);
-  const [contact, setContact] = useState("");
+  const [name, setName] = useState("");
+  const [whats, setWhats] = useState("");
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
-    if (askContact && !contact.trim()) return;
+    if (askContact && (!name.trim() || !whats.trim())) return;
     setBusy(true);
     try {
-      await onSubmit(qty, askContact ? contact.trim() : undefined);
-      setContact("");
-      setQty(1);
+      const contact = askContact ? `${name.trim()} — ${whats.trim()}` : undefined;
+      await onSubmit(qty, contact);
+      setName(""); setWhats(""); setQty(1);
     } finally {
       setBusy(false);
     }
@@ -249,7 +250,7 @@ function NotifyMeDialog({
         <DialogHeader>
           <DialogTitle>Avise-me quando chegar</DialogTitle>
           <DialogDescription>
-            Registraremos sua demanda por <span className="font-medium text-foreground">{product.name}</span>.
+            Deixe seu contato e avisaremos assim que <span className="font-medium text-foreground">{product.name}</span> estiver disponível.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -258,21 +259,33 @@ function NotifyMeDialog({
             <div className="mt-1"><QtyStepper value={qty} onChange={setQty} /></div>
           </div>
           {askContact && (
-            <div>
-              <Label>Seu WhatsApp ou e-mail *</Label>
-              <Input
-                value={contact}
-                onChange={(e) => setContact(e.target.value)}
-                placeholder="(11) 99999-9999 ou voce@email.com"
-                className="mt-1"
-              />
-            </div>
+            <>
+              <div>
+                <Label>Seu nome *</Label>
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Como podemos te chamar"
+                  className="mt-1"
+                />
+              </div>
+              <div>
+                <Label>WhatsApp para contato *</Label>
+                <Input
+                  value={whats}
+                  onChange={(e) => setWhats(e.target.value)}
+                  placeholder="(11) 99999-9999"
+                  inputMode="tel"
+                  className="mt-1"
+                />
+              </div>
+            </>
           )}
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
-          <Button onClick={submit} disabled={busy || (askContact && !contact.trim())}>
-            {busy ? "Enviando..." : "Enviar"}
+          <Button onClick={submit} disabled={busy || (askContact && (!name.trim() || !whats.trim()))}>
+            {busy ? "Enviando..." : "Quero ser avisado"}
           </Button>
         </DialogFooter>
       </DialogContent>

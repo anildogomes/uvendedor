@@ -433,10 +433,12 @@ function SectionEditor({
   );
   const available = useMemo(() => {
     const q = search.trim().toLowerCase();
+    if (!q) return [] as Product[];
     return products
       .filter((p) => !selectedSet.has(p.id))
-      .filter((p) => !q || `${p.name} ${p.sku ?? ""}`.toLowerCase().includes(q))
-      .slice(0, 50);
+      .filter((p) =>
+        `${p.name} ${p.sku ?? ""} ${p.brand ?? ""} ${p.description ?? ""}`.toLowerCase().includes(q),
+      );
   }, [products, selectedSet, search]);
 
   const toggle = (id: string) => {

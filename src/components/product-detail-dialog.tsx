@@ -294,21 +294,70 @@ export function ProductDetailDialog({
                 )}
               </div>
               <div className="min-w-0">
-                {product.sku && (
-                  <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
-                    Ref: {product.sku}
-                  </span>
-                )}
-                <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
-                </p>
-                <p className="mt-2 text-xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
-                {product.stock != null && (
-                  <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+                {!editing ? (
+                  <>
+                    {product.sku && (
+                      <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+                        Ref: {product.sku}
+                      </span>
+                    )}
+                    <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
+                    </p>
+                    <p className="mt-2 text-xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+                    {product.stock != null && (
+                      <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+                    )}
+                    {canEdit && (
+                      <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
+                        <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <div className="grid gap-2">
+                    <div>
+                      <Label className="text-xs">Nome *</Label>
+                      <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-xs">SKU *</Label>
+                        <Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Marca</Label>
+                        <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
+                      </div>
+                    </div>
+                    <div>
+                      <Label className="text-xs">Categoria</Label>
+                      <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <Label className="text-xs">Preço (R$) *</Label>
+                        <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                      </div>
+                      <div>
+                        <Label className="text-xs">Estoque</Label>
+                        <Input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="Vazio = não controlar" />
+                      </div>
+                    </div>
+                    <div className="mt-2 flex gap-2">
+                      <Button size="sm" onClick={saveEdit} disabled={saving}>
+                        <Save className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar"}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={saving}>
+                        <X className="mr-2 h-4 w-4" /> Cancelar
+                      </Button>
+                    </div>
+                  </div>
                 )}
               </div>
             </div>
+
 
             <section className="mt-4 rounded-xl border border-border bg-background p-3">
               <div className="mb-2 flex items-center gap-2">

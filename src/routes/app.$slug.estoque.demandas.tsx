@@ -104,8 +104,10 @@ function DemandsPage() {
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<Demand[] | null>(null);
   const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
+  const [brandByProduct, setBrandByProduct] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<"open" | "in_progress" | "done" | "dismissed" | "all">("open");
   const [sourceFilter, setSourceFilter] = useState<"all" | "store" | "crm">("all");
+  const [brandFilter, setBrandFilter] = useState<string>("all");
   const [restockOnly, setRestockOnly] = useState(false);
   const [search, setSearch] = useState("");
   const [bulkProductId, setBulkProductId] = useState<string | null>(null);

@@ -473,9 +473,6 @@ function OrdersPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
                           <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
-                          <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">
-                            {isClosed ? "Ped." : "Orç."} Nº {r.number ?? "-"}
-                          </span>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
                           {formatDate(r.created_at)} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}

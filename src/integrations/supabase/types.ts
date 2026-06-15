@@ -773,6 +773,7 @@ export type Database = {
           interval_days: number
           notes: string | null
           number: number | null
+          origin: string
           price_list_id: string | null
           seller_id: string | null
           status: string | null
@@ -791,6 +792,7 @@ export type Database = {
           interval_days?: number
           notes?: string | null
           number?: number | null
+          origin?: string
           price_list_id?: string | null
           seller_id?: string | null
           status?: string | null
@@ -809,6 +811,7 @@ export type Database = {
           interval_days?: number
           notes?: string | null
           number?: number | null
+          origin?: string
           price_list_id?: string | null
           seller_id?: string | null
           status?: string | null

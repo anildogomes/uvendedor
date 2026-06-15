@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Package, Image as ImageIcon, Plus, Trash2, Lock, Upload } from "lucide-react";
+import { Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X } from "lucide-react";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
@@ -11,6 +12,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
+
+const productSchema = z.object({
+  name: z.string().trim().min(1, "Informe o nome").max(120),
+  sku: z.string().trim().min(1, "Informe o SKU").max(60).regex(/^[A-Za-z0-9._\-/]+$/, "SKU: use letras, números, . _ - /"),
+  brand: z.string().trim().max(80).optional(),
+  category: z.string().trim().max(80).optional(),
+  price: z.number().finite().min(0, "Preço não pode ser negativo"),
+  stock: z.number().int("Estoque deve ser inteiro").min(0, "Estoque não pode ser negativo").nullable(),
+});
 
 interface Product {
   id: string;

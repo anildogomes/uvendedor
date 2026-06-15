@@ -75,9 +75,27 @@ function CustomizePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     (async () => {
-      const [{ data: companyRow }, { data: prodRows }, { data: sectionRows }] = await Promise.all([
+      const fetchAllProducts = async () => {
+        const pageSize = 1000;
+        let from = 0;
+        const all: Product[] = [];
+        while (true) {
+          const { data, error } = await supabase
+            .from("products")
+            .select("id, name, sku, price, image_url, brand, description")
+            .eq("company_id", currentCompanyId)
+            .order("name")
+            .range(from, from + pageSize - 1);
+          if (error || !data || data.length === 0) break;
+          all.push(...(data as Product[]));
+          if (data.length < pageSize) break;
+          from += pageSize;
+        }
+        return all;
+      };
+      const [{ data: companyRow }, prodRows, { data: sectionRows }] = await Promise.all([
         supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
-        supabase.from("products").select("id, name, sku, price, image_url, brand, description").eq("company_id", currentCompanyId).order("name"),
+        fetchAllProducts(),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;

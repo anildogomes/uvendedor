@@ -114,15 +114,25 @@ function StorePage() {
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
           <div className="flex min-w-0 items-center gap-3">
-            {company.logo_url && <img src={company.logo_url} alt={company.name} className="h-10 w-10 shrink-0 rounded object-cover" />}
-            <h1 className="truncate text-2xl font-bold">{company.name}</h1>
+  const displayName = company.store_display_name || company.name;
+  const primary = company.primary_color || undefined;
+  const accent = company.accent_color || undefined;
+
+  return (
+    <div className="min-h-screen bg-background">
+      <header className="border-b" style={primary ? { backgroundColor: primary, color: "#fff" } : undefined}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
+          <div className="flex min-w-0 items-center gap-3">
+            {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-10 w-10 shrink-0 rounded object-cover" />}
+            <h1 className="truncate text-2xl font-bold">{displayName}</h1>
           </div>
           {company.whatsapp_number && (
             <a
               href={`https://wa.me/${company.whatsapp_number.replace(/\D/g, "")}`}
               target="_blank"
               rel="noreferrer"
-              className="shrink-0 text-sm text-primary hover:underline"
+              className="shrink-0 rounded-full px-3 py-1 text-sm font-medium hover:underline"
+              style={accent ? { backgroundColor: accent, color: "#fff" } : undefined}
             >
               Falar no WhatsApp
             </a>
@@ -133,7 +143,7 @@ function StorePage() {
       <main className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
         <div className="flex flex-col items-center">
           <div className="w-full text-center">
-            <h2 className="text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" style={primary ? { color: primary } : undefined}>
               O que você procura?
             </h2>
             <p className="mt-3 text-base text-[#64748B]">

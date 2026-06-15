@@ -323,7 +323,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
       storeCart.clear(slug);
       setName(""); setPhone(""); setEmail(""); setNotes("");
       setOpen(false);
-      setConfirmation({ open: true, number: res.number });
+      setConfirmation({ open: true, number: res.number ?? undefined });
     } catch (e: any) {
       toast.error(e?.message ?? "Falha ao enviar pedido");
     } finally {

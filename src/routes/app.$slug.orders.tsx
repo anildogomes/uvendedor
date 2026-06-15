@@ -174,6 +174,7 @@ function OrdersPage() {
   const [tab, setTab] = useState<TabKey>("open");
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [query, setQuery] = useState("");
+  const [originFilter, setOriginFilter] = useState<OriginKey>("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);

@@ -480,6 +480,11 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setBusy(true);
     setStep(3);
     setProgress(0);
+    setDoneCount(0);
+    setTotalCount(0);
+    setEtaSec(null);
+    const t0 = Date.now();
+    setStartedAt(t0);
 
     const built = inputRows.map((r) => buildPayload(r, map));
     const valid = built.filter((p) => p.name && p.sku);

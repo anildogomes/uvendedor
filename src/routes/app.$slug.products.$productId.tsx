@@ -103,24 +103,81 @@ function ProductDetailPage() {
     setEditing(true);
   };
 
+  const [history, setHistory] = useState<AuditEntry[]>([]);
+  const [historyOpen, setHistoryOpen] = useState(false);
+
+  const loadHistory = async () => {
+    if (!product) return;
+    const { data } = await supabase
+      .from("product_audit_log")
+      .select("id, field, old_value, new_value, created_at, user_id")
+      .eq("product_id", product.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    const entries = (data as AuditEntry[]) ?? [];
+    const uids = Array.from(new Set(entries.map((e) => e.user_id).filter(Boolean) as string[]));
+    if (uids.length) {
+      const { data: profs } = await supabase.from("profiles").select("id, name, email").in("id", uids);
+      const map = new Map<string, string>();
+      (profs ?? []).forEach((p: { id: string; name: string | null; email: string | null }) =>
+        map.set(p.id, p.name || p.email || "Usuário"),
+      );
+      entries.forEach((e) => { if (e.user_id) e.user_name = map.get(e.user_id) ?? "Usuário"; });
+    }
+    setHistory(entries);
+  };
+
   const saveEdit = async () => {
     if (!product || !currentCompanyId) return;
-    if (!form.name.trim()) return toast.error("Informe o nome do produto.");
     const priceNum = Number(String(form.price).replace(",", "."));
-    if (!Number.isFinite(priceNum) || priceNum < 0) return toast.error("Preço inválido.");
     const stockNum = form.stock === "" ? null : Number(form.stock);
-    if (stockNum != null && (!Number.isFinite(stockNum) || stockNum < 0)) return toast.error("Estoque inválido.");
+    const parsed = productSchema.safeParse({
+      name: form.name,
+      sku: form.sku,
+      brand: form.brand.trim() || undefined,
+      category: form.category.trim() || undefined,
+      price: priceNum,
+      stock: stockNum,
+    });
+    if (!parsed.success) {
+      return toast.error(parsed.error.issues[0]?.message ?? "Dados inválidos");
+    }
+    const v = parsed.data;
+
+    // SKU duplicado na empresa?
+    if (v.sku !== (product.sku ?? "")) {
+      const { data: dup } = await supabase
+        .from("products")
+        .select("id")
+        .eq("company_id", currentCompanyId)
+        .eq("sku", v.sku)
+        .neq("id", product.id)
+        .maybeSingle();
+      if (dup) return toast.error("Já existe outro produto com este SKU.");
+    }
+
     setSaving(true);
     const prevStock = Number(product.stock ?? 0);
+    const before = {
+      name: product.name ?? "", sku: product.sku ?? "",
+      brand: product.brand ?? "", category: product.category ?? "",
+      price: Number(product.price), stock: product.stock,
+    };
+    const after = {
+      name: v.name, sku: v.sku,
+      brand: v.brand ?? "", category: v.category ?? "",
+      price: v.price, stock: v.stock,
+    };
+
     const { data, error } = await supabase
       .from("products")
       .update({
-        name: form.name.trim(),
-        sku: form.sku.trim(),
-        brand: form.brand.trim() || null,
-        category: form.category.trim() || null,
-        price: priceNum,
-        stock: stockNum,
+        name: after.name,
+        sku: after.sku,
+        brand: after.brand || null,
+        category: after.category || null,
+        price: after.price,
+        stock: after.stock,
       })
       .eq("id", product.id)
       .eq("company_id", currentCompanyId)
@@ -128,10 +185,32 @@ function ProductDetailPage() {
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
+
+    // Audit log
+    const { data: u } = await supabase.auth.getUser();
+    const uid = u.user?.id ?? null;
+    const rows: Array<{ company_id: string; product_id: string; user_id: string | null; field: string; old_value: string | null; new_value: string | null }> = [];
+    (Object.keys(after) as Array<keyof typeof after>).forEach((k) => {
+      const ov = before[k]; const nv = after[k];
+      if (String(ov ?? "") !== String(nv ?? "")) {
+        rows.push({
+          company_id: currentCompanyId,
+          product_id: product.id,
+          user_id: uid,
+          field: k,
+          old_value: ov == null ? null : String(ov),
+          new_value: nv == null ? null : String(nv),
+        });
+      }
+    });
+    if (rows.length) await supabase.from("product_audit_log").insert(rows);
+
     setProduct(data as Product);
     setEditing(false);
     toast.success("Produto atualizado.");
-    if (prevStock <= 0 && stockNum != null && stockNum > 0) {
+    if (historyOpen) loadHistory();
+
+    if (prevStock <= 0 && v.stock != null && v.stock > 0) {
       const { count } = await supabase
         .from("product_demands")
         .select("id", { count: "exact", head: true })

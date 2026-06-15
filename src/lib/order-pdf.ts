@@ -65,10 +65,6 @@ export async function buildOrderPdf(
 
   let y = drawBrandHeader(doc, opts.company, { margin, logoDataUrl, subtitle: docTitle });
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text(docTitle, margin, y);
-  y += 8;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(11);
   doc.text(`Cliente: ${r.customer_name ?? "-"}`, margin, y);

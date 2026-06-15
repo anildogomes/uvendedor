@@ -93,8 +93,8 @@ export async function buildOrderPdf(
   const colPrice = 130;
   const colQty = 152;
   const colSub = pageW - margin;
-  doc.text("#", colNum, y);
-  doc.text("SKU", colSku, y);
+  doc.text("Nº", colNum, y);
+  doc.text("Ref", colSku, y);
   doc.text("Produto", colName, y);
   doc.text("Preço", colPrice, y, { align: "right" });
   doc.text("Qtd", colQty, y, { align: "right" });

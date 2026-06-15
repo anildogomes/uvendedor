@@ -585,6 +585,20 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const reset = () => {
     setStep(1); setRows([]); setHeaders([]); setMapping({} as any);
     setReport(null); setProgress(0);
+    setDoneCount(0); setTotalCount(0); setStartedAt(null); setEtaSec(null);
+  };
+
+  const downloadErrorsCsv = () => {
+    if (!report || report.errors.length === 0) return;
+    const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const lines = ["sku,nome,motivo", ...report.errors.map((e) => `${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`)];
+    const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `importacao-erros-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
   };
 
   if (step === 1) {

@@ -360,12 +360,14 @@ function DemandsPage() {
         <div className="space-y-3">
           {groupedFiltered.map((group) => {
             const stock = group.product_id ? stockByProduct[group.product_id] ?? 0 : 0;
+            const brand = group.product_id ? brandByProduct[group.product_id] : undefined;
             return (
               <article key={group.key} className="overflow-hidden rounded-xl border border-border bg-background">
                 <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-4 py-2.5">
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="truncate font-medium">{group.product_name}</span>
-                    <Badge variant="outline" className="shrink-0">{group.demands.length}</Badge>
+                    {brand && <Badge variant="outline" className="shrink-0">{brand}</Badge>}
+                    <Badge variant="outline" className="shrink-0">{group.demands.length} pedidos</Badge>
                     {stock > 0 ? (
                       <Badge className="shrink-0 bg-emerald-600 hover:bg-emerald-600">{stock} disp.</Badge>
                     ) : (

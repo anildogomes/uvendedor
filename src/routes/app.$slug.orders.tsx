@@ -238,6 +238,7 @@ function OrdersPage() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
 
   const load = () => {
     if (!currentCompanyId) return;

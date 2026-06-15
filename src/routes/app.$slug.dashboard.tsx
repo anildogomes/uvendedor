@@ -119,6 +119,24 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
+  // load customers (for "Avise-me" -> selecionar cliente interessado)
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancelled = false;
+    supabase
+      .from("customers")
+      .select("id, name, phone")
+      .eq("company_id", currentCompanyId)
+      .order("name")
+      .limit(1000)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setCustomers(data.map((d) => ({ id: d.id, name: d.name, phone: d.phone })));
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
+
   // Fallback: se a lista selecionada não existir mais, volta para Padrão
   useEffect(() => {
     if (priceList && priceListOptions.length > 0 && !priceListOptions.find((pl) => pl.id === priceList)) {

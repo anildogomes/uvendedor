@@ -1,7 +1,8 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X } from "lucide-react";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History } from "lucide-react";
+import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
@@ -11,6 +12,30 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
+
+const productSchema = z.object({
+  name: z.string().trim().min(1, "Informe o nome").max(120, "Nome muito longo"),
+  sku: z.string().trim().min(1, "Informe o SKU").max(60, "SKU muito longo")
+    .regex(/^[A-Za-z0-9._\-/]+$/, "SKU: use letras, números, . _ - /"),
+  brand: z.string().trim().max(80, "Marca muito longa").optional(),
+  category: z.string().trim().max(80, "Categoria muito longa").optional(),
+  price: z.number().finite("Preço inválido").min(0, "Preço não pode ser negativo"),
+  stock: z.number().int("Estoque deve ser inteiro").min(0, "Estoque não pode ser negativo").nullable(),
+});
+
+interface AuditEntry {
+  id: string;
+  field: string;
+  old_value: string | null;
+  new_value: string | null;
+  created_at: string;
+  user_id: string | null;
+  user_name?: string;
+}
+
+const FIELD_LABEL: Record<string, string> = {
+  name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", stock: "Estoque",
+};
 
 export const Route = createFileRoute("/app/$slug/products/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),

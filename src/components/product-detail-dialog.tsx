@@ -189,6 +189,87 @@ export function ProductDetailDialog({
     setConversions((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const startEdit = () => {
+    if (!product) return;
+    setForm({
+      name: product.name ?? "",
+      sku: product.sku ?? "",
+      brand: product.brand ?? "",
+      category: product.category ?? "",
+      price: String(product.price ?? ""),
+      stock: product.stock == null ? "" : String(product.stock),
+    });
+    setEditing(true);
+  };
+
+  const saveEdit = async () => {
+    if (!product || !currentCompanyId) return;
+    const priceNum = Number(String(form.price).replace(",", "."));
+    const stockNum = form.stock === "" ? null : Number(form.stock);
+    const parsed = productSchema.safeParse({
+      name: form.name,
+      sku: form.sku,
+      brand: form.brand.trim() || undefined,
+      category: form.category.trim() || undefined,
+      price: priceNum,
+      stock: stockNum,
+    });
+    if (!parsed.success) return toast.error(parsed.error.issues[0]?.message ?? "Dados inválidos");
+    const v = parsed.data;
+
+    if (v.sku !== (product.sku ?? "")) {
+      const { data: dup } = await supabase
+        .from("products").select("id")
+        .eq("company_id", currentCompanyId).eq("sku", v.sku).neq("id", product.id).maybeSingle();
+      if (dup) return toast.error("Já existe outro produto com este SKU.");
+    }
+
+    setSaving(true);
+    const before = {
+      name: product.name ?? "", sku: product.sku ?? "",
+      brand: product.brand ?? "", category: product.category ?? "",
+      price: Number(product.price), stock: product.stock,
+    };
+    const after = {
+      name: v.name, sku: v.sku,
+      brand: v.brand ?? "", category: v.category ?? "",
+      price: v.price, stock: v.stock,
+    };
+    const { data, error } = await supabase
+      .from("products")
+      .update({
+        name: after.name, sku: after.sku,
+        brand: after.brand || null, category: after.category || null,
+        price: after.price, stock: after.stock,
+      })
+      .eq("id", product.id).eq("company_id", currentCompanyId)
+      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .single();
+    setSaving(false);
+    if (error) return toast.error(error.message);
+
+    const { data: u } = await supabase.auth.getUser();
+    const uid = u.user?.id ?? null;
+    const rows: Array<{ company_id: string; product_id: string; user_id: string | null; field: string; old_value: string | null; new_value: string | null }> = [];
+    (Object.keys(after) as Array<keyof typeof after>).forEach((k) => {
+      const ov = before[k]; const nv = after[k];
+      if (String(ov ?? "") !== String(nv ?? "")) {
+        rows.push({
+          company_id: currentCompanyId, product_id: product.id, user_id: uid,
+          field: k,
+          old_value: ov == null ? null : String(ov),
+          new_value: nv == null ? null : String(nv),
+        });
+      }
+    });
+    if (rows.length) await supabase.from("product_audit_log").insert(rows);
+
+    setProduct(data as Product);
+    setEditing(false);
+    toast.success("Produto atualizado.");
+    onChanged?.();
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">

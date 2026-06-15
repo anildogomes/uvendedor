@@ -85,15 +85,16 @@ export async function buildOrderPdf(
   y += 5;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  // Colunas: #  SKU  Produto  Preço  Qtd  Subtotal
+  // Colunas: Nº  Ref  Produto  Preço  Qtd  Subtotal
+
   const colNum = margin;
   const colSku = margin + 8;
   const colName = margin + 32;
   const colPrice = 130;
   const colQty = 152;
   const colSub = pageW - margin;
-  doc.text("#", colNum, y);
-  doc.text("SKU", colSku, y);
+  doc.text("Nº", colNum, y);
+  doc.text("Ref", colSku, y);
   doc.text("Produto", colName, y);
   doc.text("Preço", colPrice, y, { align: "right" });
   doc.text("Qtd", colQty, y, { align: "right" });

@@ -502,8 +502,8 @@ function OrdersPage() {
                           <table className="w-full text-sm">
                             <thead className="text-xs text-muted-foreground">
                               <tr className="border-b border-border">
-                                <th className="py-1 text-left font-medium w-8">#</th>
-                                <th className="py-1 text-left font-medium">SKU</th>
+                                <th className="py-1 text-left font-medium w-8">Nº</th>
+                                <th className="py-1 text-left font-medium">Ref</th>
                                 <th className="py-1 text-left font-medium">Produto</th>
                                 <th className="py-1 text-right font-medium">Preço</th>
                                 <th className="py-1 text-right font-medium">Qtd</th>

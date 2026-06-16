@@ -551,24 +551,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   if (step === 1) {
     return (
       <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/40 bg-primary/5 p-6 text-center transition hover:border-primary hover:bg-primary/10">
-            <input ref={quickRef} type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onQuickFile} />
-            <Upload className="mb-2 h-7 w-7 text-primary" />
-            <p className="text-sm font-semibold">Importação rápida</p>
-            <p className="mt-1 text-xs text-muted-foreground">Detecta colunas automaticamente e processa em 1 clique.</p>
-          </label>
-          <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center transition hover:border-foreground/40 hover:bg-muted/40">
-            <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onFile} />
-            <FileSpreadsheet className="mb-2 h-7 w-7 text-muted-foreground" />
-            <p className="text-sm font-semibold">Mapear colunas</p>
-            <p className="mt-1 text-xs text-muted-foreground">Revise o mapeamento e a pré-visualização antes de importar.</p>
-          </label>
-        </div>
-        <div className="rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
-          <p className="font-medium text-foreground">Como funciona a mesclagem por SKU</p>
-          <p className="mt-1">SKUs existentes são <b>atualizados</b> (nome, preço, estoque, marca, etc. são sobrescritos pelos valores novos). A imagem do produto só é alterada se a planilha trouxer uma nova URL — caso contrário, a imagem cadastrada é preservada.</p>
-        </div>
+        <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center transition hover:border-foreground/40 hover:bg-muted/40">
+          <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onFile} />
+          <FileSpreadsheet className="mb-2 h-7 w-7 text-muted-foreground" />
+          <p className="text-sm font-semibold">Selecionar planilha</p>
+          <p className="mt-1 text-xs text-muted-foreground">Revise o mapeamento e a pré-visualização antes de importar.</p>
+        </label>
       </div>
     );
   }

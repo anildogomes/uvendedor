@@ -457,11 +457,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
     // Preservar imagem existente quando a planilha não trouxer image_url.
     // O estoque importado continua sendo substituição absoluta: 8 -> planilha 5 = banco 5.
-    const prepared = payloads.map((p) => {
+    type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
+    const prepared: PreparedImportRow[] = payloads.map((p) => {
       const ex = existingMap.get(p.sku);
       const incomingImage = String(p.image_url ?? "").trim();
       const { image_url: _imageUrl, ...withoutImage } = p;
-      const out: any = { ...withoutImage };
+      const out: PreparedImportRow = { ...withoutImage };
       if (incomingImage) out.image_url = incomingImage;
       else if (ex?.image_url) out.image_url = ex.image_url;
       return out;
@@ -486,9 +487,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     for (let i = 0; i < insertRows.length; i += chunk) {
       const slice = insertRows.slice(i, i + chunk);
       jobs.push(async () => {
-        const { error } = await supabase
-          .from("products")
-          .insert(slice);
+        const { error } = await supabase.from("products").insert(slice);
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
         }

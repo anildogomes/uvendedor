@@ -83,7 +83,9 @@ function StorePage() {
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
   };
-  const { company, featured, sections } = loaderData;
+  const { company, featured: initialFeatured, sections } = loaderData;
+  const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
+  useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [stockFilter, setStockFilter] = useState<"available" | "all">("available");
@@ -91,8 +93,19 @@ function StorePage() {
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [brandOptions, setBrandOptions] = useState<string[]>(() =>
-    Array.from(new Set(featured.map((p) => p.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b)),
+    Array.from(new Set(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b)),
   );
+
+  // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
+  // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.
+  const productsTick = useProductsRealtime(company.id, (payload) => {
+    if (payload.eventType !== "UPDATE" && payload.eventType !== "INSERT") return;
+    const row = payload.new;
+    const patch = (list: StoreProduct[] | null) =>
+      list ? list.map((p) => (p.id === row.id ? { ...p, ...(row as Partial<StoreProduct>) } as StoreProduct : p)) : list;
+    setFeatured((prev) => patch(prev) ?? prev);
+    setResults((prev) => patch(prev));
+  });
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300);

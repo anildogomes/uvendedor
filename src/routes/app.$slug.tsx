@@ -124,10 +124,12 @@ function AppLayout() {
     { to: "/app/$slug/orders", label: "Pedidos", icon: FileText },
     { to: "/app/$slug/atendimentos", label: "Atendimentos", icon: Headphones },
     { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
-    { to: "/app/$slug/produtos/cadastrar", label: "Produtos", icon: Package },
-    { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
-    { to: "/app/$slug/team", label: "Usuários", icon: Users },
-    { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
+    ...(isOwner ? [
+      { to: "/app/$slug/produtos/cadastrar", label: "Produtos", icon: Package },
+      { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
+      { to: "/app/$slug/team", label: "Usuários", icon: Users },
+      { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
+    ] : []),
   ];
 
   const extraItems = [

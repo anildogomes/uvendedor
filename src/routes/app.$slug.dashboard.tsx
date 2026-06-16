@@ -68,7 +68,7 @@ function SearchPage() {
     });
   };
 
-  const productsTick = useProductsRealtime(currentCompanyId, (payload) => {
+  useProductsRealtime(currentCompanyId, (payload) => {
     if (payload.eventType === "DELETE") return;
     patchLoadedProduct(payload.new as Partial<Product> & { id: string });
   });
@@ -198,7 +198,7 @@ function SearchPage() {
     })();
     return () => { cancelled = true; };
 
-  }, [debounced, brand, category, availability, currentCompanyId, productsTick]);
+  }, [debounced, brand, category, availability, currentCompanyId]);
 
 
   const greeting = useMemo(() => {

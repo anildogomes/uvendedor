@@ -171,18 +171,148 @@ export function ProductCard({
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const isList = layout === "list";
 
+  if (isList) {
+    return (
+      <div
+        className={cn(
+          "group relative flex flex-row overflow-hidden rounded-lg border border-border bg-background transition hover:border-primary/40 hover:shadow-[0_2px_12px_rgba(0,0,0,0.08)]",
+          className,
+        )}
+      >
+        <div
+          className={cn(
+            "relative shrink-0 overflow-hidden bg-muted",
+            "h-24 w-24 sm:h-32 sm:w-32",
+            onEdit && "cursor-pointer",
+          )}
+          onClick={() => onEdit?.()}
+        >
+          {product.image_url ? (
+            <ProductImage src={product.image_url} alt={product.name} />
+          ) : (
+            <div className="grid h-full w-full place-items-center text-muted-foreground">
+              <Package className="h-8 w-8" />
+            </div>
+          )}
+          {out && (
+            <span className="absolute left-1 top-1 rounded-sm bg-foreground/80 px-1.5 py-0.5 text-[10px] font-medium text-background">
+              Esgotado
+            </span>
+          )}
+        </div>
+
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col justify-between gap-1.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3",
+            onEdit && "cursor-pointer",
+          )}
+          onClick={() => onEdit?.()}
+        >
+          {/* Info block */}
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {product.sku && (
+                <span
+                  title={`Ref: ${product.sku}`}
+                  className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary"
+                >
+                  <span className="mr-1 opacity-70">Ref:</span>
+                  <span className="truncate">{product.sku}</span>
+                </span>
+              )}
+              {product.brand && (
+                <span className="truncate text-[11px] text-muted-foreground">{product.brand}</span>
+              )}
+            </div>
+            <p className="line-clamp-2 break-words text-[13px] font-medium leading-snug text-foreground sm:text-sm">
+              {product.name}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              {mode !== "manage" && !out && (
+                <p className="text-base font-bold text-[#EE4D2D] sm:text-lg">{brl.format(Number(product.price))}</p>
+              )}
+              {showStock && product.stock != null && (
+                <span
+                  className={cn(
+                    "whitespace-nowrap text-[11px]",
+                    out ? "text-destructive" : "text-muted-foreground",
+                  )}
+                >
+                  {out ? "Sem estoque" : `${product.stock} em estoque`}
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Actions block */}
+          {mode !== "manage" ? (
+            <div
+              className="flex shrink-0 items-stretch gap-1.5 sm:w-auto sm:flex-col sm:items-end"
+              onClick={stop}
+            >
+              {out ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-8 w-full gap-1.5 text-xs sm:w-36"
+                  onClick={() => setNotifyOpen(true)}
+                >
+                  <BellRing className="h-3.5 w-3.5" /> AVISE-ME
+                </Button>
+              ) : (
+                <>
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                  <Button
+                    size="sm"
+                    className="h-8 min-w-0 flex-1 px-2 text-[11px] font-semibold uppercase tracking-tight whitespace-nowrap sm:w-36 sm:flex-none"
+                    onClick={() => onAdd?.(qty)}
+                  >
+                    Adicionar
+                  </Button>
+                </>
+              )}
+            </div>
+          ) : (
+            onDelete && (
+              <div className="flex shrink-0 items-center" onClick={stop}>
+                <button
+                  onClick={onDelete}
+                  className="grid h-8 w-8 place-items-center rounded-md border border-border text-destructive hover:bg-destructive/10"
+                  aria-label="Excluir"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            )
+          )}
+        </div>
+
+        <NotifyMeDialog
+          open={notifyOpen}
+          onOpenChange={setNotifyOpen}
+          product={product}
+          askContact={mode === "cart"}
+          customers={mode === "quote" ? customers : undefined}
+          notifyCompanyId={mode === "quote" ? notifyCompanyId : undefined}
+          onSubmit={async (q, contact) => {
+            await onNotify?.(q, contact);
+            setNotifyOpen(false);
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
-        "group overflow-hidden rounded-md border border-border bg-background transition hover:shadow-[0_2px_8px_rgba(0,0,0,0.12)]",
-        isList ? "flex flex-row" : "flex flex-col hover:-translate-y-0.5",
+        "group flex flex-col overflow-hidden rounded-md border border-border bg-background transition hover:-translate-y-0.5 hover:shadow-[0_2px_8px_rgba(0,0,0,0.12)]",
         className,
       )}
     >
       <div
         className={cn(
-          "relative overflow-hidden bg-muted",
-          isList ? "h-28 w-28 shrink-0 sm:h-32 sm:w-32" : "aspect-square w-full",
+          "relative aspect-square w-full overflow-hidden bg-muted",
           onEdit && "cursor-pointer",
         )}
         onClick={() => onEdit?.()}

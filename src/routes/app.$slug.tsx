@@ -353,7 +353,7 @@ function AppLayout() {
                 <DropdownMenuItem
                   onClick={async () => {
                     await signOut();
-                    navigate({ to: "/", replace: true });
+                    window.location.replace("/");
                   }}
                 >
                   <LogOut className="mr-2 h-4 w-4" /> Sair

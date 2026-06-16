@@ -144,7 +144,7 @@ function StorePage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, stockFilter, brand, company.id, hasQuery]);
+  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick]);
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;

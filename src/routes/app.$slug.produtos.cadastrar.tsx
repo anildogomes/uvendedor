@@ -459,8 +459,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     // Importante: nunca misturar linhas com e sem image_url no mesmo upsert,
     // porque o PostgREST monta um único conjunto de colunas para o lote.
     const prepared = payloads.map((p) => {
+      const ex = existingMap.get(p.sku);
       const out: any = { ...p };
-      if (!String(out.image_url ?? "").trim()) delete out.image_url;
+      if (!String(out.image_url ?? "").trim()) {
+        if (ex?.image_url) out.image_url = ex.image_url;
+        else delete out.image_url;
+      }
       return out;
     });
     const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;

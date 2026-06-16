@@ -15,6 +15,7 @@ import { ProductCard } from "@/components/product-card";
 import { createQuote } from "@/lib/quotes.functions";
 import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
 
 export const Route = createFileRoute("/app/$slug/orders/new")({
   head: () => ({ meta: [{ title: "Novo orçamento — Uvendedor" }] }),

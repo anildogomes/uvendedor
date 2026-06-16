@@ -439,7 +439,7 @@ function ActivationChecklist({ slug, companyId }: { slug: string; companyId: str
   if (!data || dismissed) return null;
   const items = [
     { key: "whatsapp", label: "Adicionar WhatsApp", icon: MessageCircle, done: data.whatsapp, to: "/app/$slug/settings" as const },
-    { key: "products", label: "Cadastrar Produtos", icon: Upload, done: data.products, to: "/app/$slug/estoque" as const },
+    { key: "products", label: "Cadastrar Produtos", icon: Upload, done: data.products, to: "/app/$slug/produtos" as const },
     { key: "logo", label: "Configurar loja pública", icon: Store, done: data.logo, to: "/app/$slug/settings" as const },
     { key: "team", label: "Convidar vendedor", icon: UserPlus, done: data.team, to: "/app/$slug/team" as const },
   ];

@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 
-export const Route = createFileRoute("/app/$slug/estoque/cadastrar")({
+export const Route = createFileRoute("/app/$slug/produtos/cadastrar")({
   head: () => ({ meta: [{ title: "Cadastrar Produto — Uvendedor" }] }),
   component: CadastrarPage,
 });
@@ -66,20 +66,20 @@ function fileToDataUrl(file: File): Promise<string> {
 }
 
 function CadastrarPage() {
-  const { slug } = useParams({ from: "/app/$slug/estoque/cadastrar" });
+  const { slug } = useParams({ from: "/app/$slug/produtos/cadastrar" });
   const navigate = useNavigate();
   const { currentCompanyId } = useAuth();
 
   const onSaved = () => {
     toast.success("Pronto!");
-    navigate({ to: "/app/$slug/estoque", params: { slug } });
+    navigate({ to: "/app/$slug/produtos", params: { slug } });
   };
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
       <div className="mb-5 flex items-center gap-3">
         <Button asChild variant="ghost" size="sm" className="gap-2">
-          <Link to="/app/$slug/estoque" params={{ slug }}>
+          <Link to="/app/$slug/produtos" params={{ slug }}>
             <ArrowLeft className="h-4 w-4" /> Voltar
           </Link>
         </Button>

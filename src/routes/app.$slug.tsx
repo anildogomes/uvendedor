@@ -120,8 +120,8 @@ function AppLayout() {
     { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
     { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
     { to: "/app/$slug/team", label: "Usuários", icon: Users },
-    { to: "/app/$slug/estoque/cadastrar", label: "Produtos", icon: Package },
-    { to: "/app/$slug/estoque/demandas", label: "Avise-me", icon: BellRing },
+    { to: "/app/$slug/produtos/cadastrar", label: "Produtos", icon: Package },
+    { to: "/app/$slug/produtos/demandas", label: "Avise-me", icon: BellRing },
     { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
   ];
 

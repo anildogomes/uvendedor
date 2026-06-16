@@ -47,7 +47,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
-export const Route = createFileRoute("/app/$slug/estoque/demandas")({
+export const Route = createFileRoute("/app/$slug/produtos/demandas")({
   head: () => ({ meta: [{ title: "Demandas — Uvendedor" }] }),
   component: DemandsPage,
 });
@@ -128,7 +128,7 @@ type ProductGroup = {
 };
 
 function DemandsPage() {
-  const { slug } = useParams({ from: "/app/$slug/estoque/demandas" });
+  const { slug } = useParams({ from: "/app/$slug/produtos/demandas" });
   const { currentCompanyId } = useAuth();
 
   const [items, setItems] = useState<Demand[] | null>(null);
@@ -420,8 +420,8 @@ function DemandsPage() {
     <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
       {/* Breadcrumb */}
       <nav aria-label="breadcrumb" className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
-        <Link to="/app/$slug/estoque" params={{ slug }} className="hover:text-foreground">
-          Estoque
+        <Link to="/app/$slug/produtos" params={{ slug }} className="hover:text-foreground">
+          Produtos
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-foreground">Demandas</span>

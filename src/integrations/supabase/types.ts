@@ -1068,6 +1068,7 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: Json }
+      company_has_members: { Args: { _company: string }; Returns: boolean }
       current_user_companies: { Args: never; Returns: string[] }
       get_invite_by_token: {
         Args: { _token: string }

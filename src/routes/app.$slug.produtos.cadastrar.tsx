@@ -488,7 +488,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         const slice = batches[idx];
         const { error } = await supabase
           .from("products")
-          .upsert(slice, { onConflict: "company_id,sku" });
+          .upsert(slice, { onConflict: "company_id,sku", defaultToNull: false });
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
         }

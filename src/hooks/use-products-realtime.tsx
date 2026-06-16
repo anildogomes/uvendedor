@@ -1,13 +1,25 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
+type ProductRow = { id: string; image_url: string | null; [k: string]: unknown };
+type Payload = { eventType: "INSERT" | "UPDATE" | "DELETE"; new: ProductRow; old: ProductRow };
+
 /**
- * Subscribes to realtime changes on public.products for a given company.
- * Returns a tick that increments on every change — include it in your
- * search useEffect deps to retrigger the query.
+ * Realtime de produtos por empresa (multi-tenant via filter company_id).
+ * - tick: incrementa a cada mudança (use em deps para refetch de busca).
+ * - onChange: callback para patch in-place de listas já carregadas.
+ *
+ * RLS continua valendo: o Postgres só envia ao socket as linhas que o
+ * usuário (anon ou autenticado) pode SELECTar, então cada empresa só recebe
+ * mudanças da própria loja.
  */
-export function useProductsRealtime(companyId: string | null | undefined) {
+export function useProductsRealtime(
+  companyId: string | null | undefined,
+  onChange?: (p: Payload) => void,
+) {
   const [tick, setTick] = useState(0);
+  const cbRef = useRef(onChange);
+  cbRef.current = onChange;
 
   useEffect(() => {
     if (!companyId) return;
@@ -16,7 +28,10 @@ export function useProductsRealtime(companyId: string | null | undefined) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "products", filter: `company_id=eq.${companyId}` },
-        () => setTick((t) => t + 1),
+        (payload) => {
+          setTick((t) => t + 1);
+          cbRef.current?.(payload as unknown as Payload);
+        },
       )
       .subscribe();
     return () => {

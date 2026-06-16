@@ -1,5 +1,54 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Package, Plus, Minus, Trash2, BellRing } from "lucide-react";
+
+/**
+ * Imagem de produto resiliente: se o Storage ainda não estiver pronto ou
+ * falhar (rede, cache), faz 2 retentativas com cache-buster antes de cair
+ * no placeholder. Mantém a última imagem que carregou com sucesso — não
+ * remove a imagem anterior por uma falha transitória.
+ */
+function ProductImage({ src, alt }: { src: string; alt: string }) {
+  const [current, setCurrent] = useState(src);
+  const lastGoodRef = useRef<string | null>(null);
+  const attemptsRef = useRef(0);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    attemptsRef.current = 0;
+    setFailed(false);
+    setCurrent(src);
+  }, [src]);
+
+  if (failed && !lastGoodRef.current) {
+    return (
+      <div className="grid h-full w-full place-items-center text-muted-foreground">
+        <Package className="h-10 w-10" />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={failed && lastGoodRef.current ? lastGoodRef.current : current}
+      alt={alt}
+      loading="lazy"
+      className="h-full w-full object-cover transition group-hover:scale-105"
+      onLoad={() => {
+        lastGoodRef.current = current;
+      }}
+      onError={() => {
+        if (attemptsRef.current < 2) {
+          attemptsRef.current += 1;
+          const sep = src.includes("?") ? "&" : "?";
+          setTimeout(() => setCurrent(`${src}${sep}r=${Date.now()}`), 400 * attemptsRef.current);
+        } else {
+          setFailed(true);
+        }
+      }}
+    />
+  );
+}
+
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -131,12 +180,7 @@ export function ProductCard({
         onClick={() => onEdit?.()}
       >
         {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            loading="lazy"
-            className="h-full w-full object-cover transition group-hover:scale-105"
-          />
+          <ProductImage src={product.image_url} alt={product.name} />
         ) : (
           <div className="grid h-full w-full place-items-center text-muted-foreground">
             <Package className="h-10 w-10" />

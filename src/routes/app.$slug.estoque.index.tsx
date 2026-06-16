@@ -73,43 +73,85 @@ function ProductsPage() {
   const { slug } = useParams({ from: "/app/$slug/estoque/" });
   const { currentCompanyId, isOwner } = useAuth();
   const [openForm, setOpenForm] = useState(false);
+  const [stats, setStats] = useState<{ total: number; out: number; low: number; value: number } | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancel = false;
+    (async () => {
+      const { data, error } = await supabase
+        .from("products")
+        .select("price, stock")
+        .eq("company_id", currentCompanyId);
+      if (cancel || error) return;
+      const rows = data ?? [];
+      const total = rows.length;
+      const out = rows.filter((r) => (r.stock ?? 0) <= 0).length;
+      const low = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= 5).length;
+      const value = rows.reduce((s, r) => s + Number(r.price ?? 0) * Number(r.stock ?? 0), 0);
+      setStats({ total, out, low, value });
+    })();
+    return () => { cancel = true; };
+  }, [currentCompanyId, reloadKey]);
+
+  const fmtBRL = (v: number) =>
+    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+
+  const kpis = [
+    { label: "Produtos cadastrados", value: stats?.total ?? "—", tone: "text-foreground" },
+    { label: "Sem estoque", value: stats?.out ?? "—", tone: "text-destructive" },
+    { label: "Estoque baixo (≤5)", value: stats?.low ?? "—", tone: "text-amber-600" },
+    { label: "Valor em estoque", value: stats ? fmtBRL(stats.value) : "—", tone: "text-emerald-600" },
+  ];
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Estoque</h1>
-          <p className="text-sm text-muted-foreground">Central de gestão do seu estoque.</p>
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="truncate text-2xl font-semibold tracking-tight">Estoque</h1>
+          <p className="text-sm text-muted-foreground">Visão geral do seu inventário.</p>
         </div>
         {isOwner && (
-          <Button onClick={() => setOpenForm(true)} className="gap-2">
-            <Plus className="h-4 w-4" /> Cadastrar Produto
+          <Button onClick={() => setOpenForm(true)} size="sm" className="shrink-0 gap-2 sm:size-default">
+            <Plus className="h-4 w-4" />
+            <span className="hidden sm:inline">Cadastrar Produto</span>
+            <span className="sm:hidden">Novo</span>
           </Button>
         )}
-      </div>
+      </header>
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
+      <section className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {kpis.map((k) => (
+          <div key={k.label} className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs text-muted-foreground">{k.label}</p>
+            <p className={`mt-1 text-2xl font-semibold tracking-tight ${k.tone}`}>{k.value}</p>
+          </div>
+        ))}
+      </section>
+
+      <section className="mt-6">
         <Link
           to="/app/$slug/estoque/demandas"
           params={{ slug }}
           className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
         >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <BellRing className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="font-medium">Demandas</p>
-            <p className="text-xs text-muted-foreground">Pedidos "Avise-me" para priorizar compras.</p>
+            <p className="text-xs text-muted-foreground">Pedidos "Avise-me" para priorizar compras e avisar clientes.</p>
           </div>
         </Link>
-      </div>
+      </section>
 
       <ProductFormDialog
         open={openForm}
         onOpenChange={setOpenForm}
         companyId={currentCompanyId}
         product={null}
-        onSaved={() => { setOpenForm(false); toast.success("Pronto!"); }}
+        onSaved={() => { setOpenForm(false); setReloadKey((k) => k + 1); toast.success("Pronto!"); }}
       />
     </div>
   );

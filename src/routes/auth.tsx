@@ -9,7 +9,12 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import logoAsset from "@/assets/logo.png.asset.json";
 
+type AuthSearch = { redirect?: string };
+
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): AuthSearch => ({
+    redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "Entrar — Uvendedor" },
@@ -19,17 +24,25 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
+function isSafeInternalPath(p?: string): p is string {
+  return !!p && p.startsWith("/") && !p.startsWith("//");
+}
+
 function AuthPage() {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
+  const { redirect } = Route.useSearch();
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
 
   useEffect(() => {
-    if (!loading && session) navigate({ to: "/dashboard", replace: true });
-  }, [session, loading, navigate]);
+    if (!loading && session) {
+      const target = isSafeInternalPath(redirect) ? redirect : "/dashboard";
+      navigate({ to: target, replace: true });
+    }
+  }, [session, loading, navigate, redirect]);
 
   const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +61,7 @@ function AuthPage() {
       password,
       options: {
         data: { name },
-        emailRedirectTo: `${window.location.origin}/dashboard`,
+        emailRedirectTo: `${window.location.origin}${isSafeInternalPath(redirect) ? redirect : "/dashboard"}`,
       },
     });
     setBusy(false);
@@ -57,9 +70,10 @@ function AuthPage() {
   };
 
   const signInGoogle = async () => {
+    const target = isSafeInternalPath(redirect) ? redirect : "/dashboard";
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+      options: { redirectTo: `${window.location.origin}${target}` },
     });
     if (error) toast.error(error.message);
   };

@@ -13,6 +13,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
+import { performLogout, isLoggingOut } from "@/lib/logout";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -49,7 +50,11 @@ function AppLayout() {
   }, [membership, currentCompanyId, switchCompany]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session) {
+    // Durante logout manual, não redireciona para /auth — performLogout cuida do redirect para /.
+    if (isLoggingOut()) return null;
+    return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
+  }
   if (memberships.length === 0) return <Navigate to="/onboarding" replace />;
   if (!membership) return <Navigate to="/select-company" replace />;
   // Aguarda o switchCompany sincronizar antes de renderizar filhos que dependem de currentCompanyId
@@ -350,12 +355,7 @@ function AppLayout() {
                   <LifeBuoy className="mr-2 h-4 w-4" /> Ajuda e suporte
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={async () => {
-                    await signOut();
-                    window.location.replace("/");
-                  }}
-                >
+                <DropdownMenuItem onClick={() => performLogout()}>
                   <LogOut className="mr-2 h-4 w-4" /> Sair
                 </DropdownMenuItem>
               </DropdownMenuContent>

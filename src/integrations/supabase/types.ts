@@ -934,6 +934,96 @@ export type Database = {
           },
         ]
       }
+      service_interactions: {
+        Row: {
+          assigned_to: string | null
+          channel: Database["public"]["Enums"]["service_channel"]
+          check_in_at: string | null
+          check_out_at: string | null
+          company_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          description: string | null
+          id: string
+          last_contact_at: string | null
+          prospect_name: string | null
+          prospect_phone: string | null
+          result: Database["public"]["Enums"]["service_result"] | null
+          scheduled_at: string | null
+          status: Database["public"]["Enums"]["service_status"]
+          subject: string | null
+          type: Database["public"]["Enums"]["service_type"]
+          updated_at: string
+          visit_address: string | null
+          visit_notes: string | null
+        }
+        Insert: {
+          assigned_to?: string | null
+          channel?: Database["public"]["Enums"]["service_channel"]
+          check_in_at?: string | null
+          check_out_at?: string | null
+          company_id: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          description?: string | null
+          id?: string
+          last_contact_at?: string | null
+          prospect_name?: string | null
+          prospect_phone?: string | null
+          result?: Database["public"]["Enums"]["service_result"] | null
+          scheduled_at?: string | null
+          status?: Database["public"]["Enums"]["service_status"]
+          subject?: string | null
+          type?: Database["public"]["Enums"]["service_type"]
+          updated_at?: string
+          visit_address?: string | null
+          visit_notes?: string | null
+        }
+        Update: {
+          assigned_to?: string | null
+          channel?: Database["public"]["Enums"]["service_channel"]
+          check_in_at?: string | null
+          check_out_at?: string | null
+          company_id?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          description?: string | null
+          id?: string
+          last_contact_at?: string | null
+          prospect_name?: string | null
+          prospect_phone?: string | null
+          result?: Database["public"]["Enums"]["service_result"] | null
+          scheduled_at?: string | null
+          status?: Database["public"]["Enums"]["service_status"]
+          subject?: string | null
+          type?: Database["public"]["Enums"]["service_type"]
+          updated_at?: string
+          visit_address?: string | null
+          visit_notes?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_interactions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       storefront_sections: {
         Row: {
           company_id: string
@@ -1022,6 +1112,23 @@ export type Database = {
       invite_status: "PENDING" | "ACCEPTED" | "REVOKED"
       membership_role: "OWNER" | "SELLER"
       membership_status: "ACTIVE" | "INVITED"
+      service_channel:
+        | "telefone"
+        | "whatsapp"
+        | "presencial_interno"
+        | "presencial_externo"
+      service_result:
+        | "sem_resposta"
+        | "interessado"
+        | "negociando"
+        | "venda_concluida"
+        | "nao_interessado"
+      service_status:
+        | "aberto"
+        | "em_andamento"
+        | "aguardando_retorno"
+        | "concluido"
+      service_type: "venda" | "financeiro" | "suporte" | "prospeccao"
       user_role: "admin" | "owner" | "seller"
     }
     CompositeTypes: {
@@ -1154,6 +1261,26 @@ export const Constants = {
       invite_status: ["PENDING", "ACCEPTED", "REVOKED"],
       membership_role: ["OWNER", "SELLER"],
       membership_status: ["ACTIVE", "INVITED"],
+      service_channel: [
+        "telefone",
+        "whatsapp",
+        "presencial_interno",
+        "presencial_externo",
+      ],
+      service_result: [
+        "sem_resposta",
+        "interessado",
+        "negociando",
+        "venda_concluida",
+        "nao_interessado",
+      ],
+      service_status: [
+        "aberto",
+        "em_andamento",
+        "aguardando_retorno",
+        "concluido",
+      ],
+      service_type: ["venda", "financeiro", "suporte", "prospeccao"],
       user_role: ["admin", "owner", "seller"],
     },
   },

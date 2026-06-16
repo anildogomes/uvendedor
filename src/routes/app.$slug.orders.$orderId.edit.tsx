@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ProductCard } from "@/components/product-card";
 import { updateQuote } from "@/lib/quotes-update.functions";
 import { validatePayment } from "@/lib/payment-rules";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
 
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
@@ -113,6 +114,8 @@ function EditQuotePage() {
     return () => { mounted = false; };
   }, [orderId, navigate, slug]);
 
+  const productsTick = useProductsRealtime(currentCompanyId);
+
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
@@ -128,7 +131,7 @@ function EditQuotePage() {
       req.order("name").limit(50).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
-  }, [productQuery, currentCompanyId, showOutOfStock]);
+  }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
   const total = Math.max(0, subtotal - discount);

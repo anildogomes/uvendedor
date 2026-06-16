@@ -15,6 +15,7 @@ import { ProductCard } from "@/components/product-card";
 import { createQuote } from "@/lib/quotes.functions";
 import { quoteDraft } from "@/lib/cart-storage";
 import { cn } from "@/lib/utils";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
 
 export const Route = createFileRoute("/app/$slug/orders/new")({
   head: () => ({ meta: [{ title: "Novo orçamento — Uvendedor" }] }),
@@ -171,6 +172,8 @@ function NewQuotePage() {
   }, [customer, priceLists]);
 
 
+  const productsTick = useProductsRealtime(currentCompanyId);
+
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
@@ -193,7 +196,7 @@ function NewQuotePage() {
       req.order("name").limit(50).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
-  }, [productQuery, currentCompanyId, showOutOfStock]);
+  }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
 
 
   const itemNet = (i: CartItem) => i.quantity * i.price * (1 - (i.discount_pct || 0) / 100);

@@ -115,6 +115,7 @@ function AppLayout() {
   }> = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     { to: "/app/$slug/orders", label: "Pedidos", icon: FileText },
+    { to: "/app/$slug/atendimentos", label: "Atendimentos", icon: Headphones },
     { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
     { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
     { to: "/app/$slug/team", label: "Usuários", icon: Users },

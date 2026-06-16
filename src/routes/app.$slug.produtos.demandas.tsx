@@ -421,7 +421,7 @@ function DemandsPage() {
       {/* Breadcrumb */}
       <nav aria-label="breadcrumb" className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
         <Link to="/app/$slug/produtos" params={{ slug }} className="hover:text-foreground">
-          Estoque
+          Produtos
         </Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-foreground">Demandas</span>

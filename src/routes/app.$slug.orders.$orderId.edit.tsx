@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ProductCard } from "@/components/product-card";
 import { updateQuote } from "@/lib/quotes-update.functions";
 import { validatePayment } from "@/lib/payment-rules";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
 
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({

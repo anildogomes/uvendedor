@@ -61,7 +61,7 @@ function AuthPage() {
       password,
       options: {
         data: { name },
-        emailRedirectTo: `${window.location.origin}/dashboard`,
+        emailRedirectTo: `${window.location.origin}${isSafeInternalPath(redirect) ? redirect : "/dashboard"}`,
       },
     });
     setBusy(false);
@@ -70,9 +70,10 @@ function AuthPage() {
   };
 
   const signInGoogle = async () => {
+    const target = isSafeInternalPath(redirect) ? redirect : "/dashboard";
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+      options: { redirectTo: `${window.location.origin}${target}` },
     });
     if (error) toast.error(error.message);
   };

@@ -52,7 +52,7 @@ export function ProductDetailDialog({
   productId: string | null;
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  onChanged?: () => void;
+  onChanged?: (product?: Product) => void;
 }) {
   const { currentCompanyId, isOwner, refresh: refreshAuth } = useAuth();
   const addImagePerm = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
@@ -152,11 +152,12 @@ export function ProductDetailDialog({
           dataBase64,
         },
       });
-      setProduct({ ...product, image_url: res.url });
+      const updatedProduct = { ...product, image_url: res.url };
+      setProduct(updatedProduct);
       setCropOpen(false);
       setPickedFile(null);
       toast.success("Imagem enviada.");
-      onChanged?.();
+      onChanged?.(updatedProduct);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -170,9 +171,10 @@ export function ProductDetailDialog({
     setRemoving(true);
     try {
       await removeFn({ data: { productId: product.id } });
-      setProduct({ ...product, image_url: null });
+      const updatedProduct = { ...product, image_url: null };
+      setProduct(updatedProduct);
       toast.success("Imagem removida.");
-      onChanged?.();
+      onChanged?.(updatedProduct);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -284,7 +286,7 @@ export function ProductDetailDialog({
     setProduct(data as Product);
     setEditing(false);
     toast.success("Produto atualizado.");
-    onChanged?.();
+    onChanged?.(data as Product);
   };
 
   return (

@@ -15,6 +15,7 @@ import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
@@ -56,6 +57,18 @@ function SearchPage() {
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
+
+  const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
+    setResults((prev) => {
+      if (!prev?.some((p) => p.id === row.id)) return prev;
+      return prev.map((p) => (p.id === row.id ? { ...p, ...row } : p));
+    });
+  };
+
+  useProductsRealtime(currentCompanyId, (payload) => {
+    if (payload.eventType === "DELETE") return;
+    patchLoadedProduct(payload.new as Partial<Product> & { id: string });
+  });
 
   // hydrate filters from localStorage
   useEffect(() => {
@@ -398,6 +411,9 @@ function SearchPage() {
         productId={detailId}
         open={detailId !== null}
         onOpenChange={(o) => { if (!o) setDetailId(null); }}
+        onChanged={(changed) => {
+          if (changed?.id) patchLoadedProduct(changed as Partial<Product> & { id: string });
+        }}
       />
       <AddToQuoteDialog
         open={pendingLine !== null}

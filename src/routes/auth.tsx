@@ -68,6 +68,7 @@ function AuthPage() {
     <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4">
       <div className="w-full max-w-md rounded-lg border bg-card p-8 shadow-sm">
         <div className="mb-6 text-center">
+          <img src={logoAsset.url} alt="Uvendedor" className="mx-auto mb-3 h-16 w-16 object-contain" />
           <h1 className="text-2xl font-bold">Uvendedor</h1>
           <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
         </div>

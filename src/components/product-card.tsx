@@ -131,12 +131,7 @@ export function ProductCard({
         onClick={() => onEdit?.()}
       >
         {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            loading="lazy"
-            className="h-full w-full object-cover transition group-hover:scale-105"
-          />
+          <ProductImage src={product.image_url} alt={product.name} />
         ) : (
           <div className="grid h-full w-full place-items-center text-muted-foreground">
             <Package className="h-10 w-10" />

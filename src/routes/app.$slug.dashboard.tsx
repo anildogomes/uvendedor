@@ -358,14 +358,39 @@ function SearchPage() {
                 )}
               </span>
             </div>
-            <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+            <div className="flex items-center gap-1">
+              <div className="flex items-center rounded-md border border-border p-0.5">
+                <button
+                  type="button"
+                  aria-label="Visualizar em grade"
+                  onClick={() => setViewMode("grid")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Visualizar em lista"
+                  onClick={() => setViewMode("list")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "list" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+              <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+          <div className={cn(
+            viewMode === "list"
+              ? "flex flex-col gap-2"
+              : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
+          )}>
             {adjusted.map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}
                 mode="quote"
+                layout={viewMode}
                 canEdit
                 customers={customers}
                 notifyCompanyId={currentCompanyId ?? undefined}

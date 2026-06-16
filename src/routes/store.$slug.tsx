@@ -4,6 +4,7 @@ import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { ProductCard } from "@/components/product-card";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";

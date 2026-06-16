@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { toast } from "sonner";
 import {
   Phone, MessageCircle, MapPin, Calendar as CalendarIcon, CheckCircle2,
-  Clock, AlertTriangle, Plus, Users as UsersIcon, Loader2, History,
-  LogIn, LogOut as LogOutIcon, Search, Filter as FilterIcon, Pencil,
+  Clock, AlertTriangle, Plus, Loader2, History,
+  LogIn, LogOut as LogOutIcon, Search, Pencil,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";

@@ -456,12 +456,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
 
     // Preservar imagem existente quando a planilha não trouxer image_url.
+    // Importante: nunca misturar linhas com e sem image_url no mesmo upsert,
+    // porque o PostgREST monta um único conjunto de colunas para o lote.
     const prepared = payloads.map((p) => {
       const ex = existingMap.get(p.sku);
       const out: any = { ...p };
-      if (!out.image_url) {
-        if (ex?.image_url) delete out.image_url;
-        else out.image_url = null;
+      if (!String(out.image_url ?? "").trim()) {
+        if (ex?.image_url) out.image_url = ex.image_url;
+        else delete out.image_url;
       }
       return out;
     });
@@ -475,11 +477,15 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setTotalCount(total);
     let done = 0;
 
-    // Bulk upsert em lotes grandes com paralelismo — performático para 20k–100k+ linhas.
+    // Bulk upsert em lotes grandes com paralelismo — separando image_url para não zerar imagens existentes.
     const chunk = 1000;
     const CONCURRENCY = 4;
+    const withImage = prepared.filter((p) => Object.prototype.hasOwnProperty.call(p, "image_url"));
+    const withoutImage = prepared.filter((p) => !Object.prototype.hasOwnProperty.call(p, "image_url"));
     const batches: (typeof prepared)[] = [];
-    for (let i = 0; i < prepared.length; i += chunk) batches.push(prepared.slice(i, i + chunk));
+    for (const group of [withoutImage, withImage]) {
+      for (let i = 0; i < group.length; i += chunk) batches.push(group.slice(i, i + chunk));
+    }
 
     let cursor = 0;
     const runWorker = async () => {

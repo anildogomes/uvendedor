@@ -349,17 +349,14 @@ function AppLayout() {
                   <LifeBuoy className="mr-2 h-4 w-4" /> Ajuda e suporte
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={signOut}>
+                <DropdownMenuItem
+                  onClick={async () => {
+                    await signOut();
+                    navigate({ to: "/", replace: true });
+                  }}
+                >
                   <LogOut className="mr-2 h-4 w-4" /> Sair
                 </DropdownMenuItem>
-                {isOwner && (
-                  <DropdownMenuItem
-                    onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}
-                    className="text-destructive focus:text-destructive"
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" /> Cancelar conta
-                  </DropdownMenuItem>
-                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

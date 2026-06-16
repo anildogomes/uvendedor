@@ -57,6 +57,13 @@ function SearchPage() {
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
+    if (typeof window === "undefined") return "grid";
+    return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
+  });
+  useEffect(() => {
+    try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
+  }, [viewMode]);
 
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {

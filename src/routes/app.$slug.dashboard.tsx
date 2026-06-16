@@ -61,10 +61,7 @@ function SearchPage() {
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {
       if (!prev?.some((p) => p.id === row.id)) return prev;
-      const next = prev.map((p) => (p.id === row.id ? { ...p, ...row } : p));
-      setBrandOptions(Array.from(new Set(next.map((p) => p.brand).filter((v): v is string => !!v))).sort());
-      setCategoryOptions(Array.from(new Set(next.map((p) => p.category).filter((v): v is string => !!v))).sort());
-      return next;
+      return prev.map((p) => (p.id === row.id ? { ...p, ...row } : p));
     });
   };
 

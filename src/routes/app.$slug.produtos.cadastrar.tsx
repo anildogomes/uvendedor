@@ -456,15 +456,15 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
 
     // Preservar imagem existente quando a planilha não trouxer image_url.
-    // Importante: nunca misturar linhas com e sem image_url no mesmo upsert,
-    // porque o PostgREST monta um único conjunto de colunas para o lote.
-    const prepared = payloads.map((p) => {
+    // O estoque importado continua sendo substituição absoluta: 8 -> planilha 5 = banco 5.
+    type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
+    const prepared: PreparedImportRow[] = payloads.map((p) => {
       const ex = existingMap.get(p.sku);
-      const out: any = { ...p };
-      if (!String(out.image_url ?? "").trim()) {
-        if (ex?.image_url) out.image_url = ex.image_url;
-        else delete out.image_url;
-      }
+      const incomingImage = String(p.image_url ?? "").trim();
+      const { image_url: _imageUrl, ...withoutImage } = p;
+      const out: PreparedImportRow = { ...withoutImage };
+      if (incomingImage) out.image_url = incomingImage;
+      else if (ex?.image_url) out.image_url = ex.image_url;
       return out;
     });
     const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;
@@ -477,28 +477,41 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setTotalCount(total);
     let done = 0;
 
-    // Bulk upsert em lotes grandes com paralelismo — separando image_url para não zerar imagens existentes.
+    // Inserts em lote e updates individuais: evita que lote de upsert zere image_url
+    // e garante que stock enviado pela planilha substitua o valor atual.
     const chunk = 1000;
     const CONCURRENCY = 4;
-    const withImage = prepared.filter((p) => Object.prototype.hasOwnProperty.call(p, "image_url"));
-    const withoutImage = prepared.filter((p) => !Object.prototype.hasOwnProperty.call(p, "image_url"));
-    const batches: (typeof prepared)[] = [];
-    for (const group of [withoutImage, withImage]) {
-      for (let i = 0; i < group.length; i += chunk) batches.push(group.slice(i, i + chunk));
-    }
-
-    let cursor = 0;
-    const runWorker = async () => {
-      while (cursor < batches.length) {
-        const idx = cursor++;
-        const slice = batches[idx];
-        const { error } = await supabase
-          .from("products")
-          .upsert(slice, { onConflict: "company_id,sku", defaultToNull: false });
+    const insertRows = prepared.filter((p) => !existingMap.has(p.sku));
+    const updateRows = prepared.filter((p) => existingMap.has(p.sku));
+    const jobs: Array<() => Promise<void>> = [];
+    for (let i = 0; i < insertRows.length; i += chunk) {
+      const slice = insertRows.slice(i, i + chunk);
+      jobs.push(async () => {
+        const { error } = await supabase.from("products").insert(slice);
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
         }
         done += slice.length;
+      });
+    }
+    for (const row of updateRows) {
+      jobs.push(async () => {
+        const { company_id: _companyId, ...changes } = row;
+        const { error } = await supabase
+          .from("products")
+          .update(changes)
+          .eq("company_id", companyId)
+          .eq("sku", row.sku);
+        if (error) errors.push({ sku: row.sku, name: row.name, reason: error.message });
+        done += 1;
+      });
+    }
+
+    let cursor = 0;
+    const runWorker = async () => {
+      while (cursor < jobs.length) {
+        const idx = cursor++;
+        await jobs[idx]();
         setDoneCount(done);
         setProgress(total ? Math.round((done / total) * 100) : 100);
         const elapsed = (Date.now() - t0) / 1000;
@@ -510,7 +523,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, batches.length) }, runWorker));
+    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
     const okCount = total - errors.length;
     if (okCount >= total) { created = insertCount; updated = updateCount; }

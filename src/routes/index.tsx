@@ -81,7 +81,27 @@ function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-muted/40 to-background">
       <main className="flex-1">
-        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-10 lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
+        {/* MOBILE / TABLET hero (below lg) */}
+        <div className="flex flex-col items-center px-6 py-12 text-center lg:hidden">
+          <img src={logoAsset.url} alt="Uvendedor" className="h-40 w-40 object-contain" />
+          <p className="mt-3 text-sm text-muted-foreground">
+            Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
+          </p>
+          <p className="mt-6 max-w-sm text-sm text-muted-foreground">
+            Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
+          </p>
+          <div className="mt-8 grid w-full max-w-sm grid-cols-2 gap-3">
+            <Button asChild className="h-11 text-base">
+              <Link to="/auth">Entrar</Link>
+            </Button>
+            <Button asChild variant="outline" className="h-11 text-base">
+              <Link to="/auth">Começar Grátis</Link>
+            </Button>
+          </div>
+        </div>
+
+        <div className="mx-auto hidden max-w-7xl gap-10 px-6 py-10 lg:grid lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
+
           {/* LEFT — marketing */}
           <section className="flex flex-col">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground lg:text-5xl">

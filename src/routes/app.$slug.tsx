@@ -50,7 +50,11 @@ function AppLayout() {
   }, [membership, currentCompanyId, switchCompany]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session) {
+    // Durante logout manual, não redireciona para /auth — performLogout cuida do redirect para /.
+    if (isLoggingOut()) return null;
+    return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
+  }
   if (memberships.length === 0) return <Navigate to="/onboarding" replace />;
   if (!membership) return <Navigate to="/select-company" replace />;
   // Aguarda o switchCompany sincronizar antes de renderizar filhos que dependem de currentCompanyId

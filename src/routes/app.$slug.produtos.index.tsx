@@ -1,13 +1,13 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { Package, Plus, BellRing } from "lucide-react";
 
-export const Route = createFileRoute("/app/$slug/estoque/")({
+export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [{ title: "Estoque — Uvendedor" }] }),
   component: EstoquePage,
 });
 
 function EstoquePage() {
-  const { slug } = useParams({ from: "/app/$slug/estoque/" });
+  const { slug } = useParams({ from: "/app/$slug/produtos/" });
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">
@@ -22,7 +22,7 @@ function EstoquePage() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Link
-          to="/app/$slug/estoque/cadastrar"
+          to="/app/$slug/produtos/cadastrar"
           params={{ slug }}
           className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
         >
@@ -36,7 +36,7 @@ function EstoquePage() {
         </Link>
 
         <Link
-          to="/app/$slug/estoque/demandas"
+          to="/app/$slug/produtos/demandas"
           params={{ slug }}
           className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
         >

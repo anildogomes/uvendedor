@@ -37,7 +37,7 @@ const FIELD_LABEL: Record<string, string> = {
   name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", stock: "Estoque",
 };
 
-export const Route = createFileRoute("/app/$slug/products/$productId")({
+export const Route = createFileRoute("/app/$slug/produtos/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),
   component: ProductDetailPage,
 });
@@ -64,7 +64,7 @@ interface Conversion {
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 function ProductDetailPage() {
-  const { slug, productId } = useParams({ from: "/app/$slug/products/$productId" });
+  const { slug, productId } = useParams({ from: "/app/$slug/produtos/$productId" });
   const navigate = useNavigate();
   const { currentCompanyId, isOwner } = useAuth();
   const { allowed: canAddImage } = usePermission(PERMISSIONS.ADD_PRODUCT_IMAGES);
@@ -223,7 +223,7 @@ function ProductDetailPage() {
         toast.info(`Estoque reposto! ${count} cliente(s) aguardando aviso.`, {
           action: {
             label: "Ver demandas",
-            onClick: () => navigate({ to: "/app/$slug/estoque/demandas", params: { slug } }),
+            onClick: () => navigate({ to: "/app/$slug/produtos/demandas", params: { slug } }),
           },
           duration: 8000,
         });

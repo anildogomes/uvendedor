@@ -81,7 +81,7 @@ function LandingPage() {
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-muted/40 to-background">
       <main className="flex-1">
-        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-10 lg:grid-cols-[1.4fr_1fr] lg:gap-12 lg:py-16">
+        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-10 lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
           {/* LEFT — marketing */}
           <section className="flex flex-col">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground lg:text-5xl">
@@ -105,14 +105,15 @@ function LandingPage() {
                 </div>
               ))}
             </div>
-
-            <div className="mt-10 flex flex-col items-center text-center lg:mt-12">
-              <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain" />
-              <p className="mt-2 text-sm text-muted-foreground">
-                Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
-              </p>
-            </div>
           </section>
+
+          {/* MIDDLE — logo centered between marketing and login */}
+          <div className="flex flex-col items-center text-center lg:px-4">
+            <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain lg:h-40 lg:w-40" />
+            <p className="mt-3 max-w-[200px] text-sm text-muted-foreground">
+              Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
+            </p>
+          </div>
 
           {/* RIGHT — login card */}
           <aside className="flex items-start justify-center lg:justify-end">

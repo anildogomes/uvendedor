@@ -181,14 +181,19 @@ function LandingPage() {
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-muted/40 to-background">
       <main className="flex-1">
         {/* MOBILE hero (below md) */}
-        <div className="flex flex-col items-center px-6 py-12 text-center md:hidden">
-          <img src={logoAsset.url} alt="Uvendedor" className="h-40 w-40 object-contain" />
-          <p className="mt-3 text-sm text-muted-foreground">
-            Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
-          </p>
-          <p className="mt-6 max-w-sm text-sm text-muted-foreground">
-            Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
-          </p>
+        <div className="flex min-h-[calc(100vh-6rem)] flex-col items-center px-6 pt-12 pb-6 text-center md:hidden">
+          <div className="flex flex-1 flex-col items-center">
+            <img src={logoAsset.url} alt="Uvendedor" className="h-40 w-40 object-contain" />
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">
+              <span className="text-primary">U</span>vendedor
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
+            </p>
+            <p className="mt-6 max-w-sm text-sm text-muted-foreground">
+              Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
+            </p>
+          </div>
           <div className="mt-8 grid w-full max-w-sm grid-cols-2 gap-3">
             <Button asChild className="h-11 text-base">
               <Link to="/auth">Entrar</Link>
@@ -198,6 +203,7 @@ function LandingPage() {
             </Button>
           </div>
         </div>
+
 
         {/* TABLET (md to lg) — marketing card + login card side by side */}
         <div className="hidden md:block lg:hidden">

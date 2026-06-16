@@ -33,6 +33,98 @@ const features = [
   { icon: Users, title: "Gestão completa", desc: "Centralize processos e toda sua operação." },
 ];
 
+function FeaturesGrid() {
+  return (
+    <div className="mt-8 grid grid-cols-3 gap-x-6 gap-y-8 max-w-lg">
+      {features.map(({ icon: Icon, title, desc }) => (
+        <div key={title} className="flex flex-col items-center text-center">
+          <Icon className="h-7 w-7 text-primary" strokeWidth={1.75} />
+          <p className="mt-2 text-sm font-semibold text-foreground">{title}</p>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">{desc}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type LoginCardProps = {
+  busy: boolean;
+  email: string;
+  password: string;
+  name: string;
+  setEmail: (v: string) => void;
+  setPassword: (v: string) => void;
+  setName: (v: string) => void;
+  signIn: (e: React.FormEvent) => void;
+  signUp: (e: React.FormEvent) => void;
+  signInGoogle: () => void;
+  idPrefix: string;
+};
+
+function LoginCard(p: LoginCardProps) {
+  return (
+    <div className="w-full max-w-md rounded-xl border bg-card p-8 shadow-sm">
+      <div className="mb-6 text-center">
+        <h2 className="text-2xl font-bold tracking-tight">Uvendedor</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
+      </div>
+
+      <Tabs defaultValue="signin" className="w-full">
+        <TabsList className="grid w-full grid-cols-2 rounded-full bg-muted p-1">
+          <TabsTrigger value="signin" className="rounded-full data-[state=active]:bg-background">Entrar</TabsTrigger>
+          <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-background">Criar conta</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="signin" className="mt-5">
+          <form onSubmit={p.signIn} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${p.idPrefix}-email`}>E-mail</Label>
+              <Input id={`${p.idPrefix}-email`} type="email" value={p.email} onChange={(e) => p.setEmail(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${p.idPrefix}-password`}>Senha</Label>
+              <Input id={`${p.idPrefix}-password`} type="password" value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
+            </div>
+            <Button type="submit" className="w-full h-11 text-base" disabled={p.busy}>
+              {p.busy ? "Entrando..." : "Entrar"}
+            </Button>
+          </form>
+        </TabsContent>
+
+        <TabsContent value="signup" className="mt-5">
+          <form onSubmit={p.signUp} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor={`${p.idPrefix}-name`}>Nome</Label>
+              <Input id={`${p.idPrefix}-name`} value={p.name} onChange={(e) => p.setName(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${p.idPrefix}-email-2`}>E-mail</Label>
+              <Input id={`${p.idPrefix}-email-2`} type="email" value={p.email} onChange={(e) => p.setEmail(e.target.value)} required />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor={`${p.idPrefix}-password-2`}>Senha</Label>
+              <Input id={`${p.idPrefix}-password-2`} type="password" minLength={6} value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
+            </div>
+            <Button type="submit" className="w-full h-11 text-base" disabled={p.busy}>
+              {p.busy ? "Criando..." : "Criar conta"}
+            </Button>
+          </form>
+        </TabsContent>
+      </Tabs>
+
+      <div className="my-5 flex items-center gap-3">
+        <div className="h-px flex-1 bg-border" />
+        <span className="text-xs text-muted-foreground">ou</span>
+        <div className="h-px flex-1 bg-border" />
+      </div>
+
+      <Button variant="outline" className="w-full h-11 text-base" onClick={p.signInGoogle}>
+        Continuar com Google
+      </Button>
+    </div>
+  );
+}
+
 function LandingPage() {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
@@ -78,11 +170,18 @@ function LandingPage() {
     if (error) toast.error(error.message);
   };
 
+  const loginProps: LoginCardProps = {
+    busy, email, password, name,
+    setEmail, setPassword, setName,
+    signIn, signUp, signInGoogle,
+    idPrefix: "home",
+  };
+
   return (
     <div className="flex min-h-screen flex-col bg-gradient-to-b from-muted/40 to-background">
       <main className="flex-1">
-        {/* MOBILE / TABLET hero (below lg) */}
-        <div className="flex flex-col items-center px-6 py-12 text-center lg:hidden">
+        {/* MOBILE hero (below md) */}
+        <div className="flex flex-col items-center px-6 py-12 text-center md:hidden">
           <img src={logoAsset.url} alt="Uvendedor" className="h-40 w-40 object-contain" />
           <p className="mt-3 text-sm text-muted-foreground">
             Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
@@ -100,34 +199,50 @@ function LandingPage() {
           </div>
         </div>
 
-        <div className="mx-auto hidden max-w-7xl gap-10 px-6 py-10 lg:grid lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
+        {/* TABLET (md to lg) — marketing card + login card side by side */}
+        <div className="hidden md:block lg:hidden">
+          <div className="mx-auto flex max-w-5xl items-start gap-6 px-6 py-10">
+            <section className="flex-1 rounded-2xl border bg-card/60 p-8 shadow-sm">
+              <div className="flex items-center gap-3">
+                <img src={logoAsset.url} alt="" className="h-14 w-14 object-contain" />
+                <span className="text-3xl font-bold tracking-tight">
+                  <span className="text-primary">U</span>vendedor
+                </span>
+              </div>
+              <h1 className="mt-8 text-3xl font-bold leading-tight tracking-tight text-foreground">
+                Controle suas vendas,<br />
+                estoque e <span className="text-primary">crescimento</span><br />
+                em um só lugar.
+              </h1>
+              <p className="mt-4 max-w-md text-sm text-muted-foreground">
+                Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
+              </p>
+              <FeaturesGrid />
+            </section>
 
-          {/* LEFT — marketing */}
+            <aside className="w-full max-w-sm shrink-0">
+              <LoginCard {...loginProps} idPrefix="tablet" />
+              <p className="mt-3 text-center text-xs text-muted-foreground">
+                Leva menos de 1 minuto. Sem cartão de crédito.
+              </p>
+            </aside>
+          </div>
+        </div>
+
+        {/* DESKTOP (lg+) */}
+        <div className="mx-auto hidden max-w-7xl gap-10 px-6 py-10 lg:grid lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
           <section className="flex flex-col">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground lg:text-5xl">
-              Controle suas vendas,
-              <br />
-              estoque e <span className="text-primary">crescimento</span>
-              <br />
+              Controle suas vendas,<br />
+              estoque e <span className="text-primary">crescimento</span><br />
               em um só lugar.
             </h1>
             <p className="mt-5 max-w-lg text-base text-muted-foreground">
-              Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com
-              confiança.
+              Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
             </p>
-
-            <div className="mt-8 grid grid-cols-3 gap-x-6 gap-y-8 max-w-lg">
-              {features.map(({ icon: Icon, title, desc }) => (
-                <div key={title} className="flex flex-col items-center text-center">
-                  <Icon className="h-7 w-7 text-primary" strokeWidth={1.75} />
-                  <p className="mt-2 text-sm font-semibold text-foreground">{title}</p>
-                  <p className="mt-1 text-xs leading-snug text-muted-foreground">{desc}</p>
-                </div>
-              ))}
-            </div>
+            <FeaturesGrid />
           </section>
 
-          {/* MIDDLE — logo centered between marketing and login */}
           <div className="flex flex-col items-center text-center lg:px-4">
             <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain lg:h-40 lg:w-40" />
             <p className="mt-3 max-w-[200px] text-sm text-muted-foreground">
@@ -135,96 +250,8 @@ function LandingPage() {
             </p>
           </div>
 
-          {/* RIGHT — login card */}
           <aside className="flex items-start justify-center lg:justify-end">
-            <div className="w-full max-w-md rounded-xl border bg-card p-8 shadow-sm">
-              <div className="mb-6 text-center">
-                <h2 className="text-2xl font-bold tracking-tight">Uvendedor</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
-              </div>
-
-              <Tabs defaultValue="signin" className="w-full">
-                <TabsList className="grid w-full grid-cols-2 rounded-full bg-muted p-1">
-                  <TabsTrigger value="signin" className="rounded-full data-[state=active]:bg-background">
-                    Entrar
-                  </TabsTrigger>
-                  <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-background">
-                    Criar conta
-                  </TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="signin" className="mt-5">
-                  <form onSubmit={signIn} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="home-email">E-mail</Label>
-                      <Input
-                        id="home-email"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="home-password">Senha</Label>
-                      <Input
-                        id="home-password"
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <Button type="submit" className="w-full h-11 text-base" disabled={busy}>
-                      {busy ? "Entrando..." : "Entrar"}
-                    </Button>
-                  </form>
-                </TabsContent>
-
-                <TabsContent value="signup" className="mt-5">
-                  <form onSubmit={signUp} className="space-y-4">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="home-name">Nome</Label>
-                      <Input id="home-name" value={name} onChange={(e) => setName(e.target.value)} required />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="home-email-2">E-mail</Label>
-                      <Input
-                        id="home-email-2"
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="home-password-2">Senha</Label>
-                      <Input
-                        id="home-password-2"
-                        type="password"
-                        minLength={6}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        required
-                      />
-                    </div>
-                    <Button type="submit" className="w-full h-11 text-base" disabled={busy}>
-                      {busy ? "Criando..." : "Criar conta"}
-                    </Button>
-                  </form>
-                </TabsContent>
-              </Tabs>
-
-              <div className="my-5 flex items-center gap-3">
-                <div className="h-px flex-1 bg-border" />
-                <span className="text-xs text-muted-foreground">ou</span>
-                <div className="h-px flex-1 bg-border" />
-              </div>
-
-              <Button variant="outline" className="w-full h-11 text-base" onClick={signInGoogle}>
-                Continuar com Google
-              </Button>
-            </div>
+            <LoginCard {...loginProps} idPrefix="desktop" />
           </aside>
         </div>
       </main>

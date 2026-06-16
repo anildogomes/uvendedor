@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -57,6 +57,13 @@ function SearchPage() {
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
+    if (typeof window === "undefined") return "grid";
+    return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
+  });
+  useEffect(() => {
+    try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
+  }, [viewMode]);
 
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {
@@ -351,14 +358,39 @@ function SearchPage() {
                 )}
               </span>
             </div>
-            <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+            <div className="flex items-center gap-1">
+              <div className="flex items-center rounded-md border border-border p-0.5">
+                <button
+                  type="button"
+                  aria-label="Visualizar em grade"
+                  onClick={() => setViewMode("grid")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Visualizar em lista"
+                  onClick={() => setViewMode("list")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "list" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+              <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+          <div className={cn(
+            viewMode === "list"
+              ? "flex flex-col gap-2"
+              : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
+          )}>
             {adjusted.map((p) => (
               <ProductCard
                 key={p.id}
                 product={p}
                 mode="quote"
+                layout={viewMode}
                 canEdit
                 customers={customers}
                 notifyCompanyId={currentCompanyId ?? undefined}

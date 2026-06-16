@@ -150,6 +150,7 @@ export function ProductCard({
   customers,
   notifyCompanyId,
   className,
+  layout = "grid",
 }: {
   product: ProductCardData;
   mode?: ProductCardMode;
@@ -162,21 +163,28 @@ export function ProductCard({
   customers?: CustomerOption[];
   notifyCompanyId?: string;
   className?: string;
+  layout?: "grid" | "list";
 }) {
   const [qty, setQty] = useState(1);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const out = (product.stock ?? 0) <= 0 && product.stock != null;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
+  const isList = layout === "list";
 
   return (
     <div
       className={cn(
-        "group flex flex-col overflow-hidden rounded-md border border-border bg-background transition hover:-translate-y-0.5 hover:shadow-[0_2px_8px_rgba(0,0,0,0.12)]",
+        "group overflow-hidden rounded-md border border-border bg-background transition hover:shadow-[0_2px_8px_rgba(0,0,0,0.12)]",
+        isList ? "flex flex-row" : "flex flex-col hover:-translate-y-0.5",
         className,
       )}
     >
       <div
-        className={cn("relative aspect-square w-full overflow-hidden bg-muted", onEdit && "cursor-pointer")}
+        className={cn(
+          "relative overflow-hidden bg-muted",
+          isList ? "h-28 w-28 shrink-0 sm:h-32 sm:w-32" : "aspect-square w-full",
+          onEdit && "cursor-pointer",
+        )}
         onClick={() => onEdit?.()}
       >
         {product.image_url ? (

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import logoAsset from "@/assets/logo.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -15,7 +16,10 @@ function Landing() {
     <div className="min-h-screen bg-background">
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <span className="text-xl font-bold tracking-tight">Uvendedor</span>
+          <Link to="/" className="flex items-center gap-2">
+            <img src={logoAsset.url} alt="Uvendedor" className="h-9 w-9 object-contain" />
+            <span className="text-xl font-bold tracking-tight">Uvendedor</span>
+          </Link>
           <nav className="flex items-center gap-3">
             <Link to="/auth" className="text-sm text-muted-foreground hover:text-foreground">Entrar</Link>
             <Link

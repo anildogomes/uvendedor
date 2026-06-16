@@ -12,6 +12,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import logoAsset from "@/assets/logo.png.asset.json";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -192,7 +193,7 @@ function AppLayout() {
             {expanded ? (
               <>
                 <Link to="/app/$slug/dashboard" params={{ slug }} className="flex items-center gap-2 min-w-0">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm">U</span>
+                  <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
                   <span className="truncate text-sm font-semibold">uVendedor</span>
                 </Link>
                 <Tooltip delayDuration={150}>
@@ -214,10 +215,10 @@ function AppLayout() {
                   <button
                     onClick={() => setExpanded(true)}
                     aria-label="Abrir barra lateral"
-                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground font-bold shadow-sm transition hover:bg-primary/90"
+                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition hover:bg-accent"
                   >
-                    <span className="transition group-hover:opacity-0">U</span>
-                    <PanelLeftOpen className="absolute h-5 w-5 opacity-0 transition group-hover:opacity-100" />
+                    <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 object-contain transition group-hover:opacity-0" />
+                    <PanelLeftOpen className="absolute h-5 w-5 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side="right">Abrir barra lateral</TooltipContent>

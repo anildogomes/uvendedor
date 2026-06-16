@@ -355,12 +355,7 @@ function AppLayout() {
                   <LifeBuoy className="mr-2 h-4 w-4" /> Ajuda e suporte
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onClick={async () => {
-                    await signOut();
-                    window.location.replace("/");
-                  }}
-                >
+                <DropdownMenuItem onClick={() => performLogout()}>
                   <LogOut className="mr-2 h-4 w-4" /> Sair
                 </DropdownMenuItem>
               </DropdownMenuContent>

@@ -1,10 +1,10 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import {
-  Plus, Upload, ImagePlus, X, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check, Search, BellRing, Package,
+  Plus, Upload, ImagePlus, X, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check, ArrowLeft,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,19 +12,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/app/$slug/estoque/cadastrar")({
-  head: () => ({ meta: [{ title: "Estoque — Uvendedor" }] }),
-  component: ProductsPage,
+  head: () => ({ meta: [{ title: "Cadastrar Produto — Uvendedor" }] }),
+  component: CadastrarPage,
 });
 
 type Product = {
@@ -69,134 +65,43 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
-function ProductsPage() {
-  const { slug } = useParams({ from: "/app/$slug/estoque/" });
-  const { currentCompanyId, isOwner } = useAuth();
-  const [openForm, setOpenForm] = useState(false);
-  const [stats, setStats] = useState<{ total: number; out: number; low: number; value: number } | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+function CadastrarPage() {
+  const { slug } = useParams({ from: "/app/$slug/estoque/cadastrar" });
+  const navigate = useNavigate();
+  const { currentCompanyId } = useAuth();
 
-  useEffect(() => {
-    if (!currentCompanyId) return;
-    let cancel = false;
-    (async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("price, stock")
-        .eq("company_id", currentCompanyId);
-      if (cancel || error) return;
-      const rows = data ?? [];
-      const total = rows.length;
-      const out = rows.filter((r) => (r.stock ?? 0) <= 0).length;
-      const low = rows.filter((r) => (r.stock ?? 0) > 0 && (r.stock ?? 0) <= 5).length;
-      const value = rows.reduce((s, r) => s + Number(r.price ?? 0) * Number(r.stock ?? 0), 0);
-      setStats({ total, out, low, value });
-    })();
-    return () => { cancel = true; };
-  }, [currentCompanyId, reloadKey]);
-
-  const fmtBRL = (v: number) =>
-    v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-
-  const kpis = [
-    { label: "Produtos cadastrados", value: stats?.total ?? "—", tone: "text-foreground" },
-    { label: "Sem estoque", value: stats?.out ?? "—", tone: "text-destructive" },
-    { label: "Estoque baixo (≤5)", value: stats?.low ?? "—", tone: "text-amber-600" },
-    { label: "Valor em estoque", value: stats ? fmtBRL(stats.value) : "—", tone: "text-emerald-600" },
-  ];
+  const onSaved = () => {
+    toast.success("Pronto!");
+    navigate({ to: "/app/$slug/estoque", params: { slug } });
+  };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">Estoque</h1>
-          <p className="text-sm text-muted-foreground">Visão geral do seu inventário.</p>
-        </div>
-        {isOwner && (
-          <Button onClick={() => setOpenForm(true)} size="sm" className="shrink-0 gap-2 sm:size-default">
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Cadastrar Produto</span>
-            <span className="sm:hidden">Novo</span>
-          </Button>
-        )}
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-5 flex items-center gap-3">
+        <Button asChild variant="ghost" size="sm" className="gap-2">
+          <Link to="/app/$slug/estoque" params={{ slug }}>
+            <ArrowLeft className="h-4 w-4" /> Voltar
+          </Link>
+        </Button>
+      </div>
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold tracking-tight">Cadastrar Produto</h1>
+        <p className="text-sm text-muted-foreground">Cadastre manualmente ou importe uma planilha.</p>
       </header>
 
-      <section className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {kpis.map((k) => (
-          <div key={k.label} className="rounded-xl border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">{k.label}</p>
-            <p className={`mt-1 text-2xl font-semibold tracking-tight ${k.tone}`}>{k.value}</p>
-          </div>
-        ))}
-      </section>
-
-      <section className="mt-6">
-        <Link
-          to="/app/$slug/estoque/demandas"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-            <BellRing className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="font-medium">Demandas</p>
-            <p className="text-xs text-muted-foreground">Pedidos "Avise-me" para priorizar compras e avisar clientes.</p>
-          </div>
-        </Link>
-      </section>
-
-      <ProductFormDialog
-        open={openForm}
-        onOpenChange={setOpenForm}
-        companyId={currentCompanyId}
-        product={null}
-        onSaved={() => { setOpenForm(false); setReloadKey((k) => k + 1); toast.success("Pronto!"); }}
-      />
+      <Tabs defaultValue="manual" className="mt-2">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="manual">Cadastro manual</TabsTrigger>
+          <TabsTrigger value="import">Importar XLSX</TabsTrigger>
+        </TabsList>
+        <TabsContent value="manual" className="mt-4">
+          <ManualForm companyId={currentCompanyId} product={null} onSaved={onSaved} />
+        </TabsContent>
+        <TabsContent value="import" className="mt-4">
+          <ImportFlow companyId={currentCompanyId} onSaved={onSaved} />
+        </TabsContent>
+      </Tabs>
     </div>
-  );
-}
-
-/* ----------------------------- FORM DIALOG ----------------------------- */
-
-function ProductFormDialog({
-  open, onOpenChange, companyId, product, onSaved,
-}: {
-  open: boolean;
-  onOpenChange: (o: boolean) => void;
-  companyId: string | null;
-  product: Product | null;
-  onSaved: () => void;
-}) {
-  const isEdit = !!product;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Editar produto" : "Novo Produto"}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? "Atualize os dados do produto." : "Cadastre manualmente ou importe uma planilha."}
-          </DialogDescription>
-        </DialogHeader>
-
-        {isEdit ? (
-          <ManualForm companyId={companyId} product={product} onSaved={onSaved} />
-        ) : (
-          <Tabs defaultValue="manual" className="mt-2">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="manual">Cadastro manual</TabsTrigger>
-              <TabsTrigger value="import">Importar XLSX</TabsTrigger>
-            </TabsList>
-            <TabsContent value="manual" className="mt-4">
-              <ManualForm companyId={companyId} product={null} onSaved={onSaved} />
-            </TabsContent>
-            <TabsContent value="import" className="mt-4">
-              <ImportFlow companyId={companyId} onSaved={onSaved} />
-            </TabsContent>
-          </Tabs>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
 

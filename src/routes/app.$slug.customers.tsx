@@ -452,6 +452,7 @@ function CustomersPage() {
   }
 
   async function remove(id: string) {
+    if (!isOwner) return toast.error("Somente o gestor pode excluir clientes");
     if (!confirm("Excluir este cliente?")) return;
     const { error } = await supabase.from("customers").delete().eq("id", id);
     if (error) return toast.error(error.message);

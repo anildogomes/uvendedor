@@ -1,0 +1,1 @@
+GRANT SELECT ON public.companies TO anon;

@@ -152,10 +152,10 @@ function StorePage() {
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
-      // marcas contextuais — derivadas do resultado atual
-      const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
+      // Mantém todas as marcas conhecidas (catálogo + resultado atual) para o filtro
+      const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
       setBrandOptions((prev) => {
-        const merged = new Set([...opts, ...(brand !== "__all" ? [brand] : [])]);
+        const merged = new Set([...prev, ...allBrands, ...opts, ...(brand !== "__all" ? [brand] : [])]);
         return Array.from(merged).sort((a, b) => a.localeCompare(b));
       });
       setLoading(false);

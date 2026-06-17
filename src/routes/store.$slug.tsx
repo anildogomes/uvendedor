@@ -452,8 +452,8 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
                   <Input id="cart-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(00) 00000-0000" />
                 </div>
                 <div>
-                  <Label htmlFor="cart-email">E-mail</Label>
-                  <Input id="cart-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="opcional" />
+                  <Label htmlFor="cart-company">Nome da empresa</Label>
+                  <Input id="cart-company" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="opcional" />
                 </div>
               </div>
               <div>

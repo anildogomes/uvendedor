@@ -51,6 +51,7 @@ interface QuoteRow {
   number: number | null;
   customer_id: string | null;
   customer_name: string | null;
+  customer_company: string | null;
   total: number | string | null;
   discount: number | string | null;
   status: string | null;
@@ -161,7 +162,7 @@ function buildWhatsAppText(r: QuoteRow): string {
 
 
 const SELECT_COLS =
-  "id, number, customer_id, customer_name, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+  "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
 
 type OriginKey = "all" | "store" | "crm";
 
@@ -467,6 +468,7 @@ function OrdersPage() {
                           )}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {r.customer_company ? <><span className="font-medium text-foreground/80">Empresa:</span> {r.customer_company} · </> : null}
                           {formatDate(r.created_at)} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
                         </p>
                       </div>
@@ -786,6 +788,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
             )}
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {r.customer_company ? <><span className="font-medium text-foreground/80">Empresa:</span> {r.customer_company} · </> : null}
             {formatDate(r.created_at)} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}
           </p>
         </div>
@@ -820,7 +823,7 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
               <SheetTitle className="text-base">
                 {isClosed ? "Pedido" : "Orçamento"} Nº {row.number ?? "-"}
               </SheetTitle>
-              <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}</p>
+              <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}{row.customer_company ? ` · ${row.customer_company}` : ""}</p>
             </SheetHeader>
 
             <div className="space-y-4 px-4 py-4 text-sm">

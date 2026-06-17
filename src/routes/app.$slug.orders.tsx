@@ -823,7 +823,7 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
               <SheetTitle className="text-base">
                 {isClosed ? "Pedido" : "Orçamento"} Nº {row.number ?? "-"}
               </SheetTitle>
-              <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}</p>
+              <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}{row.customer_company ? ` · ${row.customer_company}` : ""}</p>
             </SheetHeader>
 
             <div className="space-y-4 px-4 py-4 text-sm">

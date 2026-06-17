@@ -41,12 +41,13 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       .insert({
         company_id: company.id,
         customer_name: data.customer.name,
+        customer_company: data.customer.company ?? null,
         total,
         status: "SENT",
         number,
         notes: notesParts.join("\n"),
         origin: "STORE",
-      })
+      } as any)
       .select("id, number")
       .single();
     if (qErr) throw new Error(qErr.message);

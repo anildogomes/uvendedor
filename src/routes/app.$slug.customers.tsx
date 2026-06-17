@@ -640,12 +640,10 @@ function CustomersPage() {
                 <Label htmlFor="document">{form.customer_type === "PJ" ? "CNPJ" : "CPF"}</Label>
                 <Input id="document" value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} maxLength={20} />
               </div>
-              {form.customer_type === "PF" && (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="birth_date">Data de nascimento</Label>
-                  <Input id="birth_date" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
-                </div>
-              )}
+              <div className="grid gap-1.5">
+                <Label htmlFor="birth_date">{form.customer_type === "PJ" ? "Data de abertura" : "Data de nascimento"}</Label>
+                <Input id="birth_date" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">

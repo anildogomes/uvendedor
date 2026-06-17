@@ -371,7 +371,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
       });
       toast.success(`Pedido #${res.number ?? ""} enviado!`);
       storeCart.clear(slug);
-      setName(""); setPhone(""); setEmail(""); setNotes("");
+      setName(""); setPhone(""); setCompany(""); setNotes("");
       setOpen(false);
       setConfirmation({ open: true, number: res.number ?? undefined });
     } catch (e: any) {

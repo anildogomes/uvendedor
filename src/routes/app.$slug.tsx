@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { performLogout, isLoggingOut } from "@/lib/logout";
+import { BirthdayBell } from "@/components/birthday-bell";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -383,6 +384,9 @@ function AppLayout() {
                 <Menu className="h-5 w-5" />
               </button>
 
+            </div>
+            <div className="flex items-center gap-1">
+              <BirthdayBell companyId={currentCompanyId} />
             </div>
           </header>
 

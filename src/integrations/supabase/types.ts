@@ -68,6 +68,57 @@ export type Database = {
         }
         Relationships: []
       }
+      customer_contacts: {
+        Row: {
+          birth_date: string | null
+          company_id: string
+          created_at: string
+          customer_id: string
+          id: string
+          name: string
+          role: string | null
+          updated_at: string
+          whatsapp: string | null
+        }
+        Insert: {
+          birth_date?: string | null
+          company_id: string
+          created_at?: string
+          customer_id: string
+          id?: string
+          name: string
+          role?: string | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Update: {
+          birth_date?: string | null
+          company_id?: string
+          created_at?: string
+          customer_id?: string
+          id?: string
+          name?: string
+          role?: string | null
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_contacts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_contacts_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customers: {
         Row: {
           address: string | null

@@ -97,9 +97,24 @@ const EMPTY: FormState = {
 const SELECT_COLS =
   "id, name, email, phone, document, address, city, state, neighborhood, seller_name, notes, customer_type, trade_name, state_registration, zip_code, address_number, address_complement, contact_person, birth_date, status, price_list_id, created_at, updated_at";
 
+type CustomerContact = {
+  id: string;
+  customer_id: string;
+  name: string;
+  role: string | null;
+  birth_date: string | null;
+  whatsapp: string | null;
+};
+type ContactForm = { name: string; role: string; birth_date: string; whatsapp: string };
+const EMPTY_CONTACT: ContactForm = { name: "", role: "", birth_date: "", whatsapp: "" };
+
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
   const { currentCompanyId, isOwner } = useAuth();
+  const [contacts, setContacts] = useState<CustomerContact[]>([]);
+  const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
+  const [contactEditingId, setContactEditingId] = useState<string | null>(null);
+  const [savingContact, setSavingContact] = useState(false);
   const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean }[]>([]);
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -169,12 +184,58 @@ function CustomersPage() {
   function openCreate() {
     setEditingId(null);
     setForm(EMPTY);
+    setContacts([]);
+    setContactForm(EMPTY_CONTACT);
+    setContactEditingId(null);
     setOpenForm(true);
+  }
+
+  async function loadContacts(customerId: string) {
+    const { data, error } = await supabase
+      .from("customer_contacts")
+      .select("id, customer_id, name, role, birth_date, whatsapp")
+      .eq("customer_id", customerId)
+      .order("name");
+    if (error) { toast.error(error.message); return; }
+    setContacts((data ?? []) as CustomerContact[]);
+  }
+
+  async function saveContact() {
+    if (!currentCompanyId || !editingId) return;
+    if (!contactForm.name.trim()) return toast.error("Nome do atendente é obrigatório");
+    setSavingContact(true);
+    const payload = {
+      company_id: currentCompanyId,
+      customer_id: editingId,
+      name: contactForm.name.trim(),
+      role: contactForm.role.trim() || null,
+      birth_date: contactForm.birth_date || null,
+      whatsapp: contactForm.whatsapp.trim() || null,
+    };
+    const { error } = contactEditingId
+      ? await supabase.from("customer_contacts").update(payload).eq("id", contactEditingId)
+      : await supabase.from("customer_contacts").insert(payload);
+    setSavingContact(false);
+    if (error) return toast.error(error.message);
+    setContactForm(EMPTY_CONTACT);
+    setContactEditingId(null);
+    await loadContacts(editingId);
+  }
+
+  async function removeContact(id: string) {
+    if (!isOwner) return toast.error("Somente o gestor pode excluir atendentes");
+    if (!confirm("Excluir este atendente?")) return;
+    const { error } = await supabase.from("customer_contacts").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    if (editingId) await loadContacts(editingId);
   }
 
   function openEdit(c: Customer) {
     setEditingId(c.id);
     setViewing(null);
+    setContactForm(EMPTY_CONTACT);
+    setContactEditingId(null);
+    void loadContacts(c.id);
     setForm({
       customer_type: c.customer_type || "PF",
       name: c.name,
@@ -391,6 +452,7 @@ function CustomersPage() {
   }
 
   async function remove(id: string) {
+    if (!isOwner) return toast.error("Somente o gestor pode excluir clientes");
     if (!confirm("Excluir este cliente?")) return;
     const { error } = await supabase.from("customers").delete().eq("id", id);
     if (error) return toast.error(error.message);
@@ -471,9 +533,11 @@ function CustomersPage() {
                 <Button size="icon" variant="ghost" onClick={() => openEdit(c)} title="Editar">
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="ghost" onClick={() => remove(c.id)} title="Excluir">
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                {isOwner && (
+                  <Button size="icon" variant="ghost" onClick={() => remove(c.id)} title="Excluir">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -498,7 +562,7 @@ function CustomersPage() {
               <Field label="E-mail" value={viewing.email} />
               <Field label="Telefone" value={viewing.phone} />
               <Field label="Pessoa de contato" value={viewing.contact_person} />
-              {viewing.birth_date && <Field label="Data de nascimento" value={new Date(viewing.birth_date).toLocaleDateString("pt-BR")} />}
+              {viewing.birth_date && <Field label={viewing.customer_type === "PJ" ? "Data de abertura" : "Data de nascimento"} value={new Date(viewing.birth_date).toLocaleDateString("pt-BR")} />}
               <Field label="CEP" value={viewing.zip_code} />
               <Field
                 label="Endereço"
@@ -576,12 +640,10 @@ function CustomersPage() {
                 <Label htmlFor="document">{form.customer_type === "PJ" ? "CNPJ" : "CPF"}</Label>
                 <Input id="document" value={form.document} onChange={(e) => setForm({ ...form, document: e.target.value })} maxLength={20} />
               </div>
-              {form.customer_type === "PF" && (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="birth_date">Data de nascimento</Label>
-                  <Input id="birth_date" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
-                </div>
-              )}
+              <div className="grid gap-1.5">
+                <Label htmlFor="birth_date">{form.customer_type === "PJ" ? "Data de abertura" : "Data de nascimento"}</Label>
+                <Input id="birth_date" type="date" value={form.birth_date} onChange={(e) => setForm({ ...form, birth_date: e.target.value })} />
+              </div>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
@@ -674,6 +736,55 @@ function CustomersPage() {
               <Label htmlFor="notes">Observações</Label>
               <Textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={500} rows={2} />
             </div>
+
+            {editingId && (
+              <div className="grid gap-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-medium">Atendentes</h3>
+                  <span className="text-xs text-muted-foreground">{contacts.length}</span>
+                </div>
+                {contacts.length > 0 && (
+                  <ul className="divide-y rounded-md border bg-card">
+                    {contacts.map((ct) => (
+                      <li key={ct.id} className="flex items-center justify-between gap-2 p-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{ct.name}{ct.role ? ` — ${ct.role}` : ""}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[ct.whatsapp, ct.birth_date && `Nasc.: ${new Date(ct.birth_date).toLocaleDateString("pt-BR")}`].filter(Boolean).join(" · ") || "—"}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <Button type="button" size="icon" variant="ghost" onClick={() => { setContactEditingId(ct.id); setContactForm({ name: ct.name, role: ct.role ?? "", birth_date: ct.birth_date ?? "", whatsapp: ct.whatsapp ?? "" }); }} title="Editar">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          {isOwner && (
+                            <Button type="button" size="icon" variant="ghost" onClick={() => removeContact(ct.id)} title="Excluir">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input placeholder="Nome *" value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} maxLength={120} />
+                  <Input placeholder="Função" value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value })} maxLength={80} />
+                  <Input type="date" value={contactForm.birth_date} onChange={(e) => setContactForm({ ...contactForm, birth_date: e.target.value })} />
+                  <Input placeholder="WhatsApp" value={contactForm.whatsapp} onChange={(e) => setContactForm({ ...contactForm, whatsapp: e.target.value })} maxLength={30} />
+                </div>
+                <div className="flex justify-end gap-2">
+                  {contactEditingId && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => { setContactEditingId(null); setContactForm(EMPTY_CONTACT); }}>Cancelar</Button>
+                  )}
+                  <Button type="button" size="sm" variant="outline" onClick={saveContact} disabled={savingContact}>
+                    {savingContact && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {contactEditingId ? "Salvar atendente" : "Adicionar atendente"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => { setOpenForm(false); setEditingId(null); setForm(EMPTY); }}>Cancelar</Button>

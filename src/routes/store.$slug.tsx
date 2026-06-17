@@ -92,22 +92,26 @@ export const Route = createFileRoute("/store/$slug")({
 
 function StorePage() {
   const loaderData = Route.useLoaderData() as {
-    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null };
+    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null };
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
+    allBrands: string[];
   };
-  const { company, featured: initialFeatured, sections } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands } = loaderData;
+  const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [stockFilter, setStockFilter] = useState<"available" | "all">("available");
+  const [stockFilter, setStockFilter] = useState<"available" | "all">("all");
   const [brand, setBrand] = useState<string>("__all");
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [brandOptions, setBrandOptions] = useState<string[]>(() =>
-    Array.from(new Set(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b)),
-  );
+  const [brandOptions, setBrandOptions] = useState<string[]>(() => {
+    const seed = new Set<string>(allBrands);
+    initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
+    return Array.from(seed).sort((a, b) => a.localeCompare(b));
+  });
 
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.

@@ -142,6 +142,7 @@ export function ProductCard({
   product,
   mode = "quote",
   showStock = true,
+  showPrice = true,
   canEdit = false,
   onAdd,
   onNotify,
@@ -155,6 +156,7 @@ export function ProductCard({
   product: ProductCardData;
   mode?: ProductCardMode;
   showStock?: boolean;
+  showPrice?: boolean;
   canEdit?: boolean;
   onAdd?: (qty: number) => void;
   onNotify?: (qty: number, contact?: { name: string; whatsapp: string; customer_id?: string }) => Promise<void> | void;

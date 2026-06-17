@@ -737,6 +737,55 @@ function CustomersPage() {
               <Textarea id="notes" value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} maxLength={500} rows={2} />
             </div>
 
+            {editingId && (
+              <div className="grid gap-2 rounded-lg border p-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-medium">Atendentes</h3>
+                  <span className="text-xs text-muted-foreground">{contacts.length}</span>
+                </div>
+                {contacts.length > 0 && (
+                  <ul className="divide-y rounded-md border bg-card">
+                    {contacts.map((ct) => (
+                      <li key={ct.id} className="flex items-center justify-between gap-2 p-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{ct.name}{ct.role ? ` — ${ct.role}` : ""}</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {[ct.whatsapp, ct.birth_date && `Nasc.: ${new Date(ct.birth_date).toLocaleDateString("pt-BR")}`].filter(Boolean).join(" · ") || "—"}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <Button type="button" size="icon" variant="ghost" onClick={() => { setContactEditingId(ct.id); setContactForm({ name: ct.name, role: ct.role ?? "", birth_date: ct.birth_date ?? "", whatsapp: ct.whatsapp ?? "" }); }} title="Editar">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          {isOwner && (
+                            <Button type="button" size="icon" variant="ghost" onClick={() => removeContact(ct.id)} title="Excluir">
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Input placeholder="Nome *" value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} maxLength={120} />
+                  <Input placeholder="Função" value={contactForm.role} onChange={(e) => setContactForm({ ...contactForm, role: e.target.value })} maxLength={80} />
+                  <Input type="date" value={contactForm.birth_date} onChange={(e) => setContactForm({ ...contactForm, birth_date: e.target.value })} />
+                  <Input placeholder="WhatsApp" value={contactForm.whatsapp} onChange={(e) => setContactForm({ ...contactForm, whatsapp: e.target.value })} maxLength={30} />
+                </div>
+                <div className="flex justify-end gap-2">
+                  {contactEditingId && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => { setContactEditingId(null); setContactForm(EMPTY_CONTACT); }}>Cancelar</Button>
+                  )}
+                  <Button type="button" size="sm" variant="outline" onClick={saveContact} disabled={savingContact}>
+                    {savingContact && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {contactEditingId ? "Salvar atendente" : "Adicionar atendente"}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => { setOpenForm(false); setEditingId(null); setForm(EMPTY); }}>Cancelar</Button>
               <Button type="submit" disabled={saving}>

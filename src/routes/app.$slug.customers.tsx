@@ -184,12 +184,58 @@ function CustomersPage() {
   function openCreate() {
     setEditingId(null);
     setForm(EMPTY);
+    setContacts([]);
+    setContactForm(EMPTY_CONTACT);
+    setContactEditingId(null);
     setOpenForm(true);
+  }
+
+  async function loadContacts(customerId: string) {
+    const { data, error } = await supabase
+      .from("customer_contacts")
+      .select("id, customer_id, name, role, birth_date, whatsapp")
+      .eq("customer_id", customerId)
+      .order("name");
+    if (error) { toast.error(error.message); return; }
+    setContacts((data ?? []) as CustomerContact[]);
+  }
+
+  async function saveContact() {
+    if (!currentCompanyId || !editingId) return;
+    if (!contactForm.name.trim()) return toast.error("Nome do atendente é obrigatório");
+    setSavingContact(true);
+    const payload = {
+      company_id: currentCompanyId,
+      customer_id: editingId,
+      name: contactForm.name.trim(),
+      role: contactForm.role.trim() || null,
+      birth_date: contactForm.birth_date || null,
+      whatsapp: contactForm.whatsapp.trim() || null,
+    };
+    const { error } = contactEditingId
+      ? await supabase.from("customer_contacts").update(payload).eq("id", contactEditingId)
+      : await supabase.from("customer_contacts").insert(payload);
+    setSavingContact(false);
+    if (error) return toast.error(error.message);
+    setContactForm(EMPTY_CONTACT);
+    setContactEditingId(null);
+    await loadContacts(editingId);
+  }
+
+  async function removeContact(id: string) {
+    if (!isOwner) return toast.error("Somente o gestor pode excluir atendentes");
+    if (!confirm("Excluir este atendente?")) return;
+    const { error } = await supabase.from("customer_contacts").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    if (editingId) await loadContacts(editingId);
   }
 
   function openEdit(c: Customer) {
     setEditingId(c.id);
     setViewing(null);
+    setContactForm(EMPTY_CONTACT);
+    setContactEditingId(null);
+    void loadContacts(c.id);
     setForm({
       customer_type: c.customer_type || "PF",
       name: c.name,

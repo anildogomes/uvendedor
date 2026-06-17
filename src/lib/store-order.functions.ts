@@ -29,7 +29,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       "Pedido da loja virtual",
       `Cliente: ${data.customer.name}`,
       data.customer.phone ? `Telefone: ${data.customer.phone}` : null,
-      data.customer.email ? `E-mail: ${data.customer.email}` : null,
+      data.customer.company ? `Empresa: ${data.customer.company}` : null,
       data.customer.notes ? `Observações: ${data.customer.notes}` : null,
     ].filter(Boolean);
 

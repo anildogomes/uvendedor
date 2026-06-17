@@ -181,6 +181,7 @@ function StorePage() {
       product={p}
       mode="cart"
       showStock={false}
+      showPrice={showPrice}
       onAdd={(qty) => {
         storeCart.add(company.slug, {
           product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,

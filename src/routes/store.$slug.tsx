@@ -338,7 +338,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [company, setCompany] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<{ open: boolean; number?: number | string }>({ open: false });

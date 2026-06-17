@@ -97,9 +97,24 @@ const EMPTY: FormState = {
 const SELECT_COLS =
   "id, name, email, phone, document, address, city, state, neighborhood, seller_name, notes, customer_type, trade_name, state_registration, zip_code, address_number, address_complement, contact_person, birth_date, status, price_list_id, created_at, updated_at";
 
+type CustomerContact = {
+  id: string;
+  customer_id: string;
+  name: string;
+  role: string | null;
+  birth_date: string | null;
+  whatsapp: string | null;
+};
+type ContactForm = { name: string; role: string; birth_date: string; whatsapp: string };
+const EMPTY_CONTACT: ContactForm = { name: "", role: "", birth_date: "", whatsapp: "" };
+
 function CustomersPage() {
   useParams({ from: "/app/$slug/customers" });
   const { currentCompanyId, isOwner } = useAuth();
+  const [contacts, setContacts] = useState<CustomerContact[]>([]);
+  const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
+  const [contactEditingId, setContactEditingId] = useState<string | null>(null);
+  const [savingContact, setSavingContact] = useState(false);
   const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean }[]>([]);
   useEffect(() => {
     if (!currentCompanyId) return;

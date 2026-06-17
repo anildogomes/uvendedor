@@ -385,6 +385,9 @@ function AppLayout() {
               </button>
 
             </div>
+            <div className="flex items-center gap-1">
+              <BirthdayBell companyId={currentCompanyId} />
+            </div>
           </header>
 
           <main className="flex-1">

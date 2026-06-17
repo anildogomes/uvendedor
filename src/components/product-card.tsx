@@ -359,7 +359,7 @@ export function ProductCard({
         )}
         <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
 
-        {mode !== "manage" && !out && (
+        {mode !== "manage" && !out && showPrice && (
           <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
         )}
 

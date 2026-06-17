@@ -788,6 +788,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
             )}
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {r.customer_company ? <><span className="font-medium text-foreground/80">Empresa:</span> {r.customer_company} · </> : null}
             {formatDate(r.created_at)} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}
           </p>
         </div>

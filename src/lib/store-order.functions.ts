@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 export type StoreOrderInput = {
   slug: string;
-  customer: { name: string; phone?: string | null; email?: string | null; notes?: string | null };
+  customer: { name: string; phone?: string | null; company?: string | null; notes?: string | null };
   items: { product_id: string; name: string; sku?: string | null; price: number; qty: number }[];
 };
 
@@ -29,7 +29,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       "Pedido da loja virtual",
       `Cliente: ${data.customer.name}`,
       data.customer.phone ? `Telefone: ${data.customer.phone}` : null,
-      data.customer.email ? `E-mail: ${data.customer.email}` : null,
+      data.customer.company ? `Empresa: ${data.customer.company}` : null,
       data.customer.notes ? `Observações: ${data.customer.notes}` : null,
     ].filter(Boolean);
 

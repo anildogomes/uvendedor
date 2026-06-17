@@ -338,7 +338,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState("");
+  const [company, setCompany] = useState("");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [confirmation, setConfirmation] = useState<{ open: boolean; number?: number | string }>({ open: false });
@@ -365,13 +365,13 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
       const res = await submit({
         data: {
           slug,
-          customer: { name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, notes: notes.trim() || null },
+          customer: { name: name.trim(), phone: phone.trim() || null, company: company.trim() || null, notes: notes.trim() || null },
           items: lines.map((l) => ({ product_id: l.product_id, name: l.name, sku: l.sku ?? null, price: Number(l.price), qty: l.qty })),
         },
       });
       toast.success(`Pedido #${res.number ?? ""} enviado!`);
       storeCart.clear(slug);
-      setName(""); setPhone(""); setEmail(""); setNotes("");
+      setName(""); setPhone(""); setCompany(""); setNotes("");
       setOpen(false);
       setConfirmation({ open: true, number: res.number ?? undefined });
     } catch (e: any) {
@@ -452,8 +452,8 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
                   <Input id="cart-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(00) 00000-0000" />
                 </div>
                 <div>
-                  <Label htmlFor="cart-email">E-mail</Label>
-                  <Input id="cart-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="opcional" />
+                  <Label htmlFor="cart-company">Nome da empresa</Label>
+                  <Input id="cart-company" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="opcional" />
                 </div>
               </div>
               <div>

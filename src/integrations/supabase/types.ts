@@ -25,6 +25,7 @@ export type Database = {
           logo_url: string | null
           name: string
           primary_color: string | null
+          show_prices: boolean
           slug: string
           store_display_name: string | null
           tax_id: string | null
@@ -41,6 +42,7 @@ export type Database = {
           logo_url?: string | null
           name: string
           primary_color?: string | null
+          show_prices?: boolean
           slug: string
           store_display_name?: string | null
           tax_id?: string | null
@@ -57,6 +59,7 @@ export type Database = {
           logo_url?: string | null
           name?: string
           primary_color?: string | null
+          show_prices?: boolean
           slug?: string
           store_display_name?: string | null
           tax_id?: string | null

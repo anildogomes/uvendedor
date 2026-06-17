@@ -67,6 +67,7 @@ function CustomizePage() {
     logo_url: "",
     primary_color: DEFAULT_PRIMARY,
     accent_color: DEFAULT_ACCENT,
+    show_prices: true,
   });
   const [slugStatus, setSlugStatus] = useState<"idle" | "checking" | "ok" | "taken" | "invalid">("idle");
   const [products, setProducts] = useState<Product[]>([]);
@@ -76,7 +77,7 @@ function CustomizePage() {
     if (!currentCompanyId) return;
     (async () => {
       const [{ data: companyRow }, { data: sectionRows }] = await Promise.all([
-        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name" as any).eq("id", currentCompanyId).maybeSingle(),
+        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name, show_prices" as any).eq("id", currentCompanyId).maybeSingle(),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;
@@ -88,6 +89,7 @@ function CustomizePage() {
           logo_url: data.logo_url ?? "",
           primary_color: data.primary_color ?? DEFAULT_PRIMARY,
           accent_color: data.accent_color ?? DEFAULT_ACCENT,
+          show_prices: data.show_prices ?? true,
         });
       }
       const sectionsList = ((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position }));
@@ -210,6 +212,7 @@ function CustomizePage() {
         store_display_name: form.store_display_name || null,
         primary_color: form.primary_color || null,
         accent_color: form.accent_color || null,
+        show_prices: form.show_prices,
       } as any)
       .eq("id", currentCompanyId);
     if (companyErr) {
@@ -309,6 +312,20 @@ function CustomizePage() {
             </Field>
           </div>
 
+          <Field label="Exibir preços na loja">
+            <label className="flex cursor-pointer items-center gap-3 rounded-md border border-input bg-background px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.show_prices}
+                onChange={(e) => setForm((f) => ({ ...f, show_prices: e.target.checked }))}
+                className="h-4 w-4 accent-primary"
+              />
+              <span className="flex-1">
+                {form.show_prices ? "Preços visíveis para os clientes" : "Preços ocultos — clientes não verão valores"}
+              </span>
+            </label>
+          </Field>
+
           <Field label="Logo">
             <div className="flex items-center gap-4">
               <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">
@@ -369,7 +386,9 @@ function CustomizePage() {
                                 {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
                               </div>
                               <div className="truncate font-medium">{p.name}</div>
-                              <div className="font-semibold" style={{ color: form.accent_color }}>R$ {Number(p.price).toFixed(2)}</div>
+                              {form.show_prices && (
+                                <div className="font-semibold" style={{ color: form.accent_color }}>R$ {Number(p.price).toFixed(2)}</div>
+                              )}
                             </div>
                           ))}
                         </div>

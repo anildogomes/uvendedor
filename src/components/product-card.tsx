@@ -142,6 +142,7 @@ export function ProductCard({
   product,
   mode = "quote",
   showStock = true,
+  showPrice = true,
   canEdit = false,
   onAdd,
   onNotify,
@@ -155,6 +156,7 @@ export function ProductCard({
   product: ProductCardData;
   mode?: ProductCardMode;
   showStock?: boolean;
+  showPrice?: boolean;
   canEdit?: boolean;
   onAdd?: (qty: number) => void;
   onNotify?: (qty: number, contact?: { name: string; whatsapp: string; customer_id?: string }) => Promise<void> | void;
@@ -228,7 +230,7 @@ export function ProductCard({
               {product.name}
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              {mode !== "manage" && !out && (
+              {mode !== "manage" && !out && showPrice && (
                 <p className="text-base font-bold text-[#EE4D2D] sm:text-lg">{brl.format(Number(product.price))}</p>
               )}
               {showStock && product.stock != null && (
@@ -357,7 +359,7 @@ export function ProductCard({
         )}
         <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
 
-        {mode !== "manage" && !out && (
+        {mode !== "manage" && !out && showPrice && (
           <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
         )}
 

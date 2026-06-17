@@ -312,6 +312,20 @@ function CustomizePage() {
             </Field>
           </div>
 
+          <Field label="Exibir preços na loja">
+            <label className="flex cursor-pointer items-center gap-3 rounded-md border border-input bg-background px-3 py-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.show_prices}
+                onChange={(e) => setForm((f) => ({ ...f, show_prices: e.target.checked }))}
+                className="h-4 w-4 accent-primary"
+              />
+              <span className="flex-1">
+                {form.show_prices ? "Preços visíveis para os clientes" : "Preços ocultos — clientes não verão valores"}
+              </span>
+            </label>
+          </Field>
+
           <Field label="Logo">
             <div className="flex items-center gap-4">
               <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">

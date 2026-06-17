@@ -386,7 +386,9 @@ function CustomizePage() {
                                 {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
                               </div>
                               <div className="truncate font-medium">{p.name}</div>
-                              <div className="font-semibold" style={{ color: form.accent_color }}>R$ {Number(p.price).toFixed(2)}</div>
+                              {form.show_prices && (
+                                <div className="font-semibold" style={{ color: form.accent_color }}>R$ {Number(p.price).toFixed(2)}</div>
+                              )}
                             </div>
                           ))}
                         </div>

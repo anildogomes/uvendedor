@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 export type StoreOrderInput = {
   slug: string;
-  customer: { name: string; phone?: string | null; email?: string | null; notes?: string | null };
+  customer: { name: string; phone?: string | null; company?: string | null; notes?: string | null };
   items: { product_id: string; name: string; sku?: string | null; price: number; qty: number }[];
 };
 

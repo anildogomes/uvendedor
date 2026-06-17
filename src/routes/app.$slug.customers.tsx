@@ -533,9 +533,11 @@ function CustomersPage() {
                 <Button size="icon" variant="ghost" onClick={() => openEdit(c)} title="Editar">
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button size="icon" variant="ghost" onClick={() => remove(c.id)} title="Excluir">
-                  <Trash2 className="h-4 w-4" />
-                </Button>
+                {isOwner && (
+                  <Button size="icon" variant="ghost" onClick={() => remove(c.id)} title="Excluir">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

@@ -29,13 +29,14 @@ export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
     const { data: companyRow } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name")
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices" as any)
       .eq("slug", params.slug)
       .maybeSingle();
     const company = companyRow as unknown as {
       id: string; name: string; slug: string;
       logo_url: string | null; whatsapp_number: string | null;
       primary_color: string | null; accent_color: string | null; store_display_name: string | null;
+      show_prices: boolean | null;
     } | null;
     if (!company) throw notFound();
 
@@ -58,7 +59,19 @@ export const Route = createFileRoute("/store/$slug")({
         .in("id", slice);
       if (data) featured.push(...(data as StoreProduct[]));
     }
-    return { company, featured, sections };
+
+    // Carrega todas as marcas distintas do catálogo para o filtro
+    const { data: brandRows } = await supabase
+      .from("products")
+      .select("brand")
+      .eq("company_id", company.id)
+      .not("brand", "is", null)
+      .limit(1000);
+    const allBrands = Array.from(
+      new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
+    ).sort((a, b) => a.localeCompare(b));
+
+    return { company, featured, sections, allBrands };
   },
   head: ({ loaderData }) => ({
     meta: [

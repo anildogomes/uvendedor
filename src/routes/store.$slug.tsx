@@ -365,7 +365,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
       const res = await submit({
         data: {
           slug,
-          customer: { name: name.trim(), phone: phone.trim() || null, email: email.trim() || null, notes: notes.trim() || null },
+          customer: { name: name.trim(), phone: phone.trim() || null, company: company.trim() || null, notes: notes.trim() || null },
           items: lines.map((l) => ({ product_id: l.product_id, name: l.name, sku: l.sku ?? null, price: Number(l.price), qty: l.qty })),
         },
       });

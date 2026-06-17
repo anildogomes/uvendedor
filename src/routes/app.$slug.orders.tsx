@@ -51,6 +51,7 @@ interface QuoteRow {
   number: number | null;
   customer_id: string | null;
   customer_name: string | null;
+  customer_company: string | null;
   total: number | string | null;
   discount: number | string | null;
   status: string | null;

@@ -67,6 +67,7 @@ function CustomizePage() {
     logo_url: "",
     primary_color: DEFAULT_PRIMARY,
     accent_color: DEFAULT_ACCENT,
+    show_prices: true,
   });
   const [slugStatus, setSlugStatus] = useState<"idle" | "checking" | "ok" | "taken" | "invalid">("idle");
   const [products, setProducts] = useState<Product[]>([]);

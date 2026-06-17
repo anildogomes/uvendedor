@@ -230,7 +230,7 @@ export function ProductCard({
               {product.name}
             </p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              {mode !== "manage" && !out && (
+              {mode !== "manage" && !out && showPrice && (
                 <p className="text-base font-bold text-[#EE4D2D] sm:text-lg">{brl.format(Number(product.price))}</p>
               )}
               {showStock && product.stock != null && (

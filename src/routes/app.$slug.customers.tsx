@@ -562,7 +562,7 @@ function CustomersPage() {
               <Field label="E-mail" value={viewing.email} />
               <Field label="Telefone" value={viewing.phone} />
               <Field label="Pessoa de contato" value={viewing.contact_person} />
-              {viewing.birth_date && <Field label="Data de nascimento" value={new Date(viewing.birth_date).toLocaleDateString("pt-BR")} />}
+              {viewing.birth_date && <Field label={viewing.customer_type === "PJ" ? "Data de abertura" : "Data de nascimento"} value={new Date(viewing.birth_date).toLocaleDateString("pt-BR")} />}
               <Field label="CEP" value={viewing.zip_code} />
               <Field
                 label="Endereço"

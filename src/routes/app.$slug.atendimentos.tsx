@@ -619,6 +619,7 @@ function VisitsList({ items, loading, nameOf, phoneOf, onCheckIn, onCheckOut, on
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => onEdit(i)}><Pencil className="h-4 w-4" /></Button>
+              <Button size="sm" variant="ghost" onClick={() => onDelete(i.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </div>
           </CardContent>
         </Card>

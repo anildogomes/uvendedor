@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import {
   Phone, MessageCircle, MapPin, Calendar as CalendarIcon, CheckCircle2,
   Clock, AlertTriangle, Plus, Loader2, History,
-  LogIn, LogOut as LogOutIcon, Search, Pencil,
+  LogIn, LogOut as LogOutIcon, Search, Pencil, Trash2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";

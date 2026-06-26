@@ -452,11 +452,12 @@ function Section({ title, count, tone, children }: { title: string; count: numbe
 }
 
 function InteractionList({
-  items, loading, nameOf, phoneOf, onComplete, onEdit, whatsappLink, compact, highlightOverdue,
+  items, loading, nameOf, phoneOf, onComplete, onEdit, onDelete, whatsappLink, compact, highlightOverdue,
 }: {
   items: Interaction[]; loading: boolean;
   nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
   onComplete: (id: string) => void; onEdit: (i: Interaction) => void;
+  onDelete: (id: string) => void;
   whatsappLink: (phone: string, name: string, subject: string) => string | null;
   compact?: boolean; highlightOverdue?: boolean;
 }) {

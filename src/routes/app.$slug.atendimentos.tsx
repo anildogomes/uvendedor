@@ -564,6 +564,7 @@ function InteractionList({
                   {wpp && <Button size="sm" variant="outline" asChild className="flex-1"><a href={wpp} target="_blank" rel="noreferrer"><MessageCircle className="h-3.5 w-3.5 mr-1 text-emerald-600" />WhatsApp</a></Button>}
                   {i.status !== "concluido" && <Button size="sm" variant="outline" onClick={() => onComplete(i.id)}><CheckCircle2 className="h-3.5 w-3.5" /></Button>}
                   <Button size="sm" variant="outline" onClick={() => onEdit(i)}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button size="sm" variant="outline" onClick={() => onDelete(i.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
                 </div>
               </CardContent>
             </Card>

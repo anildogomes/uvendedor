@@ -1,0 +1,33 @@
+import { supabase } from "@/integrations/supabase/client";
+
+let cached: boolean | undefined;
+let probe: Promise<boolean> | null = null;
+
+/**
+ * Detecta (uma única vez por sessão) se a coluna products.hidden existe.
+ * Útil para aplicar filtros `hidden = false` apenas quando a migração já rodou,
+ * evitando erros do PostgREST quando a coluna ainda não está no schema cache.
+ */
+export function hasHiddenColumn(): Promise<boolean> {
+  if (cached !== undefined) return Promise.resolve(cached);
+  if (probe) return probe;
+  probe = (async () => {
+    const { error } = await supabase
+      .from("products")
+      .select("hidden" as any, { head: true, count: "exact" })
+      .limit(1);
+    if (error) {
+      const msg = (error.message || "").toLowerCase();
+      const code = (error as any).code;
+      if (msg.includes("hidden") || code === "42703" || code === "PGRST204") {
+        cached = false;
+        return false;
+      }
+      probe = null;
+      return false;
+    }
+    cached = true;
+    return true;
+  })();
+  return probe;
+}

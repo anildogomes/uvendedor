@@ -17,6 +17,7 @@ import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
+import { hasHiddenColumn } from "@/lib/products-hidden";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
@@ -211,6 +212,7 @@ function SearchPage() {
         .from("products")
         .select("id, name, sku, brand, category, price, stock, image_url")
         .eq("company_id", currentCompanyId);
+      if (await hasHiddenColumn()) req = req.eq("hidden" as any, false as any);
       if (debounced.length > 0) {
         const tokens = debounced.split(/\s+/).filter(Boolean);
         for (const t of tokens) {

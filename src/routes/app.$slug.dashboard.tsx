@@ -58,7 +58,13 @@ function SearchPage() {
       .update({ hidden: true } as never)
       .in("id", ids)
       .eq("company_id", currentCompanyId);
-    if (error) return toast.error(error.message);
+    if (error) {
+      const msg = (error.message || "").toLowerCase();
+      if (msg.includes("hidden") || (error as any).code === "42703" || (error as any).code === "PGRST204") {
+        return toast.error("Recurso indisponível: aplique a migração que adiciona a coluna 'hidden' em produtos.");
+      }
+      return toast.error(error.message);
+    }
     setResults((prev) => (prev ? prev.filter((p) => !selected.has(p.id)) : prev));
     toast.success(`${ids.length} produto(s) ocultado(s).`);
     exitSelect();

@@ -122,7 +122,7 @@ function EditQuotePage() {
     if (q.length < 2) { setProductResults([]); return; }
     const tokens = q.split(/\s+/).filter(Boolean);
     const t = setTimeout(() => {
-      let req = supabase.from("products").select("id, name, sku, price, brand, category, stock, image_url").eq("company_id", currentCompanyId);
+      let req = supabase.from("products").select("id, name, sku, price, brand, category, stock, image_url").eq("company_id", currentCompanyId).eq("hidden" as never, false as never);
       for (const tok of tokens) {
         const safe = tok.replace(/[,()]/g, " ");
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);

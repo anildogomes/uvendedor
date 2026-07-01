@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 
-// Cache: undefined = não sondado ainda; boolean = resultado
 let cached: boolean | undefined;
 let probe: Promise<boolean> | null = null;
 
@@ -24,7 +23,6 @@ export function hasHiddenColumn(): Promise<boolean> {
         cached = false;
         return false;
       }
-      // Outro erro (rede/RLS): não faça cache — tente novamente depois
       probe = null;
       return false;
     }
@@ -32,9 +30,4 @@ export function hasHiddenColumn(): Promise<boolean> {
     return true;
   })();
   return probe;
-}
-
-/** Aplica `.eq('hidden', false)` somente se a coluna existir. */
-export async function applyVisibleFilter<T extends { eq: (...args: any[]) => T }>(q: T): Promise<T> {
-  return (await hasHiddenColumn()) ? q.eq("hidden" as any, false as any) : q;
 }

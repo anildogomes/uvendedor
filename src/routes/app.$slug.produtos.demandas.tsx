@@ -573,6 +573,7 @@ function DemandsPage() {
           onClearAll={clearSel}
           onOpenCustomers={setCustomersOf}
           onNotify={setNotifyOf}
+          onDelete={deleteGroup}
         />
       ) : (
         <BrandView

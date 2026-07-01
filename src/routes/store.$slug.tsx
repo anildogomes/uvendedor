@@ -148,6 +148,7 @@ function StorePage() {
         .from("products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id);
+      if (await hasHiddenColumn()) req = req.eq("hidden" as any, false as any);
       for (const tok of tokens) {
         const safe = tok.replace(/[,()]/g, " ");
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);

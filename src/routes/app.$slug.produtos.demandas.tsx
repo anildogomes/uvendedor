@@ -757,6 +757,7 @@ function ListView({
   onClearAll,
   onOpenCustomers,
   onNotify,
+  onDelete,
 }: {
   groups: ProductGroup[];
   selected: Set<string>;
@@ -765,6 +766,7 @@ function ListView({
   onClearAll: () => void;
   onOpenCustomers: (g: ProductGroup) => void;
   onNotify: (g: ProductGroup) => void;
+  onDelete: (g: ProductGroup) => void;
 }) {
   const key = (g: ProductGroup) => g.product_id ?? `name:${g.product_name}`;
   const allChecked = groups.length > 0 && groups.every((g) => selected.has(key(g)));

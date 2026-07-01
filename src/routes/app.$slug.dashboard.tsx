@@ -40,6 +40,29 @@ function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   
   const { currentCompanyId, profile, isOwner } = useAuth();
+  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
+  const canHide = isOwner || canHideProducts;
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const toggleSelect = (id: string) => setSelected((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+  const exitSelect = () => { setSelectMode(false); setSelected(new Set()); };
+  const bulkHide = async () => {
+    if (!currentCompanyId || selected.size === 0) return;
+    const ids = Array.from(selected);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: true } as never)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) return toast.error(error.message);
+    setResults((prev) => (prev ? prev.filter((p) => !selected.has(p.id)) : prev));
+    toast.success(`${ids.length} produto(s) ocultado(s).`);
+    exitSelect();
+  };
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");

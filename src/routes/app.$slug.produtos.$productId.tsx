@@ -224,7 +224,7 @@ function ProductDetailPage() {
     });
     if (rows.length) await supabase.from("product_audit_log").insert(rows);
 
-    setProduct(data as Product);
+    setProduct(data as unknown as Product);
     setEditing(false);
     toast.success("Produto atualizado.");
     if (historyOpen) loadHistory();

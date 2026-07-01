@@ -547,6 +547,9 @@ function DemandsPage() {
               <Button size="sm" variant="outline" onClick={() => bulkSetStatus("in_progress")}>
                 Marcar em análise
               </Button>
+              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={bulkDelete}>
+                <Trash2 className="mr-1 h-4 w-4" /> Excluir
+              </Button>
               <Button size="sm" variant="ghost" onClick={clearSel}>Limpar</Button>
             </div>
           )}

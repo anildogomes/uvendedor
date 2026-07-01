@@ -186,8 +186,7 @@ function NewQuotePage() {
       let req = supabase
         .from("products")
         .select("id, name, sku, price, brand, category, stock, image_url")
-        .eq("company_id", currentCompanyId)
-        .eq("hidden" as never, false as never);
+        .eq("company_id", currentCompanyId);
       // cada token deve casar em nome, sku, marca ou categoria
       for (const tok of tokens) {
         const safe = tok.replace(/[,()]/g, " ");

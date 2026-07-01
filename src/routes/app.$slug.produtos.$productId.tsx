@@ -200,7 +200,7 @@ function ProductDetailPage() {
       })
       .eq("id", product.id)
       .eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
+      .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden" as any)
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -270,7 +270,7 @@ function ProductDetailPage() {
     (async () => {
       const { data: p } = await supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden" as any)
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle();

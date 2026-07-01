@@ -92,7 +92,22 @@ function ProductDetailPage() {
   });
 
   const canEdit = isOwner || canEditProducts;
+  const canHide = isOwner || canHideProducts;
   const canChangeImage = canEdit || canAddImage;
+
+  const toggleHidden = async () => {
+    if (!product || !currentCompanyId) return;
+    const next = !product.hidden;
+    if (next && !confirm("Ocultar este produto da busca no CRM e na loja virtual?")) return;
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: next } as never)
+      .eq("id", product.id)
+      .eq("company_id", currentCompanyId);
+    if (error) return toast.error(error.message);
+    setProduct({ ...product, hidden: next });
+    toast.success(next ? "Produto ocultado." : "Produto visível novamente.");
+  };
 
   const startEdit = () => {
     if (!product) return;
@@ -391,11 +406,23 @@ function ProductDetailPage() {
               {product.stock != null && (
                 <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
               )}
-              {canEdit && (
-                <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
-                  <Pencil className="mr-2 h-4 w-4" /> Editar produto
-                </Button>
+              {product.hidden && (
+                <span className="mt-2 inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <EyeOff className="h-3 w-3" /> Oculto na busca
+                </span>
               )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                {canEdit && (
+                  <Button size="sm" variant="outline" onClick={startEdit}>
+                    <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                  </Button>
+                )}
+                {canHide && (
+                  <Button size="sm" variant="outline" onClick={toggleHidden}>
+                    {product.hidden ? <><Eye className="mr-2 h-4 w-4" /> Mostrar novamente</> : <><EyeOff className="mr-2 h-4 w-4" /> Ocultar da busca</>}
+                  </Button>
+                )}
+              </div>
             </>
           ) : (
             <div className="grid gap-2">

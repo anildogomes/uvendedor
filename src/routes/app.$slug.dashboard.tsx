@@ -212,7 +212,7 @@ function SearchPage() {
         .from("products")
         .select("id, name, sku, brand, category, price, stock, image_url")
         .eq("company_id", currentCompanyId);
-      req = await applyVisibleFilter(req);
+      if (await hasHiddenColumn()) req = req.eq("hidden" as any, false as any);
       if (debounced.length > 0) {
         const tokens = debounced.split(/\s+/).filter(Boolean);
         for (const t of tokens) {

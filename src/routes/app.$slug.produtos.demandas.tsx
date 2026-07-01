@@ -866,6 +866,9 @@ function ListView({
                         <Send className="mr-1 h-3.5 w-3.5" /> Avisar
                       </Button>
                     )}
+                    <Button size="sm" variant="ghost" onClick={() => onDelete(g)} className="text-destructive hover:text-destructive">
+                      <Trash2 className="mr-1 h-3.5 w-3.5" /> Excluir
+                    </Button>
                   </div>
                 </div>
               </div>

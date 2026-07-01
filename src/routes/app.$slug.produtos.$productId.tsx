@@ -104,7 +104,13 @@ function ProductDetailPage() {
       .update({ hidden: next } as never)
       .eq("id", product.id)
       .eq("company_id", currentCompanyId);
-    if (error) return toast.error(error.message);
+    if (error) {
+      const msg = (error.message || "").toLowerCase();
+      if (msg.includes("hidden") || (error as any).code === "42703" || (error as any).code === "PGRST204") {
+        return toast.error("Recurso indisponível: aplique a migração que adiciona a coluna 'hidden' em produtos.");
+      }
+      return toast.error(error.message);
+    }
     setProduct({ ...product, hidden: next });
     toast.success(next ? "Produto ocultado." : "Produto visível novamente.");
   };

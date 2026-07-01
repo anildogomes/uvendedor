@@ -40,7 +40,15 @@ function OcultosPage() {
       .eq("hidden" as never, true as never)
       .order("name")
       .limit(500);
-    if (error) return toast.error(error.message);
+    if (error) {
+      // Coluna "hidden" ainda não existe no banco (migração pendente)
+      const msg = (error.message || "").toLowerCase();
+      if (msg.includes("hidden") || (error as any).code === "42703" || (error as any).code === "PGRST204") {
+        setRows([]);
+        return;
+      }
+      return toast.error(error.message);
+    }
     setRows((data as unknown as Row[]) ?? []);
   };
 

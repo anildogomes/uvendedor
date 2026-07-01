@@ -490,6 +490,17 @@ function SearchPage() {
         )}
       </div>
 
+      {selectMode && selected.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[95vw] items-center gap-2 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
+          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
+          <Button size="sm" variant="outline" onClick={exitSelect}>Cancelar</Button>
+          <Button size="sm" onClick={bulkHide}>
+            <EyeOff className="mr-2 h-4 w-4" /> Ocultar
+          </Button>
+        </div>
+      )}
+
+
       {isOwner && debounced.length === 0 && (
         <div className="mt-12">
           <ActivationChecklist slug={slug} companyId={currentCompanyId} />

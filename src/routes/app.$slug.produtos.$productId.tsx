@@ -275,14 +275,15 @@ function ProductDetailPage() {
         .eq("company_id", currentCompanyId)
         .maybeSingle();
       if (!mounted) return;
-      setProduct(p as Product | null);
+      const prod = p as Product | null;
+      setProduct(prod);
 
-      if (p?.sku) {
+      if (prod?.sku) {
         const { data: c } = await supabase
           .from("product_conversions")
           .select("id,brand,equivalent_sku,original_sku")
           .eq("company_id", currentCompanyId)
-          .eq("original_sku", p.sku)
+          .eq("original_sku", prod.sku)
           .order("created_at", { ascending: false });
         if (!mounted) return;
         setConversions((c as Conversion[]) ?? []);

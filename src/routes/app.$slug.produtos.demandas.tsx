@@ -23,6 +23,7 @@ import {
   LayoutGrid,
   Settings2,
   Eye,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";

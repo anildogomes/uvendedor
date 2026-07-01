@@ -342,6 +342,19 @@ function DemandsPage() {
     clearSel();
   };
 
+  const deleteDemandIds = async (ids: string[]) => {
+    if (!ids.length) return;
+    if (!confirm(`Excluir ${ids.length} demanda(s)? Esta ação não pode ser desfeita.`)) return;
+    const { error } = await supabase.from("product_demands").delete().in("id", ids);
+    if (error) return toast.error(error.message);
+    toast.success("Demanda(s) excluída(s).");
+    clearSel();
+    load();
+  };
+
+  const deleteGroup = (g: ProductGroup) => deleteDemandIds(g.demands.map((d) => d.id));
+  const bulkDelete = () => deleteDemandIds(selectedGroups.flatMap((g) => g.demands.map((d) => d.id)));
+
   const exportOrderCSV = (gs: ProductGroup[]) => {
     const rows = [
       ["Marca", "SKU", "Produto", "Qtd. sugerida", "Clientes", "Valor potencial"],

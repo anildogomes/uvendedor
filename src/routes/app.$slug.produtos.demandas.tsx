@@ -23,6 +23,7 @@ import {
   LayoutGrid,
   Settings2,
   Eye,
+  Trash2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -341,6 +342,19 @@ function DemandsPage() {
     clearSel();
   };
 
+  const deleteDemandIds = async (ids: string[]) => {
+    if (!ids.length) return;
+    if (!confirm(`Excluir ${ids.length} demanda(s)? Esta ação não pode ser desfeita.`)) return;
+    const { error } = await supabase.from("product_demands").delete().in("id", ids);
+    if (error) return toast.error(error.message);
+    toast.success("Demanda(s) excluída(s).");
+    clearSel();
+    load();
+  };
+
+  const deleteGroup = (g: ProductGroup) => deleteDemandIds(g.demands.map((d) => d.id));
+  const bulkDelete = () => deleteDemandIds(selectedGroups.flatMap((g) => g.demands.map((d) => d.id)));
+
   const exportOrderCSV = (gs: ProductGroup[]) => {
     const rows = [
       ["Marca", "SKU", "Produto", "Qtd. sugerida", "Clientes", "Valor potencial"],
@@ -533,6 +547,9 @@ function DemandsPage() {
               <Button size="sm" variant="outline" onClick={() => bulkSetStatus("in_progress")}>
                 Marcar em análise
               </Button>
+              <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={bulkDelete}>
+                <Trash2 className="mr-1 h-4 w-4" /> Excluir
+              </Button>
               <Button size="sm" variant="ghost" onClick={clearSel}>Limpar</Button>
             </div>
           )}
@@ -556,6 +573,7 @@ function DemandsPage() {
           onClearAll={clearSel}
           onOpenCustomers={setCustomersOf}
           onNotify={setNotifyOf}
+          onDelete={deleteGroup}
         />
       ) : (
         <BrandView
@@ -739,6 +757,7 @@ function ListView({
   onClearAll,
   onOpenCustomers,
   onNotify,
+  onDelete,
 }: {
   groups: ProductGroup[];
   selected: Set<string>;
@@ -747,6 +766,7 @@ function ListView({
   onClearAll: () => void;
   onOpenCustomers: (g: ProductGroup) => void;
   onNotify: (g: ProductGroup) => void;
+  onDelete: (g: ProductGroup) => void;
 }) {
   const key = (g: ProductGroup) => g.product_id ?? `name:${g.product_name}`;
   const allChecked = groups.length > 0 && groups.every((g) => selected.has(key(g)));
@@ -807,6 +827,9 @@ function ListView({
                           <Send className="mr-1 h-3.5 w-3.5" /> Avisar
                         </Button>
                       )}
+                      <Button size="sm" variant="ghost" onClick={() => onDelete(g)} title="Excluir demandas" className="text-destructive hover:text-destructive">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -843,6 +866,9 @@ function ListView({
                         <Send className="mr-1 h-3.5 w-3.5" /> Avisar
                       </Button>
                     )}
+                    <Button size="sm" variant="ghost" onClick={() => onDelete(g)} className="text-destructive hover:text-destructive">
+                      <Trash2 className="mr-1 h-3.5 w-3.5" /> Excluir
+                    </Button>
                   </div>
                 </div>
               </div>

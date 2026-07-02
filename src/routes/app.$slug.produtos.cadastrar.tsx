@@ -746,17 +746,106 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
 
+        <div className="rounded-xl border border-border p-4">
+          <p className="text-sm font-medium">Modo de importação</p>
+          <RadioGroup
+            value={mode}
+            onValueChange={(v) => setMode(v as ImportMode)}
+            className="mt-2 space-y-2"
+          >
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/40">
+              <RadioGroupItem value="update" id="mode-update" className="mt-0.5" />
+              <div className="text-xs">
+                <div className="font-medium">Apenas atualizar (não excluir)</div>
+                <div className="text-muted-foreground">SKUs ausentes na planilha permanecem no banco, CRM e loja virtual.</div>
+              </div>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/40">
+              <RadioGroupItem value="replace" id="mode-replace" className="mt-0.5" />
+              <div className="text-xs">
+                <div className="font-medium">Substituir (apagar ausentes)</div>
+                <div className="text-muted-foreground">SKUs que não estiverem na planilha serão excluídos do banco, CRM e loja virtual.</div>
+              </div>
+            </label>
+          </RadioGroup>
+        </div>
+
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
           <Button variant="ghost" onClick={reset}>
             <ChevronLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
-          <Button onClick={() => runImport(rows, mapping)} disabled={busy}>
-            Importar {rows.length} linha(s) <ChevronRight className="ml-2 h-4 w-4" />
+          <Button onClick={() => prepareConfirm(rows, mapping)} disabled={busy || confirmLoading}>
+            {confirmLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Revisar e confirmar <ChevronRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
+
+        <Dialog open={!!confirmData} onOpenChange={(o) => { if (!o) setConfirmData(null); }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Confirmar importação</DialogTitle>
+              <DialogDescription>
+                Revise o impacto no banco, CRM e loja virtual antes de executar.
+              </DialogDescription>
+            </DialogHeader>
+            {confirmData && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-lg border border-border p-2">
+                    <div className="text-muted-foreground">Novos</div>
+                    <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
+                  </div>
+                  <div className="rounded-lg border border-border p-2">
+                    <div className="text-muted-foreground">Atualizados</div>
+                    <div className="text-lg font-semibold text-sky-600">{confirmData.updateCount}</div>
+                  </div>
+                  <div className="rounded-lg border border-border p-2">
+                    <div className="text-muted-foreground">A excluir</div>
+                    <div className={`text-lg font-semibold ${mode === "replace" ? "text-destructive" : "text-muted-foreground"}`}>
+                      {mode === "replace" ? confirmData.deleteSkus.length : 0}
+                    </div>
+                  </div>
+                </div>
+                {(confirmData.dupInFile > 0 || confirmData.invalidRows > 0) && (
+                  <p className="text-xs text-muted-foreground">
+                    {confirmData.dupInFile} duplicado(s) na planilha · {confirmData.invalidRows} linha(s) inválida(s).
+                  </p>
+                )}
+                {mode === "replace" && confirmData.deleteSkus.length > 0 && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/5">
+                    <div className="border-b border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive">
+                      Prévia dos SKUs que serão excluídos ({confirmData.deleteSkus.length})
+                    </div>
+                    <div className="max-h-48 overflow-auto p-2 font-mono text-[11px]">
+                      {confirmData.deleteSkus.slice(0, 200).map((s) => (
+                        <div key={s} className="truncate">{s}</div>
+                      ))}
+                      {confirmData.deleteSkus.length > 200 && (
+                        <div className="pt-1 text-muted-foreground">…e mais {confirmData.deleteSkus.length - 200}.</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {mode === "replace" && confirmData.deleteSkus.length === 0 && (
+                  <p className="text-xs text-muted-foreground">Nenhum SKU será excluído — todos os itens do banco estão na planilha.</p>
+                )}
+              </div>
+            )}
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button variant="outline" onClick={() => setConfirmData(null)}>Cancelar</Button>
+              <Button
+                variant={mode === "replace" ? "destructive" : "default"}
+                onClick={() => runImport(rows, mapping, mode)}
+              >
+                Confirmar e importar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
+
 
   if (step === 3) {
     const fmt = (s: number | null) => {

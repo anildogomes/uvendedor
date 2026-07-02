@@ -466,7 +466,7 @@ function InteractionList({
   items: Interaction[]; loading: boolean;
   nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
   onComplete: (id: string) => void; onEdit: (i: Interaction) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
   whatsappLink: (phone: string, name: string, subject: string) => string | null;
   compact?: boolean; highlightOverdue?: boolean;
 }) {

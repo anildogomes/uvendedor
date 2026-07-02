@@ -118,7 +118,10 @@ const statusClass = (i: Interaction) => {
 
 function AtendimentosPage() {
   useParams({ from: "/app/$slug/atendimentos" });
-  const { currentCompanyId, user } = useAuth();
+  const { currentCompanyId, user, isOwner } = useAuth();
+  const { allowed: canDelete } = usePermission(PERMISSIONS.DELETE_INTERACTIONS);
+  const canDeleteInteractions = isOwner || canDelete;
+
 
   const [items, setItems] = useState<Interaction[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);

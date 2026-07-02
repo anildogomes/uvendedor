@@ -360,6 +360,16 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [etaSec, setEtaSec] = useState<number | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [mode, setMode] = useState<ImportMode>("update");
+  const [confirmData, setConfirmData] = useState<{
+    insertCount: number;
+    updateCount: number;
+    deleteSkus: string[];
+    dupInFile: number;
+    invalidRows: number;
+    validCount: number;
+  } | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const quickRef = useRef<HTMLInputElement>(null);
 
   const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {

@@ -889,13 +889,16 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const okCount = r.created + r.updated;
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant={r.errors.length ? "secondary" : "default"}>
           {r.errors.length ? "Concluído com avisos" : "Concluído"}
         </Badge>
+        <Badge variant="outline">
+          {r.mode === "replace" ? "Modo: substituir" : "Modo: apenas atualizar"}
+        </Badge>
         <span className="text-xs text-muted-foreground">{okCount} de {r.total} processado(s)</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Criados</p>
           <p className="text-lg font-semibold text-emerald-600">{r.created}</p>
@@ -903,6 +906,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Atualizados</p>
           <p className="text-lg font-semibold text-sky-600">{r.updated}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Excluídos</p>
+          <p className="text-lg font-semibold text-destructive">{r.deleted}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Duplicados na planilha</p>
@@ -943,11 +950,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       )}
 
       <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
-        {r.errors.length > 0 && (
-          <Button variant="secondary" onClick={downloadErrorsCsv}>
-            Baixar erros (CSV)
-          </Button>
-        )}
+        <Button variant="secondary" onClick={downloadFullReport}>
+          Baixar relatório (CSV)
+        </Button>
+
         <Button variant="outline" onClick={reset}>Importar outra planilha</Button>
       </div>
     </div>

@@ -1,8 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
-import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -17,7 +16,6 @@ import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
-import { hasHiddenColumn } from "@/lib/products-hidden";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
@@ -41,35 +39,6 @@ function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   
   const { currentCompanyId, profile, isOwner } = useAuth();
-  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
-  const canHide = isOwner || canHideProducts;
-  const [selectMode, setSelectMode] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const toggleSelect = (id: string) => setSelected((s) => {
-    const n = new Set(s);
-    if (n.has(id)) n.delete(id); else n.add(id);
-    return n;
-  });
-  const exitSelect = () => { setSelectMode(false); setSelected(new Set()); };
-  const bulkHide = async () => {
-    if (!currentCompanyId || selected.size === 0) return;
-    const ids = Array.from(selected);
-    const { error } = await supabase
-      .from("products")
-      .update({ hidden: true } as never)
-      .in("id", ids)
-      .eq("company_id", currentCompanyId);
-    if (error) {
-      const msg = (error.message || "").toLowerCase();
-      if (msg.includes("hidden") || (error as any).code === "42703" || (error as any).code === "PGRST204") {
-        return toast.error("Recurso indisponível: aplique a migração que adiciona a coluna 'hidden' em produtos.");
-      }
-      return toast.error(error.message);
-    }
-    setResults((prev) => (prev ? prev.filter((p) => !selected.has(p.id)) : prev));
-    toast.success(`${ids.length} produto(s) ocultado(s).`);
-    exitSelect();
-  };
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -212,7 +181,6 @@ function SearchPage() {
         .from("products")
         .select("id, name, sku, brand, category, price, stock, image_url")
         .eq("company_id", currentCompanyId);
-      if (await hasHiddenColumn()) req = req.eq("hidden" as any, false as any);
       if (debounced.length > 0) {
         const tokens = debounced.split(/\s+/).filter(Boolean);
         for (const t of tokens) {
@@ -409,19 +377,6 @@ function SearchPage() {
                   <List className="h-4 w-4" />
                 </button>
               </div>
-              {canHide && (
-                <button
-                  type="button"
-                  onClick={() => { if (selectMode) exitSelect(); else setSelectMode(true); }}
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs transition",
-                    selectMode ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent",
-                  )}
-                >
-                  <CheckSquare className="h-3.5 w-3.5" />
-                  {selectMode ? "Cancelar" : "Selecionar"}
-                </button>
-              )}
               <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
             </div>
           </div>
@@ -430,62 +385,43 @@ function SearchPage() {
               ? "flex flex-col gap-2"
               : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
           )}>
-            {adjusted.map((p) => {
-              const isSel = selected.has(p.id);
-              const card = (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  mode="quote"
-                  layout={viewMode}
-                  canEdit
-                  customers={customers}
-                  notifyCompanyId={currentCompanyId ?? undefined}
-                  onEdit={() => setDetailId(p.id)}
-                  onAdd={(qty) => {
-                    if (!currentCompanyId) return;
-                    setPendingLine({
-                      product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                    });
-                  }}
-                  onNotify={async (qty, contact) => {
-                    if (!currentCompanyId) return;
-                    if (!contact?.customer_id) {
-                      toast.error("Selecione o cliente interessado.");
-                      return;
-                    }
-                    const { error } = await supabase.from("product_demands").insert({
-                      company_id: currentCompanyId,
-                      product_id: p.id,
-                      product_name: p.name,
-                      requested_qty: qty,
-                      source: "crm",
-                      requester_name: contact.name,
-                      requester_whatsapp: contact.whatsapp || null,
-                      requester_contact: contact.customer_id,
-                    });
-                    if (error) toast.error(error.message);
-                    else toast.success(`Demanda registrada para ${contact.name}.`);
-                  }}
-                />
-              );
-              if (!selectMode) return <div key={p.id}>{card}</div>;
-              return (
-                <div
-                  key={p.id}
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); toggleSelect(p.id); }}
-                  className={cn(
-                    "relative cursor-pointer rounded-lg ring-2 transition",
-                    isSel ? "ring-primary" : "ring-transparent hover:ring-primary/30",
-                  )}
-                >
-                  <div className="pointer-events-none absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded-md border-2 border-primary bg-background">
-                    {isSel && <span className="h-3 w-3 rounded-sm bg-primary" />}
-                  </div>
-                  <div className="pointer-events-none opacity-95">{card}</div>
-                </div>
-              );
-            })}
+            {adjusted.map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p}
+                mode="quote"
+                layout={viewMode}
+                canEdit
+                customers={customers}
+                notifyCompanyId={currentCompanyId ?? undefined}
+                onEdit={() => setDetailId(p.id)}
+                onAdd={(qty) => {
+                  if (!currentCompanyId) return;
+                  setPendingLine({
+                    product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                  });
+                }}
+                onNotify={async (qty, contact) => {
+                  if (!currentCompanyId) return;
+                  if (!contact?.customer_id) {
+                    toast.error("Selecione o cliente interessado.");
+                    return;
+                  }
+                  const { error } = await supabase.from("product_demands").insert({
+                    company_id: currentCompanyId,
+                    product_id: p.id,
+                    product_name: p.name,
+                    requested_qty: qty,
+                    source: "crm",
+                    requester_name: contact.name,
+                    requester_whatsapp: contact.whatsapp || null,
+                    requester_contact: contact.customer_id,
+                  });
+                  if (error) toast.error(error.message);
+                  else toast.success(`Demanda registrada para ${contact.name}.`);
+                }}
+              />
+            ))}
           </div>
           </>
             );
@@ -496,17 +432,6 @@ function SearchPage() {
           </p>
         )}
       </div>
-
-      {selectMode && selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit max-w-[95vw] items-center gap-2 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
-          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
-          <Button size="sm" variant="outline" onClick={exitSelect}>Cancelar</Button>
-          <Button size="sm" onClick={bulkHide}>
-            <EyeOff className="mr-2 h-4 w-4" /> Ocultar
-          </Button>
-        </div>
-      )}
-
 
       {isOwner && debounced.length === 0 && (
         <div className="mt-12">

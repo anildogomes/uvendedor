@@ -5,7 +5,6 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
-import { hasHiddenColumn } from "@/lib/products-hidden";
 import { ProductCard } from "@/components/product-card";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
@@ -50,29 +49,24 @@ export const Route = createFileRoute("/store/$slug")({
 
     // Carrega apenas os produtos referenciados nas seções (catálogo pode ter centenas de milhares)
     const ids = Array.from(new Set(sections.flatMap((s) => s.product_ids ?? [])));
-    const visible = await hasHiddenColumn();
     const featured: StoreProduct[] = [];
     for (let i = 0; i < ids.length; i += 200) {
       const slice = ids.slice(i, i + 200);
-      let q = supabase
+      const { data } = await supabase
         .from("products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
         .in("id", slice);
-      if (visible) q = q.eq("hidden" as any, false as any);
-      const { data } = await q;
       if (data) featured.push(...(data as StoreProduct[]));
     }
 
     // Carrega todas as marcas distintas do catálogo para o filtro
-    let brandsQ = supabase
+    const { data: brandRows } = await supabase
       .from("products")
       .select("brand")
       .eq("company_id", company.id)
       .not("brand", "is", null)
       .limit(1000);
-    if (visible) brandsQ = brandsQ.eq("hidden" as any, false as any);
-    const { data: brandRows } = await brandsQ;
     const allBrands = Array.from(
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
@@ -148,7 +142,6 @@ function StorePage() {
         .from("products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id);
-      if (await hasHiddenColumn()) req = req.eq("hidden" as any, false as any);
       for (const tok of tokens) {
         const safe = tok.replace(/[,()]/g, " ");
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);

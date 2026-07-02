@@ -6,7 +6,6 @@ export const PERMISSIONS = {
   ADD_PRODUCT_IMAGES: "add_product_images",
   MANAGE_SKU_CONVERSIONS: "manage_sku_conversions",
   EDIT_PRODUCTS: "edit_products",
-  HIDE_PRODUCTS: "hide_products",
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -15,7 +14,6 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   [PERMISSIONS.ADD_PRODUCT_IMAGES]: "Adicionar imagens nos produtos",
   [PERMISSIONS.MANAGE_SKU_CONVERSIONS]: "Gerenciar conversões de SKU",
   [PERMISSIONS.EDIT_PRODUCTS]: "Editar dados de produtos (nome, SKU, preço, estoque)",
-  [PERMISSIONS.HIDE_PRODUCTS]: "Ocultar/mostrar produtos na busca e loja virtual",
 };
 
 export function usePermission(key: PermissionKey): {

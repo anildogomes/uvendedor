@@ -101,15 +101,19 @@ export async function buildOrderPdf(
   (r.quote_items ?? []).forEach((i, idx) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
-    const name = (i.product_name ?? "-").slice(0, 50);
     const sku = (i.product_sku ?? "—").slice(0, 14);
+    // Largura disponível para o nome, com folga antes da coluna de preço
+    const nameMaxW = colPrice - colName - 6;
+    const nameLines = doc.splitTextToSize(i.product_name ?? "-", nameMaxW) as string[];
+    const rowH = Math.max(6, nameLines.length * 5 + 1);
+
     doc.text(String(idx + 1), colNum, y);
     doc.text(sku, colSku, y);
-    doc.text(name, colName, y);
+    doc.text(nameLines, colName, y);
     doc.text(brl.format(price), colPrice, y, { align: "right" });
     doc.text(String(qty), colQty, y, { align: "right" });
     doc.text(brl.format(qty * price), colSub, y, { align: "right" });
-    y += 6;
+    y += rowH;
     if (y > 270) {
       doc.addPage();
       y = 15;

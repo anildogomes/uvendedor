@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { generateOrderPdf } from "@/lib/order-pdf";
+import { OrderPdfPreview } from "@/components/order-pdf-preview";
 import { computeDueDates } from "@/lib/due-dates";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -181,6 +182,7 @@ function OrdersPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
   const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
+  const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -194,9 +196,12 @@ function OrdersPage() {
       });
   }, [currentCompanyId]);
 
+  // Abre a prévia antes de gerar o arquivo final; o download fica no diálogo.
   const handlePdf = (r: QuoteRow) => {
-    void generateOrderPdf(r, companyInfo);
+    setPreviewRow(r);
   };
+  // Mantém a referência utilizada pelo download direto (fallback legado).
+  void generateOrderPdf;
 
   const load = () => {
     if (!currentCompanyId) return;
@@ -659,6 +664,12 @@ function OrdersPage() {
         onDelete={(r) => { setMobileDetail(null); setPendingDelete(r); }}
         onWhats={handleWhatsApp}
         onPdf={handlePdf}
+      />
+
+      <OrderPdfPreview
+        row={previewRow}
+        company={companyInfo}
+        onClose={() => setPreviewRow(null)}
       />
 
       <Outlet />

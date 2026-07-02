@@ -364,7 +364,7 @@ function AtendimentosPage() {
           <InteractionList
             loading={loading} items={filtered}
             nameOf={nameOf} phoneOf={phoneOf}
-            onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+            onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
             whatsappLink={whatsappLink}
           />
         </TabsContent>
@@ -372,29 +372,29 @@ function AtendimentosPage() {
         <TabsContent value="agenda" className="space-y-4">
           <Section title="Atrasados" tone="danger" count={overdueList.length}>
             <InteractionList compact loading={loading} items={overdueList}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
               whatsappLink={whatsappLink} />
           </Section>
           <Section title="Hoje" count={agendaToday.length}>
             <InteractionList compact loading={loading} items={agendaToday}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
               whatsappLink={whatsappLink} />
           </Section>
           <Section title="Próximos dias" count={agendaNext.length}>
             <InteractionList compact loading={loading} items={agendaNext}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
               whatsappLink={whatsappLink} />
           </Section>
         </TabsContent>
 
         <TabsContent value="visitas">
           <VisitsList items={visits} loading={loading} nameOf={nameOf} phoneOf={phoneOf}
-            onCheckIn={checkIn} onCheckOut={checkOut} onEdit={setEditing} onDelete={removeOne} />
+            onCheckIn={checkIn} onCheckOut={checkOut} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined} />
         </TabsContent>
 
         <TabsContent value="vencidos">
           <InteractionList loading={loading} items={overdueList}
-            nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+            nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
             whatsappLink={whatsappLink} highlightOverdue />
         </TabsContent>
 

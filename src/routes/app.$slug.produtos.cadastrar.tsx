@@ -529,6 +529,36 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
+    // Exclui do banco os SKUs da empresa que NÃO vieram na planilha importada.
+    // Assim CRM e loja virtual refletem exatamente o inventário do arquivo.
+    const importedSkus = new Set(prepared.map((p) => p.sku));
+    const allSkus: string[] = [];
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase
+        .from("products")
+        .select("sku")
+        .eq("company_id", companyId)
+        .range(from, from + PAGE - 1);
+      if (error) break;
+      const batch = data ?? [];
+      for (const r of batch) allSkus.push(r.sku);
+      if (batch.length < PAGE) break;
+    }
+    const toDelete = allSkus.filter((s) => !importedSkus.has(s));
+    for (let i = 0; i < toDelete.length; i += Q) {
+      const slice = toDelete.slice(i, i + Q);
+      const { error } = await supabase
+        .from("products")
+        .delete()
+        .eq("company_id", companyId)
+        .in("sku", slice);
+      if (error) {
+        errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
+        break;
+      }
+    }
+
     const okCount = total - errors.length;
     if (okCount >= total) { created = insertCount; updated = updateCount; }
     else {

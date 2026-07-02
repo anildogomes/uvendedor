@@ -83,12 +83,15 @@ export async function buildOrderPdf(
   doc.setFontSize(10);
   // Colunas: Nº  Ref  Produto  Preço  Qtd  Subtotal
 
+  // Colunas com larguras fixas e responsivas à página (âncora à direita).
+  // Reserva espaço para Preço/Qtd/Subtotal; o restante fica para o nome.
   const colNum = margin;
   const colSku = margin + 8;
   const colName = margin + 32;
-  const colPrice = 130;
-  const colQty = 152;
   const colSub = pageW - margin;
+  const colQty = colSub - 28;
+  const colPrice = colQty - 22;
+  const nameMaxW = colPrice - colName - 8;
   doc.text("Nº", colNum, y);
   doc.text("Ref", colSku, y);
   doc.text("Produto", colName, y);
@@ -98,18 +101,40 @@ export async function buildOrderPdf(
   y += 2;
   doc.line(margin, y, pageW - margin, y);
   y += 5;
+
+  // Quebra do nome com redução automática de fonte (10→9→8) e, no limite,
+  // truncamento com "…" para nunca invadir as colunas numéricas.
+  const wrapName = (name: string): { lines: string[]; size: number } => {
+    for (const size of [10, 9, 8]) {
+      doc.setFontSize(size);
+      const lines = doc.splitTextToSize(name, nameMaxW) as string[];
+      if (lines.length <= 2) return { lines, size };
+    }
+    doc.setFontSize(8);
+    const lines = doc.splitTextToSize(name, nameMaxW) as string[];
+    const kept = lines.slice(0, 2);
+    let last = kept[1] ?? "";
+    while (last.length > 0 && doc.getTextWidth(last + "…") > nameMaxW) {
+      last = last.slice(0, -1);
+    }
+    kept[1] = last + "…";
+    return { lines: kept, size: 8 };
+  };
+
   (r.quote_items ?? []).forEach((i, idx) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
     const sku = (i.product_sku ?? "—").slice(0, 14);
-    // Largura disponível para o nome, com folga antes da coluna de preço
-    const nameMaxW = colPrice - colName - 6;
-    const nameLines = doc.splitTextToSize(i.product_name ?? "-", nameMaxW) as string[];
-    const rowH = Math.max(6, nameLines.length * 5 + 1);
+    const { lines: nameLines, size: nameSize } = wrapName(i.product_name ?? "-");
+    const lineH = nameSize * 0.5;
+    const rowH = Math.max(6, nameLines.length * lineH + 1);
 
+    doc.setFontSize(10);
     doc.text(String(idx + 1), colNum, y);
     doc.text(sku, colSku, y);
+    doc.setFontSize(nameSize);
     doc.text(nameLines, colName, y);
+    doc.setFontSize(10);
     doc.text(brl.format(price), colPrice, y, { align: "right" });
     doc.text(String(qty), colQty, y, { align: "right" });
     doc.text(brl.format(qty * price), colSub, y, { align: "right" });

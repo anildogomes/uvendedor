@@ -652,18 +652,35 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setDoneCount(0); setTotalCount(0); setStartedAt(null); setEtaSec(null);
   };
 
-  const downloadErrorsCsv = () => {
-    if (!report || report.errors.length === 0) return;
+  const downloadFullReport = () => {
+    if (!report) return;
     const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = ["sku,nome,motivo", ...report.errors.map((e) => `${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`)];
+    const lines: string[] = [];
+    lines.push("secao,campo,valor");
+    lines.push(`resumo,empresa,${esc(report.companyId ?? "-")}`);
+    lines.push(`resumo,modo,${esc(report.mode === "replace" ? "substituir (apaga ausentes)" : "apenas atualizar")}`);
+    lines.push(`resumo,total_linhas,${report.total}`);
+    lines.push(`resumo,criados,${report.created}`);
+    lines.push(`resumo,atualizados,${report.updated}`);
+    lines.push(`resumo,excluidos,${report.deleted}`);
+    lines.push(`resumo,duplicados_planilha,${report.dupInFile}`);
+    lines.push(`resumo,linhas_invalidas,${report.invalidRows}`);
+    lines.push(`resumo,erros,${report.errors.length}`);
+    lines.push("");
+    lines.push("excluidos_sku");
+    for (const s of report.deletedSkus) lines.push(esc(s));
+    lines.push("");
+    lines.push("erros_sku,erros_nome,erros_motivo");
+    for (const e of report.errors) lines.push(`${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`);
     const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `importacao-erros-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    a.download = `importacao-relatorio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
   };
+
 
   if (step === 1) {
     return (

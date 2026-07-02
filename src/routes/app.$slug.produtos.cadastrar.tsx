@@ -426,7 +426,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     return rows.slice(0, 5).map((r) => buildPayload(r, mapping));
   }, [rows, mapping]);
 
-  const runImport = async (
+  const prepareConfirm = async (
     inputRows: Record<string, any>[],
     map: Record<TargetKey, string>,
   ) => {
@@ -436,7 +436,55 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         return toast.error(`Mapeie a coluna para "${f.label}".`);
       }
     }
+    setConfirmLoading(true);
+    try {
+      const built = inputRows.map((r) => buildPayload(r, map));
+      const valid = built.filter((p) => p.name && p.sku);
+      const invalidRows = built.length - valid.length;
+      const bySku = new Map<string, (typeof valid)[number]>();
+      for (const p of valid) bySku.set(p.sku, p);
+      const payloads = Array.from(bySku.values());
+      const dupInFile = valid.length - payloads.length;
+      const importedSet = new Set(payloads.map((p) => p.sku));
 
+      const existingSkus = new Set<string>();
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).range(from, from + PAGE - 1);
+        if (error) { toast.error(error.message); return; }
+        const batch = data ?? [];
+        for (const r of batch) existingSkus.add(r.sku);
+        if (batch.length < PAGE) break;
+      }
+      const updateCount = payloads.filter((p) => existingSkus.has(p.sku)).length;
+      const insertCount = payloads.length - updateCount;
+      const deleteSkus: string[] = [];
+      for (const s of existingSkus) if (!importedSet.has(s)) deleteSkus.push(s);
+
+      setConfirmData({
+        insertCount, updateCount, deleteSkus, dupInFile, invalidRows,
+        validCount: payloads.length,
+      });
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  const runImport = async (
+    inputRows: Record<string, any>[],
+    map: Record<TargetKey, string>,
+    modeArg: ImportMode = mode,
+  ) => {
+    if (!companyId) return;
+    for (const f of TARGET_FIELDS) {
+      if (f.required && (!map[f.key] || map[f.key] === "__none__")) {
+        return toast.error(`Mapeie a coluna para "${f.label}".`);
+      }
+    }
+
+    setConfirmData(null);
     setBusy(true);
     setStep(3);
     setProgress(0);
@@ -456,8 +504,6 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const payloads = Array.from(bySku.values());
     const dupInFile = withCompany.length - payloads.length;
 
-    // Fetch existing (sku + image_url) to know what's update vs insert,
-    // and to preserve image when planilha não trouxer imagem.
     const existingMap = new Map<string, { image_url: string | null; stock: number | null }>();
     const skus = payloads.map((p) => p.sku);
     const Q = 200;
@@ -468,16 +514,17 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         .eq("company_id", companyId).in("sku", slice);
       if (error) {
         setBusy(false);
-        setReport({ created: 0, updated: 0, errors: [{ sku: "-", name: "-", reason: error.message }], dupInFile, invalidRows, total: payloads.length });
+        setReport({
+          created: 0, updated: 0, deleted: 0, deletedSkus: [],
+          errors: [{ sku: "-", name: "-", reason: error.message }],
+          dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId,
+        });
         setStep(4);
         return;
       }
       for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
     }
 
-    // Preservar imagem existente quando a planilha não trouxer image_url.
-    // Estoque importado é SOMADO ao atual (entrada de mercadoria):
-    // banco 12000 + planilha 11900 = 23900. Para novos SKUs usa o valor da planilha.
     type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
     const prepared: PreparedImportRow[] = payloads.map((p) => {
       const ex = existingMap.get(p.sku);
@@ -496,13 +543,13 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
     let created = 0;
     let updated = 0;
+    let deleted = 0;
+    let deletedSkus: string[] = [];
     const errors: ImportReport["errors"] = [];
     const total = prepared.length;
     setTotalCount(total);
     let done = 0;
 
-    // Inserts em lote e updates individuais: evita que lote de upsert zere image_url
-    // e garante que stock enviado pela planilha substitua o valor atual.
     const chunk = 1000;
     const CONCURRENCY = 4;
     const insertRows = prepared.filter((p) => !existingMap.has(p.sku));
@@ -549,33 +596,32 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
-    // Exclui do banco os SKUs da empresa que NÃO vieram na planilha importada.
-    // Assim CRM e loja virtual refletem exatamente o inventário do arquivo.
-    const importedSkus = new Set(prepared.map((p) => p.sku));
-    const allSkus: string[] = [];
-    const PAGE = 1000;
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase
-        .from("products")
-        .select("sku")
-        .eq("company_id", companyId)
-        .range(from, from + PAGE - 1);
-      if (error) break;
-      const batch = data ?? [];
-      for (const r of batch) allSkus.push(r.sku);
-      if (batch.length < PAGE) break;
-    }
-    const toDelete = allSkus.filter((s) => !importedSkus.has(s));
-    for (let i = 0; i < toDelete.length; i += Q) {
-      const slice = toDelete.slice(i, i + Q);
-      const { error } = await supabase
-        .from("products")
-        .delete()
-        .eq("company_id", companyId)
-        .in("sku", slice);
-      if (error) {
-        errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
-        break;
+    // Deleta SKUs ausentes apenas no modo "replace".
+    if (modeArg === "replace") {
+      const importedSkus = new Set(prepared.map((p) => p.sku));
+      const allSkus: string[] = [];
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).range(from, from + PAGE - 1);
+        if (error) break;
+        const batch = data ?? [];
+        for (const r of batch) allSkus.push(r.sku);
+        if (batch.length < PAGE) break;
+      }
+      const toDelete = allSkus.filter((s) => !importedSkus.has(s));
+      deletedSkus = toDelete;
+      for (let i = 0; i < toDelete.length; i += Q) {
+        const slice = toDelete.slice(i, i + Q);
+        const { error } = await supabase
+          .from("products").delete()
+          .eq("company_id", companyId).in("sku", slice);
+        if (error) {
+          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
+          break;
+        }
+        deleted += slice.length;
       }
     }
 
@@ -588,12 +634,17 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
 
     setBusy(false);
-    setReport({ created, updated, errors, dupInFile, invalidRows, total });
+    setReport({
+      created, updated, deleted, deletedSkus,
+      errors, dupInFile, invalidRows, total,
+      mode: modeArg, companyId,
+    });
     setStep(4);
-    if (errors.length === 0) toast.success(`${created + updated} produto(s) processado(s).`);
-    else toast.warning(`${created + updated} ok · ${errors.length} com erro.`);
+    if (errors.length === 0) toast.success(`${created + updated} processado(s) · ${deleted} excluído(s).`);
+    else toast.warning(`${created + updated} ok · ${deleted} excluído(s) · ${errors.length} com erro.`);
     onSaved();
   };
+
 
   const reset = () => {
     setStep(1); setRows([]); setHeaders([]); setMapping({} as any);

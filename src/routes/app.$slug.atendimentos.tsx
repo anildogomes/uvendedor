@@ -251,12 +251,17 @@ function AtendimentosPage() {
   };
 
   const removeOne = async (id: string) => {
+    if (!canDeleteInteractions) {
+      toast.error("Você não tem permissão para excluir atendimentos.");
+      return;
+    }
     if (!confirm("Excluir este atendimento? Esta ação não pode ser desfeita.")) return;
     const { error } = await supabase.from("service_interactions" as any).delete().eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("Atendimento excluído.");
     load();
   };
+
 
   const whatsappLink = (phone: string, name: string, subject: string) => {
     const digits = onlyDigits(phone);

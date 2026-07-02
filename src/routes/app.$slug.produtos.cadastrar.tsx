@@ -333,13 +333,19 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   return map;
 }
 
+type ImportMode = "replace" | "update";
+
 type ImportReport = {
   created: number;
   updated: number;
+  deleted: number;
+  deletedSkus: string[];
   errors: { sku: string; name: string; reason: string }[];
   dupInFile: number;
   invalidRows: number;
   total: number;
+  mode: ImportMode;
+  companyId: string | null;
 };
 
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {

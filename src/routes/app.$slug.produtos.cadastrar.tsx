@@ -16,6 +16,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/app/$slug/produtos/cadastrar")({
@@ -329,13 +333,19 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   return map;
 }
 
+type ImportMode = "replace" | "update";
+
 type ImportReport = {
   created: number;
   updated: number;
+  deleted: number;
+  deletedSkus: string[];
   errors: { sku: string; name: string; reason: string }[];
   dupInFile: number;
   invalidRows: number;
   total: number;
+  mode: ImportMode;
+  companyId: string | null;
 };
 
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
@@ -350,6 +360,16 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [etaSec, setEtaSec] = useState<number | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
+  const [mode, setMode] = useState<ImportMode>("update");
+  const [confirmData, setConfirmData] = useState<{
+    insertCount: number;
+    updateCount: number;
+    deleteSkus: string[];
+    dupInFile: number;
+    invalidRows: number;
+    validCount: number;
+  } | null>(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
   const quickRef = useRef<HTMLInputElement>(null);
 
   const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {
@@ -406,7 +426,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     return rows.slice(0, 5).map((r) => buildPayload(r, mapping));
   }, [rows, mapping]);
 
-  const runImport = async (
+  const prepareConfirm = async (
     inputRows: Record<string, any>[],
     map: Record<TargetKey, string>,
   ) => {
@@ -416,7 +436,55 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         return toast.error(`Mapeie a coluna para "${f.label}".`);
       }
     }
+    setConfirmLoading(true);
+    try {
+      const built = inputRows.map((r) => buildPayload(r, map));
+      const valid = built.filter((p) => p.name && p.sku);
+      const invalidRows = built.length - valid.length;
+      const bySku = new Map<string, (typeof valid)[number]>();
+      for (const p of valid) bySku.set(p.sku, p);
+      const payloads = Array.from(bySku.values());
+      const dupInFile = valid.length - payloads.length;
+      const importedSet = new Set(payloads.map((p) => p.sku));
 
+      const existingSkus = new Set<string>();
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).range(from, from + PAGE - 1);
+        if (error) { toast.error(error.message); return; }
+        const batch = data ?? [];
+        for (const r of batch) existingSkus.add(r.sku);
+        if (batch.length < PAGE) break;
+      }
+      const updateCount = payloads.filter((p) => existingSkus.has(p.sku)).length;
+      const insertCount = payloads.length - updateCount;
+      const deleteSkus: string[] = [];
+      for (const s of existingSkus) if (!importedSet.has(s)) deleteSkus.push(s);
+
+      setConfirmData({
+        insertCount, updateCount, deleteSkus, dupInFile, invalidRows,
+        validCount: payloads.length,
+      });
+    } finally {
+      setConfirmLoading(false);
+    }
+  };
+
+  const runImport = async (
+    inputRows: Record<string, any>[],
+    map: Record<TargetKey, string>,
+    modeArg: ImportMode = mode,
+  ) => {
+    if (!companyId) return;
+    for (const f of TARGET_FIELDS) {
+      if (f.required && (!map[f.key] || map[f.key] === "__none__")) {
+        return toast.error(`Mapeie a coluna para "${f.label}".`);
+      }
+    }
+
+    setConfirmData(null);
     setBusy(true);
     setStep(3);
     setProgress(0);
@@ -436,8 +504,6 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const payloads = Array.from(bySku.values());
     const dupInFile = withCompany.length - payloads.length;
 
-    // Fetch existing (sku + image_url) to know what's update vs insert,
-    // and to preserve image when planilha não trouxer imagem.
     const existingMap = new Map<string, { image_url: string | null; stock: number | null }>();
     const skus = payloads.map((p) => p.sku);
     const Q = 200;
@@ -448,16 +514,17 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         .eq("company_id", companyId).in("sku", slice);
       if (error) {
         setBusy(false);
-        setReport({ created: 0, updated: 0, errors: [{ sku: "-", name: "-", reason: error.message }], dupInFile, invalidRows, total: payloads.length });
+        setReport({
+          created: 0, updated: 0, deleted: 0, deletedSkus: [],
+          errors: [{ sku: "-", name: "-", reason: error.message }],
+          dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId,
+        });
         setStep(4);
         return;
       }
       for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
     }
 
-    // Preservar imagem existente quando a planilha não trouxer image_url.
-    // Estoque importado é SOMADO ao atual (entrada de mercadoria):
-    // banco 12000 + planilha 11900 = 23900. Para novos SKUs usa o valor da planilha.
     type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
     const prepared: PreparedImportRow[] = payloads.map((p) => {
       const ex = existingMap.get(p.sku);
@@ -476,13 +543,13 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
     let created = 0;
     let updated = 0;
+    let deleted = 0;
+    let deletedSkus: string[] = [];
     const errors: ImportReport["errors"] = [];
     const total = prepared.length;
     setTotalCount(total);
     let done = 0;
 
-    // Inserts em lote e updates individuais: evita que lote de upsert zere image_url
-    // e garante que stock enviado pela planilha substitua o valor atual.
     const chunk = 1000;
     const CONCURRENCY = 4;
     const insertRows = prepared.filter((p) => !existingMap.has(p.sku));
@@ -529,33 +596,32 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
-    // Exclui do banco os SKUs da empresa que NÃO vieram na planilha importada.
-    // Assim CRM e loja virtual refletem exatamente o inventário do arquivo.
-    const importedSkus = new Set(prepared.map((p) => p.sku));
-    const allSkus: string[] = [];
-    const PAGE = 1000;
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase
-        .from("products")
-        .select("sku")
-        .eq("company_id", companyId)
-        .range(from, from + PAGE - 1);
-      if (error) break;
-      const batch = data ?? [];
-      for (const r of batch) allSkus.push(r.sku);
-      if (batch.length < PAGE) break;
-    }
-    const toDelete = allSkus.filter((s) => !importedSkus.has(s));
-    for (let i = 0; i < toDelete.length; i += Q) {
-      const slice = toDelete.slice(i, i + Q);
-      const { error } = await supabase
-        .from("products")
-        .delete()
-        .eq("company_id", companyId)
-        .in("sku", slice);
-      if (error) {
-        errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
-        break;
+    // Deleta SKUs ausentes apenas no modo "replace".
+    if (modeArg === "replace") {
+      const importedSkus = new Set(prepared.map((p) => p.sku));
+      const allSkus: string[] = [];
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).range(from, from + PAGE - 1);
+        if (error) break;
+        const batch = data ?? [];
+        for (const r of batch) allSkus.push(r.sku);
+        if (batch.length < PAGE) break;
+      }
+      const toDelete = allSkus.filter((s) => !importedSkus.has(s));
+      deletedSkus = toDelete;
+      for (let i = 0; i < toDelete.length; i += Q) {
+        const slice = toDelete.slice(i, i + Q);
+        const { error } = await supabase
+          .from("products").delete()
+          .eq("company_id", companyId).in("sku", slice);
+        if (error) {
+          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
+          break;
+        }
+        deleted += slice.length;
       }
     }
 
@@ -568,12 +634,17 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
 
     setBusy(false);
-    setReport({ created, updated, errors, dupInFile, invalidRows, total });
+    setReport({
+      created, updated, deleted, deletedSkus,
+      errors, dupInFile, invalidRows, total,
+      mode: modeArg, companyId,
+    });
     setStep(4);
-    if (errors.length === 0) toast.success(`${created + updated} produto(s) processado(s).`);
-    else toast.warning(`${created + updated} ok · ${errors.length} com erro.`);
+    if (errors.length === 0) toast.success(`${created + updated} processado(s) · ${deleted} excluído(s).`);
+    else toast.warning(`${created + updated} ok · ${deleted} excluído(s) · ${errors.length} com erro.`);
     onSaved();
   };
+
 
   const reset = () => {
     setStep(1); setRows([]); setHeaders([]); setMapping({} as any);
@@ -581,18 +652,35 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setDoneCount(0); setTotalCount(0); setStartedAt(null); setEtaSec(null);
   };
 
-  const downloadErrorsCsv = () => {
-    if (!report || report.errors.length === 0) return;
+  const downloadFullReport = () => {
+    if (!report) return;
     const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = ["sku,nome,motivo", ...report.errors.map((e) => `${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`)];
+    const lines: string[] = [];
+    lines.push("secao,campo,valor");
+    lines.push(`resumo,empresa,${esc(report.companyId ?? "-")}`);
+    lines.push(`resumo,modo,${esc(report.mode === "replace" ? "substituir (apaga ausentes)" : "apenas atualizar")}`);
+    lines.push(`resumo,total_linhas,${report.total}`);
+    lines.push(`resumo,criados,${report.created}`);
+    lines.push(`resumo,atualizados,${report.updated}`);
+    lines.push(`resumo,excluidos,${report.deleted}`);
+    lines.push(`resumo,duplicados_planilha,${report.dupInFile}`);
+    lines.push(`resumo,linhas_invalidas,${report.invalidRows}`);
+    lines.push(`resumo,erros,${report.errors.length}`);
+    lines.push("");
+    lines.push("excluidos_sku");
+    for (const s of report.deletedSkus) lines.push(esc(s));
+    lines.push("");
+    lines.push("erros_sku,erros_nome,erros_motivo");
+    for (const e of report.errors) lines.push(`${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`);
     const blob = new Blob(["\ufeff" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `importacao-erros-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+    a.download = `importacao-relatorio-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
   };
+
 
   if (step === 1) {
     return (
@@ -658,17 +746,106 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
 
+        <div className="rounded-xl border border-border p-4">
+          <p className="text-sm font-medium">Modo de importação</p>
+          <RadioGroup
+            value={mode}
+            onValueChange={(v) => setMode(v as ImportMode)}
+            className="mt-2 space-y-2"
+          >
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/40">
+              <RadioGroupItem value="update" id="mode-update" className="mt-0.5" />
+              <div className="text-xs">
+                <div className="font-medium">Apenas atualizar (não excluir)</div>
+                <div className="text-muted-foreground">SKUs ausentes na planilha permanecem no banco, CRM e loja virtual.</div>
+              </div>
+            </label>
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/40">
+              <RadioGroupItem value="replace" id="mode-replace" className="mt-0.5" />
+              <div className="text-xs">
+                <div className="font-medium">Substituir (apagar ausentes)</div>
+                <div className="text-muted-foreground">SKUs que não estiverem na planilha serão excluídos do banco, CRM e loja virtual.</div>
+              </div>
+            </label>
+          </RadioGroup>
+        </div>
+
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
           <Button variant="ghost" onClick={reset}>
             <ChevronLeft className="mr-2 h-4 w-4" /> Voltar
           </Button>
-          <Button onClick={() => runImport(rows, mapping)} disabled={busy}>
-            Importar {rows.length} linha(s) <ChevronRight className="ml-2 h-4 w-4" />
+          <Button onClick={() => prepareConfirm(rows, mapping)} disabled={busy || confirmLoading}>
+            {confirmLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Revisar e confirmar <ChevronRight className="ml-2 h-4 w-4" />
           </Button>
         </div>
+
+        <Dialog open={!!confirmData} onOpenChange={(o) => { if (!o) setConfirmData(null); }}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle>Confirmar importação</DialogTitle>
+              <DialogDescription>
+                Revise o impacto no banco, CRM e loja virtual antes de executar.
+              </DialogDescription>
+            </DialogHeader>
+            {confirmData && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="rounded-lg border border-border p-2">
+                    <div className="text-muted-foreground">Novos</div>
+                    <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
+                  </div>
+                  <div className="rounded-lg border border-border p-2">
+                    <div className="text-muted-foreground">Atualizados</div>
+                    <div className="text-lg font-semibold text-sky-600">{confirmData.updateCount}</div>
+                  </div>
+                  <div className="rounded-lg border border-border p-2">
+                    <div className="text-muted-foreground">A excluir</div>
+                    <div className={`text-lg font-semibold ${mode === "replace" ? "text-destructive" : "text-muted-foreground"}`}>
+                      {mode === "replace" ? confirmData.deleteSkus.length : 0}
+                    </div>
+                  </div>
+                </div>
+                {(confirmData.dupInFile > 0 || confirmData.invalidRows > 0) && (
+                  <p className="text-xs text-muted-foreground">
+                    {confirmData.dupInFile} duplicado(s) na planilha · {confirmData.invalidRows} linha(s) inválida(s).
+                  </p>
+                )}
+                {mode === "replace" && confirmData.deleteSkus.length > 0 && (
+                  <div className="rounded-lg border border-destructive/30 bg-destructive/5">
+                    <div className="border-b border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive">
+                      Prévia dos SKUs que serão excluídos ({confirmData.deleteSkus.length})
+                    </div>
+                    <div className="max-h-48 overflow-auto p-2 font-mono text-[11px]">
+                      {confirmData.deleteSkus.slice(0, 200).map((s) => (
+                        <div key={s} className="truncate">{s}</div>
+                      ))}
+                      {confirmData.deleteSkus.length > 200 && (
+                        <div className="pt-1 text-muted-foreground">…e mais {confirmData.deleteSkus.length - 200}.</div>
+                      )}
+                    </div>
+                  </div>
+                )}
+                {mode === "replace" && confirmData.deleteSkus.length === 0 && (
+                  <p className="text-xs text-muted-foreground">Nenhum SKU será excluído — todos os itens do banco estão na planilha.</p>
+                )}
+              </div>
+            )}
+            <DialogFooter className="gap-2 sm:gap-2">
+              <Button variant="outline" onClick={() => setConfirmData(null)}>Cancelar</Button>
+              <Button
+                variant={mode === "replace" ? "destructive" : "default"}
+                onClick={() => runImport(rows, mapping, mode)}
+              >
+                Confirmar e importar
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
+
 
   if (step === 3) {
     const fmt = (s: number | null) => {
@@ -712,13 +889,16 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const okCount = r.created + r.updated;
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant={r.errors.length ? "secondary" : "default"}>
           {r.errors.length ? "Concluído com avisos" : "Concluído"}
         </Badge>
+        <Badge variant="outline">
+          {r.mode === "replace" ? "Modo: substituir" : "Modo: apenas atualizar"}
+        </Badge>
         <span className="text-xs text-muted-foreground">{okCount} de {r.total} processado(s)</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Criados</p>
           <p className="text-lg font-semibold text-emerald-600">{r.created}</p>
@@ -726,6 +906,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Atualizados</p>
           <p className="text-lg font-semibold text-sky-600">{r.updated}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Excluídos</p>
+          <p className="text-lg font-semibold text-destructive">{r.deleted}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Duplicados na planilha</p>
@@ -766,11 +950,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       )}
 
       <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
-        {r.errors.length > 0 && (
-          <Button variant="secondary" onClick={downloadErrorsCsv}>
-            Baixar erros (CSV)
-          </Button>
-        )}
+        <Button variant="secondary" onClick={downloadFullReport}>
+          Baixar relatório (CSV)
+        </Button>
+
         <Button variant="outline" onClick={reset}>Importar outra planilha</Button>
       </div>
     </div>

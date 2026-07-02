@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { generateOrderPdf } from "@/lib/order-pdf";
+import { OrderPdfPreview } from "@/components/order-pdf-preview";
 import { computeDueDates } from "@/lib/due-dates";
 
 import { supabase } from "@/integrations/supabase/client";

@@ -7,6 +7,7 @@ import {
   LogIn, LogOut as LogOutIcon, Search, Pencil, Trash2,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -117,7 +118,10 @@ const statusClass = (i: Interaction) => {
 
 function AtendimentosPage() {
   useParams({ from: "/app/$slug/atendimentos" });
-  const { currentCompanyId, user } = useAuth();
+  const { currentCompanyId, user, isOwner } = useAuth();
+  const { allowed: canDelete } = usePermission(PERMISSIONS.DELETE_INTERACTIONS);
+  const canDeleteInteractions = isOwner || canDelete;
+
 
   const [items, setItems] = useState<Interaction[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -247,12 +251,17 @@ function AtendimentosPage() {
   };
 
   const removeOne = async (id: string) => {
+    if (!canDeleteInteractions) {
+      toast.error("Você não tem permissão para excluir atendimentos.");
+      return;
+    }
     if (!confirm("Excluir este atendimento? Esta ação não pode ser desfeita.")) return;
     const { error } = await supabase.from("service_interactions" as any).delete().eq("id", id);
     if (error) return toast.error(error.message);
     toast.success("Atendimento excluído.");
     load();
   };
+
 
   const whatsappLink = (phone: string, name: string, subject: string) => {
     const digits = onlyDigits(phone);
@@ -355,7 +364,7 @@ function AtendimentosPage() {
           <InteractionList
             loading={loading} items={filtered}
             nameOf={nameOf} phoneOf={phoneOf}
-            onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+            onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
             whatsappLink={whatsappLink}
           />
         </TabsContent>
@@ -363,29 +372,29 @@ function AtendimentosPage() {
         <TabsContent value="agenda" className="space-y-4">
           <Section title="Atrasados" tone="danger" count={overdueList.length}>
             <InteractionList compact loading={loading} items={overdueList}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
               whatsappLink={whatsappLink} />
           </Section>
           <Section title="Hoje" count={agendaToday.length}>
             <InteractionList compact loading={loading} items={agendaToday}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
               whatsappLink={whatsappLink} />
           </Section>
           <Section title="Próximos dias" count={agendaNext.length}>
             <InteractionList compact loading={loading} items={agendaNext}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
               whatsappLink={whatsappLink} />
           </Section>
         </TabsContent>
 
         <TabsContent value="visitas">
           <VisitsList items={visits} loading={loading} nameOf={nameOf} phoneOf={phoneOf}
-            onCheckIn={checkIn} onCheckOut={checkOut} onEdit={setEditing} onDelete={removeOne} />
+            onCheckIn={checkIn} onCheckOut={checkOut} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined} />
         </TabsContent>
 
         <TabsContent value="vencidos">
           <InteractionList loading={loading} items={overdueList}
-            nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={removeOne}
+            nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
             whatsappLink={whatsappLink} highlightOverdue />
         </TabsContent>
 
@@ -457,7 +466,7 @@ function InteractionList({
   items: Interaction[]; loading: boolean;
   nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
   onComplete: (id: string) => void; onEdit: (i: Interaction) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
   whatsappLink: (phone: string, name: string, subject: string) => string | null;
   compact?: boolean; highlightOverdue?: boolean;
 }) {
@@ -525,9 +534,11 @@ function InteractionList({
                       <Button size="icon" variant="ghost" onClick={() => onEdit(i)} title="Editar">
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button size="icon" variant="ghost" onClick={() => onDelete(i.id)} title="Excluir">
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {onDelete && (
+                        <Button size="icon" variant="ghost" onClick={() => onDelete(i.id)} title="Excluir">
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>
@@ -564,7 +575,7 @@ function InteractionList({
                   {wpp && <Button size="sm" variant="outline" asChild className="flex-1"><a href={wpp} target="_blank" rel="noreferrer"><MessageCircle className="h-3.5 w-3.5 mr-1 text-emerald-600" />WhatsApp</a></Button>}
                   {i.status !== "concluido" && <Button size="sm" variant="outline" onClick={() => onComplete(i.id)}><CheckCircle2 className="h-3.5 w-3.5" /></Button>}
                   <Button size="sm" variant="outline" onClick={() => onEdit(i)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  <Button size="sm" variant="outline" onClick={() => onDelete(i.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>
+                  {onDelete && <Button size="sm" variant="outline" onClick={() => onDelete(i.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>}
                 </div>
               </CardContent>
             </Card>
@@ -580,7 +591,7 @@ function VisitsList({ items, loading, nameOf, phoneOf, onCheckIn, onCheckOut, on
   nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
   onCheckIn: (id: string) => void; onCheckOut: (id: string) => void;
   onEdit: (i: Interaction) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
 }) {
   if (loading) return <Skeleton className="h-32 w-full" />;
   if (!items.length) return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Sem visitas externas no filtro.</CardContent></Card>;
@@ -619,7 +630,7 @@ function VisitsList({ items, loading, nameOf, phoneOf, onCheckIn, onCheckOut, on
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => onEdit(i)}><Pencil className="h-4 w-4" /></Button>
-              <Button size="sm" variant="ghost" onClick={() => onDelete(i.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+              {onDelete && <Button size="sm" variant="ghost" onClick={() => onDelete(i.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
             </div>
           </CardContent>
         </Card>

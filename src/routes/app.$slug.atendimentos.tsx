@@ -591,7 +591,7 @@ function VisitsList({ items, loading, nameOf, phoneOf, onCheckIn, onCheckOut, on
   nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
   onCheckIn: (id: string) => void; onCheckOut: (id: string) => void;
   onEdit: (i: Interaction) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
 }) {
   if (loading) return <Skeleton className="h-32 w-full" />;
   if (!items.length) return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Sem visitas externas no filtro.</CardContent></Card>;

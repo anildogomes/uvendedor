@@ -666,6 +666,12 @@ function OrdersPage() {
         onPdf={handlePdf}
       />
 
+      <OrderPdfPreview
+        row={previewRow}
+        company={companyInfo}
+        onClose={() => setPreviewRow(null)}
+      />
+
       <Outlet />
     </div>
   );

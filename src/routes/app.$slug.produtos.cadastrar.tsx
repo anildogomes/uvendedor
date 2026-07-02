@@ -438,13 +438,13 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
     // Fetch existing (sku + image_url) to know what's update vs insert,
     // and to preserve image when planilha não trouxer imagem.
-    const existingMap = new Map<string, { image_url: string | null }>();
+    const existingMap = new Map<string, { image_url: string | null; stock: number | null }>();
     const skus = payloads.map((p) => p.sku);
     const Q = 200;
     for (let i = 0; i < skus.length; i += Q) {
       const slice = skus.slice(i, i + Q);
       const { data, error } = await supabase
-        .from("products").select("sku,image_url")
+        .from("products").select("sku,image_url,stock")
         .eq("company_id", companyId).in("sku", slice);
       if (error) {
         setBusy(false);
@@ -452,11 +452,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         setStep(4);
         return;
       }
-      for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url });
+      for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
     }
 
     // Preservar imagem existente quando a planilha não trouxer image_url.
-    // O estoque importado continua sendo substituição absoluta: 8 -> planilha 5 = banco 5.
+    // Estoque importado é SOMADO ao atual (entrada de mercadoria):
+    // banco 12000 + planilha 11900 = 23900. Para novos SKUs usa o valor da planilha.
     type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
     const prepared: PreparedImportRow[] = payloads.map((p) => {
       const ex = existingMap.get(p.sku);
@@ -465,6 +466,9 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const out: PreparedImportRow = { ...withoutImage };
       if (incomingImage) out.image_url = incomingImage;
       else if (ex?.image_url) out.image_url = ex.image_url;
+      if (ex && p.stock != null) {
+        out.stock = (ex.stock ?? 0) + p.stock;
+      }
       return out;
     });
     const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;

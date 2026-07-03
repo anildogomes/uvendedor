@@ -732,6 +732,7 @@ export type Database = {
           company_id: string
           created_at: string
           description: string | null
+          hidden: boolean
           id: string
           image_url: string | null
           name: string
@@ -746,6 +747,7 @@ export type Database = {
           company_id: string
           created_at?: string
           description?: string | null
+          hidden?: boolean
           id?: string
           image_url?: string | null
           name: string
@@ -760,6 +762,7 @@ export type Database = {
           company_id?: string
           created_at?: string
           description?: string | null
+          hidden?: boolean
           id?: string
           image_url?: string | null
           name?: string

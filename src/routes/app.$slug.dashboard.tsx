@@ -65,6 +65,35 @@ function SearchPage() {
     try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
   }, [viewMode]);
 
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hidingBulk, setHidingBulk] = useState(false);
+  const toggleSel = (id: string) =>
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
+
+  const hideSelected = async () => {
+    if (!currentCompanyId || selected.size === 0) return;
+    const ids = Array.from(selected);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    setHidingBulk(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: true } as any)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) { setHidingBulk(false); return toast.error(error.message); }
+    const skuRows = rows.filter((r) => r.sku).map((r) => ({ company_id: currentCompanyId, sku: r.sku }));
+    if (skuRows.length) {
+      await (supabase.from("hidden_skus" as any) as any)
+        .upsert(skuRows, { onConflict: "company_id,sku" });
+    }
+    setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
+    toast.success(`${ids.length} produto(s) ocultado(s) das buscas.`);
+    setHidingBulk(false);
+    clearSel();
+  };
+
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {
       if (!prev?.some((p) => p.id === row.id)) return prev;

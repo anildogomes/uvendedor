@@ -164,12 +164,12 @@ function DemandsPage() {
     const { data, error } = await supabase
       .from("product_demands")
       .select(
-        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at, updated_at, suggested_reference, suggested_brand, suggested_details, image_urls",
+        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at, updated_at, suggested_reference, suggested_brand, suggested_details, image_urls" as any,
       )
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
-    const list = (data as Demand[]) ?? [];
+    const list = ((data as unknown) as Demand[]) ?? [];
     setItems(list);
 
     const ids = Array.from(new Set(list.map((d) => d.product_id).filter(Boolean) as string[]));

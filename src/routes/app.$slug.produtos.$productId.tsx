@@ -52,6 +52,7 @@ interface Product {
   stock: number | null;
   image_url: string | null;
   company_id: string;
+  hidden?: boolean | null;
 }
 
 interface Conversion {

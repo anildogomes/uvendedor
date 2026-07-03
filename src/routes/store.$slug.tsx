@@ -29,7 +29,7 @@ export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
     const { data: companyRow } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices" as any)
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter" as any)
       .eq("slug", params.slug)
       .maybeSingle();
     const company = companyRow as unknown as {
@@ -37,6 +37,7 @@ export const Route = createFileRoute("/store/$slug")({
       logo_url: string | null; whatsapp_number: string | null;
       primary_color: string | null; accent_color: string | null; store_display_name: string | null;
       show_prices: boolean | null;
+      store_default_stock_filter: "all" | "available" | null;
     } | null;
     if (!company) throw notFound();
 

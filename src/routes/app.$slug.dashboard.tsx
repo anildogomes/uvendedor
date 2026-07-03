@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -64,6 +64,35 @@ function SearchPage() {
   useEffect(() => {
     try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
   }, [viewMode]);
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hidingBulk, setHidingBulk] = useState(false);
+  const toggleSel = (id: string) =>
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
+
+  const hideSelected = async () => {
+    if (!currentCompanyId || selected.size === 0) return;
+    const ids = Array.from(selected);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    setHidingBulk(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: true } as any)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) { setHidingBulk(false); return toast.error(error.message); }
+    const skuRows = rows.filter((r) => r.sku).map((r) => ({ company_id: currentCompanyId, sku: r.sku }));
+    if (skuRows.length) {
+      await (supabase.from("hidden_skus" as any) as any)
+        .upsert(skuRows, { onConflict: "company_id,sku" });
+    }
+    setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
+    toast.success(`${ids.length} produto(s) ocultado(s) das buscas.`);
+    setHidingBulk(false);
+    clearSel();
+  };
 
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {
@@ -180,7 +209,8 @@ function SearchPage() {
       let req = supabase
         .from("products")
         .select("id, name, sku, brand, category, price, stock, image_url")
-        .eq("company_id", currentCompanyId);
+        .eq("company_id", currentCompanyId)
+        .eq("hidden" as any, false);
       if (debounced.length > 0) {
         const tokens = debounced.split(/\s+/).filter(Boolean);
         for (const t of tokens) {
@@ -359,6 +389,19 @@ function SearchPage() {
               </span>
             </div>
             <div className="flex items-center gap-1">
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
+                    selectMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  {selectMode ? "Cancelar" : "Selecionar"}
+                </button>
+              )}
               <div className="flex items-center rounded-md border border-border p-0.5">
                 <button
                   type="button"
@@ -386,21 +429,43 @@ function SearchPage() {
               : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
           )}>
             {adjusted.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                mode="quote"
-                layout={viewMode}
-                canEdit
-                customers={customers}
-                notifyCompanyId={currentCompanyId ?? undefined}
-                onEdit={() => setDetailId(p.id)}
-                onAdd={(qty) => {
-                  if (!currentCompanyId) return;
-                  setPendingLine({
-                    product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                  });
-                }}
+              <div key={p.id} className="relative">
+                {selectMode && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSel(p.id)}
+                    aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
+                    className={cn(
+                      "absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded border-2 bg-background/90 backdrop-blur transition",
+                      selected.has(p.id) ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                    )}
+                  >
+                    {selected.has(p.id) ? "✓" : ""}
+                  </button>
+                )}
+                <div
+                  className={cn(selectMode && "cursor-pointer")}
+                  onClickCapture={(e) => {
+                    if (!selectMode) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleSel(p.id);
+                  }}
+                >
+                  <ProductCard
+                    product={p}
+                    mode="quote"
+                    layout={viewMode}
+                    canEdit
+                    customers={customers}
+                    notifyCompanyId={currentCompanyId ?? undefined}
+                    onEdit={() => setDetailId(p.id)}
+                    onAdd={(qty) => {
+                      if (!currentCompanyId) return;
+                      setPendingLine({
+                        product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                      });
+                    }}
                 onNotify={async (qty, contact) => {
                   if (!currentCompanyId) return;
                   if (!contact?.customer_id) {
@@ -421,6 +486,8 @@ function SearchPage() {
                   else toast.success(`Demanda registrada para ${contact.name}.`);
                 }}
               />
+                </div>
+              </div>
             ))}
           </div>
           </>
@@ -454,6 +521,27 @@ function SearchPage() {
         slug={slug}
         line={pendingLine}
       />
+      {selectMode && selected.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
+          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
+          <button
+            type="button"
+            onClick={hideSelected}
+            disabled={hidingBulk}
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            {hidingBulk ? "Ocultando…" : "Ocultar das buscas"}
+          </button>
+          <button
+            type="button"
+            onClick={clearSel}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
     </div>
   );
 }

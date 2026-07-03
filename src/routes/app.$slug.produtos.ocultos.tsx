@@ -54,14 +54,19 @@ function OcultosPage() {
 
   const unhide = async (id: string) => {
     if (!currentCompanyId) return;
+    const item = items.find((p) => p.id === id);
     setBusy(id);
     const { error } = await supabase
       .from("products")
       .update({ hidden: false } as any)
       .eq("id", id)
       .eq("company_id", currentCompanyId);
+    if (error) { setBusy(null); return toast.error(error.message); }
+    if (item?.sku) {
+      await (supabase.from("hidden_skus" as any) as any)
+        .delete().eq("company_id", currentCompanyId).eq("sku", item.sku);
+    }
     setBusy(null);
-    if (error) return toast.error(error.message);
     toast.success("Produto restaurado nas buscas.");
     setItems((prev) => prev.filter((p) => p.id !== id));
   };

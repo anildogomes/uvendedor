@@ -59,7 +59,7 @@ type Demand = {
   product_id: string | null;
   product_name: string;
   requested_qty: number;
-  source: "crm" | "store";
+  source: "crm" | "store" | "suggestion";
   requester_name: string | null;
   requester_whatsapp: string | null;
   requester_contact: string | null;
@@ -67,6 +67,10 @@ type Demand = {
   restock_pending: boolean;
   created_at: string;
   updated_at: string;
+  suggested_reference: string | null;
+  suggested_brand: string | null;
+  suggested_details: string | null;
+  image_urls: string[] | null;
 };
 type Product = { id: string; stock: number; brand: string | null; price: number | null; sku: string | null };
 
@@ -160,12 +164,12 @@ function DemandsPage() {
     const { data, error } = await supabase
       .from("product_demands")
       .select(
-        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at, updated_at",
+        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at, updated_at, suggested_reference, suggested_brand, suggested_details, image_urls" as any,
       )
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });
     if (error) toast.error(error.message);
-    const list = (data as Demand[]) ?? [];
+    const list = ((data as unknown) as Demand[]) ?? [];
     setItems(list);
 
     const ids = Array.from(new Set(list.map((d) => d.product_id).filter(Boolean) as string[]));
@@ -1057,36 +1061,65 @@ function CustomersDialog({
               return (
                 <div
                   key={d.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-border bg-background px-3 py-2"
+                  className="space-y-2 rounded-lg border border-border bg-background px-3 py-2"
                 >
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium">{d.requester_name ?? "—"}</div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {relativeDate(d.created_at)} · {d.requested_qty} un.
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <div className="truncate text-sm font-medium">{d.requester_name ?? "—"}</div>
+                        {d.source === "suggestion" && (
+                          <Badge variant="outline" className="shrink-0 border-amber-300 text-amber-700 dark:text-amber-300">Sugestão</Badge>
+                        )}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {fmtPhone(d.requester_whatsapp) || d.requester_contact || "sem contato"} · {relativeDate(d.created_at)} · {d.requested_qty} un.
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      {d.status === "done" ? (
+                        <Badge className="bg-emerald-600 hover:bg-emerald-600">Notificado</Badge>
+                      ) : link ? (
+                        <a
+                          href={link}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Enviar pelo WhatsApp"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
+                        >
+                          <WhatsAppIcon className="h-5 w-5" />
+                        </a>
+                      ) : (
+                        <Badge variant="outline">Sem contato</Badge>
+                      )}
+                      {d.status !== "done" && (
+                        <Button size="sm" variant="ghost" onClick={() => onMarkNotified(d.id)} title="Marcar como notificado">
+                          <CheckCircle2 className="h-4 w-4" />
+                        </Button>
+                      )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
-                    {d.status === "done" ? (
-                      <Badge className="bg-emerald-600 hover:bg-emerald-600">Notificado</Badge>
-                    ) : link ? (
-                      <a
-                        href={link}
-                        target="_blank"
-                        rel="noreferrer"
-                        title="Enviar pelo WhatsApp"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
-                      >
-                        <WhatsAppIcon className="h-5 w-5" />
-                      </a>
-                    ) : (
-                      <Badge variant="outline">Sem contato</Badge>
-                    )}
-                    {d.status !== "done" && (
-                      <Button size="sm" variant="ghost" onClick={() => onMarkNotified(d.id)} title="Marcar como notificado">
-                        <CheckCircle2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
+                  {(d.suggested_reference || d.suggested_brand || d.suggested_details || (d.image_urls && d.image_urls.length > 0)) && (
+                    <div className="space-y-1 rounded-md bg-muted/40 p-2 text-xs">
+                      {(d.suggested_reference || d.suggested_brand) && (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                          {d.suggested_reference && <span><b className="text-foreground">Ref:</b> {d.suggested_reference}</span>}
+                          {d.suggested_brand && <span><b className="text-foreground">Marca:</b> {d.suggested_brand}</span>}
+                        </div>
+                      )}
+                      {d.suggested_details && (
+                        <p className="whitespace-pre-wrap text-muted-foreground">{d.suggested_details}</p>
+                      )}
+                      {d.image_urls && d.image_urls.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {d.image_urls.map((u) => (
+                            <a key={u} href={u} target="_blank" rel="noreferrer">
+                              <img src={u} alt="" className="h-14 w-14 rounded object-cover" />
+                            </a>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}

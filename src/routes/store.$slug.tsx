@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { SuggestProductFAB } from "@/components/suggest-product-fab";
 
 const SEARCH_LIMIT = 200;
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -335,6 +336,7 @@ function StorePage() {
           </div>
         </div>
       </main>
+      <SuggestProductFAB companyId={company.id} />
     </div>
   );
 }

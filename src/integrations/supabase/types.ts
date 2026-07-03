@@ -27,6 +27,7 @@ export type Database = {
           primary_color: string | null
           show_prices: boolean
           slug: string
+          store_default_stock_filter: string
           store_display_name: string | null
           tax_id: string | null
           updated_at: string
@@ -44,6 +45,7 @@ export type Database = {
           primary_color?: string | null
           show_prices?: boolean
           slug: string
+          store_default_stock_filter?: string
           store_display_name?: string | null
           tax_id?: string | null
           updated_at?: string
@@ -61,6 +63,7 @@ export type Database = {
           primary_color?: string | null
           show_prices?: boolean
           slug?: string
+          store_default_stock_filter?: string
           store_display_name?: string | null
           tax_id?: string | null
           updated_at?: string

@@ -389,6 +389,19 @@ function SearchPage() {
               </span>
             </div>
             <div className="flex items-center gap-1">
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
+                    selectMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  {selectMode ? "Cancelar" : "Selecionar"}
+                </button>
+              )}
               <div className="flex items-center rounded-md border border-border p-0.5">
                 <button
                   type="button"
@@ -416,21 +429,43 @@ function SearchPage() {
               : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
           )}>
             {adjusted.map((p) => (
-              <ProductCard
-                key={p.id}
-                product={p}
-                mode="quote"
-                layout={viewMode}
-                canEdit
-                customers={customers}
-                notifyCompanyId={currentCompanyId ?? undefined}
-                onEdit={() => setDetailId(p.id)}
-                onAdd={(qty) => {
-                  if (!currentCompanyId) return;
-                  setPendingLine({
-                    product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                  });
-                }}
+              <div key={p.id} className="relative">
+                {selectMode && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSel(p.id)}
+                    aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
+                    className={cn(
+                      "absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded border-2 bg-background/90 backdrop-blur transition",
+                      selected.has(p.id) ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                    )}
+                  >
+                    {selected.has(p.id) ? "✓" : ""}
+                  </button>
+                )}
+                <div
+                  className={cn(selectMode && "cursor-pointer")}
+                  onClickCapture={(e) => {
+                    if (!selectMode) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleSel(p.id);
+                  }}
+                >
+                  <ProductCard
+                    product={p}
+                    mode="quote"
+                    layout={viewMode}
+                    canEdit
+                    customers={customers}
+                    notifyCompanyId={currentCompanyId ?? undefined}
+                    onEdit={() => setDetailId(p.id)}
+                    onAdd={(qty) => {
+                      if (!currentCompanyId) return;
+                      setPendingLine({
+                        product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                      });
+                    }}
                 onNotify={async (qty, contact) => {
                   if (!currentCompanyId) return;
                   if (!contact?.customer_id) {

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Package, Plus, BellRing } from "lucide-react";
+import { Package, Plus, BellRing, EyeOff } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),

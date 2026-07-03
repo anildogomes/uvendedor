@@ -106,7 +106,9 @@ function StorePage() {
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [stockFilter, setStockFilter] = useState<"available" | "all">("all");
+  const [stockFilter, setStockFilter] = useState<"available" | "all">(
+    company.store_default_stock_filter === "available" ? "available" : "all",
+  );
   const [brand, setBrand] = useState<string>("__all");
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);

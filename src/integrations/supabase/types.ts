@@ -661,6 +661,7 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
+          image_urls: string[]
           notes: string | null
           product_id: string | null
           product_name: string
@@ -673,12 +674,16 @@ export type Database = {
           restock_pending: boolean
           source: string
           status: string
+          suggested_brand: string | null
+          suggested_details: string | null
+          suggested_reference: string | null
           updated_at: string
         }
         Insert: {
           company_id: string
           created_at?: string
           id?: string
+          image_urls?: string[]
           notes?: string | null
           product_id?: string | null
           product_name: string
@@ -691,12 +696,16 @@ export type Database = {
           restock_pending?: boolean
           source?: string
           status?: string
+          suggested_brand?: string | null
+          suggested_details?: string | null
+          suggested_reference?: string | null
           updated_at?: string
         }
         Update: {
           company_id?: string
           created_at?: string
           id?: string
+          image_urls?: string[]
           notes?: string | null
           product_id?: string | null
           product_name?: string
@@ -709,6 +718,9 @@ export type Database = {
           restock_pending?: boolean
           source?: string
           status?: string
+          suggested_brand?: string | null
+          suggested_details?: string | null
+          suggested_reference?: string | null
           updated_at?: string
         }
         Relationships: [

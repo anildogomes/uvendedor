@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { performLogout, isLoggingOut } from "@/lib/logout";
 import { BirthdayBell } from "@/components/birthday-bell";
+import { SuggestProductFAB } from "@/components/suggest-product-fab";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,

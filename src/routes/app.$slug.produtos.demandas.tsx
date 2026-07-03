@@ -164,7 +164,7 @@ function DemandsPage() {
     const { data, error } = await supabase
       .from("product_demands")
       .select(
-        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at, updated_at",
+        "id, product_id, product_name, requested_qty, source, requester_name, requester_whatsapp, requester_contact, status, restock_pending, created_at, updated_at, suggested_reference, suggested_brand, suggested_details, image_urls",
       )
       .eq("company_id", currentCompanyId)
       .order("created_at", { ascending: false });

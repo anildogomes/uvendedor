@@ -55,6 +55,7 @@ function CustomizePage() {
   const { slug } = Route.useParams();
   const navigate = useNavigate();
   const { currentCompanyId, isOwner } = useAuth();
+  const { allowed: canCustomize, ready: permReady } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);

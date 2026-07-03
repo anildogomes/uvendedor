@@ -254,7 +254,7 @@ function ProductDetailPage() {
     (async () => {
       const { data: p } = await supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden" as any)
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle();

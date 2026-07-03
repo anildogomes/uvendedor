@@ -4,8 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const PERMISSIONS = {
   ADD_PRODUCT_IMAGES: "add_product_images",
+  VIEW_PRODUCT_IMAGES: "view_product_images",
   MANAGE_SKU_CONVERSIONS: "manage_sku_conversions",
   EDIT_PRODUCTS: "edit_products",
+  HIDE_PRODUCTS: "hide_products",
   DELETE_INTERACTIONS: "delete_interactions",
 } as const;
 
@@ -13,8 +15,10 @@ export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   [PERMISSIONS.ADD_PRODUCT_IMAGES]: "Adicionar imagens nos produtos",
+  [PERMISSIONS.VIEW_PRODUCT_IMAGES]: "Mostrar imagens dos produtos",
   [PERMISSIONS.MANAGE_SKU_CONVERSIONS]: "Gerenciar conversões de SKU",
   [PERMISSIONS.EDIT_PRODUCTS]: "Editar dados de produtos (nome, SKU, preço, estoque)",
+  [PERMISSIONS.HIDE_PRODUCTS]: "Ocultar produtos das buscas (CRM e loja virtual)",
   [PERMISSIONS.DELETE_INTERACTIONS]: "Excluir atendimentos",
 };
 

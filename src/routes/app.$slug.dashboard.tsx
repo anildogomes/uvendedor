@@ -16,6 +16,7 @@ import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
@@ -39,6 +40,7 @@ function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   
   const { currentCompanyId, profile, isOwner } = useAuth();
+  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -389,7 +391,7 @@ function SearchPage() {
               </span>
             </div>
             <div className="flex items-center gap-1">
-              {isOwner && (
+              {canHideProducts && (
                 <button
                   type="button"
                   onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}

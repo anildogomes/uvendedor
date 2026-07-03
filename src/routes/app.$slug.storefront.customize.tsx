@@ -68,6 +68,7 @@ function CustomizePage() {
     primary_color: DEFAULT_PRIMARY,
     accent_color: DEFAULT_ACCENT,
     show_prices: true,
+    store_default_stock_filter: "all" as "all" | "available",
   });
   const [slugStatus, setSlugStatus] = useState<"idle" | "checking" | "ok" | "taken" | "invalid">("idle");
   const [products, setProducts] = useState<Product[]>([]);
@@ -77,7 +78,7 @@ function CustomizePage() {
     if (!currentCompanyId) return;
     (async () => {
       const [{ data: companyRow }, { data: sectionRows }] = await Promise.all([
-        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name, show_prices" as any).eq("id", currentCompanyId).maybeSingle(),
+        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter" as any).eq("id", currentCompanyId).maybeSingle(),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;
@@ -90,6 +91,7 @@ function CustomizePage() {
           primary_color: data.primary_color ?? DEFAULT_PRIMARY,
           accent_color: data.accent_color ?? DEFAULT_ACCENT,
           show_prices: data.show_prices ?? true,
+          store_default_stock_filter: data.store_default_stock_filter === "available" ? "available" : "all",
         });
       }
       const sectionsList = ((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position }));
@@ -213,6 +215,7 @@ function CustomizePage() {
         primary_color: form.primary_color || null,
         accent_color: form.accent_color || null,
         show_prices: form.show_prices,
+        store_default_stock_filter: form.store_default_stock_filter,
       } as any)
       .eq("id", currentCompanyId);
     if (companyErr) {
@@ -324,6 +327,31 @@ function CustomizePage() {
                 {form.show_prices ? "Preços visíveis para os clientes" : "Preços ocultos — clientes não verão valores"}
               </span>
             </label>
+          </Field>
+
+          <Field label="Filtro padrão de estoque na loja" hint="Define o que o cliente vê ao abrir a busca. Ele pode alternar depois.">
+            <div className="grid grid-cols-2 gap-2">
+              <label className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${form.store_default_stock_filter === "all" ? "border-primary bg-primary/5" : "border-input bg-background"}`}>
+                <input
+                  type="radio"
+                  name="store_default_stock_filter"
+                  checked={form.store_default_stock_filter === "all"}
+                  onChange={() => setForm((f) => ({ ...f, store_default_stock_filter: "all" }))}
+                  className="h-4 w-4 accent-primary"
+                />
+                Todos os produtos
+              </label>
+              <label className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${form.store_default_stock_filter === "available" ? "border-primary bg-primary/5" : "border-input bg-background"}`}>
+                <input
+                  type="radio"
+                  name="store_default_stock_filter"
+                  checked={form.store_default_stock_filter === "available"}
+                  onChange={() => setForm((f) => ({ ...f, store_default_stock_filter: "available" }))}
+                  className="h-4 w-4 accent-primary"
+                />
+                Apenas disponíveis
+              </label>
+            </div>
           </Field>
 
           <Field label="Logo">

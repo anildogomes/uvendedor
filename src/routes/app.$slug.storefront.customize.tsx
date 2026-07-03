@@ -68,6 +68,7 @@ function CustomizePage() {
     primary_color: DEFAULT_PRIMARY,
     accent_color: DEFAULT_ACCENT,
     show_prices: true,
+    store_default_stock_filter: "all" as "all" | "available",
   });
   const [slugStatus, setSlugStatus] = useState<"idle" | "checking" | "ok" | "taken" | "invalid">("idle");
   const [products, setProducts] = useState<Product[]>([]);

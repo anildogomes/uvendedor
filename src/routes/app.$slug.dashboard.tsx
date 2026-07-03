@@ -391,7 +391,7 @@ function SearchPage() {
               </span>
             </div>
             <div className="flex items-center gap-1">
-              {isOwner && (
+              {canHideProducts && (
                 <button
                   type="button"
                   onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}

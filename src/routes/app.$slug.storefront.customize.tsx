@@ -488,7 +488,8 @@ function SectionEditor({
       let req = supabase
         .from("products")
         .select("id, name, sku, price, image_url, brand, description")
-        .eq("company_id", companyId);
+        .eq("company_id", companyId)
+        .eq("hidden" as any, false);
       for (const tok of tokens) {
         const safe = tok.replace(/[,()]/g, " ");
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,description.ilike.%${safe}%`);

@@ -16,6 +16,7 @@ import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 

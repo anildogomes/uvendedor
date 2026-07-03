@@ -258,11 +258,22 @@ function ProductDetailPage() {
       .update({ hidden: next } as any)
       .eq("id", product.id)
       .eq("company_id", currentCompanyId);
+    if (error) { setTogglingHidden(false); return toast.error(error.message); }
+    // Persistir por SKU para sobreviver a reimportações
+    if (product.sku) {
+      if (next) {
+        await (supabase.from("hidden_skus" as any) as any)
+          .upsert([{ company_id: currentCompanyId, sku: product.sku }], { onConflict: "company_id,sku" });
+      } else {
+        await (supabase.from("hidden_skus" as any) as any)
+          .delete().eq("company_id", currentCompanyId).eq("sku", product.sku);
+      }
+    }
     setTogglingHidden(false);
-    if (error) return toast.error(error.message);
     setProduct({ ...product, hidden: next });
     toast.success(next ? "Produto ocultado das buscas." : "Produto restaurado nas buscas.");
   };
+
 
 
   useEffect(() => {

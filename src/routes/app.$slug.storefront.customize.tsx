@@ -215,6 +215,7 @@ function CustomizePage() {
         primary_color: form.primary_color || null,
         accent_color: form.accent_color || null,
         show_prices: form.show_prices,
+        store_default_stock_filter: form.store_default_stock_filter,
       } as any)
       .eq("id", currentCompanyId);
     if (companyErr) {

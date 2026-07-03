@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History } from "lucide-react";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History, EyeOff, Eye } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";

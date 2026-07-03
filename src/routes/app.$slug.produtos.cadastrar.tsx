@@ -533,8 +533,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const out: PreparedImportRow = { ...withoutImage };
       if (incomingImage) out.image_url = incomingImage;
       else if (ex?.image_url) out.image_url = ex.image_url;
-      if (ex && p.stock != null) {
-        out.stock = (ex.stock ?? 0) + p.stock;
+      if (p.stock != null) {
+        out.stock = p.stock > 0 ? p.stock : 0;
       }
       return out;
     });

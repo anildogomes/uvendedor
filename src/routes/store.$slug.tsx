@@ -336,6 +336,7 @@ function StorePage() {
           </div>
         </div>
       </main>
+      <SuggestProductFAB companyId={company.id} />
     </div>
   );
 }

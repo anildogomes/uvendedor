@@ -252,14 +252,14 @@ function ProductDetailPage() {
     let mounted = true;
     setLoading(true);
     (async () => {
-      const { data: p } = await supabase
+      const { data: p } = await (supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden" as any)
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
-        .maybeSingle();
+        .maybeSingle() as unknown as Promise<{ data: Product | null }>);
       if (!mounted) return;
-      setProduct(p as Product | null);
+      setProduct(p);
 
       if (p?.sku) {
         const { data: c } = await supabase

@@ -6,6 +6,7 @@ import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type D
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useAuth } from "@/hooks/use-auth";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,7 @@ function CustomizePage() {
   const { slug } = Route.useParams();
   const navigate = useNavigate();
   const { currentCompanyId, isOwner } = useAuth();
+  const { allowed: canCustomize, ready: permReady } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [loading, setLoading] = useState(true);
@@ -252,8 +254,11 @@ function CustomizePage() {
     }
   };
 
-  if (!isOwner) {
-    return <div className="px-6 py-10 text-muted-foreground">Apenas o proprietário pode personalizar a loja.</div>;
+  if (!isOwner && !permReady) {
+    return <div className="px-6 py-10 text-muted-foreground">Carregando...</div>;
+  }
+  if (!isOwner && !canCustomize) {
+    return <div className="px-6 py-10 text-muted-foreground">Você não tem permissão para personalizar a loja.</div>;
   }
   if (loading) return <div className="px-6 py-10 text-muted-foreground">Carregando...</div>;
 

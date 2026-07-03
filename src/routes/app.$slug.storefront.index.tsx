@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { ExternalLink, Share2, Settings as SettingsIcon, Copy, Check, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 
 export const Route = createFileRoute("/app/$slug/storefront/")({
   component: StorefrontHub,
@@ -11,6 +13,9 @@ export const Route = createFileRoute("/app/$slug/storefront/")({
 
 function StorefrontHub() {
   const { slug } = Route.useParams();
+  const { isOwner } = useAuth();
+  const { allowed: canCustomize } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);
+  const showCustomize = isOwner || canCustomize;
   const [storeUrl, setStoreUrl] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -75,17 +80,19 @@ function StorefrontHub() {
           </div>
         </button>
 
-        <Link
-          to="/app/$slug/storefront/customize"
-          params={{ slug }}
-          className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition hover:border-primary hover:shadow-sm"
-        >
-          <SettingsIcon className="h-6 w-6 text-primary" />
-          <div>
-            <div className="font-medium">Personalização</div>
-            <div className="text-xs text-muted-foreground">Nome, cores, logo e preview ao vivo.</div>
-          </div>
-        </Link>
+        {showCustomize && (
+          <Link
+            to="/app/$slug/storefront/customize"
+            params={{ slug }}
+            className="group flex flex-col gap-3 rounded-xl border bg-card p-5 transition hover:border-primary hover:shadow-sm"
+          >
+            <SettingsIcon className="h-6 w-6 text-primary" />
+            <div>
+              <div className="font-medium">Personalização</div>
+              <div className="text-xs text-muted-foreground">Nome, cores, logo e preview ao vivo.</div>
+            </div>
+          </Link>
+        )}
       </div>
 
       {shareOpen && (

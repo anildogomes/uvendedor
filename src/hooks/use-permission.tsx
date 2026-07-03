@@ -9,6 +9,7 @@ export const PERMISSIONS = {
   EDIT_PRODUCTS: "edit_products",
   HIDE_PRODUCTS: "hide_products",
   DELETE_INTERACTIONS: "delete_interactions",
+  CUSTOMIZE_STOREFRONT: "customize_storefront",
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -20,6 +21,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   [PERMISSIONS.EDIT_PRODUCTS]: "Editar dados de produtos (nome, SKU, preço, estoque)",
   [PERMISSIONS.HIDE_PRODUCTS]: "Ocultar produtos das buscas (CRM e loja virtual)",
   [PERMISSIONS.DELETE_INTERACTIONS]: "Excluir atendimentos",
+  [PERMISSIONS.CUSTOMIZE_STOREFRONT]: "Acessar personalização da loja virtual",
 };
 
 export function usePermission(key: PermissionKey): {

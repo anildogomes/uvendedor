@@ -521,6 +521,27 @@ function SearchPage() {
         slug={slug}
         line={pendingLine}
       />
+      {selectMode && selected.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
+          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
+          <button
+            type="button"
+            onClick={hideSelected}
+            disabled={hidingBulk}
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            {hidingBulk ? "Ocultando…" : "Ocultar das buscas"}
+          </button>
+          <button
+            type="button"
+            onClick={clearSel}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
     </div>
   );
 }

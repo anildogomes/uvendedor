@@ -393,6 +393,7 @@ function AppLayout() {
           <main className="flex-1">
             <Outlet />
           </main>
+          {currentCompanyId && <SuggestProductFAB companyId={currentCompanyId} />}
         </div>
       </div>
     </TooltipProvider>

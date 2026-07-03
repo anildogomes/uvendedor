@@ -486,6 +486,8 @@ function SearchPage() {
                   else toast.success(`Demanda registrada para ${contact.name}.`);
                 }}
               />
+                </div>
+              </div>
             ))}
           </div>
           </>

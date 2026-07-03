@@ -56,6 +56,7 @@ export const Route = createFileRoute("/store/$slug")({
         .from("products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
+        .eq("hidden" as any, false)
         .in("id", slice);
       if (data) featured.push(...(data as StoreProduct[]));
     }
@@ -65,6 +66,7 @@ export const Route = createFileRoute("/store/$slug")({
       .from("products")
       .select("brand")
       .eq("company_id", company.id)
+      .eq("hidden" as any, false)
       .not("brand", "is", null)
       .limit(1000);
     const allBrands = Array.from(
@@ -141,7 +143,8 @@ function StorePage() {
       let req = supabase
         .from("products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
-        .eq("company_id", company.id);
+        .eq("company_id", company.id)
+        .eq("hidden" as any, false);
       for (const tok of tokens) {
         const safe = tok.replace(/[,()]/g, " ");
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);

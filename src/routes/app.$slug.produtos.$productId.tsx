@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History } from "lucide-react";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History, EyeOff, Eye } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -52,6 +52,7 @@ interface Product {
   stock: number | null;
   image_url: string | null;
   company_id: string;
+  hidden?: boolean | null;
 }
 
 interface Conversion {
@@ -246,19 +247,37 @@ function ProductDetailPage() {
     }
   };
 
+  const [togglingHidden, setTogglingHidden] = useState(false);
+  const toggleHidden = async () => {
+    if (!product || !currentCompanyId) return;
+    const next = !product.hidden;
+    if (next && !confirm("Ocultar este produto das buscas do CRM e da loja virtual?")) return;
+    setTogglingHidden(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: next } as any)
+      .eq("id", product.id)
+      .eq("company_id", currentCompanyId);
+    setTogglingHidden(false);
+    if (error) return toast.error(error.message);
+    setProduct({ ...product, hidden: next });
+    toast.success(next ? "Produto ocultado das buscas." : "Produto restaurado nas buscas.");
+  };
+
+
   useEffect(() => {
     if (!currentCompanyId) return;
     let mounted = true;
     setLoading(true);
     (async () => {
-      const { data: p } = await supabase
+      const { data: p } = await (supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
-        .maybeSingle();
+        .maybeSingle() as unknown as Promise<{ data: Product | null }>);
       if (!mounted) return;
-      setProduct(p as Product | null);
+      setProduct(p);
 
       if (p?.sku) {
         const { data: c } = await supabase
@@ -389,10 +408,24 @@ function ProductDetailPage() {
               {product.stock != null && (
                 <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
               )}
+              {product.hidden && (
+                <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                  <EyeOff className="h-3 w-3" /> Oculto das buscas
+                </p>
+              )}
               {canEdit && (
-                <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
-                  <Pencil className="mr-2 h-4 w-4" /> Editar produto
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={startEdit}>
+                    <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={toggleHidden} disabled={togglingHidden}>
+                    {product.hidden ? (
+                      <><Eye className="mr-2 h-4 w-4" /> {togglingHidden ? "Restaurando…" : "Mostrar novamente"}</>
+                    ) : (
+                      <><EyeOff className="mr-2 h-4 w-4" /> {togglingHidden ? "Ocultando…" : "Ocultar"}</>
+                    )}
+                  </Button>
+                </div>
               )}
             </>
           ) : (

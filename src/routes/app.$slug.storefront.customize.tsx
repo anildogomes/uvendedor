@@ -78,7 +78,7 @@ function CustomizePage() {
     if (!currentCompanyId) return;
     (async () => {
       const [{ data: companyRow }, { data: sectionRows }] = await Promise.all([
-        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name, show_prices" as any).eq("id", currentCompanyId).maybeSingle(),
+        supabase.from("companies").select("name, slug, logo_url, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter" as any).eq("id", currentCompanyId).maybeSingle(),
         supabase.from("storefront_sections" as any).select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
       ]);
       const data: any = companyRow;
@@ -91,6 +91,7 @@ function CustomizePage() {
           primary_color: data.primary_color ?? DEFAULT_PRIMARY,
           accent_color: data.accent_color ?? DEFAULT_ACCENT,
           show_prices: data.show_prices ?? true,
+          store_default_stock_filter: data.store_default_stock_filter === "available" ? "available" : "all",
         });
       }
       const sectionsList = ((sectionRows ?? []) as any[]).map((r) => ({ id: r.id, title: r.title, product_ids: r.product_ids ?? [], position: r.position }));

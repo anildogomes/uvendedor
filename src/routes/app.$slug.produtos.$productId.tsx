@@ -408,10 +408,24 @@ function ProductDetailPage() {
               {product.stock != null && (
                 <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
               )}
+              {product.hidden && (
+                <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                  <EyeOff className="h-3 w-3" /> Oculto das buscas
+                </p>
+              )}
               {canEdit && (
-                <Button size="sm" variant="outline" className="mt-3" onClick={startEdit}>
-                  <Pencil className="mr-2 h-4 w-4" /> Editar produto
-                </Button>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={startEdit}>
+                    <Pencil className="mr-2 h-4 w-4" /> Editar produto
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={toggleHidden} disabled={togglingHidden}>
+                    {product.hidden ? (
+                      <><Eye className="mr-2 h-4 w-4" /> {togglingHidden ? "Restaurando…" : "Mostrar novamente"}</>
+                    ) : (
+                      <><EyeOff className="mr-2 h-4 w-4" /> {togglingHidden ? "Ocultando…" : "Ocultar"}</>
+                    )}
+                  </Button>
+                </div>
               )}
             </>
           ) : (

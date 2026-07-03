@@ -254,8 +254,11 @@ function CustomizePage() {
     }
   };
 
-  if (!isOwner) {
-    return <div className="px-6 py-10 text-muted-foreground">Apenas o proprietário pode personalizar a loja.</div>;
+  if (!isOwner && !permReady) {
+    return <div className="px-6 py-10 text-muted-foreground">Carregando...</div>;
+  }
+  if (!isOwner && !canCustomize) {
+    return <div className="px-6 py-10 text-muted-foreground">Você não tem permissão para personalizar a loja.</div>;
   }
   if (loading) return <div className="px-6 py-10 text-muted-foreground">Carregando...</div>;
 

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Package, Plus, BellRing, EyeOff } from "lucide-react";
+import { Package, Plus, EyeOff } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),
@@ -30,22 +30,8 @@ function ProdutosPage() {
             <Plus className="h-5 w-5" />
           </div>
           <div>
-            <p className="font-medium">Cadastrar Produto</p>
+            <p className="font-medium">Novo Produto</p>
             <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
-          </div>
-        </Link>
-
-        <Link
-          to="/app/$slug/produtos/demandas"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <BellRing className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Demandas</p>
-            <p className="text-xs text-muted-foreground">Pedidos "Avise-me" para priorizar compras e avisar clientes.</p>
           </div>
         </Link>
 

@@ -4,6 +4,8 @@ import QRCode from "qrcode";
 import { ExternalLink, Share2, Settings as SettingsIcon, Copy, Check, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { useAuth } from "@/hooks/use-auth";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 
 export const Route = createFileRoute("/app/$slug/storefront/")({
   component: StorefrontHub,

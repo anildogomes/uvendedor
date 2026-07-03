@@ -247,6 +247,24 @@ function ProductDetailPage() {
     }
   };
 
+  const [togglingHidden, setTogglingHidden] = useState(false);
+  const toggleHidden = async () => {
+    if (!product || !currentCompanyId) return;
+    const next = !product.hidden;
+    if (next && !confirm("Ocultar este produto das buscas do CRM e da loja virtual?")) return;
+    setTogglingHidden(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: next } as any)
+      .eq("id", product.id)
+      .eq("company_id", currentCompanyId);
+    setTogglingHidden(false);
+    if (error) return toast.error(error.message);
+    setProduct({ ...product, hidden: next });
+    toast.success(next ? "Produto ocultado das buscas." : "Produto restaurado nas buscas.");
+  };
+
+
   useEffect(() => {
     if (!currentCompanyId) return;
     let mounted = true;

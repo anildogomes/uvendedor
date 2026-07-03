@@ -40,6 +40,7 @@ function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   
   const { currentCompanyId, profile, isOwner } = useAuth();
+  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");

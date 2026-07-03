@@ -59,7 +59,7 @@ type Demand = {
   product_id: string | null;
   product_name: string;
   requested_qty: number;
-  source: "crm" | "store";
+  source: "crm" | "store" | "suggestion";
   requester_name: string | null;
   requester_whatsapp: string | null;
   requester_contact: string | null;
@@ -67,6 +67,10 @@ type Demand = {
   restock_pending: boolean;
   created_at: string;
   updated_at: string;
+  suggested_reference: string | null;
+  suggested_brand: string | null;
+  suggested_details: string | null;
+  image_urls: string[] | null;
 };
 type Product = { id: string; stock: number; brand: string | null; price: number | null; sku: string | null };
 

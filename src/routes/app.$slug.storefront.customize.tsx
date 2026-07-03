@@ -329,6 +329,31 @@ function CustomizePage() {
             </label>
           </Field>
 
+          <Field label="Filtro padrão de estoque na loja" hint="Define o que o cliente vê ao abrir a busca. Ele pode alternar depois.">
+            <div className="grid grid-cols-2 gap-2">
+              <label className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${form.store_default_stock_filter === "all" ? "border-primary bg-primary/5" : "border-input bg-background"}`}>
+                <input
+                  type="radio"
+                  name="store_default_stock_filter"
+                  checked={form.store_default_stock_filter === "all"}
+                  onChange={() => setForm((f) => ({ ...f, store_default_stock_filter: "all" }))}
+                  className="h-4 w-4 accent-primary"
+                />
+                Todos os produtos
+              </label>
+              <label className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${form.store_default_stock_filter === "available" ? "border-primary bg-primary/5" : "border-input bg-background"}`}>
+                <input
+                  type="radio"
+                  name="store_default_stock_filter"
+                  checked={form.store_default_stock_filter === "available"}
+                  onChange={() => setForm((f) => ({ ...f, store_default_stock_filter: "available" }))}
+                  className="h-4 w-4 accent-primary"
+                />
+                Apenas disponíveis
+              </label>
+            </div>
+          </Field>
+
           <Field label="Logo">
             <div className="flex items-center gap-4">
               <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">

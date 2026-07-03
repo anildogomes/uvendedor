@@ -13,6 +13,9 @@ export const Route = createFileRoute("/app/$slug/storefront/")({
 
 function StorefrontHub() {
   const { slug } = Route.useParams();
+  const { isOwner } = useAuth();
+  const { allowed: canCustomize } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);
+  const showCustomize = isOwner || canCustomize;
   const [storeUrl, setStoreUrl] = useState("");
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);

@@ -894,57 +894,29 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
 
-        <div className="rounded-xl border border-border p-4">
-          <p className="text-sm font-medium">Produtos que já existem, mas não estão na planilha</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            O que fazer com os produtos cadastrados hoje cujo SKU não aparece no arquivo?
-          </p>
-          <RadioGroup
-            value={mode}
-            onValueChange={(v) => setMode(v as ImportMode)}
-            className="mt-3 space-y-2"
-          >
-            <label
-              className={
-                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition " +
-                (mode === "update" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")
-              }
-            >
-              <RadioGroupItem value="update" id="mode-update" className="mt-0.5" />
-              <div className="flex-1 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-sm font-medium">Manter no catálogo</span>
-                  <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">
-                    Recomendado
-                  </span>
-                </div>
-                <p className="mt-0.5 text-muted-foreground">
-                  Nada é apagado. Só atualiza os produtos que estão na planilha e cria os novos.
-                </p>
-              </div>
-            </label>
-            <label
-              className={
-                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition " +
-                (mode === "replace" ? "border-destructive bg-destructive/5" : "border-border hover:bg-muted/40")
-              }
-            >
-              <RadioGroupItem value="replace" id="mode-replace" className="mt-0.5" />
-              <div className="flex-1 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  <span className="text-sm font-medium">Excluir do catálogo</span>
-                  <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-                    Ação destrutiva
-                  </span>
-                </div>
-                <p className="mt-0.5 text-muted-foreground">
-                  Qualquer produto que não estiver na planilha será removido do CRM e da loja virtual.
-                </p>
-              </div>
-            </label>
-          </RadioGroup>
+        <div className="rounded-xl border border-border bg-muted/30 p-4">
+          <p className="text-sm font-medium">Como a importação vai funcionar</p>
+          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <span>Produtos com SKU novo serão <strong className="text-foreground">criados</strong>.</span>
+            </li>
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <span>Produtos com SKU existente serão <strong className="text-foreground">atualizados</strong> (preço, estoque, marca, etc.). Estoque 0 ou negativo vira <strong className="text-foreground">Esgotado</strong>.</span>
+            </li>
+            <li className="flex gap-2">
+              <Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+              <span>Produtos que <strong className="text-foreground">não aparecem na planilha</strong> serão <strong className="text-destructive">excluídos</strong> do CRM e da loja virtual.</span>
+            </li>
+            <li className="flex gap-2">
+              <ImagePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>As <strong className="text-foreground">imagens dos produtos nunca são alteradas</strong> pela importação.</span>
+            </li>
+          </ul>
         </div>
+
+
 
 
 

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Save, Upload, X, Trash2, Loader2, AlertTriangle, Download, Database } from "lucide-react";
+import { Save, Upload, X, Trash2, Loader2, AlertTriangle, Download, Database, RotateCcw } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";

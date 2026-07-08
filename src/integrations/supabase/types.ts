@@ -14,6 +14,50 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalog_snapshots: {
+        Row: {
+          byte_size: number
+          company_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          notes: string | null
+          product_count: number
+          source: string
+          storage_path: string
+        }
+        Insert: {
+          byte_size?: number
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          product_count?: number
+          source?: string
+          storage_path: string
+        }
+        Update: {
+          byte_size?: number
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          notes?: string | null
+          product_count?: number
+          source?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_snapshots_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       companies: {
         Row: {
           accent_color: string | null

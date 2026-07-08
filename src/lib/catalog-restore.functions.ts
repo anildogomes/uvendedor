@@ -137,6 +137,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const nowProducts: Array<Record<string, unknown>> = [];
+    let safetySnapshotId: string | null = null;
     {
       const PAGE = 1000;
       let from = 0;
@@ -169,15 +170,21 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
         .from(BUCKET)
         .upload(path, body, { contentType: "application/json", upsert: false });
       if (upErr) throw new Error(`Falha ao salvar snapshot de segurança: ${upErr.message}`);
-      await supabaseAdmin.from("catalog_snapshots").insert({
-        company_id: data.company_id,
-        storage_path: path,
-        product_count: nowProducts.length,
-        byte_size: body.byteLength,
-        source: "pre-restore",
-        notes: `Antes da restauração do snapshot ${data.snapshot_id}`,
-        created_by: userId,
-      });
+      const { data: safety, error: safetyErr } = await supabaseAdmin
+        .from("catalog_snapshots")
+        .insert({
+          company_id: data.company_id,
+          storage_path: path,
+          product_count: nowProducts.length,
+          byte_size: body.byteLength,
+          source: "pre-restore",
+          notes: `Antes da restauração do snapshot ${data.snapshot_id}`,
+          created_by: userId,
+        })
+        .select("id")
+        .single();
+      if (safetyErr) throw new Error(safetyErr.message);
+      safetySnapshotId = safety.id as string;
     }
 
     // Lê o snapshot original.
@@ -233,5 +240,35 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
       }
     }
 
+    // Registra no histórico de restaurações.
+    await supabaseAdmin.from("catalog_restore_log").insert({
+      company_id: data.company_id,
+      snapshot_id: data.snapshot_id,
+      restored_by: userId,
+      fields: data.fields,
+      recreate_missing: data.recreate_missing,
+      updated_count: updated,
+      created_count: created,
+      error_count: errors.length,
+      safety_snapshot_id: safetySnapshotId,
+    });
+
     return { updated, created, errors: errors.slice(0, 20), error_count: errors.length };
+  });
+
+const logInput = z.object({ company_id: z.string().uuid() });
+
+export const listCatalogRestoreLog = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => logInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase } = context;
+    const { data: rows, error } = await supabase
+      .from("catalog_restore_log")
+      .select("id, created_at, fields, recreate_missing, updated_count, created_count, error_count, snapshot_id, safety_snapshot_id, restored_by")
+      .eq("company_id", data.company_id)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
   });

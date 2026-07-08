@@ -14,6 +14,70 @@ export type Database = {
   }
   public: {
     Tables: {
+      catalog_restore_log: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_count: number
+          error_count: number
+          fields: string[]
+          id: string
+          recreate_missing: boolean
+          restored_by: string | null
+          safety_snapshot_id: string | null
+          snapshot_id: string | null
+          updated_count: number
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_count?: number
+          error_count?: number
+          fields?: string[]
+          id?: string
+          recreate_missing?: boolean
+          restored_by?: string | null
+          safety_snapshot_id?: string | null
+          snapshot_id?: string | null
+          updated_count?: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_count?: number
+          error_count?: number
+          fields?: string[]
+          id?: string
+          recreate_missing?: boolean
+          restored_by?: string | null
+          safety_snapshot_id?: string | null
+          snapshot_id?: string | null
+          updated_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "catalog_restore_log_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalog_restore_log_safety_snapshot_id_fkey"
+            columns: ["safety_snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_snapshots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "catalog_restore_log_snapshot_id_fkey"
+            columns: ["snapshot_id"]
+            isOneToOne: false
+            referencedRelation: "catalog_snapshots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       catalog_snapshots: {
         Row: {
           byte_size: number

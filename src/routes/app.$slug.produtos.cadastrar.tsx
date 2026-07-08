@@ -301,7 +301,7 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-type TargetKey = "name" | "sku" | "price" | "brand" | "category" | "stock" | "description" | "image_url";
+type TargetKey = "name" | "sku" | "price" | "brand" | "category" | "stock" | "description";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
@@ -311,7 +311,6 @@ const TARGET_FIELDS: TargetField[] = [
   { key: "category", label: "Categoria" },
   { key: "stock", label: "Estoque" },
   { key: "description", label: "Descrição" },
-  { key: "image_url", label: "URL da imagem" },
 ];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
@@ -325,7 +324,6 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
     category: ["categoria", "category", "grupo"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
     description: ["descricaolonga", "obs", "observacao", "description", "detalhes"],
-    image_url: ["imagem", "foto", "image", "imageurl", "url"],
   };
   for (const f of TARGET_FIELDS) {
     const found = headers.find((h) => aliases[f.key].includes(norm(h)));
@@ -335,7 +333,8 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   return map;
 }
 
-type ImportMode = "replace" | "update";
+
+type ImportMode = "replace";
 
 type ImportReport = {
   created: number;
@@ -418,7 +417,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [etaSec, setEtaSec] = useState<number | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
-  const [mode, setMode] = useState<ImportMode>("update");
+  const mode: ImportMode = "replace";
   const [confirmData, setConfirmData] = useState<{
     insertCount: number;
     updateCount: number;
@@ -581,19 +580,13 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
     }
 
-    type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
-    const prepared: PreparedImportRow[] = payloads.map((p) => {
-      const ex = existingMap.get(p.sku);
-      const incomingImage = String(p.image_url ?? "").trim();
-      const { image_url: _imageUrl, ...withoutImage } = p;
-      const out: PreparedImportRow = { ...withoutImage };
-      if (incomingImage) out.image_url = incomingImage;
-      else if (ex?.image_url) out.image_url = ex.image_url;
-      if (p.stock != null) {
-        out.stock = p.stock > 0 ? p.stock : 0;
-      }
+    // Nunca mexer em image_url: novos entram sem imagem (null) e existentes preservam a foto atual.
+    const prepared = payloads.map((p) => {
+      const out = { ...p };
+      if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
       return out;
     });
+
     const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;
     const updateCount = prepared.length - insertCount;
 
@@ -901,57 +894,29 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
 
-        <div className="rounded-xl border border-border p-4">
-          <p className="text-sm font-medium">Produtos que já existem, mas não estão na planilha</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            O que fazer com os produtos cadastrados hoje cujo SKU não aparece no arquivo?
-          </p>
-          <RadioGroup
-            value={mode}
-            onValueChange={(v) => setMode(v as ImportMode)}
-            className="mt-3 space-y-2"
-          >
-            <label
-              className={
-                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition " +
-                (mode === "update" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")
-              }
-            >
-              <RadioGroupItem value="update" id="mode-update" className="mt-0.5" />
-              <div className="flex-1 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-sm font-medium">Manter no catálogo</span>
-                  <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">
-                    Recomendado
-                  </span>
-                </div>
-                <p className="mt-0.5 text-muted-foreground">
-                  Nada é apagado. Só atualiza os produtos que estão na planilha e cria os novos.
-                </p>
-              </div>
-            </label>
-            <label
-              className={
-                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition " +
-                (mode === "replace" ? "border-destructive bg-destructive/5" : "border-border hover:bg-muted/40")
-              }
-            >
-              <RadioGroupItem value="replace" id="mode-replace" className="mt-0.5" />
-              <div className="flex-1 text-xs">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  <span className="text-sm font-medium">Excluir do catálogo</span>
-                  <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
-                    Ação destrutiva
-                  </span>
-                </div>
-                <p className="mt-0.5 text-muted-foreground">
-                  Qualquer produto que não estiver na planilha será removido do CRM e da loja virtual.
-                </p>
-              </div>
-            </label>
-          </RadioGroup>
+        <div className="rounded-xl border border-border bg-muted/30 p-4">
+          <p className="text-sm font-medium">Como a importação vai funcionar</p>
+          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <span>Produtos com SKU novo serão <strong className="text-foreground">criados</strong>.</span>
+            </li>
+            <li className="flex gap-2">
+              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+              <span>Produtos com SKU existente serão <strong className="text-foreground">atualizados</strong> (preço, estoque, marca, etc.). Estoque 0 ou negativo vira <strong className="text-foreground">Esgotado</strong>.</span>
+            </li>
+            <li className="flex gap-2">
+              <Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+              <span>Produtos que <strong className="text-foreground">não aparecem na planilha</strong> serão <strong className="text-destructive">excluídos</strong> do CRM e da loja virtual.</span>
+            </li>
+            <li className="flex gap-2">
+              <ImagePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+              <span>As <strong className="text-foreground">imagens dos produtos nunca são alteradas</strong> pela importação.</span>
+            </li>
+          </ul>
         </div>
+
+
 
 
 
@@ -1169,6 +1134,6 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
     description: get("description") != null ? String(get("description")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
-    image_url: get("image_url") != null ? String(get("image_url")).trim() : null,
   };
+
 }

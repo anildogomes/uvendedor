@@ -328,10 +328,93 @@ function SettingsPage() {
         </div>
       </form>
 
+      <DataExport companyId={currentCompanyId} />
+
       <DangerZone />
     </div>
   );
 }
+
+type EntityKey = "products" | "customers" | "orders" | "quotes";
+
+function DataExport({ companyId }: { companyId: string | null }) {
+  const [busy, setBusy] = useState<EntityKey | null>(null);
+  const run = useServerFn(exportEntityCsv);
+
+  const items: { key: EntityKey; label: string; hint: string }[] = [
+    { key: "products", label: "Produtos", hint: "Catálogo completo com preços e estoque." },
+    { key: "customers", label: "Clientes", hint: "Cadastro de clientes com contatos e endereços." },
+    { key: "quotes", label: "Orçamentos", hint: "Orçamentos com itens (uma linha por item)." },
+    { key: "orders", label: "Pedidos", hint: "Pedidos aprovados com itens (uma linha por item)." },
+  ];
+
+  async function download(key: EntityKey) {
+    if (!companyId) return;
+    setBusy(key);
+    try {
+      const res = await run({ data: { company_id: companyId, entity: key } });
+      if (!res.csv || res.count === 0) {
+        toast.info("Nada para exportar ainda.");
+        return;
+      }
+      const blob = new Blob([res.csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`${res.count} registro(s) exportado(s).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao exportar.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-background p-6 shadow-sm">
+      <div className="flex items-start gap-3">
+        <Database className="mt-0.5 h-5 w-5 text-primary" />
+        <div className="flex-1">
+          <h2 className="text-base font-semibold">Exportar dados (backup)</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Baixe seus dados em CSV a qualquer momento. Abre no Excel, Google Sheets ou seu ERP.
+          </p>
+        </div>
+      </div>
+
+      <ul className="mt-5 divide-y divide-border">
+        {items.map((it) => (
+          <li key={it.key} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{it.label}</p>
+              <p className="truncate text-xs text-muted-foreground">{it.hint}</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 gap-2"
+              onClick={() => download(it.key)}
+              disabled={busy !== null}
+            >
+              {busy === it.key ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+              {busy === it.key ? "Gerando..." : "Baixar CSV"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+
+      <p className="mt-4 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        Cópias adicionais do banco são mantidas automaticamente pela infraestrutura (Supabase). Este backup manual é seu, para uso local e portabilidade.
+      </p>
+    </section>
+  );
+}
+
 
 function DangerZone() {
   const [open, setOpen] = useState(false);

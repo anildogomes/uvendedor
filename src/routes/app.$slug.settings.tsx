@@ -336,6 +336,8 @@ function SettingsPage() {
 
       <DataExport companyId={currentCompanyId} />
 
+      {isOwner ? <CatalogSnapshots companyId={currentCompanyId} /> : null}
+
       <DangerZone />
     </div>
   );

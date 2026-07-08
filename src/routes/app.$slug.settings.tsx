@@ -16,6 +16,7 @@ import {
 import {
   previewCatalogSnapshot,
   restoreCatalogSnapshot,
+  listCatalogRestoreLog,
   RESTORABLE_FIELDS,
   type RestorableField,
 } from "@/lib/catalog-restore.functions";

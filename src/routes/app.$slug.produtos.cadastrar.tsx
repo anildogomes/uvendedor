@@ -427,6 +427,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     validCount: number;
   } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
 
@@ -930,7 +931,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </Button>
         </div>
 
-        <Dialog open={!!confirmData} onOpenChange={(o) => { if (!o) setConfirmData(null); }}>
+        <Dialog open={!!confirmData} onOpenChange={(o) => { if (!o) { setConfirmData(null); setDeleteConfirmText(""); } }}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>Confirmar importação</DialogTitle>
@@ -938,58 +939,92 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
                 Revise o impacto no banco, CRM e loja virtual antes de executar.
               </DialogDescription>
             </DialogHeader>
-            {confirmData && (
-              <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="rounded-lg border border-border p-2">
-                    <div className="text-muted-foreground">Novos</div>
-                    <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
-                  </div>
-                  <div className="rounded-lg border border-border p-2">
-                    <div className="text-muted-foreground">Atualizados</div>
-                    <div className="text-lg font-semibold text-sky-600">{confirmData.updateCount}</div>
-                  </div>
-                  <div className="rounded-lg border border-border p-2">
-                    <div className="text-muted-foreground">A excluir</div>
-                    <div className={`text-lg font-semibold ${mode === "replace" ? "text-destructive" : "text-muted-foreground"}`}>
-                      {mode === "replace" ? confirmData.deleteSkus.length : 0}
+            {confirmData && (() => {
+              const deleteCount = confirmData.deleteSkus.length;
+              const existingTotal = confirmData.updateCount + deleteCount;
+              const deletePct = existingTotal > 0 ? (deleteCount / existingTotal) * 100 : 0;
+              const highRisk = deleteCount >= 50 || deletePct >= 20;
+              const requiresTyping = deleteCount > 0;
+              const typedOk = deleteConfirmText.trim().toUpperCase() === "EXCLUIR";
+              const canConfirm = !requiresTyping || typedOk;
+              return (
+                <>
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                      <div className="rounded-lg border border-border p-2">
+                        <div className="text-muted-foreground">Novos</div>
+                        <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
+                      </div>
+                      <div className="rounded-lg border border-border p-2">
+                        <div className="text-muted-foreground">Atualizados</div>
+                        <div className="text-lg font-semibold text-sky-600">{confirmData.updateCount}</div>
+                      </div>
+                      <div className="rounded-lg border border-border p-2">
+                        <div className="text-muted-foreground">A excluir</div>
+                        <div className={`text-lg font-semibold ${deleteCount > 0 ? "text-destructive" : "text-muted-foreground"}`}>
+                          {deleteCount}
+                        </div>
+                      </div>
                     </div>
+                    {(confirmData.dupInFile > 0 || confirmData.invalidRows > 0) && (
+                      <p className="text-xs text-muted-foreground">
+                        {confirmData.dupInFile} duplicado(s) na planilha · {confirmData.invalidRows} linha(s) inválida(s).
+                      </p>
+                    )}
+                    {highRisk && (
+                      <div className="rounded-lg border border-destructive bg-destructive/10 p-3 text-xs text-destructive">
+                        <strong>Atenção — exclusão em massa.</strong> Você está prestes a apagar{" "}
+                        <strong>{deleteCount}</strong> produto(s) ({deletePct.toFixed(0)}% do catálogo existente).
+                        Verifique se a planilha está completa antes de continuar.
+                      </div>
+                    )}
+                    {deleteCount > 0 && (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/5">
+                        <div className="border-b border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive">
+                          Prévia dos SKUs que serão excluídos ({deleteCount})
+                        </div>
+                        <div className="max-h-48 overflow-auto p-2 font-mono text-[11px]">
+                          {confirmData.deleteSkus.slice(0, 200).map((s) => (
+                            <div key={s} className="truncate">{s}</div>
+                          ))}
+                          {deleteCount > 200 && (
+                            <div className="pt-1 text-muted-foreground">…e mais {deleteCount - 200}.</div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    {deleteCount === 0 && (
+                      <p className="text-xs text-muted-foreground">Nenhum SKU será excluído — todos os itens do banco estão na planilha.</p>
+                    )}
+                    {requiresTyping && (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="delete-confirm" className="text-xs">
+                          Para confirmar a exclusão, digite <strong className="font-mono">EXCLUIR</strong> abaixo:
+                        </Label>
+                        <Input
+                          id="delete-confirm"
+                          value={deleteConfirmText}
+                          onChange={(e) => setDeleteConfirmText(e.target.value)}
+                          placeholder="EXCLUIR"
+                          autoComplete="off"
+                          className="font-mono"
+                        />
+                      </div>
+                    )}
                   </div>
-                </div>
-                {(confirmData.dupInFile > 0 || confirmData.invalidRows > 0) && (
-                  <p className="text-xs text-muted-foreground">
-                    {confirmData.dupInFile} duplicado(s) na planilha · {confirmData.invalidRows} linha(s) inválida(s).
-                  </p>
-                )}
-                {mode === "replace" && confirmData.deleteSkus.length > 0 && (
-                  <div className="rounded-lg border border-destructive/30 bg-destructive/5">
-                    <div className="border-b border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive">
-                      Prévia dos SKUs que serão excluídos ({confirmData.deleteSkus.length})
-                    </div>
-                    <div className="max-h-48 overflow-auto p-2 font-mono text-[11px]">
-                      {confirmData.deleteSkus.slice(0, 200).map((s) => (
-                        <div key={s} className="truncate">{s}</div>
-                      ))}
-                      {confirmData.deleteSkus.length > 200 && (
-                        <div className="pt-1 text-muted-foreground">…e mais {confirmData.deleteSkus.length - 200}.</div>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {mode === "replace" && confirmData.deleteSkus.length === 0 && (
-                  <p className="text-xs text-muted-foreground">Nenhum SKU será excluído — todos os itens do banco estão na planilha.</p>
-                )}
-              </div>
-            )}
-            <DialogFooter className="gap-2 sm:gap-2">
-              <Button variant="outline" onClick={() => setConfirmData(null)}>Cancelar</Button>
-              <Button
-                variant={mode === "replace" ? "destructive" : "default"}
-                onClick={() => runImport(rows, mapping, mode)}
-              >
-                Confirmar e importar
-              </Button>
-            </DialogFooter>
+                  <DialogFooter className="gap-2 sm:gap-2">
+                    <Button variant="outline" onClick={() => { setConfirmData(null); setDeleteConfirmText(""); }}>Cancelar</Button>
+                    <Button
+                      variant={deleteCount > 0 ? "destructive" : "default"}
+                      disabled={!canConfirm}
+                      onClick={() => { runImport(rows, mapping, mode); setDeleteConfirmText(""); }}
+                    >
+                      Confirmar e importar
+                    </Button>
+                  </DialogFooter>
+                </>
+              );
+            })()}
           </DialogContent>
         </Dialog>
       </div>

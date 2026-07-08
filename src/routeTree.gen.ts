@@ -40,6 +40,7 @@ import { Route as AppSlugProdutosProductIdRouteImport } from './routes/app.$slug
 import { Route as AppSlugOrdersNewRouteImport } from './routes/app.$slug.orders.new'
 import { Route as AppSlugFinancePriceListsRouteImport } from './routes/app.$slug.finance.price-lists'
 import { Route as AppSlugFinancePaymentRulesRouteImport } from './routes/app.$slug.finance.payment-rules'
+import { Route as ApiPublicHooksWeeklySnapshotsRouteImport } from './routes/api/public/hooks/weekly-snapshots'
 import { Route as ApiPublicHooksCleanupSnapshotsRouteImport } from './routes/api/public/hooks/cleanup-snapshots'
 import { Route as AppSlugOrdersOrderIdEditRouteImport } from './routes/app.$slug.orders.$orderId.edit'
 
@@ -203,6 +204,12 @@ const AppSlugFinancePaymentRulesRoute =
     path: '/finance/payment-rules',
     getParentRoute: () => AppSlugRoute,
   } as any)
+const ApiPublicHooksWeeklySnapshotsRoute =
+  ApiPublicHooksWeeklySnapshotsRouteImport.update({
+    id: '/api/public/hooks/weekly-snapshots',
+    path: '/api/public/hooks/weekly-snapshots',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksCleanupSnapshotsRoute =
   ApiPublicHooksCleanupSnapshotsRouteImport.update({
     id: '/api/public/hooks/cleanup-snapshots',
@@ -237,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
+  '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
   '/app/$slug/orders/new': typeof AppSlugOrdersNewRoute
@@ -271,6 +279,7 @@ export interface FileRoutesByTo {
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
+  '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
   '/app/$slug/orders/new': typeof AppSlugOrdersNewRoute
@@ -307,6 +316,7 @@ export interface FileRoutesById {
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
+  '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
   '/app/$slug/orders/new': typeof AppSlugOrdersNewRoute
@@ -344,6 +354,7 @@ export interface FileRouteTypes {
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
     | '/api/public/hooks/cleanup-snapshots'
+    | '/api/public/hooks/weekly-snapshots'
     | '/app/$slug/finance/payment-rules'
     | '/app/$slug/finance/price-lists'
     | '/app/$slug/orders/new'
@@ -378,6 +389,7 @@ export interface FileRouteTypes {
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
     | '/api/public/hooks/cleanup-snapshots'
+    | '/api/public/hooks/weekly-snapshots'
     | '/app/$slug/finance/payment-rules'
     | '/app/$slug/finance/price-lists'
     | '/app/$slug/orders/new'
@@ -413,6 +425,7 @@ export interface FileRouteTypes {
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
     | '/api/public/hooks/cleanup-snapshots'
+    | '/api/public/hooks/weekly-snapshots'
     | '/app/$slug/finance/payment-rules'
     | '/app/$slug/finance/price-lists'
     | '/app/$slug/orders/new'
@@ -439,6 +452,7 @@ export interface RootRouteChildren {
   AppSlugRoute: typeof AppSlugRouteWithChildren
   StoreSlugRoute: typeof StoreSlugRoute
   ApiPublicHooksCleanupSnapshotsRoute: typeof ApiPublicHooksCleanupSnapshotsRoute
+  ApiPublicHooksWeeklySnapshotsRoute: typeof ApiPublicHooksWeeklySnapshotsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -660,6 +674,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugFinancePaymentRulesRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/api/public/hooks/weekly-snapshots': {
+      id: '/api/public/hooks/weekly-snapshots'
+      path: '/api/public/hooks/weekly-snapshots'
+      fullPath: '/api/public/hooks/weekly-snapshots'
+      preLoaderRoute: typeof ApiPublicHooksWeeklySnapshotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/cleanup-snapshots': {
       id: '/api/public/hooks/cleanup-snapshots'
       path: '/api/public/hooks/cleanup-snapshots'
@@ -772,6 +793,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppSlugRoute: AppSlugRouteWithChildren,
   StoreSlugRoute: StoreSlugRoute,
   ApiPublicHooksCleanupSnapshotsRoute: ApiPublicHooksCleanupSnapshotsRoute,
+  ApiPublicHooksWeeklySnapshotsRoute: ApiPublicHooksWeeklySnapshotsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

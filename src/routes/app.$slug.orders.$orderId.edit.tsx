@@ -121,7 +121,8 @@ function EditQuotePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
-    if (q.length < 2) { setProductResults([]); return; }
+    if (q.length < 2) { setProductResults([]); setSearching(false); return; }
+    setSearching(true);
     const tokens = q.split(/\s+/).filter(Boolean);
     const t = setTimeout(() => {
       let req = supabase.from("products").select("id, name, sku, price, brand, category, stock, image_url").eq("company_id", currentCompanyId).eq("hidden" as any, false);
@@ -130,10 +131,14 @@ function EditQuotePage() {
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
       }
       if (!showOutOfStock) req = req.gt("stock", 0);
-      req.order("name").limit(50).then(({ data }) => setProductResults((data as Product[]) ?? []));
+      req.order("name").limit(50).then(({ data }) => {
+        setProductResults((data as Product[]) ?? []);
+        setSearching(false);
+      });
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
+
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
   const total = Math.max(0, subtotal - discount);

@@ -301,7 +301,7 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-type TargetKey = "name" | "sku" | "price" | "brand" | "category" | "stock" | "description" | "image_url";
+type TargetKey = "name" | "sku" | "price" | "brand" | "category" | "stock" | "description";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
@@ -311,7 +311,6 @@ const TARGET_FIELDS: TargetField[] = [
   { key: "category", label: "Categoria" },
   { key: "stock", label: "Estoque" },
   { key: "description", label: "Descrição" },
-  { key: "image_url", label: "URL da imagem" },
 ];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
@@ -325,7 +324,6 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
     category: ["categoria", "category", "grupo"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
     description: ["descricaolonga", "obs", "observacao", "description", "detalhes"],
-    image_url: ["imagem", "foto", "image", "imageurl", "url"],
   };
   for (const f of TARGET_FIELDS) {
     const found = headers.find((h) => aliases[f.key].includes(norm(h)));
@@ -335,7 +333,6 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   return map;
 }
 
-type ImportMode = "replace" | "update";
 
 type ImportReport = {
   created: number;

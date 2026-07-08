@@ -791,31 +791,91 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
 
   if (step === 2) {
+    const missingRequired = TARGET_FIELDS.filter(f => f.required && (mapping[f.key] === "__none__" || !mapping[f.key]));
+    const sampleFor = (col: string) => {
+      if (!col || col === "__none__") return "";
+      for (const r of rows) {
+        const v = r[col];
+        if (v !== "" && v != null) return String(v).slice(0, 40);
+      }
+      return "";
+    };
     return (
       <div className="space-y-5">
+        <Stepper current={2} />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <FileSpreadsheet className="h-4 w-4 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{fileName || "planilha.xlsx"}</p>
+              <p className="text-xs text-muted-foreground">
+                {rows.length.toLocaleString("pt-BR")} linhas · {headers.length} colunas · {autoDetected.size}/{TARGET_FIELDS.length} campos detectados
+              </p>
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" onClick={reset}>
+            <RefreshCw className="mr-2 h-3.5 w-3.5" /> Trocar arquivo
+          </Button>
+        </div>
+
         <div>
           <p className="text-sm font-medium">Mapear colunas</p>
           <p className="text-xs text-muted-foreground">
-            {rows.length} linhas detectadas. Combine os campos do produto com as colunas da sua planilha.
+            Combine os campos do produto com as colunas da planilha. Sugestões automáticas estão marcadas.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {TARGET_FIELDS.map((f) => (
-            <div key={f.key}>
-              <Label>{f.label}</Label>
-              <Select
-                value={mapping[f.key] ?? "__none__"}
-                onValueChange={(v) => setMapping((m) => ({ ...m, [f.key]: v }))}
-              >
-                <SelectTrigger><SelectValue placeholder="Selecione a coluna" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">— não importar —</SelectItem>
-                  {headers.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          ))}
+          {TARGET_FIELDS.map((f) => {
+            const val = mapping[f.key] ?? "__none__";
+            const auto = autoDetected.has(f.key) && val !== "__none__";
+            const missing = f.required && val === "__none__";
+            const sample = sampleFor(val);
+            return (
+              <div key={f.key}>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <Label className={missing ? "text-destructive" : ""}>{f.label}</Label>
+                  {auto && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">
+                      <Sparkles className="h-2.5 w-2.5" /> auto
+                    </span>
+                  )}
+                  {missing && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                      <AlertTriangle className="h-2.5 w-2.5" /> obrigatório
+                    </span>
+                  )}
+                </div>
+                <Select
+                  value={val}
+                  onValueChange={(v) => setMapping((m) => ({ ...m, [f.key]: v }))}
+                >
+                  <SelectTrigger className={missing ? "border-destructive/50" : ""}>
+                    <SelectValue placeholder="Selecione a coluna" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">— não importar —</SelectItem>
+                    {headers.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {sample && (
+                  <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                    Exemplo: <span className="font-mono text-foreground/70">{sample}</span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
+
+        {missingRequired.length > 0 && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Mapeie os campos obrigatórios: <strong>{missingRequired.map(m => m.label.replace(" *","")).join(", ")}</strong>.
+            </span>
+          </div>
+        )}
+
 
         <div className="rounded-xl border border-border">
           <div className="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">Pré-visualização (5 primeiras linhas)</div>

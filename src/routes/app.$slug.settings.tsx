@@ -634,6 +634,80 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
   );
 }
 
+type RestoreLogRow = {
+  id: string;
+  created_at: string;
+  fields: string[];
+  recreate_missing: boolean;
+  updated_count: number;
+  created_count: number;
+  error_count: number;
+  snapshot_id: string | null;
+  safety_snapshot_id: string | null;
+  restored_by: string | null;
+};
+
+const FIELD_LABEL: Record<string, string> = {
+  name: "nome",
+  description: "descrição",
+  price: "preço",
+  cost_price: "custo",
+  stock: "estoque",
+  image_url: "imagem",
+  category: "categoria",
+  unit: "unidade",
+  barcode: "código de barras",
+  weight: "peso",
+};
+
+function RestoreHistory({ companyId }: { companyId: string | null }) {
+  const [rows, setRows] = useState<RestoreLogRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const list = useServerFn(listCatalogRestoreLog);
+
+  useEffect(() => {
+    if (!companyId) return;
+    let mounted = true;
+    setLoading(true);
+    list({ data: { company_id: companyId } })
+      .then((d) => {
+        if (mounted) setRows(d as RestoreLogRow[]);
+      })
+      .catch(() => {
+        if (mounted) setRows([]);
+      })
+      .finally(() => mounted && setLoading(false));
+    return () => {
+      mounted = false;
+    };
+  }, [companyId, list]);
+
+  if (loading) return null;
+  if (rows.length === 0) return null;
+
+  return (
+    <div className="mt-6 border-t border-border pt-4">
+      <h3 className="text-sm font-semibold">Histórico de restaurações</h3>
+      <ul className="mt-2 divide-y divide-border">
+        {rows.map((r) => {
+          const dt = new Date(r.created_at);
+          const labels = r.fields.map((f) => FIELD_LABEL[f] ?? f).join(", ");
+          return (
+            <li key={r.id} className="py-2 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{dt.toLocaleString("pt-BR")}</span>
+              {" · "}
+              {r.updated_count} atualizados
+              {r.created_count > 0 ? ` · ${r.created_count} recriados` : ""}
+              {r.error_count > 0 ? ` · ${r.error_count} erros` : ""}
+              <div className="truncate">Campos: {labels || "—"}</div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 type RestorePreview = {
   snapshot_created_at: string;
   total_in_snapshot: number;

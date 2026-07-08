@@ -1049,7 +1049,9 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const okCount = r.created + r.updated;
   return (
     <div className="space-y-4">
+      <Stepper current={4} />
       <div className="flex flex-wrap items-center gap-2">
+
         <Badge variant={r.errors.length ? "secondary" : "default"}>
           {r.errors.length ? "Concluído com avisos" : "Concluído"}
         </Badge>

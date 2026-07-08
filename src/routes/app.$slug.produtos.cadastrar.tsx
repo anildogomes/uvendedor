@@ -580,19 +580,13 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
     }
 
-    type PreparedImportRow = Omit<(typeof payloads)[number], "image_url"> & { image_url?: string };
-    const prepared: PreparedImportRow[] = payloads.map((p) => {
-      const ex = existingMap.get(p.sku);
-      const incomingImage = String(p.image_url ?? "").trim();
-      const { image_url: _imageUrl, ...withoutImage } = p;
-      const out: PreparedImportRow = { ...withoutImage };
-      if (incomingImage) out.image_url = incomingImage;
-      else if (ex?.image_url) out.image_url = ex.image_url;
-      if (p.stock != null) {
-        out.stock = p.stock > 0 ? p.stock : 0;
-      }
+    // Nunca mexer em image_url: novos entram sem imagem (null) e existentes preservam a foto atual.
+    const prepared = payloads.map((p) => {
+      const out = { ...p };
+      if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
       return out;
     });
+
     const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;
     const updateCount = prepared.length - insertCount;
 

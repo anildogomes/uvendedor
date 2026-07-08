@@ -405,6 +405,7 @@ function downloadTemplate() {
 }
 
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
+  const snapshot = useServerFn(createCatalogSnapshot);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [fileName, setFileName] = useState<string>("");
   const [dragActive, setDragActive] = useState(false);

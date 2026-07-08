@@ -49,6 +49,8 @@ function EditQuotePage() {
   const [productQuery, setProductQuery] = useState("");
   const [productResults, setProductResults] = useState<Product[]>([]);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
+  const [searching, setSearching] = useState(false);
+
 
   const [paymentRules, setPaymentRules] = useState<{
     min_installment_value: number;

@@ -704,9 +704,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
   const reset = () => {
     setStep(1); setRows([]); setHeaders([]); setMapping({} as any);
-    setReport(null); setProgress(0);
+    setReport(null); setProgress(0); setFileName(""); setAutoDetected(new Set());
     setDoneCount(0); setTotalCount(0); setStartedAt(null); setEtaSec(null);
   };
+
 
   const downloadFullReport = () => {
     if (!report) return;

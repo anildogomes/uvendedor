@@ -10,6 +10,8 @@ import {
 
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { createCatalogSnapshot } from "@/lib/catalog-snapshot.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -403,6 +405,7 @@ function downloadTemplate() {
 }
 
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
+  const snapshot = useServerFn(createCatalogSnapshot);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [fileName, setFileName] = useState<string>("");
   const [dragActive, setDragActive] = useState(false);
@@ -549,6 +552,19 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setEtaSec(null);
     const t0 = Date.now();
     setStartedAt(t0);
+
+    // Snapshot automático do catálogo atual antes de qualquer alteração.
+    // Falha aqui não bloqueia a importação — apenas registra no console.
+    try {
+      const snap = await snapshot({
+        data: { company_id: companyId, source: "import" },
+      });
+      toast.info(`Snapshot salvo (${snap.product_count} produto(s)) — recuperável nas Configurações.`);
+    } catch (err) {
+      console.warn("Falha ao gerar snapshot pré-importação:", err);
+    }
+
+
 
     const built = inputRows.map((r) => buildPayload(r, map));
     const valid = built.filter((p) => p.name && p.sku);

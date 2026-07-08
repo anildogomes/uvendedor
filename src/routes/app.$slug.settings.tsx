@@ -7,6 +7,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { deleteMyAccount } from "@/lib/account.functions";
 import { exportEntityCsv } from "@/lib/backup-export.functions";
+import {
+  listCatalogSnapshots,
+  getSnapshotDownloadUrl,
+  deleteCatalogSnapshot,
+  createCatalogSnapshot,
+} from "@/lib/catalog-snapshot.functions";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -330,6 +336,8 @@ function SettingsPage() {
 
       <DataExport companyId={currentCompanyId} />
 
+      {isOwner ? <CatalogSnapshots companyId={currentCompanyId} /> : null}
+
       <DangerZone />
     </div>
   );
@@ -410,6 +418,182 @@ function DataExport({ companyId }: { companyId: string | null }) {
 
       <p className="mt-4 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         Cópias adicionais do banco são mantidas automaticamente pela infraestrutura (Supabase). Este backup manual é seu, para uso local e portabilidade.
+      </p>
+    </section>
+  );
+}
+
+type SnapshotRow = {
+  id: string;
+  created_at: string;
+  product_count: number;
+  byte_size: number;
+  source: string;
+  notes: string | null;
+  storage_path: string;
+};
+
+function formatBytes(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function CatalogSnapshots({ companyId }: { companyId: string | null }) {
+  const [rows, setRows] = useState<SnapshotRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const list = useServerFn(listCatalogSnapshots);
+  const link = useServerFn(getSnapshotDownloadUrl);
+  const remove = useServerFn(deleteCatalogSnapshot);
+  const create = useServerFn(createCatalogSnapshot);
+
+  async function refresh() {
+    if (!companyId) return;
+    setLoading(true);
+    try {
+      const data = await list({ data: { company_id: companyId } });
+      setRows(data as SnapshotRow[]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao listar snapshots.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
+
+  async function download(id: string) {
+    if (!companyId) return;
+    setBusyId(id);
+    try {
+      const res = await link({ data: { company_id: companyId, snapshot_id: id } });
+      window.location.href = res.url;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao gerar link.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function del(id: string) {
+    if (!companyId) return;
+    if (!confirm("Excluir este snapshot? Esta ação não pode ser desfeita.")) return;
+    setBusyId(id);
+    try {
+      await remove({ data: { company_id: companyId, snapshot_id: id } });
+      setRows((r) => r.filter((x) => x.id !== id));
+      toast.success("Snapshot excluído.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao excluir.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function createManual() {
+    if (!companyId) return;
+    setCreating(true);
+    try {
+      const snap = await create({ data: { company_id: companyId, source: "manual" } });
+      toast.success(`Snapshot criado com ${snap.product_count} produto(s).`);
+      await refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao criar snapshot.");
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-background p-6 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3">
+          <Database className="mt-0.5 h-5 w-5 text-primary" />
+          <div>
+            <h2 className="text-base font-semibold">Snapshots do catálogo</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Uma cópia completa do seu catálogo é salva automaticamente antes de cada importação de planilha.
+              Baixe o JSON para restaurar manualmente em caso de erro.
+            </p>
+          </div>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="shrink-0 gap-2"
+          onClick={createManual}
+          disabled={creating || !companyId}
+        >
+          {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          {creating ? "Gerando..." : "Criar agora"}
+        </Button>
+      </div>
+
+      <div className="mt-5">
+        {loading ? (
+          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
+            Nenhum snapshot ainda. Um será gerado automaticamente na próxima importação.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map((r) => {
+              const dt = new Date(r.created_at);
+              return (
+                <li key={r.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">
+                      {dt.toLocaleString("pt-BR")}
+                      <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {r.source}
+                      </span>
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {r.product_count} produto(s) · {formatBytes(r.byte_size)}
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => download(r.id)}
+                      disabled={busyId === r.id}
+                    >
+                      {busyId === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                      Baixar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="gap-2 text-destructive hover:text-destructive"
+                      onClick={() => del(r.id)}
+                      disabled={busyId === r.id}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+
+      <p className="mt-4 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+        Snapshots incluem SKU, nome, preços, estoque e URL da imagem — tudo que uma planilha pode sobrescrever.
+        Para restaurar, abra o JSON e reimporte os campos desejados (ou peça suporte).
       </p>
     </section>
   );

@@ -350,11 +350,67 @@ type ImportReport = {
   companyId: string | null;
 };
 
+const STEPS: { n: 1 | 2 | 3 | 4; label: string; icon: typeof UploadCloud }[] = [
+  { n: 1, label: "Enviar", icon: UploadCloud },
+  { n: 2, label: "Mapear", icon: ListChecks },
+  { n: 3, label: "Importar", icon: Rocket },
+  { n: 4, label: "Relatório", icon: CheckCircle2 },
+];
+
+function Stepper({ current }: { current: 1 | 2 | 3 | 4 }) {
+  return (
+    <ol className="mb-6 flex items-center gap-1 sm:gap-2">
+      {STEPS.map((s, i) => {
+        const active = s.n === current;
+        const done = s.n < current;
+        const Icon = s.icon;
+        return (
+          <li key={s.n} className="flex flex-1 items-center gap-1 sm:gap-2">
+            <div
+              className={
+                "flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium transition sm:px-3 " +
+                (active
+                  ? "bg-primary text-primary-foreground"
+                  : done
+                    ? "bg-primary/10 text-primary"
+                    : "bg-muted text-muted-foreground")
+              }
+            >
+              {done ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{s.label}</span>
+              <span className="sm:hidden">{s.n}</span>
+            </div>
+            {i < STEPS.length - 1 && (
+              <div className={"h-px flex-1 " + (done ? "bg-primary/50" : "bg-border")} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function downloadTemplate() {
+  const headers = ["nome", "sku", "preco", "marca", "categoria", "estoque", "descricao", "imagem"];
+  const sample = ["Camiseta Básica", "SKU-001", "49,90", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
+  const csv = headers.join(",") + "\n" + sample.join(",") + "\n";
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "modelo-importacao-produtos.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [fileName, setFileName] = useState<string>("");
+  const [dragActive, setDragActive] = useState(false);
   const [rows, setRows] = useState<Record<string, any>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<Record<TargetKey, string>>({} as any);
+  const [autoDetected, setAutoDetected] = useState<Set<TargetKey>>(new Set());
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [doneCount, setDoneCount] = useState(0);
@@ -372,7 +428,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     validCount: number;
   } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
-  const quickRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
 
   const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {
     try {

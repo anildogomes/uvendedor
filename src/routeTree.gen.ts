@@ -40,6 +40,7 @@ import { Route as AppSlugProdutosProductIdRouteImport } from './routes/app.$slug
 import { Route as AppSlugOrdersNewRouteImport } from './routes/app.$slug.orders.new'
 import { Route as AppSlugFinancePriceListsRouteImport } from './routes/app.$slug.finance.price-lists'
 import { Route as AppSlugFinancePaymentRulesRouteImport } from './routes/app.$slug.finance.payment-rules'
+import { Route as ApiPublicHooksCleanupSnapshotsRouteImport } from './routes/api/public/hooks/cleanup-snapshots'
 import { Route as AppSlugOrdersOrderIdEditRouteImport } from './routes/app.$slug.orders.$orderId.edit'
 
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
@@ -202,6 +203,12 @@ const AppSlugFinancePaymentRulesRoute =
     path: '/finance/payment-rules',
     getParentRoute: () => AppSlugRoute,
   } as any)
+const ApiPublicHooksCleanupSnapshotsRoute =
+  ApiPublicHooksCleanupSnapshotsRouteImport.update({
+    id: '/api/public/hooks/cleanup-snapshots',
+    path: '/api/public/hooks/cleanup-snapshots',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppSlugOrdersOrderIdEditRoute =
   AppSlugOrdersOrderIdEditRouteImport.update({
     id: '/$orderId/edit',
@@ -229,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/storefront': typeof AppSlugStorefrontRouteWithChildren
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
   '/app/$slug/orders/new': typeof AppSlugOrdersNewRoute
@@ -262,6 +270,7 @@ export interface FileRoutesByTo {
   '/app/$slug/settings': typeof AppSlugSettingsRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
   '/app/$slug/orders/new': typeof AppSlugOrdersNewRoute
@@ -297,6 +306,7 @@ export interface FileRoutesById {
   '/app/$slug/storefront': typeof AppSlugStorefrontRouteWithChildren
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
   '/app/$slug/orders/new': typeof AppSlugOrdersNewRoute
@@ -333,6 +343,7 @@ export interface FileRouteTypes {
     | '/app/$slug/storefront'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/api/public/hooks/cleanup-snapshots'
     | '/app/$slug/finance/payment-rules'
     | '/app/$slug/finance/price-lists'
     | '/app/$slug/orders/new'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/app/$slug/settings'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/api/public/hooks/cleanup-snapshots'
     | '/app/$slug/finance/payment-rules'
     | '/app/$slug/finance/price-lists'
     | '/app/$slug/orders/new'
@@ -400,6 +412,7 @@ export interface FileRouteTypes {
     | '/app/$slug/storefront'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/api/public/hooks/cleanup-snapshots'
     | '/app/$slug/finance/payment-rules'
     | '/app/$slug/finance/price-lists'
     | '/app/$slug/orders/new'
@@ -425,6 +438,7 @@ export interface RootRouteChildren {
   SelectCompanyRoute: typeof SelectCompanyRoute
   AppSlugRoute: typeof AppSlugRouteWithChildren
   StoreSlugRoute: typeof StoreSlugRoute
+  ApiPublicHooksCleanupSnapshotsRoute: typeof ApiPublicHooksCleanupSnapshotsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -646,6 +660,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugFinancePaymentRulesRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/api/public/hooks/cleanup-snapshots': {
+      id: '/api/public/hooks/cleanup-snapshots'
+      path: '/api/public/hooks/cleanup-snapshots'
+      fullPath: '/api/public/hooks/cleanup-snapshots'
+      preLoaderRoute: typeof ApiPublicHooksCleanupSnapshotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/$slug/orders/$orderId/edit': {
       id: '/app/$slug/orders/$orderId/edit'
       path: '/$orderId/edit'
@@ -750,6 +771,7 @@ const rootRouteChildren: RootRouteChildren = {
   SelectCompanyRoute: SelectCompanyRoute,
   AppSlugRoute: AppSlugRouteWithChildren,
   StoreSlugRoute: StoreSlugRoute,
+  ApiPublicHooksCleanupSnapshotsRoute: ApiPublicHooksCleanupSnapshotsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

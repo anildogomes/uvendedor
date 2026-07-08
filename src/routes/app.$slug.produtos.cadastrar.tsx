@@ -553,6 +553,19 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const t0 = Date.now();
     setStartedAt(t0);
 
+    // Snapshot automático do catálogo atual antes de qualquer alteração.
+    // Falha aqui não bloqueia a importação — apenas registra no console.
+    try {
+      const snap = await snapshot({
+        data: { company_id: companyId, source: "import" },
+      });
+      toast.info(`Snapshot salvo (${snap.product_count} produto(s)) — recuperável nas Configurações.`);
+    } catch (err) {
+      console.warn("Falha ao gerar snapshot pré-importação:", err);
+    }
+
+
+
     const built = inputRows.map((r) => buildPayload(r, map));
     const valid = built.filter((p) => p.name && p.sku);
     const invalidRows = built.length - valid.length;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Search, Trash2 } from "lucide-react";
+import { Check, Loader2, PackageSearch, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -49,6 +49,8 @@ function EditQuotePage() {
   const [productQuery, setProductQuery] = useState("");
   const [productResults, setProductResults] = useState<Product[]>([]);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
+  const [searching, setSearching] = useState(false);
+
 
   const [paymentRules, setPaymentRules] = useState<{
     min_installment_value: number;
@@ -119,7 +121,8 @@ function EditQuotePage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
-    if (q.length < 2) { setProductResults([]); return; }
+    if (q.length < 2) { setProductResults([]); setSearching(false); return; }
+    setSearching(true);
     const tokens = q.split(/\s+/).filter(Boolean);
     const t = setTimeout(() => {
       let req = supabase.from("products").select("id, name, sku, price, brand, category, stock, image_url").eq("company_id", currentCompanyId).eq("hidden" as any, false);
@@ -128,10 +131,14 @@ function EditQuotePage() {
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
       }
       if (!showOutOfStock) req = req.gt("stock", 0);
-      req.order("name").limit(50).then(({ data }) => setProductResults((data as Product[]) ?? []));
+      req.order("name").limit(50).then(({ data }) => {
+        setProductResults((data as Product[]) ?? []);
+        setSearching(false);
+      });
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
+
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
   const total = Math.max(0, subtotal - discount);
@@ -230,17 +237,77 @@ function EditQuotePage() {
             <>
               {/* Itens */}
               <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input value={productQuery} onChange={(e) => setProductQuery(e.target.value)}
-                      placeholder="Buscar produto para adicionar..." className="bg-background pl-9" />
+                {/* Busca de produtos */}
+                <div className="sticky top-0 z-10 -mx-3 -mt-3 space-y-2 rounded-t-xl border-b border-border bg-muted/60 px-3 py-3 backdrop-blur supports-[backdrop-filter]:bg-muted/40 sm:relative sm:top-auto sm:mx-0 sm:mt-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+                    <div className="relative flex-1">
+                      {searching ? (
+                        <Loader2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+                      ) : (
+                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                      )}
+                      <Input
+                        value={productQuery}
+                        onChange={(e) => setProductQuery(e.target.value)}
+                        onKeyDown={(e) => { if (e.key === "Escape") setProductQuery(""); }}
+                        placeholder="Buscar por nome, SKU, marca ou categoria..."
+                        className="h-10 bg-background pl-9 pr-9"
+                        autoComplete="off"
+                        inputMode="search"
+                      />
+                      {productQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setProductQuery("")}
+                          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          aria-label="Limpar busca"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
+                    <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground sm:text-sm">
+                      <input
+                        type="checkbox"
+                        checked={showOutOfStock}
+                        onChange={(e) => setShowOutOfStock(e.target.checked)}
+                        className="h-4 w-4 rounded border-border"
+                      />
+                      Incluir esgotados
+                    </label>
                   </div>
-                  <label className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">
-                    <input type="checkbox" checked={showOutOfStock} onChange={(e) => setShowOutOfStock(e.target.checked)} className="h-4 w-4 rounded border-border" />
-                    Incluir esgotados
-                  </label>
+
+                  {productQuery.trim().length >= 2 && (
+                    <div className="flex items-center justify-between text-xs text-muted-foreground">
+                      <span>
+                        {searching
+                          ? "Buscando..."
+                          : productResults.length === 0
+                            ? "Nenhum resultado"
+                            : `${productResults.length} resultado${productResults.length > 1 ? "s" : ""}${productResults.length === 50 ? " (refine para ver mais)" : ""}`}
+                      </span>
+                      {!searching && productResults.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setProductQuery("")}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          Fechar
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
+
+                {productQuery.trim().length >= 2 && !searching && productResults.length === 0 && (
+                  <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border bg-background p-6 text-center">
+                    <PackageSearch className="h-8 w-8 text-muted-foreground" />
+                    <p className="text-sm font-medium">Nenhum produto encontrado</p>
+                    <p className="text-xs text-muted-foreground">
+                      Tente outro termo{!showOutOfStock ? " ou marque \"Incluir esgotados\"" : ""}.
+                    </p>
+                  </div>
+                )}
 
                 {productQuery.trim().length >= 2 && productResults.length > 0 && (
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
@@ -274,6 +341,7 @@ function EditQuotePage() {
                     ))}
                   </div>
                 )}
+
 
                 {cart.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-border bg-background p-6 text-center text-sm text-muted-foreground">

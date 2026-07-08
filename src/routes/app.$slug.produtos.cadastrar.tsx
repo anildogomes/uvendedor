@@ -334,6 +334,8 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
 }
 
 
+type ImportMode = "replace";
+
 type ImportReport = {
   created: number;
   updated: number;

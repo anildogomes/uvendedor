@@ -1,0 +1,237 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const BUCKET = "catalog-snapshots";
+
+// Campos do produto que fazem sentido restaurar a partir de um snapshot.
+export const RESTORABLE_FIELDS = [
+  "name",
+  "description",
+  "price",
+  "cost_price",
+  "stock",
+  "image_url",
+  "category",
+  "unit",
+  "barcode",
+  "weight",
+] as const;
+export type RestorableField = (typeof RESTORABLE_FIELDS)[number];
+
+const previewInput = z.object({
+  company_id: z.string().uuid(),
+  snapshot_id: z.string().uuid(),
+});
+
+/**
+ * Lê o snapshot e devolve um resumo (contagem + amostra) para o UI mostrar
+ * antes de confirmar a restauração.
+ */
+export const previewCatalogSnapshot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => previewInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: mem } = await supabase
+      .from("memberships")
+      .select("role, status")
+      .eq("company_id", data.company_id)
+      .eq("user_id", userId)
+      .eq("status", "ACTIVE")
+      .maybeSingle();
+    if (!mem || mem.role !== "OWNER") {
+      throw new Error("Apenas o proprietário pode restaurar snapshots.");
+    }
+
+    const { data: snap, error } = await supabase
+      .from("catalog_snapshots")
+      .select("storage_path, created_at, product_count")
+      .eq("id", data.snapshot_id)
+      .eq("company_id", data.company_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!snap) throw new Error("Snapshot não encontrado.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: file, error: dErr } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .download(snap.storage_path);
+    if (dErr || !file) throw new Error(dErr?.message ?? "Falha ao ler snapshot.");
+
+    const text = await file.text();
+    const parsed = JSON.parse(text) as {
+      products: Array<Record<string, unknown>>;
+    };
+    const products = parsed.products ?? [];
+
+    // Compara com estado atual: quantos SKUs do snapshot ainda existem, quantos sumiram.
+    const skus = products
+      .map((p) => (typeof p.sku === "string" ? p.sku : ""))
+      .filter(Boolean);
+
+    const existing = new Set<string>();
+    const Q = 200;
+    for (let i = 0; i < skus.length; i += Q) {
+      const slice = skus.slice(i, i + Q);
+      const { data: rows } = await supabase
+        .from("products")
+        .select("sku")
+        .eq("company_id", data.company_id)
+        .in("sku", slice);
+      for (const r of rows ?? []) existing.add(r.sku as string);
+    }
+
+    const missing = skus.filter((s) => !existing.has(s));
+
+    return {
+      snapshot_created_at: snap.created_at as string,
+      total_in_snapshot: products.length,
+      matching_current: skus.length - missing.length,
+      missing_in_current: missing.length,
+      missing_sample: missing.slice(0, 20),
+    };
+  });
+
+const restoreInput = z.object({
+  company_id: z.string().uuid(),
+  snapshot_id: z.string().uuid(),
+  fields: z.array(z.enum(RESTORABLE_FIELDS)).min(1),
+  recreate_missing: z.boolean().default(false),
+});
+
+/**
+ * Restaura os campos escolhidos aplicando UPDATE nos SKUs que existem hoje.
+ * Se `recreate_missing` for true, também recria os SKUs ausentes com os dados do snapshot.
+ * NUNCA apaga produtos.
+ */
+export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => restoreInput.parse(d))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+
+    const { data: mem } = await supabase
+      .from("memberships")
+      .select("role, status")
+      .eq("company_id", data.company_id)
+      .eq("user_id", userId)
+      .eq("status", "ACTIVE")
+      .maybeSingle();
+    if (!mem || mem.role !== "OWNER") {
+      throw new Error("Apenas o proprietário pode restaurar snapshots.");
+    }
+
+    const { data: snap, error } = await supabase
+      .from("catalog_snapshots")
+      .select("storage_path")
+      .eq("id", data.snapshot_id)
+      .eq("company_id", data.company_id)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!snap) throw new Error("Snapshot não encontrado.");
+
+    // Antes de restaurar, cria um snapshot de segurança do estado atual.
+    // Se essa etapa falhar, aborta a restauração para o usuário não perder o estado atual.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const nowProducts: Array<Record<string, unknown>> = [];
+    {
+      const PAGE = 1000;
+      let from = 0;
+      // eslint-disable-next-line no-constant-condition
+      while (true) {
+        const { data: rows, error: rErr } = await supabaseAdmin
+          .from("products")
+          .select("*")
+          .eq("company_id", data.company_id)
+          .order("sku", { ascending: true })
+          .range(from, from + PAGE - 1);
+        if (rErr) throw new Error(rErr.message);
+        const chunk = rows ?? [];
+        nowProducts.push(...(chunk as Array<Record<string, unknown>>));
+        if (chunk.length < PAGE) break;
+        from += PAGE;
+      }
+      const payload = {
+        version: 1,
+        company_id: data.company_id,
+        created_at: new Date().toISOString(),
+        source: "pre-restore",
+        product_count: nowProducts.length,
+        products: nowProducts,
+      };
+      const body = new TextEncoder().encode(JSON.stringify(payload));
+      const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+      const path = `${data.company_id}/${stamp}-pre-restore.json`;
+      const { error: upErr } = await supabaseAdmin.storage
+        .from(BUCKET)
+        .upload(path, body, { contentType: "application/json", upsert: false });
+      if (upErr) throw new Error(`Falha ao salvar snapshot de segurança: ${upErr.message}`);
+      await supabaseAdmin.from("catalog_snapshots").insert({
+        company_id: data.company_id,
+        storage_path: path,
+        product_count: nowProducts.length,
+        byte_size: body.byteLength,
+        source: "pre-restore",
+        notes: `Antes da restauração do snapshot ${data.snapshot_id}`,
+        created_by: userId,
+      });
+    }
+
+    // Lê o snapshot original.
+    const { data: file, error: dErr } = await supabaseAdmin.storage
+      .from(BUCKET)
+      .download(snap.storage_path);
+    if (dErr || !file) throw new Error(dErr?.message ?? "Falha ao ler snapshot.");
+    const parsed = JSON.parse(await file.text()) as {
+      products: Array<Record<string, unknown>>;
+    };
+    const snapshotProducts = parsed.products ?? [];
+
+    // Mapa dos existentes hoje (por SKU).
+    const currentBySku = new Map<string, Record<string, unknown>>();
+    for (const p of nowProducts) {
+      const sku = typeof p.sku === "string" ? p.sku : null;
+      if (sku) currentBySku.set(sku, p);
+    }
+
+    let updated = 0;
+    let created = 0;
+    const errors: string[] = [];
+
+    for (const snapProd of snapshotProducts) {
+      const sku = typeof snapProd.sku === "string" ? snapProd.sku : "";
+      if (!sku) continue;
+      const cur = currentBySku.get(sku);
+
+      if (cur) {
+        // UPDATE apenas dos campos escolhidos.
+        const changes: Record<string, unknown> = {};
+        for (const f of data.fields) {
+          if (f in snapProd) changes[f] = snapProd[f];
+        }
+        if (Object.keys(changes).length === 0) continue;
+        const { error: uErr } = await supabaseAdmin
+          .from("products")
+          .update(changes as never)
+          .eq("company_id", data.company_id)
+          .eq("sku", sku);
+        if (uErr) errors.push(`${sku}: ${uErr.message}`);
+        else updated++;
+      } else if (data.recreate_missing) {
+        // INSERT: usa o registro completo do snapshot (limpa id/created_at para deixar defaults).
+        const payload: Record<string, unknown> = { ...snapProd };
+        delete payload.id;
+        delete payload.created_at;
+        delete payload.updated_at;
+        payload.company_id = data.company_id;
+        const { error: iErr } = await supabaseAdmin.from("products").insert(payload as never);
+        if (iErr) errors.push(`${sku}: ${iErr.message}`);
+        else created++;
+      }
+    }
+
+    return { updated, created, errors: errors.slice(0, 20), error_count: errors.length };
+  });

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Save, Upload, X, Trash2, Loader2, AlertTriangle, Download, Database } from "lucide-react";
+import { Save, Upload, X, Trash2, Loader2, AlertTriangle, Download, Database, RotateCcw } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,6 +13,13 @@ import {
   deleteCatalogSnapshot,
   createCatalogSnapshot,
 } from "@/lib/catalog-snapshot.functions";
+import {
+  previewCatalogSnapshot,
+  restoreCatalogSnapshot,
+  RESTORABLE_FIELDS,
+  type RestorableField,
+} from "@/lib/catalog-restore.functions";
+import { Checkbox } from "@/components/ui/checkbox";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -444,10 +451,13 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<SnapshotRow | null>(null);
   const list = useServerFn(listCatalogSnapshots);
   const link = useServerFn(getSnapshotDownloadUrl);
   const remove = useServerFn(deleteCatalogSnapshot);
   const create = useServerFn(createCatalogSnapshot);
+
+
 
   async function refresh() {
     if (!companyId) return;
@@ -561,7 +571,18 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
                       {r.product_count} produto(s) · {formatBytes(r.byte_size)}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => setRestoreTarget(r)}
+                      disabled={busyId === r.id}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Restaurar
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -593,11 +614,212 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
 
       <p className="mt-4 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         Snapshots incluem SKU, nome, preços, estoque e URL da imagem — tudo que uma planilha pode sobrescrever.
-        Para restaurar, abra o JSON e reimporte os campos desejados (ou peça suporte).
+        Ao restaurar, um novo snapshot do estado atual é criado antes para permitir voltar atrás.
       </p>
+
+      <RestoreDialog
+        snapshot={restoreTarget}
+        companyId={companyId}
+        onClose={() => setRestoreTarget(null)}
+        onDone={() => {
+          setRestoreTarget(null);
+          refresh();
+        }}
+      />
     </section>
   );
 }
+
+type RestorePreview = {
+  snapshot_created_at: string;
+  total_in_snapshot: number;
+  matching_current: number;
+  missing_in_current: number;
+  missing_sample: string[];
+};
+
+function RestoreDialog({
+  snapshot,
+  companyId,
+  onClose,
+  onDone,
+}: {
+  snapshot: SnapshotRow | null;
+  companyId: string | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const preview = useServerFn(previewCatalogSnapshot);
+  const restore = useServerFn(restoreCatalogSnapshot);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [data, setData] = useState<RestorePreview | null>(null);
+  const [selected, setSelected] = useState<Set<RestorableField>>(new Set(["image_url"]));
+  const [recreate, setRecreate] = useState(false);
+  const [confirmText, setConfirmText] = useState("");
+
+  const open = snapshot !== null;
+
+  useEffect(() => {
+    if (!open || !snapshot || !companyId) {
+      setData(null);
+      setSelected(new Set(["image_url"]));
+      setRecreate(false);
+      setConfirmText("");
+      return;
+    }
+    setLoading(true);
+    preview({ data: { company_id: companyId, snapshot_id: snapshot.id } })
+      .then((res) => setData(res as RestorePreview))
+      .catch((err) => toast.error(err instanceof Error ? err.message : "Falha ao ler snapshot."))
+      .finally(() => setLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, snapshot?.id, companyId]);
+
+  function toggle(f: RestorableField) {
+    setSelected((s) => {
+      const n = new Set(s);
+      if (n.has(f)) n.delete(f);
+      else n.add(f);
+      return n;
+    });
+  }
+
+  const fieldLabels: Record<RestorableField, string> = {
+    name: "Nome",
+    description: "Descrição",
+    price: "Preço",
+    cost_price: "Custo",
+    stock: "Estoque",
+    image_url: "Imagem",
+    category: "Categoria",
+    unit: "Unidade",
+    barcode: "Código de barras",
+    weight: "Peso",
+  };
+
+  async function handleRestore() {
+    if (!snapshot || !companyId) return;
+    if (selected.size === 0) {
+      toast.error("Selecione ao menos um campo.");
+      return;
+    }
+    if (confirmText.trim().toUpperCase() !== "RESTAURAR") {
+      toast.error('Digite "RESTAURAR" para confirmar.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await restore({
+        data: {
+          company_id: companyId,
+          snapshot_id: snapshot.id,
+          fields: Array.from(selected),
+          recreate_missing: recreate,
+        },
+      });
+      const msg = `${res.updated} atualizado(s)` +
+        (res.created > 0 ? ` · ${res.created} recriado(s)` : "") +
+        (res.error_count > 0 ? ` · ${res.error_count} erro(s)` : "");
+      if (res.error_count > 0) toast.warning(msg);
+      else toast.success(msg);
+      onDone();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao restaurar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Restaurar snapshot</DialogTitle>
+          <DialogDescription>
+            {snapshot ? new Date(snapshot.created_at).toLocaleString("pt-BR") : ""}
+            {snapshot ? ` · ${snapshot.product_count} produto(s)` : ""}
+          </DialogDescription>
+        </DialogHeader>
+
+        {loading || !data ? (
+          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Lendo snapshot…
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
+              <p><strong className="text-foreground">{data.matching_current}</strong> SKU(s) do snapshot ainda existem hoje — serão atualizados.</p>
+              {data.missing_in_current > 0 ? (
+                <p className="mt-1">
+                  <strong className="text-foreground">{data.missing_in_current}</strong> SKU(s) do snapshot não existem mais.
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-medium">Campos para restaurar</p>
+              <div className="grid grid-cols-2 gap-2">
+                {RESTORABLE_FIELDS.map((f) => (
+                  <label key={f} className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm hover:bg-muted/40">
+                    <Checkbox checked={selected.has(f)} onCheckedChange={() => toggle(f)} />
+                    <span>{fieldLabels[f]}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {data.missing_in_current > 0 ? (
+              <label className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-3 text-sm hover:bg-muted/40">
+                <Checkbox checked={recreate} onCheckedChange={(v) => setRecreate(v === true)} className="mt-0.5" />
+                <span>
+                  <span className="font-medium">Recriar {data.missing_in_current} SKU(s) ausentes</span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">Insere de volta produtos que foram excluídos, com todos os campos do snapshot.</span>
+                </span>
+              </label>
+            ) : null}
+
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <div>
+                  <p className="font-medium text-foreground">Antes de restaurar, criaremos um snapshot do estado atual.</p>
+                  <p className="mt-1 text-muted-foreground">Você pode voltar atrás baixando esse novo snapshot na lista.</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <Label htmlFor="restore-confirm" className="text-xs">
+                Digite <span className="font-mono font-semibold">RESTAURAR</span> para confirmar
+              </Label>
+              <Input
+                id="restore-confirm"
+                value={confirmText}
+                onChange={(e) => setConfirmText(e.target.value)}
+                placeholder="RESTAURAR"
+                className="mt-1"
+              />
+            </div>
+          </div>
+        )}
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={busy}>Cancelar</Button>
+          <Button
+            onClick={handleRestore}
+            disabled={busy || loading || !data || selected.size === 0 || confirmText.trim().toUpperCase() !== "RESTAURAR"}
+            className="gap-2"
+          >
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+            {busy ? "Restaurando..." : "Restaurar"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 
 
 function DangerZone() {

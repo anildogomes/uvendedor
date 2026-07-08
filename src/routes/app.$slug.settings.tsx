@@ -663,24 +663,53 @@ const FIELD_LABEL: Record<string, string> = {
 function RestoreHistory({ companyId }: { companyId: string | null }) {
   const [rows, setRows] = useState<RestoreLogRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [undoingId, setUndoingId] = useState<string | null>(null);
   const list = useServerFn(listCatalogRestoreLog);
+  const restore = useServerFn(restoreCatalogSnapshot);
+
+  const load = useCallback(async () => {
+    if (!companyId) return;
+    setLoading(true);
+    try {
+      const d = await list({ data: { company_id: companyId } });
+      setRows(d as RestoreLogRow[]);
+    } catch {
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId, list]);
 
   useEffect(() => {
-    if (!companyId) return;
-    let mounted = true;
-    setLoading(true);
-    list({ data: { company_id: companyId } })
-      .then((d) => {
-        if (mounted) setRows(d as RestoreLogRow[]);
-      })
-      .catch(() => {
-        if (mounted) setRows([]);
-      })
-      .finally(() => mounted && setLoading(false));
-    return () => {
-      mounted = false;
-    };
-  }, [companyId, list]);
+    load();
+  }, [load]);
+
+  async function undo(r: RestoreLogRow) {
+    if (!companyId || !r.safety_snapshot_id) return;
+    if (
+      !confirm(
+        "Desfazer esta restauração aplicando o snapshot de segurança gerado antes dela? Os mesmos campos serão sobrescritos com o estado anterior.",
+      )
+    )
+      return;
+    setUndoingId(r.id);
+    try {
+      const res = await restore({
+        data: {
+          company_id: companyId,
+          snapshot_id: r.safety_snapshot_id,
+          fields: r.fields as RestorableField[],
+          recreate_missing: false,
+        },
+      });
+      toast.success(`Restauração desfeita: ${res.updated} produto(s) atualizados.`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha ao desfazer.");
+    } finally {
+      setUndoingId(null);
+    }
+  }
 
   if (loading) return null;
   if (rows.length === 0) return null;
@@ -693,13 +722,28 @@ function RestoreHistory({ companyId }: { companyId: string | null }) {
           const dt = new Date(r.created_at);
           const labels = r.fields.map((f) => FIELD_LABEL[f] ?? f).join(", ");
           return (
-            <li key={r.id} className="py-2 text-xs text-muted-foreground">
-              <span className="font-medium text-foreground">{dt.toLocaleString("pt-BR")}</span>
-              {" · "}
-              {r.updated_count} atualizados
-              {r.created_count > 0 ? ` · ${r.created_count} recriados` : ""}
-              {r.error_count > 0 ? ` · ${r.error_count} erros` : ""}
-              <div className="truncate">Campos: {labels || "—"}</div>
+            <li key={r.id} className="flex flex-col gap-2 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <span className="font-medium text-foreground">{dt.toLocaleString("pt-BR")}</span>
+                {" · "}
+                {r.updated_count} atualizados
+                {r.created_count > 0 ? ` · ${r.created_count} recriados` : ""}
+                {r.error_count > 0 ? ` · ${r.error_count} erros` : ""}
+                <div className="truncate">Campos: {labels || "—"}</div>
+              </div>
+              {r.safety_snapshot_id ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-2"
+                  onClick={() => undo(r)}
+                  disabled={undoingId === r.id}
+                >
+                  {undoingId === r.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+                  Desfazer
+                </Button>
+              ) : null}
             </li>
           );
         })}

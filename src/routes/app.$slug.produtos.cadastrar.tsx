@@ -445,41 +445,38 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
   };
 
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const res = await readFile(file);
-    if (!res) return;
-    setHeaders(res.hs);
-    setRows(res.json);
-    setMapping(guessMap(res.hs));
-    setStep(2);
-  };
-
-  const onQuickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !companyId) return;
+  const processFile = async (file: File) => {
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name) && !file.type.includes("sheet") && !file.type.includes("csv")) {
+      toast.error("Envie um arquivo .xlsx, .xls ou .csv");
+      return;
+    }
     const res = await readFile(file);
     if (!res) return;
     const map = guessMap(res.hs);
-    const missing = TARGET_FIELDS.filter(f => f.required && map[f.key] === "__none__");
-    if (missing.length > 0) {
-      toast.message("Importação rápida indisponível", {
-        description: `Não identificamos: ${missing.map(m => m.label.replace(" *","")).join(", ")}. Use o assistente de mapeamento.`,
-      });
-      setHeaders(res.hs);
-      setRows(res.json);
-      setMapping(map);
-      setStep(2);
-      return;
-    }
+    const detected = new Set<TargetKey>();
+    (Object.keys(map) as TargetKey[]).forEach((k) => { if (map[k] !== "__none__") detected.add(k); });
+    setFileName(file.name);
     setHeaders(res.hs);
     setRows(res.json);
     setMapping(map);
-    await runImport(res.json, map);
+    setAutoDetected(detected);
+    setStep(2);
   };
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) await processFile(file);
+  };
+
+  const onDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await processFile(file);
+  };
+
+
 
   const parsedPreview = useMemo(() => {
     return rows.slice(0, 5).map((r) => buildPayload(r, mapping));

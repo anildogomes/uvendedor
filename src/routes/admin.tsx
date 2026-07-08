@@ -50,21 +50,8 @@ function AdminPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
-  const [cleanupBusy, setCleanupBusy] = useState(false);
-  const runCleanup = useServerFn(cleanupOrphanProductImages);
 
-  const handleCleanup = async () => {
-    if (!confirm("Remover todos os arquivos órfãos do bucket product-images? Esta ação é irreversível.")) return;
-    setCleanupBusy(true);
-    try {
-      const res = await runCleanup();
-      toast.success(`Limpeza concluída: ${res.deleted} de ${res.scanned} arquivos removidos (${res.orphans} órfãos).`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Falha na limpeza");
-    } finally {
-      setCleanupBusy(false);
-    }
-  };
+
 
   useEffect(() => {
     Promise.all([

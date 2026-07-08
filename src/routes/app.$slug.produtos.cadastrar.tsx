@@ -1014,7 +1014,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const elapsed = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
     const rate = elapsed > 0 ? Math.round(doneCount / elapsed) : 0;
     return (
-      <div className="space-y-3 p-6 text-center">
+      <div>
+        <Stepper current={3} />
+        <div className="space-y-3 rounded-2xl border border-border p-8 text-center">
+
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
         <p className="text-sm font-medium">Importando produtos... {progress}%</p>
         <div className="mx-auto h-2 w-72 overflow-hidden rounded-full bg-muted">

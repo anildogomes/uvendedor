@@ -741,16 +741,54 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
   if (step === 1) {
     return (
-      <div className="space-y-3">
-        <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center transition hover:border-foreground/40 hover:bg-muted/40">
-          <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onFile} />
-          <FileSpreadsheet className="mb-2 h-7 w-7 text-muted-foreground" />
-          <p className="text-sm font-semibold">Selecionar planilha</p>
-          <p className="mt-1 text-xs text-muted-foreground">Revise o mapeamento e a pré-visualização antes de importar.</p>
+      <div className="space-y-4">
+        <Stepper current={1} />
+        <label
+          onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={onDrop}
+          className={
+            "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center transition " +
+            (dragActive
+              ? "border-primary bg-primary/5"
+              : "border-border hover:border-primary/50 hover:bg-muted/40")
+          }
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={onFile}
+          />
+          <div className={"mb-3 grid h-14 w-14 place-items-center rounded-full transition " + (dragActive ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary")}>
+            <UploadCloud className="h-7 w-7" />
+          </div>
+          <p className="text-base font-semibold">
+            {dragActive ? "Solte o arquivo aqui" : "Arraste e solte sua planilha"}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            ou <span className="font-medium text-primary underline underline-offset-2">clique para selecionar</span> · .xlsx, .xls ou .csv
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><Sparkles className="h-3 w-3" /> Detecta colunas automaticamente</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><RefreshCw className="h-3 w-3" /> Atualiza existentes + cria novos</span>
+          </div>
         </label>
+
+        <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <p className="text-sm font-medium">Primeira vez importando?</p>
+            <p className="text-xs text-muted-foreground">Baixe nosso modelo com as colunas prontas.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+            <FileDown className="mr-2 h-4 w-4" /> Baixar modelo (CSV)
+          </Button>
+        </div>
       </div>
     );
   }
+
 
   if (step === 2) {
     return (

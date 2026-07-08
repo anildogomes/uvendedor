@@ -119,11 +119,8 @@ function AdminPage() {
                 <ArrowLeft className="h-4 w-4" /> Painel
               </Button>
             </Link>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleCleanup} disabled={cleanupBusy} title="Remove imagens sem produto vivo do bucket product-images">
-              {cleanupBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-              Limpar imagens órfãs
-            </Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={signOut}>
+
               <LogOut className="h-4 w-4" /> Sair
             </Button>
           </div>

@@ -214,15 +214,16 @@ function EditQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="max-w-4xl gap-0 p-0">
-        <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
-          <DialogTitle className="text-xl font-semibold">
+      <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
+        <DialogHeader className="shrink-0 space-y-1 border-b border-border px-4 pb-3 pt-4 sm:px-6 sm:pt-6">
+          <DialogTitle className="text-base font-semibold sm:text-xl">
             Editar orçamento {quoteNumber ? `#${quoteNumber}` : ""}
           </DialogTitle>
-          <p className="text-sm text-muted-foreground">Cliente: {customerName || "—"}</p>
+          <p className="truncate text-xs text-muted-foreground sm:text-sm">Cliente: {customerName || "—"}</p>
         </DialogHeader>
 
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto px-6 pb-2">
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-3 pt-3 sm:max-h-[65vh] sm:px-6 sm:pb-2">
+
           {loading ? (
             <p className="py-10 text-center text-sm text-muted-foreground">Carregando…</p>
           ) : (

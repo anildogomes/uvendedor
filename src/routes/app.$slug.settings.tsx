@@ -451,10 +451,13 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<SnapshotRow | null>(null);
   const list = useServerFn(listCatalogSnapshots);
   const link = useServerFn(getSnapshotDownloadUrl);
   const remove = useServerFn(deleteCatalogSnapshot);
   const create = useServerFn(createCatalogSnapshot);
+
+
 
   async function refresh() {
     if (!companyId) return;

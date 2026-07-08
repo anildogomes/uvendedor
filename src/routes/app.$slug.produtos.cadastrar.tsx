@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import {
   Plus, Upload, ImagePlus, X, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check, ArrowLeft,
+  UploadCloud, FileDown, Sparkles, ListChecks, Rocket, CheckCircle2, AlertTriangle, Trash2, PlusCircle, RefreshCw,
 } from "lucide-react";
+
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -348,11 +350,67 @@ type ImportReport = {
   companyId: string | null;
 };
 
+const STEPS: { n: 1 | 2 | 3 | 4; label: string; icon: typeof UploadCloud }[] = [
+  { n: 1, label: "Enviar", icon: UploadCloud },
+  { n: 2, label: "Mapear", icon: ListChecks },
+  { n: 3, label: "Importar", icon: Rocket },
+  { n: 4, label: "Relatório", icon: CheckCircle2 },
+];
+
+function Stepper({ current }: { current: 1 | 2 | 3 | 4 }) {
+  return (
+    <ol className="mb-6 flex items-center gap-1 sm:gap-2">
+      {STEPS.map((s, i) => {
+        const active = s.n === current;
+        const done = s.n < current;
+        const Icon = s.icon;
+        return (
+          <li key={s.n} className="flex flex-1 items-center gap-1 sm:gap-2">
+            <div
+              className={
+                "flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium transition sm:px-3 " +
+                (active
+                  ? "bg-primary text-primary-foreground"
+                  : done
+                    ? "bg-primary/10 text-primary"
+                    : "bg-muted text-muted-foreground")
+              }
+            >
+              {done ? <Check className="h-3.5 w-3.5" /> : <Icon className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{s.label}</span>
+              <span className="sm:hidden">{s.n}</span>
+            </div>
+            {i < STEPS.length - 1 && (
+              <div className={"h-px flex-1 " + (done ? "bg-primary/50" : "bg-border")} />
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function downloadTemplate() {
+  const headers = ["nome", "sku", "preco", "marca", "categoria", "estoque", "descricao", "imagem"];
+  const sample = ["Camiseta Básica", "SKU-001", "49,90", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
+  const csv = headers.join(",") + "\n" + sample.join(",") + "\n";
+  const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "modelo-importacao-produtos.csv";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
+  const [fileName, setFileName] = useState<string>("");
+  const [dragActive, setDragActive] = useState(false);
   const [rows, setRows] = useState<Record<string, any>[]>([]);
   const [headers, setHeaders] = useState<string[]>([]);
   const [mapping, setMapping] = useState<Record<TargetKey, string>>({} as any);
+  const [autoDetected, setAutoDetected] = useState<Set<TargetKey>>(new Set());
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [doneCount, setDoneCount] = useState(0);
@@ -370,7 +428,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     validCount: number;
   } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
-  const quickRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
 
   const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {
     try {
@@ -386,41 +445,38 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     }
   };
 
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    const res = await readFile(file);
-    if (!res) return;
-    setHeaders(res.hs);
-    setRows(res.json);
-    setMapping(guessMap(res.hs));
-    setStep(2);
-  };
-
-  const onQuickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file || !companyId) return;
+  const processFile = async (file: File) => {
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name) && !file.type.includes("sheet") && !file.type.includes("csv")) {
+      toast.error("Envie um arquivo .xlsx, .xls ou .csv");
+      return;
+    }
     const res = await readFile(file);
     if (!res) return;
     const map = guessMap(res.hs);
-    const missing = TARGET_FIELDS.filter(f => f.required && map[f.key] === "__none__");
-    if (missing.length > 0) {
-      toast.message("Importação rápida indisponível", {
-        description: `Não identificamos: ${missing.map(m => m.label.replace(" *","")).join(", ")}. Use o assistente de mapeamento.`,
-      });
-      setHeaders(res.hs);
-      setRows(res.json);
-      setMapping(map);
-      setStep(2);
-      return;
-    }
+    const detected = new Set<TargetKey>();
+    (Object.keys(map) as TargetKey[]).forEach((k) => { if (map[k] !== "__none__") detected.add(k); });
+    setFileName(file.name);
     setHeaders(res.hs);
     setRows(res.json);
     setMapping(map);
-    await runImport(res.json, map);
+    setAutoDetected(detected);
+    setStep(2);
   };
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) await processFile(file);
+  };
+
+  const onDrop = async (e: React.DragEvent<HTMLLabelElement>) => {
+    e.preventDefault();
+    setDragActive(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await processFile(file);
+  };
+
+
 
   const parsedPreview = useMemo(() => {
     return rows.slice(0, 5).map((r) => buildPayload(r, mapping));
@@ -648,9 +704,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
   const reset = () => {
     setStep(1); setRows([]); setHeaders([]); setMapping({} as any);
-    setReport(null); setProgress(0);
+    setReport(null); setProgress(0); setFileName(""); setAutoDetected(new Set());
     setDoneCount(0); setTotalCount(0); setStartedAt(null); setEtaSec(null);
   };
+
 
   const downloadFullReport = () => {
     if (!report) return;
@@ -684,43 +741,141 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
   if (step === 1) {
     return (
-      <div className="space-y-3">
-        <label className="group flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border p-6 text-center transition hover:border-foreground/40 hover:bg-muted/40">
-          <input type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={onFile} />
-          <FileSpreadsheet className="mb-2 h-7 w-7 text-muted-foreground" />
-          <p className="text-sm font-semibold">Selecionar planilha</p>
-          <p className="mt-1 text-xs text-muted-foreground">Revise o mapeamento e a pré-visualização antes de importar.</p>
+      <div className="space-y-4">
+        <Stepper current={1} />
+        <label
+          onDragOver={(e) => { e.preventDefault(); setDragActive(true); }}
+          onDragLeave={() => setDragActive(false)}
+          onDrop={onDrop}
+          className={
+            "group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center transition " +
+            (dragActive
+              ? "border-primary bg-primary/5"
+              : "border-border hover:border-primary/50 hover:bg-muted/40")
+          }
+        >
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            className="hidden"
+            onChange={onFile}
+          />
+          <div className={"mb-3 grid h-14 w-14 place-items-center rounded-full transition " + (dragActive ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary")}>
+            <UploadCloud className="h-7 w-7" />
+          </div>
+          <p className="text-base font-semibold">
+            {dragActive ? "Solte o arquivo aqui" : "Arraste e solte sua planilha"}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            ou <span className="font-medium text-primary underline underline-offset-2">clique para selecionar</span> · .xlsx, .xls ou .csv
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><Sparkles className="h-3 w-3" /> Detecta colunas automaticamente</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><RefreshCw className="h-3 w-3" /> Atualiza existentes + cria novos</span>
+          </div>
         </label>
+
+        <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <p className="text-sm font-medium">Primeira vez importando?</p>
+            <p className="text-xs text-muted-foreground">Baixe nosso modelo com as colunas prontas.</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>
+            <FileDown className="mr-2 h-4 w-4" /> Baixar modelo (CSV)
+          </Button>
+        </div>
       </div>
     );
   }
 
+
   if (step === 2) {
+    const missingRequired = TARGET_FIELDS.filter(f => f.required && (mapping[f.key] === "__none__" || !mapping[f.key]));
+    const sampleFor = (col: string) => {
+      if (!col || col === "__none__") return "";
+      for (const r of rows) {
+        const v = r[col];
+        if (v !== "" && v != null) return String(v).slice(0, 40);
+      }
+      return "";
+    };
     return (
       <div className="space-y-5">
+        <Stepper current={2} />
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <FileSpreadsheet className="h-4 w-4 shrink-0 text-primary" />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{fileName || "planilha.xlsx"}</p>
+              <p className="text-xs text-muted-foreground">
+                {rows.length.toLocaleString("pt-BR")} linhas · {headers.length} colunas · {autoDetected.size}/{TARGET_FIELDS.length} campos detectados
+              </p>
+            </div>
+          </div>
+          <Button variant="ghost" size="sm" onClick={reset}>
+            <RefreshCw className="mr-2 h-3.5 w-3.5" /> Trocar arquivo
+          </Button>
+        </div>
+
         <div>
           <p className="text-sm font-medium">Mapear colunas</p>
           <p className="text-xs text-muted-foreground">
-            {rows.length} linhas detectadas. Combine os campos do produto com as colunas da sua planilha.
+            Combine os campos do produto com as colunas da planilha. Sugestões automáticas estão marcadas.
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          {TARGET_FIELDS.map((f) => (
-            <div key={f.key}>
-              <Label>{f.label}</Label>
-              <Select
-                value={mapping[f.key] ?? "__none__"}
-                onValueChange={(v) => setMapping((m) => ({ ...m, [f.key]: v }))}
-              >
-                <SelectTrigger><SelectValue placeholder="Selecione a coluna" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">— não importar —</SelectItem>
-                  {headers.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          ))}
+          {TARGET_FIELDS.map((f) => {
+            const val = mapping[f.key] ?? "__none__";
+            const auto = autoDetected.has(f.key) && val !== "__none__";
+            const missing = f.required && val === "__none__";
+            const sample = sampleFor(val);
+            return (
+              <div key={f.key}>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <Label className={missing ? "text-destructive" : ""}>{f.label}</Label>
+                  {auto && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">
+                      <Sparkles className="h-2.5 w-2.5" /> auto
+                    </span>
+                  )}
+                  {missing && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                      <AlertTriangle className="h-2.5 w-2.5" /> obrigatório
+                    </span>
+                  )}
+                </div>
+                <Select
+                  value={val}
+                  onValueChange={(v) => setMapping((m) => ({ ...m, [f.key]: v }))}
+                >
+                  <SelectTrigger className={missing ? "border-destructive/50" : ""}>
+                    <SelectValue placeholder="Selecione a coluna" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">— não importar —</SelectItem>
+                    {headers.map((h) => <SelectItem key={h} value={h}>{h}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {sample && (
+                  <p className="mt-1 truncate text-[11px] text-muted-foreground">
+                    Exemplo: <span className="font-mono text-foreground/70">{sample}</span>
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
+
+        {missingRequired.length > 0 && (
+          <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Mapeie os campos obrigatórios: <strong>{missingRequired.map(m => m.label.replace(" *","")).join(", ")}</strong>.
+            </span>
+          </div>
+        )}
+
 
         <div className="rounded-xl border border-border">
           <div className="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">Pré-visualização (5 primeiras linhas)</div>
@@ -859,7 +1014,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const elapsed = startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
     const rate = elapsed > 0 ? Math.round(doneCount / elapsed) : 0;
     return (
-      <div className="space-y-3 p-6 text-center">
+      <div>
+        <Stepper current={3} />
+        <div className="space-y-3 rounded-2xl border border-border p-8 text-center">
+
         <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
         <p className="text-sm font-medium">Importando produtos... {progress}%</p>
         <div className="mx-auto h-2 w-72 overflow-hidden rounded-full bg-muted">
@@ -880,8 +1038,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
         <p className="pt-1 text-[11px] text-muted-foreground">Mantenha esta aba aberta até a conclusão.</p>
+        </div>
       </div>
     );
+
   }
 
   // step 4 — relatório
@@ -889,7 +1049,9 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const okCount = r.created + r.updated;
   return (
     <div className="space-y-4">
+      <Stepper current={4} />
       <div className="flex flex-wrap items-center gap-2">
+
         <Badge variant={r.errors.length ? "secondary" : "default"}>
           {r.errors.length ? "Concluído com avisos" : "Concluído"}
         </Badge>

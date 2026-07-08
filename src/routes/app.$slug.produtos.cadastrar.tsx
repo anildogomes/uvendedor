@@ -427,6 +427,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     validCount: number;
   } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
 

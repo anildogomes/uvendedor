@@ -227,7 +227,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
         delete payload.created_at;
         delete payload.updated_at;
         payload.company_id = data.company_id;
-        const { error: iErr } = await supabaseAdmin.from("products").insert(payload);
+        const { error: iErr } = await supabaseAdmin.from("products").insert(payload as never);
         if (iErr) errors.push(`${sku}: ${iErr.message}`);
         else created++;
       }

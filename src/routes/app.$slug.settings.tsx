@@ -616,7 +616,10 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
       <p className="mt-4 rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
         Snapshots incluem SKU, nome, preços, estoque e URL da imagem — tudo que uma planilha pode sobrescrever.
         Ao restaurar, um novo snapshot do estado atual é criado antes para permitir voltar atrás.
+        Snapshots com mais de 30 dias são removidos automaticamente todos os dias.
       </p>
+
+      <RestoreHistory companyId={companyId} />
 
       <RestoreDialog
         snapshot={restoreTarget}

@@ -215,7 +215,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
         if (Object.keys(changes).length === 0) continue;
         const { error: uErr } = await supabaseAdmin
           .from("products")
-          .update(changes)
+          .update(changes as never)
           .eq("company_id", data.company_id)
           .eq("sku", sku);
         if (uErr) errors.push(`${sku}: ${uErr.message}`);

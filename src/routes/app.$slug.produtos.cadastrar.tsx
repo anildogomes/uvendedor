@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import {
   Plus, Upload, ImagePlus, X, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check, ArrowLeft,
+  UploadCloud, FileDown, Sparkles, ListChecks, Rocket, CheckCircle2, AlertTriangle, Trash2, PlusCircle, RefreshCw,
 } from "lucide-react";
+
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";

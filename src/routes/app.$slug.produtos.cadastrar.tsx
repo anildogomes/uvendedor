@@ -902,28 +902,58 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         </div>
 
         <div className="rounded-xl border border-border p-4">
-          <p className="text-sm font-medium">Modo de importação</p>
+          <p className="text-sm font-medium">Produtos que já existem, mas não estão na planilha</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            O que fazer com os produtos cadastrados hoje cujo SKU não aparece no arquivo?
+          </p>
           <RadioGroup
             value={mode}
             onValueChange={(v) => setMode(v as ImportMode)}
-            className="mt-2 space-y-2"
+            className="mt-3 space-y-2"
           >
-            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/40">
+            <label
+              className={
+                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition " +
+                (mode === "update" ? "border-primary bg-primary/5" : "border-border hover:bg-muted/40")
+              }
+            >
               <RadioGroupItem value="update" id="mode-update" className="mt-0.5" />
-              <div className="text-xs">
-                <div className="font-medium">Apenas atualizar (não excluir)</div>
-                <div className="text-muted-foreground">SKUs ausentes na planilha permanecem no banco, CRM e loja virtual.</div>
+              <div className="flex-1 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-sm font-medium">Manter no catálogo</span>
+                  <span className="rounded-full bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-medium text-emerald-600">
+                    Recomendado
+                  </span>
+                </div>
+                <p className="mt-0.5 text-muted-foreground">
+                  Nada é apagado. Só atualiza os produtos que estão na planilha e cria os novos.
+                </p>
               </div>
             </label>
-            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border p-3 hover:bg-muted/40">
+            <label
+              className={
+                "flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition " +
+                (mode === "replace" ? "border-destructive bg-destructive/5" : "border-border hover:bg-muted/40")
+              }
+            >
               <RadioGroupItem value="replace" id="mode-replace" className="mt-0.5" />
-              <div className="text-xs">
-                <div className="font-medium">Substituir (apagar ausentes)</div>
-                <div className="text-muted-foreground">SKUs que não estiverem na planilha serão excluídos do banco, CRM e loja virtual.</div>
+              <div className="flex-1 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                  <span className="text-sm font-medium">Excluir do catálogo</span>
+                  <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
+                    Ação destrutiva
+                  </span>
+                </div>
+                <p className="mt-0.5 text-muted-foreground">
+                  Qualquer produto que não estiver na planilha será removido do CRM e da loja virtual.
+                </p>
               </div>
             </label>
           </RadioGroup>
         </div>
+
+
 
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-between">
           <Button variant="ghost" onClick={reset}>

@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
 import {
   Building2,
   Users,
@@ -13,8 +12,6 @@ import {
   ArrowLeft,
   LogOut,
   Shield,
-  Trash2,
-  Loader2,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/protected-route";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { cleanupOrphanProductImages } from "@/lib/admin-cleanup-orphan-images.functions";
+
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin SaaS — Uvendedor" }] }),

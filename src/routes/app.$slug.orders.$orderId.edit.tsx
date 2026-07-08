@@ -394,7 +394,7 @@ function EditQuotePage() {
               </div>
 
               {/* Pagamento / extras */}
-              <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>

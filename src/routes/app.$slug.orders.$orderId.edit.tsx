@@ -214,21 +214,22 @@ function EditQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="max-w-4xl gap-0 p-0">
-        <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
-          <DialogTitle className="text-xl font-semibold">
+      <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
+        <DialogHeader className="shrink-0 space-y-1 border-b border-border px-4 pb-3 pt-4 sm:px-6 sm:pt-6">
+          <DialogTitle className="text-base font-semibold sm:text-xl">
             Editar orçamento {quoteNumber ? `#${quoteNumber}` : ""}
           </DialogTitle>
-          <p className="text-sm text-muted-foreground">Cliente: {customerName || "—"}</p>
+          <p className="truncate text-xs text-muted-foreground sm:text-sm">Cliente: {customerName || "—"}</p>
         </DialogHeader>
 
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto px-6 pb-2">
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-3 pt-3 sm:max-h-[65vh] sm:px-6 sm:pb-2">
+
           {loading ? (
             <p className="py-10 text-center text-sm text-muted-foreground">Carregando…</p>
           ) : (
             <>
               {/* Itens */}
-              <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className="relative flex-1">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -280,7 +281,63 @@ function EditQuotePage() {
                   </p>
                 ) : (
                   <div className="overflow-hidden rounded-lg border border-border bg-background">
-                    <table className="w-full text-sm">
+                    {/* Mobile: cards */}
+                    <ul className="divide-y divide-border sm:hidden">
+                      {cart.map((i, idx) => (
+                        <li key={idx} className="space-y-2 p-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{i.product_name}</p>
+                              <p className="truncate text-xs text-muted-foreground">{i.product_sku ?? "—"}</p>
+                            </div>
+                            <button
+                              onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))}
+                              className="shrink-0 rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                              aria-label="Remover item"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <div>
+                              <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Qtd</Label>
+                              <Input type="number" inputMode="numeric" min={1} value={i.quantity}
+                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                                className="h-9 text-center" />
+                            </div>
+                            <div>
+                              <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Desc. %</Label>
+                              <Input type="number" inputMode="decimal" min={0} max={100} step="0.01" value={i.discountPct}
+                                onChange={(e) => {
+                                  const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                                  setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
+                                }}
+                                className="h-9 text-center" />
+                            </div>
+                            <div>
+                              <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Preço</Label>
+                              <div className="flex h-9 items-center justify-end rounded-md border border-input bg-muted/30 px-2 text-sm">
+                                {i.discountPct > 0 ? (
+                                  <div className="flex flex-col items-end leading-tight">
+                                    <span className="text-[10px] text-muted-foreground line-through">{brl.format(i.basePrice)}</span>
+                                    <span className="font-medium">{brl.format(i.price)}</span>
+                                  </div>
+                                ) : (
+                                  <span>{brl.format(i.price)}</span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between border-t border-border pt-2 text-sm">
+                            <span className="text-muted-foreground">Subtotal</span>
+                            <span className="font-semibold">{brl.format(i.quantity * i.price)}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {/* Desktop/tablet: table */}
+                    <table className="hidden w-full text-sm sm:table">
                       <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
                         <tr>
                           <th className="px-2 py-2 text-left">Produto</th>
@@ -333,10 +390,11 @@ function EditQuotePage() {
                     </table>
                   </div>
                 )}
+
               </div>
 
               {/* Pagamento / extras */}
-              <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+              <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
@@ -400,13 +458,17 @@ function EditQuotePage() {
           )}
         </div>
 
-        <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
+        <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border bg-background px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:justify-stretch sm:bg-muted/20 sm:px-6 sm:py-4">
+          <Button variant="ghost" onClick={closeAndBack} className="w-full sm:flex-1">Cancelar</Button>
           <Button onClick={handleSave} disabled={saving || loading || cart.length === 0 || !!paymentError}
-            className="flex-1 bg-emerald-600 hover:bg-emerald-700">
-            <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar alterações"}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 sm:flex-1">
+            <Check className="mr-2 h-4 w-4" />
+            <span className="truncate">
+              {saving ? "Salvando..." : `Salvar • ${brl.format(total)}`}
+            </span>
           </Button>
-          <Button variant="ghost" onClick={closeAndBack} className="flex-1">Cancelar</Button>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );

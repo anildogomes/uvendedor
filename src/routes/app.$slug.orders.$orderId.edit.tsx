@@ -458,13 +458,17 @@ function EditQuotePage() {
           )}
         </div>
 
-        <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
+        <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border bg-background px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:justify-stretch sm:bg-muted/20 sm:px-6 sm:py-4">
+          <Button variant="ghost" onClick={closeAndBack} className="w-full sm:flex-1">Cancelar</Button>
           <Button onClick={handleSave} disabled={saving || loading || cart.length === 0 || !!paymentError}
-            className="flex-1 bg-emerald-600 hover:bg-emerald-700">
-            <Check className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar alterações"}
+            className="w-full bg-emerald-600 hover:bg-emerald-700 sm:flex-1">
+            <Check className="mr-2 h-4 w-4" />
+            <span className="truncate">
+              {saving ? "Salvando..." : `Salvar • ${brl.format(total)}`}
+            </span>
           </Button>
-          <Button variant="ghost" onClick={closeAndBack} className="flex-1">Cancelar</Button>
         </DialogFooter>
+
       </DialogContent>
     </Dialog>
   );

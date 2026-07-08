@@ -1038,8 +1038,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </div>
         </div>
         <p className="pt-1 text-[11px] text-muted-foreground">Mantenha esta aba aberta até a conclusão.</p>
+        </div>
       </div>
     );
+
   }
 
   // step 4 — relatório

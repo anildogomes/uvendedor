@@ -7,11 +7,13 @@ type Row = Record<string, unknown>;
 const PAGE = 1000;
 
 async function fetchAll(
-  supabase: ReturnType<typeof requireSupabaseAuth extends { server: infer _ } ? never : any>,
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: any,
   table: string,
   select: string,
   companyId: string,
 ): Promise<Row[]> {
+
   const rows: Row[] = [];
   let from = 0;
   // eslint-disable-next-line no-constant-condition

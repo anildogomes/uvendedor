@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Building2,
   Users,
@@ -12,6 +13,8 @@ import {
   ArrowLeft,
   LogOut,
   Shield,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/protected-route";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +22,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cleanupOrphanProductImages } from "@/lib/admin-cleanup-orphan-images.functions";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin SaaS — Uvendedor" }] }),
@@ -49,6 +53,21 @@ function AdminPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [cleanupBusy, setCleanupBusy] = useState(false);
+  const runCleanup = useServerFn(cleanupOrphanProductImages);
+
+  const handleCleanup = async () => {
+    if (!confirm("Remover todos os arquivos órfãos do bucket product-images? Esta ação é irreversível.")) return;
+    setCleanupBusy(true);
+    try {
+      const res = await runCleanup();
+      toast.success(`Limpeza concluída: ${res.deleted} de ${res.scanned} arquivos removidos (${res.orphans} órfãos).`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Falha na limpeza");
+    } finally {
+      setCleanupBusy(false);
+    }
+  };
 
   useEffect(() => {
     Promise.all([
@@ -116,6 +135,10 @@ function AdminPage() {
                 <ArrowLeft className="h-4 w-4" /> Painel
               </Button>
             </Link>
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={handleCleanup} disabled={cleanupBusy} title="Remove imagens sem produto vivo do bucket product-images">
+              {cleanupBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              Limpar imagens órfãs
+            </Button>
             <Button variant="outline" size="sm" className="gap-1.5" onClick={signOut}>
               <LogOut className="h-4 w-4" /> Sair
             </Button>

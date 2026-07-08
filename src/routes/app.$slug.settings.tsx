@@ -13,6 +13,13 @@ import {
   deleteCatalogSnapshot,
   createCatalogSnapshot,
 } from "@/lib/catalog-snapshot.functions";
+import {
+  previewCatalogSnapshot,
+  restoreCatalogSnapshot,
+  RESTORABLE_FIELDS,
+  type RestorableField,
+} from "@/lib/catalog-restore.functions";
+import { Checkbox } from "@/components/ui/checkbox";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

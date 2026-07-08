@@ -571,7 +571,18 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
                       {r.product_count} produto(s) · {formatBytes(r.byte_size)}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={() => setRestoreTarget(r)}
+                      disabled={busyId === r.id}
+                    >
+                      <RotateCcw className="h-4 w-4" />
+                      Restaurar
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"

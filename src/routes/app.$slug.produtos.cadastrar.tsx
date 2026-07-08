@@ -1166,6 +1166,6 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
     description: get("description") != null ? String(get("description")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
-    image_url: get("image_url") != null ? String(get("image_url")).trim() : null,
   };
+
 }

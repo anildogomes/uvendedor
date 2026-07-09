@@ -370,15 +370,15 @@ function EditQuotePage() {
                           <div className="grid grid-cols-3 gap-2">
                             <div>
                               <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Qtd</Label>
-                              <Input type="number" inputMode="numeric" min={1} value={i.quantity}
-                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                              <NumberInput integer min={1} emptyValue={1} value={i.quantity}
+                                onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
                                 className="h-9 text-center" />
                             </div>
                             <div>
                               <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Desc. %</Label>
-                              <Input type="number" inputMode="decimal" min={0} max={100} step="0.01" value={i.discountPct}
-                                onChange={(e) => {
-                                  const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                              <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
+                                onValueChange={(v) => {
+                                  const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
                                 }}
                                 className="h-9 text-center" />

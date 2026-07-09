@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -369,15 +370,15 @@ function EditQuotePage() {
                           <div className="grid grid-cols-3 gap-2">
                             <div>
                               <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Qtd</Label>
-                              <Input type="number" inputMode="numeric" min={1} value={i.quantity}
-                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                              <NumberInput integer min={1} emptyValue={1} value={i.quantity}
+                                onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
                                 className="h-9 text-center" />
                             </div>
                             <div>
                               <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Desc. %</Label>
-                              <Input type="number" inputMode="decimal" min={0} max={100} step="0.01" value={i.discountPct}
-                                onChange={(e) => {
-                                  const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                              <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
+                                onValueChange={(v) => {
+                                  const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
                                 }}
                                 className="h-9 text-center" />
@@ -424,8 +425,8 @@ function EditQuotePage() {
                               <p className="text-xs text-muted-foreground">{i.product_sku ?? "—"}</p>
                             </td>
                             <td className="px-2 py-2">
-                              <Input type="number" min={1} value={i.quantity}
-                                onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                              <NumberInput integer min={1} emptyValue={1} value={i.quantity}
+                                onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
                                 className="h-8 text-center" />
                             </td>
                             <td className="px-2 py-2 text-right">
@@ -439,9 +440,9 @@ function EditQuotePage() {
                               )}
                             </td>
                             <td className="px-2 py-2">
-                              <Input type="number" min={0} max={100} step="0.01" value={i.discountPct}
-                                onChange={(e) => {
-                                  const pct = Math.min(100, Math.max(0, parseFloat(e.target.value) || 0));
+                              <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
+                                onValueChange={(v) => {
+                                  const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
                                 }}
                                 className="h-8 text-center" />
@@ -466,28 +467,22 @@ function EditQuotePage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
-                    <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
-                      onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+                    <NumberInput min={0} emptyValue={0} value={discount} className="bg-background"
+                      onValueChange={(v) => setDiscount(Math.max(0, v))} />
                   </div>
                   <div>
                     <Label className="mb-1.5 block text-sm">
                       Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
                     </Label>
-                    <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value) || 1;
-                        setInstallments(Math.max(1, Math.min(maxInstallments, v)));
-                      }} />
+                    <NumberInput integer min={1} max={maxInstallments} emptyValue={1} value={installments} className="bg-background"
+                      onValueChange={(v) => setInstallments(Math.max(1, Math.min(maxInstallments, v)))} />
                   </div>
                   <div>
                     <Label className="mb-1.5 block text-sm">
                       Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
                     </Label>
-                    <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value) || 0;
-                        setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
-                      }} />
+                    <NumberInput integer min={0} max={maxIntervalDays} emptyValue={0} value={intervalDays} className="bg-background"
+                      onValueChange={(v) => setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)))} />
                   </div>
 
                   <div>

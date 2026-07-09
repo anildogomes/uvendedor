@@ -649,21 +649,20 @@ function NewQuotePage() {
                             <p className="text-xs text-muted-foreground">{i.product_sku ?? "—"}</p>
                           </td>
                           <td className="px-2 py-2">
-                            <Input type="number" min={1} value={i.quantity}
-                              onChange={(e) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, parseInt(e.target.value) || 1) } : x))}
+                            <NumberInput integer min={1} emptyValue={1} value={i.quantity}
+                              onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
                               className="h-8 text-center" />
                           </td>
                           <td className="px-2 py-2 text-right">{brl.format(i.price)}</td>
                           <td className="px-2 py-2">
-                            <Input
-                              type="number"
+                            <NumberInput
                               min={0}
                               max={100}
-                              step="1"
+                              emptyValue={0}
                               value={i.discount_pct || 0}
                               disabled={!allowItemDiscount}
                               title={allowItemDiscount ? "Desconto por item" : "Disponível apenas na lista padrão sem redução."}
-                              onChange={(e) => setItemDiscount(idx, parseFloat(e.target.value) || 0)}
+                              onValueChange={(v) => setItemDiscount(idx, v)}
                               className="h-8 text-right"
                             />
                           </td>

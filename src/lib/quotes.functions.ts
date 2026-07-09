@@ -82,9 +82,22 @@ export const createQuote = createServerFn({ method: "POST" })
       .single();
     if (qErr) throw new Error(qErr.message);
 
+    const requestedIds = Array.from(
+      new Set(data.items.map((i) => i.product_id).filter((v): v is string => !!v))
+    );
+    let validIds = new Set<string>();
+    if (requestedIds.length > 0) {
+      const { data: existing } = await supabase
+        .from("products")
+        .select("id")
+        .eq("company_id", data.company_id)
+        .in("id", requestedIds);
+      validIds = new Set(((existing as { id: string }[]) ?? []).map((p) => p.id));
+    }
+
     const itemsPayload = data.items.map((i) => ({
       quote_id: quote.id,
-      product_id: i.product_id ?? null,
+      product_id: i.product_id && validIds.has(i.product_id) ? i.product_id : null,
       product_name: i.product_name,
       product_sku: i.product_sku ?? null,
       quantity: i.quantity,

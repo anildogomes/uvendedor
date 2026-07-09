@@ -109,15 +109,15 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
       >
         <Minus className="h-3 w-3" />
       </button>
-      <Input
-        type="number"
-        inputMode="numeric"
+      <NumberInput
+        integer
         min={1}
         max={max ?? undefined}
+        emptyValue={1}
         value={value}
         onClick={(e) => e.stopPropagation()}
-        onChange={(e) => setSafe(parseInt(e.target.value || "1", 10))}
-        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-xs [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        onValueChange={(n) => setSafe(n)}
+        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-xs"
       />
       <button
         type="button"

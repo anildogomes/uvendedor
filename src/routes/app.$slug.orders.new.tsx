@@ -694,10 +694,10 @@ function NewQuotePage() {
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
-                  <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
+                  <NumberInput min={0} emptyValue={0} value={discount} className="bg-background"
                     disabled={!allowOrderDiscount}
                     title={allowOrderDiscount ? "" : "Lista com redução não permite desconto no pedido."}
-                    onChange={(e) => setOrderDiscount(parseFloat(e.target.value) || 0)} />
+                    onValueChange={(v) => setOrderDiscount(v)} />
                   {!allowOrderDiscount && (
                     <p className="mt-1 text-xs text-muted-foreground">Lista com redução: descontos bloqueados.</p>
                   )}
@@ -709,21 +709,15 @@ function NewQuotePage() {
                   <Label className="mb-1.5 block text-sm">
                     Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
                   </Label>
-                  <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value) || 1;
-                      setInstallments(Math.max(1, Math.min(maxInstallments, v)));
-                    }} />
+                  <NumberInput integer min={1} max={maxInstallments} emptyValue={1} value={installments} className="bg-background"
+                    onValueChange={(v) => setInstallments(Math.max(1, Math.min(maxInstallments, v)))} />
                 </div>
                 <div>
                   <Label className="mb-1.5 block text-sm">
                     Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
                   </Label>
-                  <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
-                    onChange={(e) => {
-                      const v = parseInt(e.target.value) || 0;
-                      setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
-                    }} />
+                  <NumberInput integer min={0} max={maxIntervalDays} emptyValue={0} value={intervalDays} className="bg-background"
+                    onValueChange={(v) => setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)))} />
                 </div>
                 <div>
                   <Label className="mb-1.5 block text-sm">Previsão de entrega</Label>

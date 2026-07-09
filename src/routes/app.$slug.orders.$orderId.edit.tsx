@@ -467,28 +467,22 @@ function EditQuotePage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
-                    <Input type="number" min={0} step="0.01" value={discount} className="bg-background"
-                      onChange={(e) => setDiscount(Math.max(0, parseFloat(e.target.value) || 0))} />
+                    <NumberInput min={0} emptyValue={0} value={discount} className="bg-background"
+                      onValueChange={(v) => setDiscount(Math.max(0, v))} />
                   </div>
                   <div>
                     <Label className="mb-1.5 block text-sm">
                       Nº de parcelas{paymentRules ? ` (máx ${maxInstallments}x)` : ""}
                     </Label>
-                    <Input type="number" min={1} max={maxInstallments} value={installments} className="bg-background"
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value) || 1;
-                        setInstallments(Math.max(1, Math.min(maxInstallments, v)));
-                      }} />
+                    <NumberInput integer min={1} max={maxInstallments} emptyValue={1} value={installments} className="bg-background"
+                      onValueChange={(v) => setInstallments(Math.max(1, Math.min(maxInstallments, v)))} />
                   </div>
                   <div>
                     <Label className="mb-1.5 block text-sm">
                       Intervalo (dias){paymentRules ? ` (máx ${maxIntervalDays})` : ""}
                     </Label>
-                    <Input type="number" min={0} max={maxIntervalDays} value={intervalDays} className="bg-background"
-                      onChange={(e) => {
-                        const v = parseInt(e.target.value) || 0;
-                        setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)));
-                      }} />
+                    <NumberInput integer min={0} max={maxIntervalDays} emptyValue={0} value={intervalDays} className="bg-background"
+                      onValueChange={(v) => setIntervalDays(Math.max(0, Math.min(maxIntervalDays, v)))} />
                   </div>
 
                   <div>

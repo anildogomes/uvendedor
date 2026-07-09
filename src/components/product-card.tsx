@@ -52,6 +52,7 @@ function ProductImage({ src, alt }: { src: string; alt: string }) {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
 import {
   Dialog,
   DialogContent,

@@ -659,23 +659,23 @@ function NewQuotePage() {
                   {/* Lista em cards (mobile) */}
                   <ul className="divide-y divide-border md:hidden">
                     {cart.map((i, idx) => (
-                      <li key={idx} className="space-y-2 p-3">
-                        <div className="flex items-start justify-between gap-2">
+                      <li key={idx} className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">{i.product_name}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="line-clamp-2 text-sm font-medium leading-snug">{i.product_name}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
                               {i.product_sku ?? "—"} · Unit. {brl.format(i.price)}
                             </p>
                           </div>
                           <button
                             aria-label="Remover item"
                             onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))}
-                            className="shrink-0 rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                            className="shrink-0 rounded-md p-2 text-destructive hover:bg-destructive/10"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-3 gap-3">
                           <div>
                             <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Qtd</Label>
                             <NumberInput
@@ -684,7 +684,7 @@ function NewQuotePage() {
                               emptyValue={1}
                               value={i.quantity}
                               onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
-                              className="h-9 text-center"
+                              className="h-11 text-center text-base"
                             />
                           </div>
                           <div>
@@ -696,17 +696,18 @@ function NewQuotePage() {
                               value={i.discount_pct || 0}
                               disabled={!allowItemDiscount}
                               onValueChange={(v) => setItemDiscount(idx, v)}
-                              className="h-9 text-right"
+                              className="h-11 text-right text-base"
                             />
                           </div>
                           <div>
                             <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Subtotal</Label>
-                            <div className="flex h-9 items-center justify-end text-sm font-semibold">
+                            <div className="flex h-11 items-center justify-end text-sm font-semibold">
                               {brl.format(itemNet(i))}
                             </div>
                           </div>
                         </div>
                       </li>
+
                     ))}
                     <li className="flex items-center justify-between bg-muted/40 px-3 py-2">
                       <span className="text-sm font-medium">Subtotal</span>

@@ -768,11 +768,31 @@ function NewQuotePage() {
                       </tr>
                     </tfoot>
                   </table>
-                </div>
-              )}
-
             </div>
+
+            {cart.length > 0 && (
+              <div className="sticky bottom-0 z-10 -mx-4 mt-3 border-t border-border bg-background/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 md:hidden">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {cart.reduce((acc, i) => acc + i.quantity, 0)} {cart.reduce((acc, i) => acc + i.quantity, 0) === 1 ? "item" : "itens"}
+                    </p>
+                    <p className="truncate text-base font-bold text-foreground">{brl.format(subtotal)}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!canNext}
+                    onClick={() => setStep(3)}
+                    className="shrink-0 bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    Revisar
+                  </Button>
+                </div>
+              </div>
+            )}
+            </>
           )}
+
 
           {/* Etapa 3 */}
           {step === 3 && (

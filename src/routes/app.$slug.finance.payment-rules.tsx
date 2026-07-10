@@ -137,7 +137,7 @@ function PaymentRulesPage() {
               {prefix && <span className="text-sm text-muted-foreground">{prefix}</span>}
               <Input
                 id={key}
-                type="number"
+                type="text"
                 inputMode="decimal"
                 step={step}
                 min="0"

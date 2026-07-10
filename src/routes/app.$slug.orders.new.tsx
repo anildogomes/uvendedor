@@ -768,7 +768,11 @@ function NewQuotePage() {
                       </tr>
                     </tfoot>
                   </table>
+                </div>
+              )}
             </div>
+
+
 
             {cart.length > 0 && (
               <div className="sticky bottom-0 z-10 -mx-4 mt-3 border-t border-border bg-background/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 md:hidden">

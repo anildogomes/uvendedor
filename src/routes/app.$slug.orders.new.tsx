@@ -462,7 +462,7 @@ function NewQuotePage() {
           })}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4 sm:px-6 sm:pb-2">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 pt-1 sm:px-6 sm:pb-2" style={{ WebkitOverflowScrolling: "touch", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
 
           {/* Etapa 1 */}
           {step === 1 && (

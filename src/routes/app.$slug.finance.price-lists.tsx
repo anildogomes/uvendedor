@@ -159,7 +159,7 @@ function PriceListsPage() {
             <div className="flex items-center gap-1">
               <Input
                 id="pl-pct"
-                type="number"
+                type="text"
                 step="0.01"
                 min="0"
                 inputMode="decimal"

@@ -403,16 +403,33 @@ function NewQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="max-w-4xl gap-0 p-0">
-        <DialogHeader className="space-y-1 px-6 pb-3 pt-6">
-          <DialogTitle className="text-xl font-semibold">Novo orçamento</DialogTitle>
-          <p className="text-sm text-muted-foreground">
+      <DialogContent className="flex h-[100svh] max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
+        <DialogHeader className="space-y-1 px-4 pb-3 pt-5 sm:px-6 sm:pt-6">
+          <DialogTitle className="text-lg font-semibold sm:text-xl">Novo orçamento</DialogTitle>
+          <p className="text-xs text-muted-foreground sm:text-sm">
             Etapa {step} de 3 — {STEP_LABELS[step - 1]}
           </p>
         </DialogHeader>
 
-        {/* Stepper em pílulas */}
-        <div className="flex items-center gap-2 px-6 pb-4">
+        {/* Progresso compacto (mobile) */}
+        <div className="flex items-center gap-1.5 px-4 pb-3 sm:hidden">
+          {STEP_LABELS.map((_, idx) => {
+            const n = (idx + 1) as 1 | 2 | 3;
+            const reached = step >= n;
+            return (
+              <div
+                key={idx}
+                className={cn(
+                  "h-1.5 flex-1 rounded-full transition-colors",
+                  reached ? "bg-emerald-600" : "bg-muted",
+                )}
+              />
+            );
+          })}
+        </div>
+
+        {/* Stepper em pílulas (desktop) */}
+        <div className="hidden items-center gap-2 px-6 pb-4 sm:flex">
           {STEP_LABELS.map((label, idx) => {
             const n = (idx + 1) as 1 | 2 | 3;
             const active = step === n;
@@ -445,7 +462,8 @@ function NewQuotePage() {
           })}
         </div>
 
-        <div className="max-h-[60vh] overflow-y-auto px-6 pb-2">
+        <div className="flex-1 overflow-y-auto px-4 pb-4 sm:px-6 sm:pb-2">
+
           {/* Etapa 1 */}
           {step === 1 && (
             <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
@@ -630,7 +648,66 @@ function NewQuotePage() {
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-lg border border-border bg-background">
-                  <table className="w-full text-sm">
+                  {/* Lista em cards (mobile) */}
+                  <ul className="divide-y divide-border md:hidden">
+                    {cart.map((i, idx) => (
+                      <li key={idx} className="space-y-2 p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">{i.product_name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {i.product_sku ?? "—"} · Unit. {brl.format(i.price)}
+                            </p>
+                          </div>
+                          <button
+                            aria-label="Remover item"
+                            onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))}
+                            className="shrink-0 rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2">
+                          <div>
+                            <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Qtd</Label>
+                            <NumberInput
+                              integer
+                              min={1}
+                              emptyValue={1}
+                              value={i.quantity}
+                              onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
+                              className="h-9 text-center"
+                            />
+                          </div>
+                          <div>
+                            <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Desc. %</Label>
+                            <NumberInput
+                              min={0}
+                              max={100}
+                              emptyValue={0}
+                              value={i.discount_pct || 0}
+                              disabled={!allowItemDiscount}
+                              onValueChange={(v) => setItemDiscount(idx, v)}
+                              className="h-9 text-right"
+                            />
+                          </div>
+                          <div>
+                            <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Subtotal</Label>
+                            <div className="flex h-9 items-center justify-end text-sm font-semibold">
+                              {brl.format(itemNet(i))}
+                            </div>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                    <li className="flex items-center justify-between bg-muted/40 px-3 py-2">
+                      <span className="text-sm font-medium">Subtotal</span>
+                      <span className="text-sm font-bold">{brl.format(subtotal)}</span>
+                    </li>
+                  </ul>
+
+                  {/* Tabela (desktop) */}
+                  <table className="hidden w-full text-sm md:table">
                     <thead className="bg-muted/40 text-xs uppercase text-muted-foreground">
                       <tr>
                         <th className="px-2 py-2 text-left">Produto</th>
@@ -685,6 +762,7 @@ function NewQuotePage() {
                   </table>
                 </div>
               )}
+
             </div>
           )}
 
@@ -743,36 +821,40 @@ function NewQuotePage() {
                 </div>
               )}
 
-              <div className="rounded-lg border border-border bg-background p-3 text-sm">
-                <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
-                <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
-                <div className="mt-1 flex justify-between border-t border-border pt-1 text-base font-bold">
-                  <span>Total</span><span>{brl.format(total)}</span>
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-lg border border-border bg-background p-3 text-sm">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Totais</p>
+                  <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
+                  <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
+                  <div className="mt-1 flex justify-between border-t border-border pt-2 text-base font-bold">
+                    <span>Total</span><span>{brl.format(total)}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
+                  </div>
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
+
+                <div className="rounded-lg border border-border bg-background p-3 text-sm">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vencimentos</p>
+                  <ul className="space-y-1">
+                    {dueDates.map((d, idx) => (
+                      <li key={idx} className="flex justify-between text-muted-foreground">
+                        <span>{idx + 1}ª parcela</span>
+                        <span className="font-medium text-foreground">
+                          {d.toLocaleDateString("pt-BR")} — {brl.format(perInstallment)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-border bg-background p-3 text-sm">
-                <p className="mb-2 font-medium">Vencimentos</p>
-                <ul className="space-y-1">
-                  {dueDates.map((d, idx) => (
-                    <li key={idx} className="flex justify-between text-muted-foreground">
-                      <span>{idx + 1}ª parcela</span>
-                      <span className="font-medium text-foreground">
-                        {d.toLocaleDateString("pt-BR")} — {brl.format(perInstallment)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
 
             </div>
           )}
         </div>
 
-        <DialogFooter className="flex-row gap-2 border-t border-border bg-muted/20 px-6 py-4 sm:justify-stretch">
+        <DialogFooter className="flex flex-col-reverse gap-2 border-t border-border bg-muted/20 px-4 py-3 sm:flex-row sm:px-6 sm:py-4">
           {step < 3 ? (
             <>
               <Button

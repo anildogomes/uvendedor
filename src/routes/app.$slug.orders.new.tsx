@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Plus, Search, Trash2, MessageCircle } from "lucide-react";
@@ -51,6 +51,12 @@ function NewQuotePage() {
 
   const [open, setOpen] = useState(true);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
 
   // Etapa 1
   const [nextNumber, setNextNumber] = useState<number | null>(null);
@@ -462,7 +468,7 @@ function NewQuotePage() {
           })}
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pb-4 sm:px-6 sm:pb-2">
+        <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 pt-1 sm:px-6 sm:pb-2" style={{ WebkitOverflowScrolling: "touch", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
 
           {/* Etapa 1 */}
           {step === 1 && (
@@ -570,7 +576,9 @@ function NewQuotePage() {
 
           {/* Etapa 2 */}
           {step === 2 && (
-            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+            <>
+            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4 pb-20 md:pb-4">
+
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -651,23 +659,23 @@ function NewQuotePage() {
                   {/* Lista em cards (mobile) */}
                   <ul className="divide-y divide-border md:hidden">
                     {cart.map((i, idx) => (
-                      <li key={idx} className="space-y-2 p-3">
-                        <div className="flex items-start justify-between gap-2">
+                      <li key={idx} className="space-y-3 p-4">
+                        <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">{i.product_name}</p>
-                            <p className="text-xs text-muted-foreground">
+                            <p className="line-clamp-2 text-sm font-medium leading-snug">{i.product_name}</p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
                               {i.product_sku ?? "—"} · Unit. {brl.format(i.price)}
                             </p>
                           </div>
                           <button
                             aria-label="Remover item"
                             onClick={() => setCart((prev) => prev.filter((_, k) => k !== idx))}
-                            className="shrink-0 rounded-md p-1.5 text-destructive hover:bg-destructive/10"
+                            className="shrink-0 rounded-md p-2 text-destructive hover:bg-destructive/10"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
                         </div>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-3 gap-3">
                           <div>
                             <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Qtd</Label>
                             <NumberInput
@@ -676,7 +684,7 @@ function NewQuotePage() {
                               emptyValue={1}
                               value={i.quantity}
                               onValueChange={(v) => setCart((prev) => prev.map((x, k) => k === idx ? { ...x, quantity: Math.max(1, v) } : x))}
-                              className="h-9 text-center"
+                              className="h-11 text-center text-base"
                             />
                           </div>
                           <div>
@@ -688,17 +696,18 @@ function NewQuotePage() {
                               value={i.discount_pct || 0}
                               disabled={!allowItemDiscount}
                               onValueChange={(v) => setItemDiscount(idx, v)}
-                              className="h-9 text-right"
+                              className="h-11 text-right text-base"
                             />
                           </div>
                           <div>
                             <Label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Subtotal</Label>
-                            <div className="flex h-9 items-center justify-end text-sm font-semibold">
+                            <div className="flex h-11 items-center justify-end text-sm font-semibold">
                               {brl.format(itemNet(i))}
                             </div>
                           </div>
                         </div>
                       </li>
+
                     ))}
                     <li className="flex items-center justify-between bg-muted/40 px-3 py-2">
                       <span className="text-sm font-medium">Subtotal</span>
@@ -762,9 +771,33 @@ function NewQuotePage() {
                   </table>
                 </div>
               )}
-
             </div>
+
+
+
+            {cart.length > 0 && (
+              <div className="sticky bottom-0 z-10 -mx-4 mt-3 border-t border-border bg-background/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 md:hidden">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                      {cart.reduce((acc, i) => acc + i.quantity, 0)} {cart.reduce((acc, i) => acc + i.quantity, 0) === 1 ? "item" : "itens"}
+                    </p>
+                    <p className="truncate text-base font-bold text-foreground">{brl.format(subtotal)}</p>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!canNext}
+                    onClick={() => setStep(3)}
+                    className="shrink-0 bg-emerald-600 hover:bg-emerald-700"
+                  >
+                    Revisar
+                  </Button>
+                </div>
+              </div>
+            )}
+            </>
           )}
+
 
           {/* Etapa 3 */}
           {step === 3 && (
@@ -822,32 +855,35 @@ function NewQuotePage() {
               )}
 
               <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-lg border border-border bg-background p-3 text-sm">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Totais</p>
-                  <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
-                  <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
-                  <div className="mt-1 flex justify-between border-t border-border pt-2 text-base font-bold">
-                    <span>Total</span><span>{brl.format(total)}</span>
+                <div className="flex flex-col rounded-lg border border-border bg-background p-4 text-sm">
+                  <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Resumo</p>
+                  <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">{brl.format(subtotal)}</span></div>
+                  <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Desconto</span><span className="font-medium">− {brl.format(discount)}</span></div>
+                  <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2">
+                    <span className="text-sm font-semibold">Total</span>
+                    <span className="text-lg font-bold text-emerald-700">{brl.format(total)}</span>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
-                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {installments}x de <strong className="text-foreground">{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
+                  </p>
                 </div>
 
-                <div className="rounded-lg border border-border bg-background p-3 text-sm">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vencimentos</p>
-                  <ul className="space-y-1">
+                <div className="flex flex-col rounded-lg border border-border bg-background p-4 text-sm">
+                  <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Vencimentos</p>
+                  <ul className="space-y-1.5">
                     {dueDates.map((d, idx) => (
-                      <li key={idx} className="flex justify-between text-muted-foreground">
-                        <span>{idx + 1}ª parcela</span>
-                        <span className="font-medium text-foreground">
-                          {d.toLocaleDateString("pt-BR")} — {brl.format(perInstallment)}
+                      <li key={idx} className="flex items-center justify-between gap-3">
+                        <span className="text-muted-foreground">{idx + 1}ª parcela</span>
+                        <span className="text-right">
+                          <span className="block font-medium text-foreground">{d.toLocaleDateString("pt-BR")}</span>
+                          <span className="block text-xs text-muted-foreground">{brl.format(perInstallment)}</span>
                         </span>
                       </li>
                     ))}
                   </ul>
                 </div>
               </div>
+
 
 
             </div>

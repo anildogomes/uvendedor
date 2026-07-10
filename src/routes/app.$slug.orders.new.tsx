@@ -855,32 +855,35 @@ function NewQuotePage() {
               )}
 
               <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-lg border border-border bg-background p-3 text-sm">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Totais</p>
-                  <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
-                  <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
-                  <div className="mt-1 flex justify-between border-t border-border pt-2 text-base font-bold">
-                    <span>Total</span><span>{brl.format(total)}</span>
+                <div className="flex flex-col rounded-lg border border-border bg-background p-4 text-sm">
+                  <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Resumo</p>
+                  <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">{brl.format(subtotal)}</span></div>
+                  <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Desconto</span><span className="font-medium">− {brl.format(discount)}</span></div>
+                  <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2">
+                    <span className="text-sm font-semibold">Total</span>
+                    <span className="text-lg font-bold text-emerald-700">{brl.format(total)}</span>
                   </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {installments}x de <strong>{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
-                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {installments}x de <strong className="text-foreground">{brl.format(perInstallment)}</strong> a cada {intervalDays} dias
+                  </p>
                 </div>
 
-                <div className="rounded-lg border border-border bg-background p-3 text-sm">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vencimentos</p>
-                  <ul className="space-y-1">
+                <div className="flex flex-col rounded-lg border border-border bg-background p-4 text-sm">
+                  <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Vencimentos</p>
+                  <ul className="space-y-1.5">
                     {dueDates.map((d, idx) => (
-                      <li key={idx} className="flex justify-between text-muted-foreground">
-                        <span>{idx + 1}ª parcela</span>
-                        <span className="font-medium text-foreground">
-                          {d.toLocaleDateString("pt-BR")} — {brl.format(perInstallment)}
+                      <li key={idx} className="flex items-center justify-between gap-3">
+                        <span className="text-muted-foreground">{idx + 1}ª parcela</span>
+                        <span className="text-right">
+                          <span className="block font-medium text-foreground">{d.toLocaleDateString("pt-BR")}</span>
+                          <span className="block text-xs text-muted-foreground">{brl.format(perInstallment)}</span>
                         </span>
                       </li>
                     ))}
                   </ul>
                 </div>
               </div>
+
 
 
             </div>

@@ -21,12 +21,15 @@ export interface NumberInputProps extends BaseProps {
    * Defaults to `min` when provided, otherwise 0.
    */
   emptyValue?: number;
+  /** Select all text on focus (default true) — helps mobile typing. */
+  selectOnFocus?: boolean;
 }
 
 /**
  * Number input that lets the user fully clear the field to retype from the
  * keyboard. Parent keeps a numeric value; while editing the field may be
  * empty. On blur, an empty field commits `emptyValue` (defaults to min or 0).
+ * On focus, existing text is selected so any key/tap overwrites it (mobile-friendly).
  */
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
   function NumberInput(
@@ -37,6 +40,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
       max,
       integer = false,
       emptyValue,
+      selectOnFocus = true,
       className,
       inputMode,
       onBlur,
@@ -77,11 +81,22 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         className={cn(className)}
         onFocus={(e) => {
           setFocused(true);
+          if (selectOnFocus) {
+            const el = e.currentTarget;
+            // rAF ensures selection works reliably on iOS Safari / Android
+            requestAnimationFrame(() => {
+              try {
+                el.select();
+                el.setSelectionRange(0, el.value.length);
+              } catch {
+                /* noop */
+              }
+            });
+          }
           onFocus?.(e);
         }}
         onChange={(e) => {
           const raw = e.target.value;
-          // Allow empty, digits, one separator, optional leading minus if min<0
           const allowNeg = (min ?? 0) < 0;
           const pattern = integer
             ? allowNeg

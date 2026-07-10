@@ -51,6 +51,12 @@ function NewQuotePage() {
 
   const [open, setOpen] = useState(true);
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
 
   // Etapa 1
   const [nextNumber, setNextNumber] = useState<number | null>(null);

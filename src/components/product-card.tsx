@@ -99,12 +99,12 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="flex h-8 shrink-0 items-center rounded-md border border-border">
+    <div className="flex h-7 shrink-0 items-center rounded-md border border-border sm:h-8">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className="grid h-full w-6 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
+        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40 sm:w-6"
         disabled={value <= 1}
       >
         <Minus className="h-3 w-3" />
@@ -117,18 +117,17 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-xs"
+        className="h-full w-8 rounded-none border-x border-y-0 px-0 text-center text-[11px] sm:w-10 sm:text-xs"
       />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className="grid h-full w-6 place-items-center text-muted-foreground hover:bg-accent"
+        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent sm:w-6"
       >
         <Plus className="h-3 w-3" />
       </button>
     </div>
-
   );
 }
 

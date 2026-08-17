@@ -99,12 +99,12 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="flex h-8 shrink-0 items-center rounded-md border border-border">
+    <div className="flex h-7 shrink-0 items-center rounded-md border border-border sm:h-8">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className="grid h-full w-6 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
+        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40 sm:w-6"
         disabled={value <= 1}
       >
         <Minus className="h-3 w-3" />
@@ -117,18 +117,17 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-xs"
+        className="h-full w-8 rounded-none border-x border-y-0 px-0 text-center text-[11px] sm:w-10 sm:text-xs"
       />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className="grid h-full w-6 place-items-center text-muted-foreground hover:bg-accent"
+        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent sm:w-6"
       >
         <Plus className="h-3 w-3" />
       </button>
     </div>
-
   );
 }
 
@@ -346,7 +345,7 @@ export function ProductCard({
       </div>
 
       <div
-        className={cn("flex flex-1 flex-col gap-1.5 p-2 sm:p-2.5", onEdit && "cursor-pointer")}
+        className={cn("flex flex-1 flex-col gap-1 p-2 sm:gap-1.5 sm:p-2.5", onEdit && "cursor-pointer")}
         onClick={() => onEdit?.()}
       >
         {product.sku && (
@@ -358,25 +357,27 @@ export function ProductCard({
             <span className="truncate">{product.sku}</span>
           </span>
         )}
-        <p className="line-clamp-2 min-h-[2.25rem] break-words text-[13px] leading-tight text-foreground">{product.name}</p>
+        <p className="line-clamp-2 min-h-[2rem] break-words text-[12px] leading-tight text-foreground sm:min-h-[2.25rem] sm:text-[13px]">
+          {product.name}
+        </p>
 
         {mode !== "manage" && !out && showPrice && (
-          <p className="text-[15px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+          <p className="text-[14px] font-semibold text-[#EE4D2D] sm:text-[15px]">{brl.format(Number(product.price))}</p>
         )}
 
         {(product.brand || (showStock && product.stock != null)) && (
           <div className="flex items-center justify-between gap-x-2">
-            <p className="line-clamp-1 min-w-0 break-words text-[11px] text-muted-foreground">
+            <p className="line-clamp-1 min-w-0 break-words text-[10px] text-muted-foreground">
               {product.brand ?? ""}
             </p>
             {showStock && product.stock != null && (
-              <span className="whitespace-nowrap text-[11px] text-muted-foreground">{product.stock} un.</span>
+              <span className="whitespace-nowrap text-[10px] text-muted-foreground sm:text-[11px]">{product.stock} un.</span>
             )}
           </div>
         )}
 
         {mode !== "manage" && (
-          <div className="mt-1 flex flex-col gap-1.5" onClick={stop}>
+          <div className="mt-auto flex flex-col gap-1.5 pt-1" onClick={stop}>
             {out ? (
               <Button
                 size="sm"
@@ -387,14 +388,14 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex items-stretch gap-1.5">
+              <div className="flex items-stretch gap-1 sm:gap-1.5">
                 <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 <Button
                   size="sm"
-                  className="h-8 min-w-0 flex-1 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap"
+                  className="h-7 min-w-0 flex-1 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-8"
                   onClick={() => onAdd?.(qty)}
                 >
-                  Adicionar
+                  <span className="truncate">Adicionar</span>
                 </Button>
               </div>
             )}

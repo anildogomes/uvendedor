@@ -324,7 +324,7 @@ function StorePage() {
                     return (
                       <section key={sec.id}>
                         <h3 className="mb-3 text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
-                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                        <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                           {items.map((p) => renderCard(p))}
                         </div>
                       </section>

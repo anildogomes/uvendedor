@@ -47,6 +47,7 @@ export function AddToQuoteDialog({ open, onOpenChange, companyId, slug, line }: 
       .select("id, number, customer_name, total")
       .eq("company_id", companyId)
       .eq("status", "DRAFT")
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(50)
       .then(({ data }) => {

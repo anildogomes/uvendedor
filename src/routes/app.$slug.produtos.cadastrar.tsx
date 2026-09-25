@@ -31,21 +31,20 @@ export const Route = createFileRoute("/app/$slug/produtos/cadastrar")({
   component: CadastrarPage,
 });
 
-interface Product {
+type Product = {
   id: string;
   company_id: string;
   name: string;
-  sku: string | null;
+  sku: string;
   brand: string | null;
   category: string | null;
   description: string | null;
   price: number;
   stock: number | null;
   image_url: string | null;
-  hidden?: boolean;
-}
+};
 
-interface Conversion { id?: string; brand: string; equivalent_sku: string };
+type Conversion = { id?: string; brand: string; equivalent_sku: string };
 
 const MAX_IMG_DIM = 800;
 
@@ -180,7 +179,6 @@ function ManualForm({
       price: Number(form.price.replace(",", ".")) || 0,
       stock: form.stock ? parseInt(form.stock) : null,
       image_url: form.image_url || null,
-      hidden: false,
     };
 
     let savedSku = payload.sku;
@@ -1187,6 +1185,6 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
     description: get("description") != null ? String(get("description")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
-    hidden: false,
   };
+
 }

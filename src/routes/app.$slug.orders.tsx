@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { Check, ChevronDown, ChevronRight, ClipboardList, FileText, Pencil, Plus, RotateCcw, Search, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ClipboardList, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -64,7 +64,6 @@ interface QuoteRow {
   
   expected_delivery: string | null;
   notes: string | null;
-  deleted_at?: string | null;
   quote_items?: QuoteItem[];
   customers?: { phone: string | null } | null;
 }
@@ -74,10 +73,7 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 const OPEN_STATUSES = new Set(["DRAFT", "SENT", "APPROVED"]);
 const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED"]);
 
-type TabKey = "open" | "closed" | "trash";
-
-// Janela de recuperação de pedidos excluídos (lixeira).
-const TRASH_RETENTION_DAYS = 30;
+type TabKey = "open" | "closed";
 type PeriodKey = "today" | "week" | "month" | "quarter" | "year" | "all";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
@@ -167,7 +163,7 @@ function buildWhatsAppText(r: QuoteRow): string {
 
 
 const SELECT_COLS =
-  "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, deleted_at, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+  "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
 
 type OriginKey = "all" | "store" | "crm";
 
@@ -183,7 +179,6 @@ function OrdersPage() {
   const [originFilter, setOriginFilter] = useState<OriginKey>("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
-  const [pendingPurge, setPendingPurge] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
   const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
@@ -257,22 +252,12 @@ function OrdersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentCompanyId]);
 
-  const activeRows = useMemo(() => rows.filter((r) => !r.deleted_at), [rows]);
-
-  const trashRows = useMemo(
-    () =>
-      rows
-        .filter((r) => !!r.deleted_at)
-        .sort((a, b) => (b.deleted_at ?? "").localeCompare(a.deleted_at ?? "")),
-    [rows],
-  );
-
   const filteredByPeriod = useMemo(() => {
     const start = startOfPeriod(period);
-    if (!start) return activeRows;
+    if (!start) return rows;
     const ts = start.getTime();
-    return activeRows.filter((r) => new Date(r.created_at).getTime() >= ts);
-  }, [activeRows, period]);
+    return rows.filter((r) => new Date(r.created_at).getTime() >= ts);
+  }, [rows, period]);
 
   const open = useMemo(
     () => filteredByPeriod.filter((r) => OPEN_STATUSES.has(r.status ?? "DRAFT")),
@@ -329,59 +314,14 @@ function OrdersPage() {
     const id = pendingDelete.id;
     setPendingDelete(null);
     setBusyId(id);
-    const deletedAt = new Date().toISOString();
-    const { error } = await supabase
-      .from("quotes")
-      .update({ deleted_at: deletedAt })
-      .eq("id", id);
+    const { error } = await supabase.from("quotes").delete().eq("id", id);
     setBusyId(null);
     if (error) {
       toast.error("Não foi possível excluir.", { description: error.message });
       return;
     }
-    toast.success("Pedido movido para a lixeira.", {
-      description: `Você pode recuperá-lo por ${TRASH_RETENTION_DAYS} dias.`,
-    });
-    setRows((rs) => rs.map((x) => (x.id === id ? { ...x, deleted_at: deletedAt } : x)));
-  };
-
-  // Restaura um pedido da lixeira (limpa a data de exclusão).
-  const handleRestore = async (r: QuoteRow) => {
-    setBusyId(r.id);
-    const { error } = await supabase
-      .from("quotes")
-      .update({ deleted_at: null })
-      .eq("id", r.id);
-    setBusyId(null);
-    if (error) {
-      toast.error("Não foi possível recuperar.", { description: error.message });
-      return;
-    }
-    toast.success(`Pedido #${r.number ?? ""} recuperado.`);
-    setRows((rs) => rs.map((x) => (x.id === r.id ? { ...x, deleted_at: null } : x)));
-  };
-
-  // Exclusão definitiva (remove do banco de dados).
-  const handlePurge = async () => {
-    if (!pendingPurge) return;
-    const id = pendingPurge.id;
-    setPendingPurge(null);
-    setBusyId(id);
-    const { error } = await supabase.from("quotes").delete().eq("id", id);
-    setBusyId(null);
-    if (error) {
-      toast.error("Não foi possível excluir definitivamente.", { description: error.message });
-      return;
-    }
-    toast.success("Pedido excluído definitivamente.");
+    toast.success("Pedido excluído.");
     setRows((rs) => rs.filter((x) => x.id !== id));
-  };
-
-  // Dias restantes até a limpeza automática.
-  const daysLeft = (deletedAt: string | null | undefined) => {
-    if (!deletedAt) return 0;
-    const ms = new Date(deletedAt).getTime() + TRASH_RETENTION_DAYS * 86400000 - Date.now();
-    return Math.max(0, Math.ceil(ms / 86400000));
   };
 
   return (
@@ -389,7 +329,7 @@ function OrdersPage() {
       <h1 className="mb-4 text-2xl font-semibold">Pedidos</h1>
 
       <div className="rounded-xl border border-border bg-background p-3 shadow-sm">
-        <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-1">
+        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-1">
           <button
             onClick={() => setTab("open")}
             className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
@@ -409,16 +349,6 @@ function OrdersPage() {
             }`}
           >
             Fechado <span className="text-muted-foreground">({closed.length})</span>
-          </button>
-          <button
-            onClick={() => setTab("trash")}
-            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-              tab === "trash"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Lixeira <span className="text-muted-foreground">({trashRows.length})</span>
           </button>
         </div>
 
@@ -473,68 +403,6 @@ function OrdersPage() {
         </div>
       </div>
 
-      {tab === "trash" ? (
-        <div className="mt-4">
-          <p className="mb-3 rounded-lg border border-border/60 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            Pedidos excluídos ficam disponíveis para recuperação por {TRASH_RETENTION_DAYS} dias.
-            Depois disso são removidos definitivamente.
-          </p>
-          {loading ? (
-            <p className="rounded-xl border border-dashed border-border bg-background py-16 text-center text-sm text-muted-foreground">
-              Carregando...
-            </p>
-          ) : trashRows.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background px-6 py-16 text-center">
-              <div className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-muted text-muted-foreground">
-                <Trash2 className="h-6 w-6" />
-              </div>
-              <h3 className="text-base font-semibold">A lixeira está vazia</h3>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Nenhum pedido excluído nos últimos {TRASH_RETENTION_DAYS} dias.
-              </p>
-            </div>
-          ) : (
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background">
-              {trashRows.map((r) => (
-                <li
-                  key={r.id}
-                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-3 sm:px-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">
-                      #{r.number ?? "-"} · {r.customer_name ?? "—"}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {brl.format(Number(r.total ?? 0))} · excluído em {formatDate(r.deleted_at ?? "")} ·{" "}
-                      {daysLeft(r.deleted_at)} {daysLeft(r.deleted_at) === 1 ? "dia" : "dias"} restantes
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busyId === r.id}
-                      onClick={() => handleRestore(r)}
-                    >
-                      <RotateCcw className="mr-1 h-3.5 w-3.5" /> Recuperar
-                    </Button>
-                    <button
-                      type="button"
-                      aria-label="Excluir definitivamente"
-                      title="Excluir definitivamente"
-                      disabled={busyId === r.id}
-                      onClick={() => setPendingPurge(r)}
-                      className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      ) : (
       <div className="mt-4">
         {loading ? (
           <p className="rounded-xl border border-dashed border-border bg-background py-16 text-center text-sm text-muted-foreground">
@@ -768,36 +636,19 @@ function OrdersPage() {
           </>
         )}
       </div>
-      )}
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Mover para a lixeira?</AlertDialogTitle>
+            <AlertDialogTitle>Excluir pedido?</AlertDialogTitle>
             <AlertDialogDescription>
-              O pedido #{pendingDelete?.number ?? ""} de {pendingDelete?.customer_name ?? ""} sairá da
-              lista, mas poderá ser recuperado na aba Lixeira por {TRASH_RETENTION_DAYS} dias.
+              Esta ação não pode ser desfeita. O pedido #{pendingDelete?.number ?? ""} de{" "}
+              {pendingDelete?.customer_name ?? ""} será removido permanentemente.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
             <AlertDialogAction onClick={handleDelete}>Excluir</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={!!pendingPurge} onOpenChange={(o) => !o && setPendingPurge(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Excluir definitivamente?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação não pode ser desfeita. O pedido #{pendingPurge?.number ?? ""} de{" "}
-              {pendingPurge?.customer_name ?? ""} será removido permanentemente do banco de dados.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handlePurge}>Excluir definitivamente</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

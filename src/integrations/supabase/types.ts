@@ -1000,7 +1000,6 @@ export type Database = {
           customer_company: string | null
           customer_id: string | null
           customer_name: string | null
-          deleted_at: string | null
           discount: number
           expected_delivery: string | null
           id: string
@@ -1021,7 +1020,6 @@ export type Database = {
           customer_company?: string | null
           customer_id?: string | null
           customer_name?: string | null
-          deleted_at?: string | null
           discount?: number
           expected_delivery?: string | null
           id?: string
@@ -1042,7 +1040,6 @@ export type Database = {
           customer_company?: string | null
           customer_id?: string | null
           customer_name?: string | null
-          deleted_at?: string | null
           discount?: number
           expected_delivery?: string | null
           id?: string
@@ -1291,7 +1288,6 @@ export type Database = {
       is_member_of: { Args: { _company: string }; Returns: boolean }
       next_order_number: { Args: { _company: string }; Returns: number }
       next_quote_number: { Args: { _company: string }; Returns: number }
-      purge_deleted_quotes: { Args: never; Returns: number }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }

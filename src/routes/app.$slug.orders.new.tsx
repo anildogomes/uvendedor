@@ -188,20 +188,17 @@ function NewQuotePage() {
       setProductResults([]);
       return;
     }
-    const tokens = q.split(/\s+/).filter((t) => t.length > 0);
-    const t = setTimeout(() => {
-      let req = supabase
-        .from("products")
-        .select("id, name, sku, price, brand, category, stock, image_url")
-        .eq("company_id", currentCompanyId)
-        .eq("hidden" as any, false);
-      // cada token deve casar em nome, sku, marca ou categoria
-      for (const tok of tokens) {
-        const safe = tok.replace(/[,()]/g, " ");
-        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
+    const t = setTimeout(async () => {
+      const { data, error } = await supabase
+        .rpc("fuzzy_product_search", {
+          _company:     currentCompanyId,
+          _query:       q,
+          _limit_count: 50,
+          _show_all:    showOutOfStock,
+        });
+      if (!error && data) {
+        setProductResults((data as Product[]) ?? []);
       }
-      if (!showOutOfStock) req = req.gt("stock", 0);
-      req.order("name").limit(50).then(({ data }) => setProductResults((data as Product[]) ?? []));
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);

@@ -31,20 +31,21 @@ export const Route = createFileRoute("/app/$slug/produtos/cadastrar")({
   component: CadastrarPage,
 });
 
-type Product = {
+interface Product {
   id: string;
   company_id: string;
   name: string;
-  sku: string;
+  sku: string | null;
   brand: string | null;
   category: string | null;
   description: string | null;
   price: number;
   stock: number | null;
   image_url: string | null;
-};
+  hidden?: boolean;
+}
 
-type Conversion = { id?: string; brand: string; equivalent_sku: string };
+interface Conversion { id?: string; brand: string; equivalent_sku: string };
 
 const MAX_IMG_DIM = 800;
 

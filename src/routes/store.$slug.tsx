@@ -142,23 +142,23 @@ function StorePage() {
     if (!hasQuery) { setResults(null); return; }
     let cancelled = false;
     setLoading(true);
-    const tokens = debounced.split(/\s+/).filter(Boolean);
     (async () => {
-      let req = supabase
-        .from("products")
-        .select("id, name, brand, category, description, price, stock, image_url, sku")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false);
-      for (const tok of tokens) {
-        const safe = tok.replace(/[,()]/g, " ");
-        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
-      }
-      if (stockFilter === "available") req = req.gt("stock", 0);
-      if (brand !== "__all") req = req.eq("brand", brand);
-      const { data } = await req.order("name").limit(SEARCH_LIMIT);
+      const { data, error } = await supabase
+        .rpc("fuzzy_product_search", {
+          _company:     company.id,
+          _query:       debounced,
+          _limit_count: SEARCH_LIMIT,
+          _show_all:    stockFilter === "all",
+        });
       if (cancelled) return;
+      if (error) {
+        console.error("fuzzy_product_search error:", error);
+        setLoading(false);
+        return;
+      }
       const rows = (data as StoreProduct[]) ?? [];
-      setResults(rows);
+      const filtered = brand !== "__all" ? rows.filter((p) => p.brand === brand) : rows;
+      setResults(filtered);
       // Mantém todas as marcas conhecidas (catálogo + resultado atual) para o filtro
       const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
       setBrandOptions((prev) => {

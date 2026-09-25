@@ -180,6 +180,7 @@ function ManualForm({
       price: Number(form.price.replace(",", ".")) || 0,
       stock: form.stock ? parseInt(form.stock) : null,
       image_url: form.image_url || null,
+      hidden: false,
     };
 
     let savedSku = payload.sku;
@@ -1186,6 +1187,6 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
     description: get("description") != null ? String(get("description")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
+    hidden: false,
   };
-
 }

@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ArrowUpDown } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -111,6 +111,7 @@ function StorePage() {
     company.store_default_stock_filter === "available" ? "available" : "all",
   );
   const [brand, setBrand] = useState<string>("__all");
+  const [orderBy, setOrderBy] = useState<"relevance" | "description" | "sku" | "supplier">("relevance");
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [brandOptions, setBrandOptions] = useState<string[]>(() => {
@@ -149,6 +150,8 @@ function StorePage() {
           _query:       debounced,
           _limit_count: SEARCH_LIMIT,
           _show_all:    stockFilter === "all",
+          _order_by:    orderBy,
+          _order_dir:   "asc",
         });
       if (cancelled) return;
       if (error) {
@@ -168,7 +171,7 @@ function StorePage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick]);
+  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick, orderBy]);
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
@@ -286,6 +289,18 @@ function StorePage() {
                   </SelectContent>
                 </Select>
               )}
+              <Select value={orderBy} onValueChange={(v) => setOrderBy(v as typeof orderBy)}>
+                <SelectTrigger className="w-auto min-w-[180px] rounded-full bg-background">
+                  <ArrowUpDown className="mr-2 h-3.5 w-3.5 text-muted-foreground" />
+                  <SelectValue placeholder="Ordenar por" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="relevance">Mais relevantes</SelectItem>
+                  <SelectItem value="description">Descrição A-Z</SelectItem>
+                  <SelectItem value="sku">SKU A-Z</SelectItem>
+                  <SelectItem value="supplier">Fornecedor A-Z</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

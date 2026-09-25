@@ -56,6 +56,9 @@ function SearchPage() {
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+
+  const [orderBy, setOrderBy] = useState<"name" | "sku" | "brand">("name");
+  const [orderDir, setOrderDir] = useState<"asc" | "desc">("asc");
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
@@ -114,17 +117,19 @@ function SearchPage() {
       const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
-        if (p.brand) setBrand(p.brand);
-        if (p.category) setCategory(p.category);
-        if (p.priceList) setPriceList(p.priceList);
-      }
-    } catch {}
+              if (p.brand) setBrand(p.brand);
+      if (p.category) setCategory(p.category);
+      if (p.priceList) setPriceList(p.priceList);
+      if (p.orderBy) setOrderBy(p.orderBy as "name" | "sku" | "brand");
+      if (p.orderDir) setOrderDir(p.orderDir as "asc" | "desc");
+    }
+  } catch {}
   }, []);
 
   // persist filters
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList, orderBy, orderDir }));
     } catch {}
   }, [brand, category, priceList]);
 
@@ -223,7 +228,7 @@ function SearchPage() {
       if (category) req = req.eq("category", category);
       if (brand) req = req.eq("brand", brand);
       if (availability === "available") req = req.gt("stock", 0);
-      const { data, error } = await req.order("name").limit(200);
+      const { data, error } = await req.order(orderBy, { ascending: orderDir === "asc" }).limit(200);
       if (cancelled) return;
       if (error || !data) { setResults([]); setLoading(false); return; }
       const rows = data as Product[];

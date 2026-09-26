@@ -240,9 +240,9 @@ function SearchPage() {
           <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
           <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
             <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-10 w-auto min-w-[140px] shrink-0 gap-1 rounded-l-full border border-transparent bg-primary/10 pr-1 text-xs font-medium shadow-none hover:bg-primary/15 focus:ring-0 data-[placeholder]:text-primary">
-                <SelectValue placeholder="Todas as marcas" />
-                <ChevronDown className="h-3.5 w-3.5" />
+              <SelectTrigger className="relative h-10 w-auto min-w-[140px] shrink-0 gap-1 rounded-l-full border border-transparent bg-transparent pr-1 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+                <SelectValue placeholder="Todas" />
+                <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all">Todas as marcas</SelectItem>
@@ -293,18 +293,6 @@ function SearchPage() {
           {isFilterOpen && (
             <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
-                  <SelectTrigger className="rounded-full bg-background">
-                    <SelectValue placeholder="Selecione a marca" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all">Todas marcas</SelectItem>
-                    {brandOptions.map((b) => (
-                      <SelectItem key={b} value={b}>{b}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-
                 <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
                   <SelectTrigger className="rounded-full bg-background">
                     <SelectValue />
@@ -312,18 +300,6 @@ function SearchPage() {
                   <SelectContent>
                     <SelectItem value="available">Disponíveis</SelectItem>
                     <SelectItem value="all">Todos</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
-                  <SelectTrigger className="rounded-full bg-background">
-                    <SelectValue placeholder="Todas marcas" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all">Todas marcas</SelectItem>
-                    {brandOptions.map((b) => (
-                      <SelectItem key={b} value={b}>{b}</SelectItem>
-                    ))}
                   </SelectContent>
                 </Select>
 

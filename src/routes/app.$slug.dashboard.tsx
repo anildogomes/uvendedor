@@ -383,11 +383,7 @@ function SearchPage() {
           })()
         ) : (
           <p className="text-center text-sm text-muted-foreground">
-            {debounced || brand ? (
-              <>Nenhum produto encontrado{debounced ? <> (para "<span className="text-foreground">{debounced}</span>")</> : null}.</>
-            ) : (
-              "Nenhum produto encontrado."
-            )}
+            Nenhum produto encontrado.
           </p>
         )}
       </div>

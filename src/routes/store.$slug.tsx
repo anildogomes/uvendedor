@@ -268,13 +268,6 @@ function StorePage() {
             </div>
 
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="available">Apenas disponíveis</SelectItem>
-                  <SelectItem value="all">Todos os produtos</SelectItem>
-                </SelectContent>
-              </Select>
               {brandOptions.length > 0 && (
                 <Select value={brand} onValueChange={setBrand}>
                   <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
@@ -286,6 +279,13 @@ function StorePage() {
                   </SelectContent>
                 </Select>
               )}
+              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
+                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Apenas disponíveis</SelectItem>
+                  <SelectItem value="all">Todos os produtos</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 

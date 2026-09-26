@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, Bell } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, Bell, Tag } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -253,35 +253,35 @@ function StorePage() {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* HEADER */}
       <header className="border-b" style={primary ? { backgroundColor: primary, color: "#fff" } : undefined}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            {company.logo_url && (
-              <img src={company.logo_url} alt={displayName} className="hidden h-9 w-9 shrink-0 rounded object-cover sm:block" />
-            )}
-            <span className="truncate text-sm font-normal text-white/90 sm:text-base">{greeting}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30"
-              aria-label="Notificações"
-            >
-              <Bell className="h-5 w-5" />
-            </button>
-            <CartButton slug={company.slug} accent={accent} />
-          </div>
+          <span className="text-sm font-normal text-white/90 sm:text-base">
+            <span className="font-light">{getGreeting()},</span>{" "}
+            <span className="font-semibold">{userName}</span>
+          </span>
+          <button
+            className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20 text-white transition-colors hover:bg-white/30"
+            aria-label="Notificações"
+          >
+            <Bell className="h-5 w-5" />
+          </button>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-5xl px-3 pt-6 pb-16 sm:px-6">
+        {/* TÍTULO */}
         <div className="mb-6 text-center">
           <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl" style={primary ? { color: primary } : undefined}>
             O que você procura?
           </h2>
         </div>
 
+        {/* FILTROS */}
         <div className="mb-6 rounded-2xl border bg-card p-4 shadow-sm">
-          <div className="hidden flex-wrap items-center gap-4 sm:flex">
+          {/* DESKTOP */}
+          <div className="hidden flex-wrap items-center gap-x-6 gap-y-3 sm:flex">
+            {/* Estoque */}
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-muted-foreground">Estoque:</span>
               <div className="inline-flex rounded-lg border bg-background p-0.5">
@@ -299,21 +299,32 @@ function StorePage() {
                 </button>
               </div>
             </div>
+
+            {/* Lista de preço — destaque */}
             {priceLists.length > 0 && (
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-muted-foreground">Lista de preço:</span>
                 <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                  <SelectTrigger className="h-9 w-[180px] border-primary/20 bg-primary/5 font-medium">
-                    <SelectValue />
+                  <SelectTrigger className="h-9 w-[200px] border-primary/40 bg-primary/5 font-semibold text-foreground shadow-sm ring-1 ring-primary/20">
+                    <div className="flex items-center gap-1.5">
+                      <Tag className="h-3.5 w-3.5 text-primary" />
+                      <SelectValue />
+                    </div>
                   </SelectTrigger>
                   <SelectContent>
                     {priceLists.map((pl) => (
-                      <SelectItem key={pl.id} value={pl.id}>{pl.name}{pl.is_default ? " (padrão)" : ""}</SelectItem>
+                      <SelectItem key={pl.id} value={pl.id}>
+                        <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
+                          {pl.name}{pl.is_default ? " (padrão)" : ""}
+                        </span>
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
             )}
+
+            {/* Ordenar por */}
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-muted-foreground">Ordenar por:</span>
               <Select value={orderBy} onValueChange={(v) => setOrderBy(v as "name" | "brand" | "sku")}>
@@ -329,6 +340,7 @@ function StorePage() {
             </div>
           </div>
 
+          {/* MOBILE */}
           <div className="flex flex-col gap-4 sm:hidden">
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-muted-foreground">Estoque</span>
@@ -347,21 +359,30 @@ function StorePage() {
                 </button>
               </div>
             </div>
+
             {priceLists.length > 0 && (
               <div className="flex flex-col gap-2">
                 <span className="text-sm font-medium text-muted-foreground">Lista de preço</span>
                 <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                  <SelectTrigger className="h-11 border-primary/20 bg-primary/5 font-medium">
-                    <SelectValue />
+                  <SelectTrigger className="h-11 border-primary/40 bg-primary/5 font-semibold shadow-sm ring-1 ring-primary/20">
+                    <div className="flex items-center gap-2">
+                      <Tag className="h-4 w-4 text-primary" />
+                      <SelectValue />
+                    </div>
                   </SelectTrigger>
                   <SelectContent>
                     {priceLists.map((pl) => (
-                      <SelectItem key={pl.id} value={pl.id}>{pl.name}{pl.is_default ? " (padrão)" : ""}</SelectItem>
+                      <SelectItem key={pl.id} value={pl.id}>
+                        <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
+                          {pl.name}{pl.is_default ? " (padrão)" : ""}
+                        </span>
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
             )}
+
             <div className="flex flex-col gap-2">
               <span className="text-sm font-medium text-muted-foreground">Ordenar por</span>
               <Select value={orderBy} onValueChange={(v) => setOrderBy(v as "name" | "brand" | "sku")}>
@@ -378,11 +399,12 @@ function StorePage() {
           </div>
         </div>
 
+        {/* BARRA DE BUSCA — estilo Apple */}
         <div className="mb-6">
           <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
-          <div className="relative flex h-12 items-center gap-2 rounded-2xl border border-input bg-background shadow-sm transition-all focus-within:ring-2 focus-within:ring-primary/20">
+          <div className="relative flex h-12 items-center rounded-full border border-input bg-background shadow-sm transition-all focus-within:ring-2 focus-within:ring-primary/20">
             <Select value={brand} onValueChange={(v) => setBrand(v)}>
-              <SelectTrigger className="h-full w-auto min-w-0 max-w-[160px] flex-shrink-0 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-muted/50 focus:ring-0">
+              <SelectTrigger className="h-full w-auto min-w-0 max-w-[140px] flex-shrink-0 rounded-l-full border-0 bg-transparent pl-5 pr-2 text-sm font-medium shadow-none hover:bg-muted/50 focus:ring-0">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent side="bottom" className="max-h-64">
@@ -392,8 +414,9 @@ function StorePage() {
                 ))}
               </SelectContent>
             </Select>
+
             <div className="relative flex flex-1 items-center">
-              <Search className="absolute left-0 h-4 w-4 shrink-0 text-muted-foreground" />
+              <Search className="absolute left-4 h-4 w-4 shrink-0 text-muted-foreground" />
               <input
                 id="store-search"
                 autoFocus
@@ -403,26 +426,31 @@ function StorePage() {
                 onKeyDown={(e) => { if (e.key === "Enter") setQuery(e.target.value); }}
                 placeholder="Busque por código, descrição, marca ou referência..."
                 aria-label="Buscar produtos"
-                className="h-full w-full bg-transparent pl-7 pr-2 text-sm outline-none placeholder:text-muted-foreground"
+                className="h-full w-full rounded-none bg-transparent pl-10 pr-4 text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
+
             <button
               type="button"
               aria-label="Buscar"
               onClick={() => setQuery(query)}
-              className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+              className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
             >
               <Search className="h-4 w-4" />
             </button>
           </div>
         </div>
 
+        {/* BADGE DA LISTA SELECIONADA */}
         {currentPriceList && hasQuery && (
-          <div className="mb-4 rounded-lg bg-primary/5 px-3 py-2 text-center text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{currentPriceList.name}</span> — Preços da lista selecionada
+          <div className="mb-4 flex items-center justify-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2">
+            <Tag className="h-3.5 w-3.5 text-primary" />
+            <span className="text-sm font-semibold text-foreground">{currentPriceList.name}</span>
+            <span className="text-sm text-muted-foreground">— Preços da lista selecionada</span>
           </div>
         )}
 
+        {/* RESULTADOS */}
         <div>
           {hasQuery ? (
             loading ? (
@@ -469,6 +497,8 @@ function StorePage() {
           )}
         </div>
       </main>
+
+      <CartButton slug={company.slug} accent={accent} />
     </div>
   );
 }
@@ -526,14 +556,13 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
-          className="relative inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium text-white"
-          style={accent ? { backgroundColor: accent } : { backgroundColor: "rgba(255,255,255,0.2)" }}
+          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-white shadow-lg"
+          style={accent ? { backgroundColor: accent } : { backgroundColor: "var(--primary)" }}
           aria-label="Abrir carrinho"
         >
-          <ShoppingCart className="h-4 w-4" />
-          Carrinho
+          <ShoppingCart className="h-5 w-5" />
           {count > 0 && (
-            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold">
+            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold">
               {count}
             </span>
           )}

@@ -247,21 +247,21 @@ function StorePage() {
             </p>
           </div>
 
-          <div className="mt-8 w-full max-w-2xl">
-            <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
-            <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-              {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
-              <Select value={brand} onValueChange={(v) => setBrand(v)}>
-                <SelectTrigger className="relative h-14 w-auto min-w-0 shrink gap-1 rounded-l-full border-0 bg-transparent pr-1 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground [&>svg:last-child]:hidden">
-                  <SelectValue placeholder="Todas as marcas" />
-                </SelectTrigger>
-                                  <SelectContent side="bottom" className="[&>div]:!origin-top-start">
+                      <div className="mt-8 w-full max-w-2xl">
+              <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
+              <div className="group relative flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md sm:gap-2">
+                {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
+                <Select value={brand} onValueChange={(v) => setBrand(v)}>
+                  <SelectTrigger className="relative h-14 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-full border-0 bg-transparent text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+                    <SelectValue placeholder="Todas" />
+                  </SelectTrigger>
+                  <SelectContent side="bottom" position="popper" className="z-50">
                     <SelectItem value="__all">Todas as marcas</SelectItem>
                     {brandOptions.map((b) => (
-                    <SelectItem key={b} value={b}>{b}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                      <SelectItem key={b} value={b}>{b}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               <div className="h-5 w-px bg-[#E5E7EB]" />
               <input
                 id="store-search"

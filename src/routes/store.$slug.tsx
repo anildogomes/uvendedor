@@ -263,9 +263,8 @@ function StorePage() {
       {/* HEADER */}
       <header className="border-b bg-white">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <span className="text-sm">
-            <span className="font-light text-[#94A3B8]">{getGreeting()},</span>{" "}
-            <span className="font-semibold text-[#1E293B]">{userName}</span>
+          <span className="text-sm font-bold text-[#1E293B]">
+            {getGreeting()}, {userName}
           </span>
           <button
             className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition-colors hover:bg-[#E2E8F0] hover:text-[#1E293B]"
@@ -276,13 +275,16 @@ function StorePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:px-6">
-        {/* TÍTULO */}
-        <div className="mb-6 text-center">
-          <h2 className="text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
+      {/* FAIXA AZUL — título centralizado */}
+      <div className="w-full bg-[#EEF3FA] py-5">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6">
+          <h2 className="text-center text-[30px] font-bold tracking-tight text-[#1B2A4A] sm:text-[32px]">
             O que você procura?
           </h2>
         </div>
+      </div>
+
+      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:px-6">
 
         {/* FILTROS ORGANIZADOS EM LINHA ÚNICA (desktop) */}
         <div className="mx-auto mb-4 max-w-2xl">

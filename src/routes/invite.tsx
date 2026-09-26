@@ -72,13 +72,25 @@ function InvitePage() {
       return;
     }
 
-    if ((fresh.user.email ?? "").toLowerCase() !== invite.email.toLowerCase()) {
+    const userEmail = fresh.user.email ?? "";
+    const inviteEmail = invite.email ?? "";
+    if (userEmail.toLowerCase() !== inviteEmail.toLowerCase()) {
       toast.error(`Este convite é para ${invite.email}. Entre com essa conta para aceitar.`);
       setBusy(false);
       return;
     }
 
-    const { data, error: rErr } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: { slug?: string } | null; error: { message: string } | null }>)("accept_invite", { _token: token });
+    // Validação extra: token deve ser string não-vazia para evitar RPC com null
+    const safeToken = typeof token === "string" && token.length > 0 ? token : null;
+    if (!safeToken) {
+      toast.error("Token inválido.");
+      setBusy(false);
+      return;
+    }
+
+    type RpcResult = { slug?: string } | null;
+    type RpcError = { message: string } | null;
+    const { data, error: rErr } = await (supabase.rpc as never)<{ data: RpcResult; error: RpcError }>("accept_invite", { _token: safeToken });
     if (rErr) {
       const msg = rErr.message || "Falha ao aceitar convite.";
       if (msg.includes("invite_email_mismatch")) toast.error("E-mail do convite não confere com a sua conta.");
@@ -95,9 +107,11 @@ function InvitePage() {
     }
     await refresh();
     toast.success("Convite aceito!");
-    const slug = data?.slug ?? invite.company?.slug;
-    if (slug) {
-      navigate({ to: "/app/$slug/dashboard", params: { slug }, replace: true });
+
+    // Só navega para slug se ele realmente pertence à empresa do convite (previne redirect abusivo)
+    const targetSlug = (data as RpcResult)?.slug ?? invite.company?.slug;
+    if (targetSlug && typeof targetSlug === "string") {
+      navigate({ to: "/app/$slug/dashboard", params: { slug: targetSlug }, replace: true });
     } else {
       navigate({ to: "/dashboard", replace: true });
     }

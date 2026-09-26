@@ -234,11 +234,13 @@ function SearchPage() {
         .eq("company_id", currentCompanyId)
         .eq("hidden" as any, false);
 
-      if (debounced.length > 0) {
+              if (debounced.length > 0) {
         // Cenário 3: busca com texto - mostra marcas dos resultados
         const tokens = debounced.split(/\s+/).filter(Boolean);
         for (const t of tokens) {
-          const safe = t.replace(/[,()]/g, " ");
+          // Remove tudo que não é letra, número ou espaço — evita injeção no .or() do Supabase
+          const safe = t.replace(/[^a-zA-Z0-9À-ÿ\s]/g, "").trim();
+          if (!safe) continue;
           req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
         }
         if (category) req = req.eq("category", category);

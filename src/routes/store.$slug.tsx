@@ -112,11 +112,7 @@ function StorePage() {
   const [brand, setBrand] = useState<string>("__all");
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [brandOptions, setBrandOptions] = useState<string[]>(() => {
-    const seed = new Set<string>(allBrands);
-    initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
-    return Array.from(seed).sort((a, b) => a.localeCompare(b));
-  });
+  const [brandOptions, setBrandOptions] = useState<string[]>(() => allBrands);
 
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.
@@ -158,12 +154,13 @@ function StorePage() {
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
-      // Mantém todas as marcas conhecidas (catálogo + resultado atual) para o filtro
-      const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
-      setBrandOptions((prev) => {
-        const merged = new Set([...prev, ...allBrands, ...opts, ...(brand !== "__all" ? [brand] : [])]);
-        return Array.from(merged).sort((a, b) => a.localeCompare(b));
-      });
+      // Filtra dropdown: só marcas do resultado quando há busca; todas quando vazio
+      if (debounced.trim()) {
+        const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
+        setBrandOptions(Array.from(opts).sort((a, b) => a.localeCompare(b)));
+      } else {
+        setBrandOptions(allBrands);
+      }
       setLoading(false);
     })();
     return () => { cancelled = true; };

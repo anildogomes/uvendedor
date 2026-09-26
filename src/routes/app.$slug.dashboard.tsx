@@ -110,7 +110,10 @@ function SearchPage() {
 
   useProductsRealtime(currentCompanyId, (payload) => {
     if (payload.eventType === "DELETE") return;
-    patchLoadedProduct(payload.new as Partial<Product> & { id: string });
+    const newProd = payload.new as Partial<Product> & { id: string };
+    // avoid duplicates: only add if not already in results
+    if (results?.some((p) => p.id === newProd.id)) return;
+    patchLoadedProduct(newProd);
   });
 
   // hydrate filters from localStorage
@@ -213,7 +216,7 @@ function SearchPage() {
     (async () => {
       let req = supabase
         .from("products")
-        .select("id, name, sku, brand, category, price, stock, image_url")
+        .select("id, name, sku, brand, category, description, price, stock, image_url")
         .eq("company_id", currentCompanyId)
         .eq("hidden" as any, false);
       if (debounced.length > 0) {
@@ -225,7 +228,7 @@ function SearchPage() {
       }
       if (category) req = req.eq("category", category);
       if (brand) req = req.eq("brand", brand);
-      if (availability === "available") req = req.gt("stock", 0);
+      if (availability === "available") req = req.gt("stock", 0).or("stock.gte.0,stock.is.null");
       req = req.order(orderBy, { ascending: orderDir === "asc" }).limit(200);
       const { data, error } = await req;
       if (cancelled) return;
@@ -435,7 +438,10 @@ function SearchPage() {
                   ? 1 - selectedList.adjustment_percent / 100
                   : 1 + selectedList.adjustment_percent / 100
                 : 1;
-              const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+              const adjusted = multiplier === 1 ? results : results.map((p) => ({
+                ...p,
+                price: Number.isNaN(Number(p.price)) ? 0 : Number(p.price) * multiplier,
+              }));
               return (
                 <>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

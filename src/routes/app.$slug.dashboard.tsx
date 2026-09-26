@@ -133,7 +133,6 @@ function SearchPage() {
     if (!isFilterOpen) return;
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      // ignore clicks inside Radix popovers/selects rendered in a portal
       if (target.closest("[data-radix-popper-content-wrapper]")) return;
       if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
         setIsFilterOpen(false);
@@ -153,7 +152,7 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // load price list options (categorias/marcas viram contextuais ao resultado)
+  // load price list options
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
@@ -170,7 +169,7 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
-  // load customers (for "Avise-me" -> selecionar cliente interessado)
+  // load customers
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
@@ -196,7 +195,7 @@ function SearchPage() {
   }, [priceList, priceListOptions]);
 
 
-  // Busca server-side ilimitada (limitada a 200 por consulta — usuário refina por texto)
+  // Busca server-side ilimitada
   useEffect(() => {
     if (!currentCompanyId) return;
     if (debounced.length === 0 && !brand && !category) {
@@ -252,19 +251,19 @@ function SearchPage() {
       <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
         <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
         <div className="group relative flex items-center gap-2">
-          <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
-            <SelectTrigger className="w-auto min-w-[160px] rounded-full border border-[#E5E7EB] bg-background">
-              <SelectValue placeholder="Todas as marcas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Todas as marcas</SelectItem>
-              {brandOptions.map((b) => (
-                <SelectItem key={b} value={b}>{b}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <div className="relative flex flex-1 items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-            <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
+              <SelectTrigger className="w-auto min-w-[160px] rounded-full border-0 bg-transparent shadow-none hover:bg-accent">
+                <SelectValue placeholder="Todas as marcas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all">Todas as marcas</SelectItem>
+                {brandOptions.map((b) => (
+                  <SelectItem key={b} value={b}>{b}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             <input
               id="product-search"
               autoFocus
@@ -335,17 +334,9 @@ function SearchPage() {
         )}
       </div>
 
-
-
-
-
-
-
       <div className="mt-10 w-full max-w-3xl">
         {debounced.length === 0 && !brand && !category ? (
           null
-
-
         ) : loading ? (
           <ResultsSkeleton />
         ) : results && results.length > 0 ? (
@@ -476,7 +467,7 @@ function SearchPage() {
           })()
         ) : (
           <p className="text-center text-sm text-muted-foreground">
-            Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.
+            Nenhum produto encontrado{debounced ? <>( para "<span className="text-foreground">{debounced}</span>")</> : null}.
           </p>
         )}
       </div>
@@ -665,4 +656,3 @@ function CatalogExportButton({ products, companyId }: { products: Product[]; com
     </DropdownMenu>
   );
 }
-

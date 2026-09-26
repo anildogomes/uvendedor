@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -54,21 +54,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadAll = useCallback(async (userId: string) => {
     const [{ data: p }, { data: m }] = await Promise.all([
-      supabase.from("profiles").select("id, name, email, role, company_id, avatar_url").eq("id", userId).maybeSingle(),
+      supabase
+        .from("profiles")
+        .select("id, name, email, role, company_id, avatar_url")
+        .eq("id", userId)
+        .maybeSingle(),
       supabase
         .from("memberships")
         .select("id, user_id, company_id, role, status, company:companies(id, name, slug)")
         .eq("user_id", userId)
         .eq("status", "ACTIVE"),
     ]);
-    setProfile((p as AppProfile | null) ?? null);
-    const list = (m as unknown as Membership[]) ?? [];
-    setMemberships(list);
+
+    setProfile(p ?? null);
+    setMemberships(m ?? []);
 
     setCurrentCompanyId((prev) => {
-      const valid = prev && list.some((x) => x.company_id === prev);
+      const valid = prev && (m ?? []).some((x) => x.company_id === prev);
       if (valid) return prev;
-      const next = list.length === 1 ? list[0].company_id : null;
+      const next = m?.length === 1 ? m[0].company_id : null;
       if (typeof window !== "undefined") {
         if (next) window.localStorage.setItem(CURRENT_COMPANY_KEY, next);
         else window.localStorage.removeItem(CURRENT_COMPANY_KEY);
@@ -85,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mounted) return;
       setSession(newSession);
 
-      if (event === "TOKEN_REFRESHED") return; // não recarrega dados em refresh silencioso
+      if (event === "TOKEN_REFRESHED") return;
 
       if (newSession?.user) {
         loadAll(newSession.user.id).finally(() => {
@@ -102,12 +106,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     });
 
-    // Fallback: caso INITIAL_SESSION não dispare em algum runtime
     supabase.auth.getSession().then(({ data }) => {
       if (!mounted || initialized) return;
       setSession(data.session);
-      if (data.session?.user) loadAll(data.session.user.id).finally(() => mounted && setLoading(false));
-      else setLoading(false);
+      if (data.session?.user) {
+        loadAll(data.session.user.id).finally(() => mounted && setLoading(false));
+      } else {
+        setLoading(false);
+      }
     });
 
     return () => {
@@ -129,7 +135,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window !== "undefined") window.localStorage.setItem(CURRENT_COMPANY_KEY, companyId);
   }, []);
 
-  const currentMembership = memberships.find((m) => m.company_id === currentCompanyId) ?? null;
+  const currentMembership = useMemo(
+    () => memberships.find((m) => m.company_id === currentCompanyId) ?? null,
+    [memberships, currentCompanyId],
+  );
+
   const isOwner = currentMembership?.role === "OWNER";
 
   return (

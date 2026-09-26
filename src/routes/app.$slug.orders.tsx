@@ -384,7 +384,7 @@ function OrdersPage() {
             />
           </div>
           <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-            <SelectTrigger className="sm:w-48">
+            <SelectTrigger className="sm:w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -393,6 +393,14 @@ function OrdersPage() {
                   {PERIOD_LABELS[k]}
                 </SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select defaultValue="default">
+            <SelectTrigger className="sm:w-36">
+              <SelectValue placeholder="Lista: Padrão" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="default">Lista: Padrão</SelectItem>
             </SelectContent>
           </Select>
           <Button asChild>

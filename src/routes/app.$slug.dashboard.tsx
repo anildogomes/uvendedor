@@ -57,6 +57,7 @@ function SearchPage() {
   const [priceList, setPriceList] = useState<string | null>(null);
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
+  const [brandOptionsFiltered, setBrandOptionsFiltered] = useState<string[]>([]);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
 
   const [orderBy, setOrderBy] = useState<OrderBy>("name");
@@ -223,6 +224,13 @@ function SearchPage() {
       const rows = data as Product[];
       setResults(rows);
       setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
+      // Filtra marcas no dropdown: só do resultado quando há busca; todas quando vazio
+      if (debounced.trim()) {
+        const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort();
+        setBrandOptionsFiltered(opts);
+      } else {
+        setBrandOptionsFiltered(brandOptions);
+      }
       setLoading(false);
     })();
     return () => { cancelled = true; };
@@ -263,7 +271,7 @@ function SearchPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all">Todas as marcas</SelectItem>
-                {brandOptions.map((b) => (
+                {brandOptionsFiltered.map((b) => (
                   <SelectItem key={b} value={b}>{b}</SelectItem>
                 ))}
               </SelectContent>

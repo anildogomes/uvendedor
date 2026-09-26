@@ -172,12 +172,29 @@ function SearchPage() {
     }
   }, [priceList, priceListOptions]);
 
+  // Carrega TODAS as marcas distintas na inicialização (sem filtro de busca)
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancelled = false;
+    supabase
+      .from("products")
+      .select("brand")
+      .eq("company_id", currentCompanyId)
+      .eq("hidden", false)
+      .not("brand", "is", null)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const brands = Array.from(new Set(data.map((p) => p.brand).filter(Boolean) as string[])).sort();
+        setBrandOptions(brands);
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
   // Busca server-side com ordenação (limit 200 = todos carregados de uma vez)
   useEffect(() => {
     if (!currentCompanyId) return;
     if (debounced.length === 0 && !brand && !category) {
       setResults(null);
-      setBrandOptions([]);
       setCategoryOptions([]);
       return;
     }
@@ -205,7 +222,6 @@ function SearchPage() {
       if (error || !data) { setResults([]); setLoading(false); return; }
       const rows = data as Product[];
       setResults(rows);
-      setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
       setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
       setLoading(false);
     })();

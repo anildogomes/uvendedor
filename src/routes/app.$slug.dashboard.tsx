@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, ArrowUp, ArrowDown } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, ArrowUp, ArrowDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -43,7 +43,6 @@ function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
 
   const { currentCompanyId, profile, isOwner } = useAuth();
-  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -72,35 +71,6 @@ function SearchPage() {
     try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
   }, [viewMode]);
 
-  const [selectMode, setSelectMode] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [hidingBulk, setHidingBulk] = useState(false);
-  const toggleSel = (id: string) =>
-    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
-  const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
-
-  const hideSelected = async () => {
-    if (!currentCompanyId || selected.size === 0) return;
-    const ids = Array.from(selected);
-    const rows = (results ?? []).filter((r) => selected.has(r.id));
-    setHidingBulk(true);
-    const { error } = await supabase
-      .from("products")
-      .update({ hidden: true } as any)
-      .in("id", ids)
-      .eq("company_id", currentCompanyId);
-    if (error) { setHidingBulk(false); return toast.error(error.message); }
-    const skuRows = rows.filter((r) => r.sku).map((r) => ({ company_id: currentCompanyId, sku: r.sku }));
-    if (skuRows.length) {
-      await (supabase.from("hidden_skus" as any) as any)
-        .upsert(skuRows, { onConflict: "company_id,sku" });
-    }
-    setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
-    toast.success(`${ids.length} produto(s) ocultado(s) das buscas.`);
-    setHidingBulk(false);
-    clearSel();
-  };
-
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {
       if (!prev?.some((p) => p.id === row.id)) return prev;
@@ -111,7 +81,6 @@ function SearchPage() {
   useProductsRealtime(currentCompanyId, (payload) => {
     if (payload.eventType === "DELETE") return;
     const newProd = payload.new as Partial<Product> & { id: string };
-    // avoid duplicates: only add if not already in results
     if (results?.some((p) => p.id === newProd.id)) return;
     patchLoadedProduct(newProd);
   });
@@ -444,30 +413,8 @@ function SearchPage() {
               }));
               return (
                 <>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                        Lista: {selectedList?.name ?? "Padrão"}
-                        {selectedList && selectedList.adjustment_percent > 0 && (
-                          <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{selectedList.adjustment_percent}%</>
-                        )}
-                      </span>
-                    </div>
+                  <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
                     <div className="flex items-center gap-1">
-                      {canHideProducts && (
-                        <button
-                          type="button"
-                          onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
-                          className={cn(
-                            "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
-                            selectMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent",
-                          )}
-                        >
-                          <CheckSquare className="h-3.5 w-3.5" />
-                          {selectMode ? "Cancelar" : "Selecionar"}
-                        </button>
-                      )}
                       <div className="flex items-center rounded-md border border-border p-0.5">
                         <button
                           type="button"
@@ -495,65 +442,41 @@ function SearchPage() {
                       : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
                   )}>
                     {adjusted.map((p) => (
-                      <div key={p.id} className="relative">
-                        {selectMode && (
-                          <button
-                            type="button"
-                            onClick={() => toggleSel(p.id)}
-                            aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
-                            className={cn(
-                              "absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded border-2 bg-background/90 backdrop-blur transition",
-                              selected.has(p.id) ? "border-primary bg-primary text-primary-foreground" : "border-border",
-                            )}
-                          >
-                            {selected.has(p.id) ? "✓" : ""}
-                          </button>
-                        )}
-                        <div
-                          className={cn(selectMode && "cursor-pointer")}
-                          onClickCapture={(e) => {
-                            if (!selectMode) return;
-                            e.preventDefault();
-                            e.stopPropagation();
-                            toggleSel(p.id);
-                          }}
-                        >
-                          <ProductCard
-                            product={p}
-                            mode="quote"
-                            layout={viewMode}
-                            canEdit
-                            customers={customers}
-                            notifyCompanyId={currentCompanyId ?? undefined}
-                            onEdit={() => setDetailId(p.id)}
-                            onAdd={(qty) => {
-                              if (!currentCompanyId) return;
-                              setPendingLine({
-                                product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                              });
-                            }}
-                            onNotify={async (qty, contact) => {
-                              if (!currentCompanyId) return;
-                              if (!contact?.customer_id) {
-                                toast.error("Selecione o cliente interessado.");
-                                return;
-                              }
-                              const { error } = await supabase.from("product_demands").insert({
-                                company_id: currentCompanyId,
-                                product_id: p.id,
-                                product_name: p.name,
-                                requested_qty: qty,
-                                source: "crm",
-                                requester_name: contact.name,
-                                requester_whatsapp: contact.whatsapp || null,
-                                requester_contact: contact.customer_id,
-                              });
-                              if (error) toast.error(error.message);
-                              else toast.success(`Demanda registrada para ${contact.name}.`);
-                            }}
-                          />
-                        </div>
-                      </div>
+                      <ProductCard
+                        key={p.id}
+                        product={p}
+                        mode="quote"
+                        layout={viewMode}
+                        canEdit
+                        customers={customers}
+                        notifyCompanyId={currentCompanyId ?? undefined}
+                        onEdit={() => setDetailId(p.id)}
+                        onAdd={(qty) => {
+                          if (!currentCompanyId) return;
+                          setPendingLine({
+                            product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                          });
+                        }}
+                        onNotify={async (qty, contact) => {
+                          if (!currentCompanyId) return;
+                          if (!contact?.customer_id) {
+                            toast.error("Selecione o cliente interessado.");
+                            return;
+                          }
+                          const { error } = await supabase.from("product_demands").insert({
+                            company_id: currentCompanyId,
+                            product_id: p.id,
+                            product_name: p.name,
+                            requested_qty: qty,
+                            source: "crm",
+                            requester_name: contact.name,
+                            requester_whatsapp: contact.whatsapp || null,
+                            requester_contact: contact.customer_id,
+                          });
+                          if (error) toast.error(error.message);
+                          else toast.success(`Demanda registrada para ${contact.name}.`);
+                        }}
+                      />
                     ))}
                   </div>
                 </>
@@ -587,27 +510,6 @@ function SearchPage() {
         slug={slug}
         line={pendingLine}
       />
-      {selectMode && selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
-          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
-          <button
-            type="button"
-            onClick={hideSelected}
-            disabled={hidingBulk}
-            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-            {hidingBulk ? "Ocultando…" : "Ocultar das buscas"}
-          </button>
-          <button
-            type="button"
-            onClick={clearSel}
-            className="text-xs text-muted-foreground hover:text-foreground"
-          >
-            Cancelar
-          </button>
-        </div>
-      )}
     </div>
   );
 }

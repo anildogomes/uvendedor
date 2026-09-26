@@ -26,7 +26,7 @@ type StoreProduct = {
   image_url: string | null; sku: string | null;
 };
 
-type PriceList = { id: string; name: string; is_default: boolean };
+type PriceList = { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number };
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
@@ -77,7 +77,7 @@ export const Route = createFileRoute("/store/$slug")({
 
     const { data: priceListRows } = await supabase
       .from("price_lists")
-      .select("id, name, is_default")
+      .select("id, name, is_default, adjustment_type, adjustment_percent")
       .eq("company_id", company.id)
       .order("name");
     const priceLists = ((priceListRows ?? []) as PriceList[]).sort((a, b) => {
@@ -119,6 +119,14 @@ function getGreeting() {
   return "Boa noite";
 }
 
+function applyPriceList(basePrice: number, pl: PriceList | undefined): number {
+  if (!pl) return basePrice;
+  const pct = Number(pl.adjustment_percent) / 100;
+  return pl.adjustment_type === "INCREASE"
+    ? basePrice * (1 + pct)
+    : basePrice * (1 - pct);
+}
+
 function StorePage() {
   const loaderData = Route.useLoaderData() as {
     company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null };
@@ -147,8 +155,7 @@ function StorePage() {
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [brandOptions, setBrandOptions] = useState<string[]>(() => allBrands);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const filterWrapRef = useRef<HTMLDivElement>(null);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
 
   const currentPriceList = priceLists.find((p) => p.id === selectedPriceList);
 
@@ -165,25 +172,6 @@ function StorePage() {
     const t = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(t);
   }, [query, searchTrigger]);
-
-  // close filter on click outside
-  useEffect(() => {
-    if (!isFilterOpen) return;
-    const onClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest("[data-radix-popper-content-wrapper]")) return;
-      if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
-        setIsFilterOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFilterOpen(false); };
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [isFilterOpen]);
 
   const hasQuery = debounced.length > 0 || brand !== "__all";
 
@@ -229,20 +217,19 @@ function StorePage() {
   };
 
   const productById = useMemo(() => new Map(featured.map((p) => [p.id, p])), [featured]);
-  const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
 
-  const renderCard = (p: StoreProduct) => (
+  const renderCard = (p: StoreProduct, effectivePrice: number) => (
     <ProductCard
       key={p.id}
-      product={p}
+      product={{ ...p, price: effectivePrice }}
       mode="cart"
       showStock={false}
       showPrice={showPrice}
       onAdd={(qty) => {
         storeCart.add(company.slug, {
-          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+          product_id: p.id, name: p.name, sku: p.sku, price: effectivePrice, image_url: p.image_url, qty,
         });
         toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
       }}
@@ -277,8 +264,8 @@ function StorePage() {
     <div className="min-h-screen bg-background">
       {/* HEADER */}
       <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <span className="text-sm font-normal text-[#64748B] sm:text-sm">
+        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+          <span className="text-sm">
             <span className="font-light text-[#94A3B8]">{getGreeting()},</span>{" "}
             <span className="font-semibold text-[#1E293B]">{userName}</span>
           </span>
@@ -291,27 +278,77 @@ function StorePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-2 pt-8 pb-16 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:px-6">
         {/* TÍTULO */}
-        <div className="mb-8 text-center">
+        <div className="mb-6 text-center">
           <h2 className="text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
             O que você procura?
           </h2>
-          <p className="mt-2 text-sm text-[#64748B]">
-            Busque por código, descrição, marca ou referência
-          </p>
         </div>
 
-        {/* BARRA DE BUSCA — estilo dashboard */}
-        <div ref={filterWrapRef} className="mx-auto w-full max-w-2xl">
-          <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
-          <div className="group relative flex items-center gap-1 rounded-2xl border border-[#E5E7EB]/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)] backdrop-blur-sm transition-all duration-200 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:border-primary/30 sm:gap-1.5">
+        {/* FILTROS SEMPRE VISÍVEIS */}
+        <div className="mx-auto mb-4 max-w-2xl">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            {/* Lista de preço — DESTAQUE */}
+            {priceLists.length > 0 && (
+              <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
+                <SelectTrigger className="h-9 rounded-xl border-primary/30 bg-primary/5 px-3 text-sm font-semibold text-foreground shadow-sm hover:bg-primary/10 focus:ring-primary/30">
+                  <div className="flex items-center gap-1.5">
+                    <Tag className="h-3.5 w-3.5 text-primary" />
+                    <SelectValue placeholder="Selecione uma lista" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-lg">
+                  {priceLists.map((pl) => (
+                    <SelectItem key={pl.id} value={pl.id}>
+                      <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
+                        {pl.name}{pl.is_default ? " (padrão)" : ""}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {/* Estoque */}
+            <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
+              <SelectTrigger className="h-9 w-auto min-w-[120px] rounded-xl border-[#E5E7EB]/60 bg-white text-[13px] font-medium text-[#475569] shadow-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl shadow-lg">
+                <SelectItem value="available">Disponíveis</SelectItem>
+                <SelectItem value="all">Todos</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {/* Ordenar por */}
+            <Select value={orderBy} onValueChange={(v) => setOrderBy(v as "name" | "brand" | "sku")}>
+              <SelectTrigger className="h-9 w-auto min-w-[120px] rounded-xl border-[#E5E7EB]/60 bg-white text-[13px] font-medium text-[#475569] shadow-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="rounded-xl shadow-lg">
+                <SelectItem value="name">Nome</SelectItem>
+                <SelectItem value="brand">Marca</SelectItem>
+                <SelectItem value="sku">Referência</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        {/* BARRA DE BUSCA */}
+        <div className="mx-auto mb-4 max-w-2xl">
+          <div className={cn(
+            "flex items-center gap-1 rounded-2xl border bg-white shadow-sm transition-all duration-200",
+            isSearchFocused
+              ? "border-primary/30 shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_4px_16px_rgba(0,0,0,0.08)]"
+              : "border-[#E5E7EB]/80 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+          )}>
             {/* Dropdown de marcas */}
             <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
               <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px]">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
-              <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
+              <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md">
                 <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
                   <span className="flex items-center gap-2">
                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
@@ -324,16 +361,18 @@ function StorePage() {
               </SelectContent>
             </Select>
             <div className="h-6 w-px bg-[#E5E7EB]/60" />
+            {/* Campo de busca */}
             <div className="relative flex flex-1 items-center">
               <Search className={cn("absolute left-3 h-4 w-4 shrink-0 transition-all duration-200", query.length > 0 ? "text-primary scale-110" : "text-[#94A3B8]")} />
               <input
-                id="store-search"
                 autoFocus
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
-                placeholder="Buscar produtos..."
+                onFocus={() => setIsSearchFocused(true)}
+                onBlur={() => setIsSearchFocused(false)}
+                placeholder="Busque por código, descrição, marca ou referência"
                 aria-label="Buscar produtos"
                 className="h-12 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
               />
@@ -342,12 +381,13 @@ function StorePage() {
                   type="button"
                   aria-label="Limpar"
                   onClick={() => { setQuery(""); setSearchTrigger((n) => n + 1); }}
-                  className="absolute right-3 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
+                  className="absolute right-14 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
                 >
                   <X className="h-3 w-3" />
                 </button>
               )}
             </div>
+            {/* Botão buscar */}
             <button
               type="button"
               aria-label="Buscar"
@@ -362,70 +402,19 @@ function StorePage() {
               <Search className="h-[16px] w-[16px]" />
             </button>
           </div>
-
-          {/* PAINEL DE FILTROS — colapsável, estilo dashboard */}
-          {isFilterOpen && (
-            <div className="mt-2 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB]/50 p-3.5 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {/* Estoque */}
-                <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-                  <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-lg">
-                    <SelectItem value="available">Disponíveis</SelectItem>
-                    <SelectItem value="all">Todos</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                {/* Lista de preço — destaque */}
-                {priceLists.length > 0 && (
-                  <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                    <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
-                      <div className="flex items-center gap-1.5">
-                        <Tag className="h-3.5 w-3.5 text-primary" />
-                        <SelectValue placeholder="Selecione uma lista" />
-                      </div>
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl shadow-lg">
-                      {priceLists.map((pl) => (
-                        <SelectItem key={pl.id} value={pl.id}>
-                          <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
-                            {pl.name}{pl.is_default ? " (padrão)" : ""}
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-
-                {/* Ordenar por */}
-                <Select value={orderBy} onValueChange={(v) => setOrderBy(v as "name" | "brand" | "sku")}>
-                  <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-lg">
-                    <SelectItem value="name">Nome</SelectItem>
-                    <SelectItem value="brand">Marca</SelectItem>
-                    <SelectItem value="sku">Referência</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          )}
-
-          {/* BADGE DA LISTA SELECIONADA */}
-          {currentPriceList && hasQuery && (
-            <div className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2">
-              <Tag className="h-3.5 w-3.5 text-primary" />
-              <span className="text-sm font-semibold text-foreground">{currentPriceList.name}</span>
-              <span className="text-sm text-muted-foreground">— Preços da lista selecionada</span>
-            </div>
-          )}
         </div>
 
+        {/* BADGE DA LISTA SELECIONADA */}
+        {currentPriceList && (
+          <div className="mx-auto mb-6 max-w-2xl flex items-center justify-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2">
+            <Tag className="h-3.5 w-3.5 text-primary" />
+            <span className="text-sm font-semibold text-foreground">{currentPriceList.name}</span>
+            <span className="text-sm text-muted-foreground">— Preços da lista selecionada</span>
+          </div>
+        )}
+
         {/* RESULTADOS */}
-        <div className="mt-8">
+        <div>
           {hasQuery ? (
             loading ? (
               <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
@@ -438,7 +427,7 @@ function StorePage() {
                   {results.length >= SEARCH_LIMIT && " — refine sua busca para ver mais"}
                 </p>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {results.map((p) => renderCard(p))}
+                  {results.map((p) => renderCard(p, applyPriceList(Number(p.price), currentPriceList)))}
                 </div>
               </>
             ) : (
@@ -461,7 +450,7 @@ function StorePage() {
                     <section key={sec.id}>
                       <h3 className="mb-3 text-lg font-semibold text-[#0F172A] sm:text-xl">{sec.title}</h3>
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                        {items.map((p) => renderCard(p))}
+                        {items.map((p) => renderCard(p, applyPriceList(Number(p.price), currentPriceList)))}
                       </div>
                     </section>
                   );

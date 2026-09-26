@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, Bell, Tag, X } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { SuggestProductFAB } from "@/components/suggest-product-fab";
 
 const SEARCH_LIMIT = 200;
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -25,8 +25,6 @@ type StoreProduct = {
   description: string | null; price: number; stock: number | null;
   image_url: string | null; sku: string | null;
 };
-
-type PriceList = { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number };
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
@@ -51,6 +49,7 @@ export const Route = createFileRoute("/store/$slug")({
       .order("position");
     const sections = ((sectionRows ?? []) as any[]) as { id: string; title: string; product_ids: string[]; position: number }[];
 
+    // Carrega apenas os produtos referenciados nas seções (catálogo pode ter centenas de milhares)
     const ids = Array.from(new Set(sections.flatMap((s) => s.product_ids ?? [])));
     const featured: StoreProduct[] = [];
     for (let i = 0; i < ids.length; i += 200) {
@@ -64,6 +63,7 @@ export const Route = createFileRoute("/store/$slug")({
       if (data) featured.push(...(data as StoreProduct[]));
     }
 
+    // Carrega todas as marcas distintas do catálogo para o filtro
     const { data: brandRows } = await supabase
       .from("products")
       .select("brand")
@@ -75,25 +75,7 @@ export const Route = createFileRoute("/store/$slug")({
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
 
-    const { data: priceListRows } = await supabase
-      .from("price_lists")
-      .select("id, name, is_default, adjustment_type, adjustment_percent")
-      .eq("company_id", company.id)
-      .order("name");
-    const priceLists = ((priceListRows ?? []) as PriceList[]).sort((a, b) => {
-      if (a.is_default) return -1;
-      if (b.is_default) return 1;
-      return a.name.localeCompare(b.name);
-    });
-
-    const { data: { user } } = await supabase.auth.getUser();
-    let userName = "";
-    if (user) {
-      const { data: profile } = await supabase.from("profiles").select("name").eq("id", user.id).maybeSingle();
-      userName = profile?.name ?? user.email?.split("@")[0] ?? "";
-    }
-
-    return { company, featured, sections, allBrands, priceLists, userName };
+    return { company, featured, sections, allBrands };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -112,89 +94,33 @@ export const Route = createFileRoute("/store/$slug")({
   component: StorePage,
 });
 
-function getGreeting() {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Bom dia";
-  if (hour < 18) return "Boa tarde";
-  return "Boa noite";
-}
-
-function applyPriceList(basePrice: number, pl: PriceList | undefined): number {
-  if (!pl) return basePrice;
-  const pct = Number(pl.adjustment_percent) / 100;
-  return pl.adjustment_type === "INCREASE"
-    ? basePrice * (1 + pct)
-    : basePrice * (1 - pct);
-}
-
-// ── radio button reutilizável ──────────────────────────────────────────────
-function RadioOption({
-  label,
-  checked,
-  onClick,
-}: {
-  label: string;
-  checked: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all duration-150",
-        checked
-          ? "bg-white text-[#1E293B] shadow-sm"
-          : "text-[#64748B] hover:text-[#1E293B]",
-      )}
-    >
-      <span
-        className={cn(
-          "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-          checked ? "border-[#D9A46A] bg-[#D9A46A]" : "border-[#CBD5E1] bg-white",
-        )}
-      >
-        {checked && (
-          <span className="h-1.5 w-1.5 rounded-full bg-white" />
-        )}
-      </span>
-      {label}
-    </button>
-  );
-}
-
 function StorePage() {
   const loaderData = Route.useLoaderData() as {
     company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null };
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
-    priceLists: PriceList[];
-    userName: string;
   };
-  const { company, featured: initialFeatured, sections, allBrands, priceLists, userName } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands } = loaderData;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
-
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [searchTrigger, setSearchTrigger] = useState(0);
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
     company.store_default_stock_filter === "available" ? "available" : "all",
   );
-  const [selectedPriceList, setSelectedPriceList] = useState<string>(
-    priceLists.find((p) => p.is_default)?.id ?? priceLists[0]?.id ?? "",
-  );
-  const [orderBy, setOrderBy] = useState<"name" | "brand" | "sku">("name");
   const [brand, setBrand] = useState<string>("__all");
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
-  const [brandOptions, setBrandOptions] = useState<string[]>(() => allBrands);
-  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [brandOptions, setBrandOptions] = useState<string[]>(() => {
+    const seed = new Set<string>(allBrands);
+    initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
+    return Array.from(seed).sort((a, b) => a.localeCompare(b));
+  });
 
-  const currentPriceList = priceLists.find((p) => p.id === selectedPriceList);
-
+  // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
+  // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.
   const productsTick = useProductsRealtime(company.id, (payload) => {
     if (payload.eventType !== "UPDATE" && payload.eventType !== "INSERT") return;
     const row = payload.new;
@@ -207,10 +133,11 @@ function StorePage() {
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(t);
-  }, [query, searchTrigger]);
+  }, [query]);
 
-  const hasQuery = debounced.length > 0 || brand !== "__all";
+  const hasQuery = debounced.length > 0;
 
+  // Busca server-side ilimitada por nome, SKU, marca, categoria e descrição
   useEffect(() => {
     if (!hasQuery) { setResults(null); return; }
     let cancelled = false;
@@ -228,23 +155,20 @@ function StorePage() {
       }
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (brand !== "__all") req = req.eq("brand", brand);
-      if (orderBy === "name") req = req.order("name");
-      else if (orderBy === "brand") req = req.order("brand").order("name");
-      else if (orderBy === "sku") req = req.order("sku").order("name");
-      const { data } = await req.limit(SEARCH_LIMIT);
+      const { data } = await req.order("name").limit(SEARCH_LIMIT);
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
-      if (debounced.trim()) {
-        const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
-        setBrandOptions(Array.from(opts).sort((a, b) => a.localeCompare(b)));
-      } else {
-        setBrandOptions(allBrands);
-      }
+      // Mantém todas as marcas conhecidas (catálogo + resultado atual) para o filtro
+      const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
+      setBrandOptions((prev) => {
+        const merged = new Set([...prev, ...allBrands, ...opts, ...(brand !== "__all" ? [brand] : [])]);
+        return Array.from(merged).sort((a, b) => a.localeCompare(b));
+      });
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, stockFilter, brand, orderBy, company.id, hasQuery, productsTick]);
+  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick]);
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
@@ -254,21 +178,26 @@ function StorePage() {
 
   const productById = useMemo(() => new Map(featured.map((p) => [p.id, p])), [featured]);
 
-  const renderCard = (p: StoreProduct, effectivePrice: number) => (
+  const displayName = company.store_display_name || company.name;
+  const primary = company.primary_color || undefined;
+  const accent = company.accent_color || undefined;
+
+  const renderCard = (p: StoreProduct) => (
     <ProductCard
       key={p.id}
-      product={{ ...p, price: effectivePrice }}
+      product={p}
       mode="cart"
       showStock={false}
       showPrice={showPrice}
       onAdd={(qty) => {
         storeCart.add(company.slug, {
-          product_id: p.id, name: p.name, sku: p.sku, price: effectivePrice, image_url: p.image_url, qty,
+          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
         });
         toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
       }}
       onNotify={async (qty, contact) => {
         if (!contact) return;
+        // Dedupe: mesma loja+produto+WhatsApp nos últimos 7 dias
         const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
         const { data: existing } = await supabase
           .from("product_demands")
@@ -284,8 +213,13 @@ function StorePage() {
           return;
         }
         const { error } = await supabase.from("product_demands").insert({
-          company_id: company.id, product_id: p.id, product_name: p.name, requested_qty: qty,
-          source: "store", requester_name: contact.name, requester_whatsapp: contact.whatsapp,
+          company_id: company.id,
+          product_id: p.id,
+          product_name: p.name,
+          requested_qty: qty,
+          source: "store",
+          requester_name: contact.name,
+          requester_whatsapp: contact.whatsapp,
           requester_contact: `${contact.name} — ${contact.whatsapp}`,
         });
         if (error) toast.error(error.message);
@@ -296,242 +230,113 @@ function StorePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* HEADER */}
-      <header className="border-b bg-white">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <span className="text-sm font-bold text-[#1E293B]">
-            {getGreeting()}, {userName}
-          </span>
-          <button
-            className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition-colors hover:bg-[#E2E8F0] hover:text-[#1E293B]"
-            aria-label="Notificações"
-          >
-            <Bell className="h-5 w-5" />
-          </button>
+      <header className="border-b" style={primary ? { backgroundColor: primary, color: "#fff" } : undefined}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
+          <div className="flex min-w-0 items-center gap-3">
+            {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-10 w-10 shrink-0 rounded object-cover" />}
+            <h1 className="truncate text-2xl font-bold">{displayName}</h1>
+          </div>
+          <CartButton slug={company.slug} accent={accent} />
         </div>
       </header>
 
-      {/* FAIXA AZUL — título centralizado */}
-      <div className="w-full bg-[#EEF3FA] py-5">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6">
-          <h2 className="text-center text-[30px] font-bold tracking-tight text-[#1B2A4A] sm:text-[32px]">
-            O que você procura?
-          </h2>
-        </div>
-      </div>
+      <main className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
+        <div className="flex flex-col items-center">
+          <div className="w-full text-center">
+            <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" style={primary ? { color: primary } : undefined}>
+              O que você procura?
+            </h2>
+            <p className="mt-3 text-base text-[#64748B]">
+              Busque por descrição, referencia ou marca
+            </p>
+          </div>
 
-      <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:px-6">
-
-        {/* LINHA DE FILTROS */}
-        <div className="mx-auto mb-5 max-w-2xl rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-
-            {/* Bloco 1: Estoque */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[#1E293B]">Estoque:</span>
-              <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 shadow-sm">
-                <RadioOption
-                  label="Disponíveis"
-                  checked={stockFilter === "available"}
-                  onClick={() => setStockFilter("available")}
-                />
-                <RadioOption
-                  label="Todos"
-                  checked={stockFilter === "all"}
-                  onClick={() => setStockFilter("all")}
-                />
-              </div>
+          <div className="mt-8 w-full max-w-2xl">
+            <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
+            <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
+              <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+              <input
+                id="store-search"
+                autoFocus
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Buscar produtos..."
+                aria-label="Buscar produtos"
+                className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+              />
             </div>
 
-            {/* Separador */}
-            <div className="hidden h-6 w-px bg-[#E5E7EB] sm:block" />
-
-            {/* Bloco 2: Ordem */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[#1E293B]">Ordem:</span>
-              <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 shadow-sm">
-                <RadioOption
-                  label="Referência"
-                  checked={orderBy === "sku"}
-                  onClick={() => setOrderBy("sku")}
-                />
-                <RadioOption
-                  label="Nome"
-                  checked={orderBy === "name"}
-                  onClick={() => setOrderBy("name")}
-                />
-                <RadioOption
-                  label="Marca"
-                  checked={orderBy === "brand"}
-                  onClick={() => setOrderBy("brand")}
-                />
-              </div>
-            </div>
-
-            {/* Separador */}
-            <div className="hidden h-6 w-px bg-[#E5E7EB] sm:block" />
-
-            {/* Bloco 3: Padrão */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[#1E293B]">Padrão:</span>
-              {priceLists.length > 0 ? (
-                <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                  <SelectTrigger className="h-8 min-w-[140px] rounded-full border-2 border-[#D9A46A] bg-white px-3 text-xs font-bold text-foreground shadow-sm hover:bg-[#F1F5F9] focus:ring-0 focus:ring-offset-0">
-                    <div className="flex items-center gap-1.5">
-                      <Tag className="h-3 w-3 shrink-0 text-[#D9A46A]" />
-                      <SelectValue placeholder="Selecione" />
-                    </div>
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-lg">
-                    {priceLists.map((pl) => (
-                      <SelectItem key={pl.id} value={pl.id}>
-                        {pl.name}{pl.is_default ? " (padrão)" : ""}
-                      </SelectItem>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
+                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Apenas disponíveis</SelectItem>
+                  <SelectItem value="all">Todos os produtos</SelectItem>
+                </SelectContent>
+              </Select>
+              {brandOptions.length > 0 && (
+                <Select value={brand} onValueChange={setBrand}>
+                  <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all">Todas as marcas</SelectItem>
+                    {brandOptions.map((b) => (
+                      <SelectItem key={b} value={b}>{b}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-              ) : (
-                <span className="text-xs text-muted-foreground">—</span>
               )}
             </div>
           </div>
-        </div>
 
-        {/* BARRA DE BUSCA — card cinza claro */}
-        <div className="mx-auto mb-5 max-w-2xl">
-          <div className="rounded-2xl border border-[#E5E7EB]/60 bg-[#F8FAFC] px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.06),0_4px_16px_rgba(0,0,0,0.04)]">
-            <div className={cn(
-              "flex items-center gap-1 transition-all duration-200",
-              isSearchFocused
-                ? "[&>div:first-child]:shadow-[0_0_0_3px_hsl(var(--primary)/0.10)]"
-                : "",
-            )}>
-              {/* Dropdown de marcas */}
-              <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
-                <SelectTrigger className="relative h-11 min-w-[140px] flex-shrink-0 rounded-xl border-0 bg-transparent pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#EFF3F7] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8]">
-                  <SelectValue placeholder="Todas" />
-                </SelectTrigger>
-                <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md">
-                  <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
-                    <span className="flex items-center gap-2">
-                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
-                      Todas as marcas
-                    </span>
-                  </SelectItem>
-                  {brandOptions.map((b) => (
-                    <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {/* Divisor */}
-              <div className="h-6 w-px bg-[#E5E7EB]/70 shrink-0" />
-
-              {/* Campo de busca */}
-              <div className="relative flex flex-1 items-center">
-                <Search className={cn("absolute left-3 h-4 w-4 shrink-0 transition-all duration-200", query.length > 0 ? "text-primary scale-110" : "text-[#94A3B8]")} />
-                <input
-                  autoFocus
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
-                  onFocus={() => setIsSearchFocused(true)}
-                  onBlur={() => setIsSearchFocused(false)}
-                  placeholder="Busque por código, descrição, marca ou referência"
-                  aria-label="Buscar produtos"
-                  className="h-11 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
-                />
-                {query.length > 0 && (
-                  <button
-                    type="button"
-                    aria-label="Limpar"
-                    onClick={() => { setQuery(""); setSearchTrigger((n) => n + 1); }}
-                    className="absolute right-12 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+          <div className="mt-10 w-full max-w-5xl">
+            {hasQuery ? (
+              loading ? (
+                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
+                </p>
+              ) : results && results.length > 0 ? (
+                <>
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    {results.length}{results.length >= SEARCH_LIMIT ? "+" : ""} {results.length === 1 ? "produto" : "produtos"}
+                    {results.length >= SEARCH_LIMIT && " — refine sua busca para ver mais"}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    {results.map((p) => renderCard(p))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
+                </p>
+              )
+            ) : (
+              <div className="space-y-10">
+                {sections.length === 0 ? (
+                  <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
+                ) : (
+                  sections.map((sec) => {
+                    const items = (sec.product_ids ?? [])
+                      .map((id) => productById.get(id))
+                      .filter((p): p is StoreProduct => !!p)
+                      .filter(matchesFilters);
+                    if (items.length === 0) return null;
+                    return (
+                      <section key={sec.id}>
+                        <h3 className="mb-3 text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
+                        <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                          {items.map((p) => renderCard(p))}
+                        </div>
+                      </section>
+                    );
+                  })
                 )}
               </div>
-
-              {/* Botão buscar — círculo preto */}
-              <button
-                type="button"
-                aria-label="Buscar"
-                onClick={() => setSearchTrigger((n) => n + 1)}
-                className={cn(
-                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-all duration-200",
-                  query.length > 0
-                    ? "bg-[#1E293B] hover:bg-[#334155] shadow-[0_2px_8px_rgba(0,0,0,0.20)]"
-                    : "bg-[#1E293B] hover:bg-[#334155]"
-                )}
-              >
-                <Search className="h-[17px] w-[17px]" />
-              </button>
-            </div>
+            )}
           </div>
-        </div>
-
-        {/* BADGE DA LISTA SELECIONADA */}
-        {hasQuery && currentPriceList && (
-          <div className="mx-auto mb-6 max-w-2xl">
-            <div className="flex items-center justify-center gap-2 rounded-full border-2 border-[#D9A46A]/30 bg-white px-5 py-2 shadow-sm">
-              <Tag className="h-4 w-4 text-[#D9A46A]" />
-              <span className="text-sm font-bold text-foreground">{currentPriceList.name}</span>
-              <span className="text-xs text-[#94A3B8]">— Preços da lista selecionada</span>
-            </div>
-          </div>
-        )}
-
-        {/* RESULTADOS */}
-        <div>
-          {hasQuery ? (
-            loading ? (
-              <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
-              </p>
-            ) : results && results.length > 0 ? (
-              <>
-                <p className="mb-4 text-sm text-muted-foreground">
-                  {results.length}{results.length >= SEARCH_LIMIT ? "+" : ""} {results.length === 1 ? "produto" : "produtos"}
-                  {results.length >= SEARCH_LIMIT && " — refine sua busca para ver mais"}
-                </p>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                  {results.map((p) => renderCard(p, applyPriceList(Number(p.price), currentPriceList)))}
-                </div>
-              </>
-            ) : (
-              <p className="text-center text-sm text-muted-foreground">
-                Nenhum produto encontrado para "<span className="text-foreground">{debounced || brand}</span>".
-              </p>
-            )
-          ) : (
-            <div className="space-y-10">
-              {sections.length === 0 ? (
-                <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
-              ) : (
-                sections.map((sec) => {
-                  const items = (sec.product_ids ?? [])
-                    .map((id) => productById.get(id))
-                    .filter((p): p is StoreProduct => !!p)
-                    .filter(matchesFilters);
-                  if (items.length === 0) return null;
-                  return (
-                    <section key={sec.id}>
-                      <h3 className="mb-3 text-lg font-semibold text-[#0F172A] sm:text-xl">{sec.title}</h3>
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                        {items.map((p) => renderCard(p, applyPriceList(Number(p.price), currentPriceList)))}
-                      </div>
-                    </section>
-                  );
-                })
-              )}
-            </div>
-          )}
         </div>
       </main>
-
-      <CartButton slug={company.slug} accent={company.accent_color || undefined} />
+      <SuggestProductFAB companyId={company.id} />
     </div>
   );
 }
@@ -589,13 +394,14 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
         <button
-          className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-medium text-white shadow-lg"
-          style={accent ? { backgroundColor: accent } : { backgroundColor: "var(--primary)" }}
+          className="relative inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium"
+          style={accent ? { backgroundColor: accent, color: "#fff" } : undefined}
           aria-label="Abrir carrinho"
         >
-          <ShoppingCart className="h-5 w-5" />
+          <ShoppingCart className="h-4 w-4" />
+          Carrinho
           {count > 0 && (
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold">
+            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-foreground">
               {count}
             </span>
           )}
@@ -676,7 +482,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
     <AlertDialog open={confirmation.open} onOpenChange={(o) => setConfirmation((c) => ({ ...c, open: o }))}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Pedido recebido com sucesso!</AlertDialogTitle>
+          <AlertDialogTitle>Pedido recebido com sucesso! 🎉</AlertDialogTitle>
           <AlertDialogDescription>
             {confirmation.number ? `Seu pedido #${confirmation.number} foi registrado. ` : ""}
             Um de nossos consultores entrará em contato em breve para confirmar os detalhes e finalizar sua compra.

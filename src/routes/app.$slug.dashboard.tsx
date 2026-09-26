@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, ArrowUp, ArrowDown, LayoutGridIcon } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -36,17 +36,14 @@ type Product = {
   image_url: string | null;
 };
 
-type OrderBy = "name" | "sku" | "brand";
-type OrderDir = "asc" | "desc";
-
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
-
+  
   const { currentCompanyId, profile, isOwner } = useAuth();
+  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
-  const [searchTrigger, setSearchTrigger] = useState(0);
   const [results, setResults] = useState<Product[] | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
@@ -57,11 +54,8 @@ function SearchPage() {
   const [priceList, setPriceList] = useState<string | null>(null);
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
-  const [brandOptionsFiltered, setBrandOptionsFiltered] = useState<string[]>(() => []);
-  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
 
-  const [orderBy, setOrderBy] = useState<OrderBy>("name");
-  const [orderDir, setOrderDir] = useState<OrderDir>("asc");
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
@@ -73,6 +67,35 @@ function SearchPage() {
     try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
   }, [viewMode]);
 
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hidingBulk, setHidingBulk] = useState(false);
+  const toggleSel = (id: string) =>
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
+
+  const hideSelected = async () => {
+    if (!currentCompanyId || selected.size === 0) return;
+    const ids = Array.from(selected);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    setHidingBulk(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: true } as any)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) { setHidingBulk(false); return toast.error(error.message); }
+    const skuRows = rows.filter((r) => r.sku).map((r) => ({ company_id: currentCompanyId, sku: r.sku }));
+    if (skuRows.length) {
+      await (supabase.from("hidden_skus" as any) as any)
+        .upsert(skuRows, { onConflict: "company_id,sku" });
+    }
+    setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
+    toast.success(`${ids.length} produto(s) ocultado(s) das buscas.`);
+    setHidingBulk(false);
+    clearSel();
+  };
+
   const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
     setResults((prev) => {
       if (!prev?.some((p) => p.id === row.id)) return prev;
@@ -82,9 +105,7 @@ function SearchPage() {
 
   useProductsRealtime(currentCompanyId, (payload) => {
     if (payload.eventType === "DELETE") return;
-    const newProd = payload.new as Partial<Product> & { id: string };
-    if (results?.some((p) => p.id === newProd.id)) return;
-    patchLoadedProduct(newProd);
+    patchLoadedProduct(payload.new as Partial<Product> & { id: string });
   });
 
   // hydrate filters from localStorage
@@ -94,9 +115,8 @@ function SearchPage() {
       if (raw) {
         const p = JSON.parse(raw);
         if (p.brand) setBrand(p.brand);
+        if (p.category) setCategory(p.category);
         if (p.priceList) setPriceList(p.priceList);
-        if (p.orderBy) setOrderBy(p.orderBy as OrderBy);
-        if (p.orderDir) setOrderDir(p.orderDir as OrderDir);
       }
     } catch {}
   }, []);
@@ -104,15 +124,16 @@ function SearchPage() {
   // persist filters
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, priceList, orderBy, orderDir }));
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
     } catch {}
-  }, [brand, priceList, orderBy, orderDir]);
+  }, [brand, category, priceList]);
 
   // close on click outside / ESC
   useEffect(() => {
     if (!isFilterOpen) return;
     const onClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
+      // ignore clicks inside Radix popovers/selects rendered in a portal
       if (target.closest("[data-radix-popper-content-wrapper]")) return;
       if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
         setIsFilterOpen(false);
@@ -128,11 +149,11 @@ function SearchPage() {
   }, [isFilterOpen]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 400);
+    const t = setTimeout(() => setDebounced(query.trim()), 300);
     return () => clearTimeout(t);
-  }, [query, searchTrigger]);
+  }, [query]);
 
-  // load price list options
+  // load price list options (categorias/marcas viram contextuais ao resultado)
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
@@ -166,6 +187,7 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
+
   // Fallback: se a lista selecionada não existir mais, volta para Padrão
   useEffect(() => {
     if (priceList && priceListOptions.length > 0 && !priceListOptions.find((pl) => pl.id === priceList)) {
@@ -173,41 +195,13 @@ function SearchPage() {
     }
   }, [priceList, priceListOptions]);
 
-  // Carrega TODAS as marcas distintas na inicialização (sem filtro de busca)
-  useEffect(() => {
-    if (!currentCompanyId) return;
-    let cancelled = false;
-    supabase
-      .from("products")
-      .select("brand")
-      .eq("company_id", currentCompanyId)
-      .eq("hidden", false)
-      .not("brand", "is", null)
-      .then(({ data }) => {
-        if (cancelled || !data) return;
-        const brands = Array.from(new Set(data.map((p) => p.brand).filter(Boolean) as string[])).sort();
-        setBrandOptions(brands);
-      });
-    return () => { cancelled = true; };
-  }, [currentCompanyId]);
 
-  // Mantém dropdown de marcas em sync com busca e seleção
-  useEffect(() => {
-    if (debounced.trim()) {
-      // marcas filtradas pelo resultado da busca — calculado pelo effect de busca abaixo
-    } else if (!brand) {
-      // busca vazia E sem seleção: volta a mostrar todas
-      setBrandOptionsFiltered(brandOptions);
-    }
-    // quando brand está selecionada, deixa o effect de busca atualizar
-    // brandOptionsFiltered após os resultados chegarem (evita sobrescrever com outdated brandOptions)
-  }, [debounced, brandOptions]);
-
-  // Busca server-side com ordenação (limit 200 = todos carregados de uma vez)
+  // Busca server-side ilimitada (limitada a 200 por consulta — usuário refina por texto)
   useEffect(() => {
     if (!currentCompanyId) return;
     if (debounced.length === 0 && !brand && !category) {
       setResults(null);
+      setBrandOptions([]);
       setCategoryOptions([]);
       return;
     }
@@ -216,7 +210,7 @@ function SearchPage() {
     (async () => {
       let req = supabase
         .from("products")
-        .select("id, name, sku, brand, category, description, price, stock, image_url")
+        .select("id, name, sku, brand, category, price, stock, image_url")
         .eq("company_id", currentCompanyId)
         .eq("hidden" as any, false);
       if (debounced.length > 0) {
@@ -228,25 +222,20 @@ function SearchPage() {
       }
       if (category) req = req.eq("category", category);
       if (brand) req = req.eq("brand", brand);
-      if (availability === "available") req = req.gt("stock", 0).or("stock.gte.0,stock.is.null");
-      req = req.order(orderBy, { ascending: orderDir === "asc" }).limit(200);
-      const { data, error } = await req;
+      if (availability === "available") req = req.gt("stock", 0);
+      const { data, error } = await req.order("name").limit(200);
       if (cancelled) return;
       if (error || !data) { setResults([]); setLoading(false); return; }
       const rows = data as Product[];
       setResults(rows);
+      setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
       setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
-      // Atualiza dropdown de marcas: só do resultado quando há busca ou seleção; todas quando vazio
-      const filteredBrands = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort();
-      if (debounced.trim() || brand) {
-        setBrandOptionsFiltered(filteredBrands);
-      } else {
-        setBrandOptionsFiltered(brandOptions);
-      }
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, brand, category, availability, currentCompanyId, orderBy, orderDir, searchTrigger, brandOptions]);
+
+  }, [debounced, brand, category, availability, currentCompanyId]);
+
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -254,8 +243,6 @@ function SearchPage() {
     if (h < 18) return "Boa tarde";
     return "Boa noite";
   }, []);
-
-  const ORDER_LABELS: Record<OrderBy, string> = { name: "Descrição", sku: "SKU", brand: "Marca" };
 
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
@@ -272,280 +259,254 @@ function SearchPage() {
           </p>
         </div>
 
-        <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
-          <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
-          <div className="group relative flex items-center gap-1 rounded-2xl border border-[#E5E7EB]/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)] backdrop-blur-sm transition-all duration-200 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:border-primary/30 sm:gap-1.5">
-            {/* Dropdown de marcas — fixo à esquerda, estilo Apple */}
-            <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px]">
-                <SelectValue placeholder="Todas" />
-              </SelectTrigger>
-              <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
-                <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
-                  <span className="flex items-center gap-2">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
-                    Todas as marcas
-                  </span>
-                </SelectItem>
-                {brandOptionsFiltered.map((b) => (
-                  <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="h-6 w-px bg-[#E5E7EB]/60" />
-            <div className="relative flex flex-1 items-center">
-              <Search className={cn("absolute left-3 h-4 w-4 shrink-0 transition-all duration-200", query.length > 0 ? "text-primary scale-110" : "text-[#94A3B8]")} />
-              <input
-                id="product-search"
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
-                placeholder="Buscar produtos..."
-                aria-label="Buscar produtos"
-                className="h-12 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
-              />
-              {query.length > 0 && (
-                <button
-                  type="button"
-                  aria-label="Limpar"
-                  onClick={() => { setQuery(""); setSearchTrigger((n) => n + 1); }}
-                  className="absolute right-3 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-            <button
-              type="button"
-              aria-label="Buscar"
-              onClick={() => setSearchTrigger((n) => n + 1)}
-              className={cn(
-                "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white transition-all duration-200",
-                query.length > 0
-                  ? "bg-primary shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
-                  : "bg-[#1E293B] hover:bg-[#334155]"
-              )}
-            >
-              <Search className="h-[16px] w-[16px]" />
-            </button>
-          </div>
+      <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
+        <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
+        <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
+          <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+          <input
+            id="product-search"
+            autoFocus
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar produtos..."
+            aria-label="Buscar produtos"
+            className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+          />
+          <button
+            type="button"
+            aria-label="Filtros"
+            aria-expanded={isFilterOpen}
+            onClick={() => setIsFilterOpen((v) => !v)}
+            className={cn(
+              "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
+              (isFilterOpen || brand || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
+            )}
+          >
+            <SlidersHorizontal className="h-[18px] w-[18px]" />
+            {(brand || category || availability !== "available") && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+            )}
 
-          {isFilterOpen && (
-            <div className="mt-2 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB]/50 p-3.5 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
-                  <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-lg">
-                    <SelectItem value="available">Disponíveis</SelectItem>
-                    <SelectItem value="all">Todos</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
-                  <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
-                    <SelectValue placeholder="Lista de Preço" />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-lg">
-                    <SelectItem value="__default">Lista: Padrão</SelectItem>
-                    {priceListOptions
-                      .filter((pl) => pl.name.toLowerCase() !== "padrão")
-                      .map((pl) => (
-                        <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Controles de ordenação */}
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-[#94A3B8]">Ordenar:</span>
-                <Select value={orderBy} onValueChange={(v) => setOrderBy(v as OrderBy)}>
-                  <SelectTrigger className="h-8 w-auto min-w-[110px] rounded-xl bg-white border-[#E5E7EB]/60 text-[12px] font-medium text-[#475569] shadow-sm">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-xl shadow-lg">
-                    <SelectItem value="name">Descrição</SelectItem>
-                    <SelectItem value="sku">SKU</SelectItem>
-                    <SelectItem value="brand">Marca</SelectItem>
-                  </SelectContent>
-                </Select>
-
-                <div className="flex items-center rounded-xl border border-[#E5E7EB]/60 bg-white shadow-sm">
-                  <button
-                    type="button"
-                    aria-label="Ordem crescente"
-                    aria-pressed={orderDir === "asc"}
-                    onClick={() => setOrderDir("asc")}
-                    className={cn(
-                      "flex h-8 items-center gap-1 rounded-l-xl px-3 text-[12px] font-medium transition-all duration-150",
-                      orderDir === "asc"
-                        ? "bg-[#1E293B] text-white"
-                        : "text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#1E293B]",
-                    )}
-                  >
-                    <ArrowUp className="h-3 w-3" />
-                    A-Z
-                  </button>
-                  <div className="h-4 w-px bg-[#E5E7EB]" />
-                  <button
-                    type="button"
-                    aria-label="Ordem decrescente"
-                    aria-pressed={orderDir === "desc"}
-                    onClick={() => setOrderDir("desc")}
-                    className={cn(
-                      "flex h-8 items-center gap-1 rounded-r-xl px-3 text-[12px] font-medium transition-all duration-150",
-                      orderDir === "desc"
-                        ? "bg-[#1E293B] text-white"
-                        : "text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#1E293B]",
-                    )}
-                  >
-                    <ArrowDown className="h-3 w-3" />
-                    Z-A
-                  </button>
-                </div>
-
-                {(orderBy !== "name" || orderDir !== "asc") && (
-                  <button
-                    type="button"
-                    onClick={() => { setOrderBy("name"); setOrderDir("asc"); }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#1E293B] px-3 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#334155] active:scale-95"
-                  >
-                    {ORDER_LABELS[orderBy]} {orderDir === "asc" ? "↑" : "↓"}
-                    <X className="h-3 w-3 opacity-70" />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {(brand || category) && (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {brand && (
-                <button
-                  onClick={() => setBrand(null)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] px-3 py-1 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#334155] active:scale-95"
-                >
-                  {brand}
-                  <X className="h-3 w-3 opacity-70" />
-                </button>
-              )}
-              {category && (
-                <button
-                  onClick={() => setCategory(null)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] px-3 py-1 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#334155] active:scale-95"
-                >
-                  {category}
-                  <X className="h-3 w-3 opacity-70" />
-                </button>
-              )}
-            </div>
-          )}
+          </button>
         </div>
 
-        <div className="mt-10 w-full max-w-3xl">
-          {debounced.length === 0 && !brand && !category ? (
-            null
-          ) : loading ? (
-            <ResultsSkeleton />
-          ) : results && results.length > 0 ? (
-            (() => {
-              const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
-              const multiplier = selectedList
-                ? selectedList.adjustment_type === "DECREASE"
-                  ? 1 - selectedList.adjustment_percent / 100
-                  : 1 + selectedList.adjustment_percent / 100
-                : 1;
-              const adjusted = multiplier === 1 ? results : results.map((p) => ({
-                ...p,
-                price: Number.isNaN(Number(p.price)) ? 0 : Number(p.price) * multiplier,
-              }));
-              return (
-                <>
-                  <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
-                    <div className="flex items-center gap-1">
-                      <div className="flex items-center rounded-md border border-border p-0.5">
-                        <button
-                          type="button"
-                          aria-label="Visualizar em grade"
-                          onClick={() => setViewMode("grid")}
-                          className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
-                        >
-                          <LayoutGrid className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Visualizar em lista"
-                          onClick={() => setViewMode("list")}
-                          className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "list" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
-                        >
-                          <List className="h-4 w-4" />
-                        </button>
-                      </div>
-                      <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
-                    </div>
-                  </div>
-                  <div className={cn(
-                    viewMode === "list"
-                      ? "flex flex-col gap-2"
-                      : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
-                  )}>
-                    {adjusted.map((p) => (
-                      <ProductCard
-                        key={p.id}
-                        product={p}
-                        mode="quote"
-                        layout={viewMode}
-                        canEdit
-                        customers={customers}
-                        notifyCompanyId={currentCompanyId ?? undefined}
-                        onEdit={() => setDetailId(p.id)}
-                        onAdd={(qty) => {
-                          if (!currentCompanyId) return;
-                          setPendingLine({
-                            product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                          });
-                        }}
-                        onNotify={async (qty, contact) => {
-                          if (!currentCompanyId) return;
-                          if (!contact?.customer_id) {
-                            toast.error("Selecione o cliente interessado.");
-                            return;
-                          }
-                          const { error } = await supabase.from("product_demands").insert({
-                            company_id: currentCompanyId,
-                            product_id: p.id,
-                            product_name: p.name,
-                            requested_qty: qty,
-                            source: "crm",
-                            requester_name: contact.name,
-                            requester_whatsapp: contact.whatsapp || null,
-                            requester_contact: contact.customer_id,
-                          });
-                          if (error) toast.error(error.message);
-                          else toast.success(`Demanda registrada para ${contact.name}.`);
-                        }}
-                      />
+        {isFilterOpen && (
+          <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Disponíveis</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Todas marcas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas marcas</SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Lista de Preço" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default">Lista: Padrão</SelectItem>
+                  {priceListOptions
+                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                    .map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
                     ))}
-                  </div>
-                </>
-              );
-            })()
-          ) : (
-            <p className="text-center text-sm text-muted-foreground">
-              Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.
-            </p>
-          )}
-        </div>
-
-        {isOwner && debounced.length === 0 && (
-          <div className="mt-12">
-            <ActivationChecklist slug={slug} companyId={currentCompanyId} />
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         )}
+
+        {(brand || category) && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {brand && (
+              <button
+                onClick={() => setBrand(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+              >
+                {brand}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+            {category && (
+              <button
+                onClick={() => setCategory(null)}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+              >
+                {category}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+
+
+
+
+
+
+      <div className="mt-10 w-full max-w-3xl">
+        {debounced.length === 0 && !brand && !category ? (
+          null
+
+
+        ) : loading ? (
+          <ResultsSkeleton />
+        ) : results && results.length > 0 ? (
+          (() => {
+            const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
+            const multiplier = selectedList
+              ? selectedList.adjustment_type === "DECREASE"
+                ? 1 - selectedList.adjustment_percent / 100
+                : 1 + selectedList.adjustment_percent / 100
+              : 1;
+            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+            return (
+          <>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                Lista: {selectedList?.name ?? "Padrão"}
+                {selectedList && selectedList.adjustment_percent > 0 && (
+                  <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{selectedList.adjustment_percent}%</>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              {canHideProducts && (
+                <button
+                  type="button"
+                  onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
+                    selectMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  {selectMode ? "Cancelar" : "Selecionar"}
+                </button>
+              )}
+              <div className="flex items-center rounded-md border border-border p-0.5">
+                <button
+                  type="button"
+                  aria-label="Visualizar em grade"
+                  onClick={() => setViewMode("grid")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Visualizar em lista"
+                  onClick={() => setViewMode("list")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "list" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+              <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+            </div>
+          </div>
+          <div className={cn(
+            viewMode === "list"
+              ? "flex flex-col gap-2"
+              : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
+          )}>
+            {adjusted.map((p) => (
+              <div key={p.id} className="relative">
+                {selectMode && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSel(p.id)}
+                    aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
+                    className={cn(
+                      "absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded border-2 bg-background/90 backdrop-blur transition",
+                      selected.has(p.id) ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                    )}
+                  >
+                    {selected.has(p.id) ? "✓" : ""}
+                  </button>
+                )}
+                <div
+                  className={cn(selectMode && "cursor-pointer")}
+                  onClickCapture={(e) => {
+                    if (!selectMode) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleSel(p.id);
+                  }}
+                >
+                  <ProductCard
+                    product={p}
+                    mode="quote"
+                    layout={viewMode}
+                    canEdit
+                    customers={customers}
+                    notifyCompanyId={currentCompanyId ?? undefined}
+                    onEdit={() => setDetailId(p.id)}
+                    onAdd={(qty) => {
+                      if (!currentCompanyId) return;
+                      setPendingLine({
+                        product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                      });
+                    }}
+                onNotify={async (qty, contact) => {
+                  if (!currentCompanyId) return;
+                  if (!contact?.customer_id) {
+                    toast.error("Selecione o cliente interessado.");
+                    return;
+                  }
+                  const { error } = await supabase.from("product_demands").insert({
+                    company_id: currentCompanyId,
+                    product_id: p.id,
+                    product_name: p.name,
+                    requested_qty: qty,
+                    source: "crm",
+                    requester_name: contact.name,
+                    requester_whatsapp: contact.whatsapp || null,
+                    requester_contact: contact.customer_id,
+                  });
+                  if (error) toast.error(error.message);
+                  else toast.success(`Demanda registrada para ${contact.name}.`);
+                }}
+              />
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
+            );
+          })()
+        ) : (
+          <p className="text-center text-sm text-muted-foreground">
+            Nenhum produto encontrado{debounced ? <> para "<span className="text-foreground">{debounced}</span>"</> : null}.
+          </p>
+        )}
+      </div>
+
+      {isOwner && debounced.length === 0 && (
+        <div className="mt-12">
+          <ActivationChecklist slug={slug} companyId={currentCompanyId} />
+        </div>
+      )}
       </div>
       <ProductDetailDialog
         productId={detailId}
@@ -562,6 +523,27 @@ function SearchPage() {
         slug={slug}
         line={pendingLine}
       />
+      {selectMode && selected.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
+          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
+          <button
+            type="button"
+            onClick={hideSelected}
+            disabled={hidingBulk}
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            {hidingBulk ? "Ocultando…" : "Ocultar das buscas"}
+          </button>
+          <button
+            type="button"
+            onClick={clearSel}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -569,6 +551,7 @@ function SearchPage() {
 function ActivationChecklist({ slug, companyId }: { slug: string; companyId: string | null }) {
   const [data, setData] = useState<{ whatsapp: boolean; products: boolean; logo: boolean; team: boolean } | null>(null);
   const [dismissed, setDismissed] = useState(false);
+  
 
   useEffect(() => {
     if (!companyId) return;
@@ -635,6 +618,17 @@ function ActivationChecklist({ slug, companyId }: { slug: string; companyId: str
   );
 }
 
+
+function EmptyHint() {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-background/60 px-6 py-8 text-center">
+      <p className="text-sm text-muted-foreground">
+        Comece digitando para buscar no catálogo da sua empresa.
+      </p>
+    </div>
+  );
+}
+
 function ResultsSkeleton() {
   return (
     <div className="space-y-2">
@@ -692,3 +686,4 @@ function CatalogExportButton({ products, companyId }: { products: Product[]; com
     </DropdownMenu>
   );
 }
+

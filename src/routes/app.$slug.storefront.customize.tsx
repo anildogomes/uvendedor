@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, Save, Upload, X, ExternalLink, Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, Search, GripVertical, ImageIcon } from "lucide-react";
+import { ArrowLeft, Save, Upload, X, ExternalLink, Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, Search, GripVertical } from "lucide-react";
 import { DndContext, closestCenter, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -616,17 +616,6 @@ function SectionEditor({
           )}
         </div>
       </div>
-    </div>
-  );
-}
-
-function PlaceholderLogo({ size = 48 }: { size?: number }) {
-  return (
-    <div
-      className="flex items-center justify-center rounded border border-dashed border-muted-foreground/20 bg-muted/20"
-      style={{ width: size, height: size }}
-    >
-      <ImageIcon className="text-muted-foreground/30" style={{ width: size * 0.4, height: size * 0.4 }} />
     </div>
   );
 }

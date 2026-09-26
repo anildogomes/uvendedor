@@ -1,169 +1,188 @@
-import { useCallback, useRef, useState } from "react";
-import { MessageSquarePlus } from "lucide-react";
+import { useRef, useState } from "react";
+import { Lightbulb, Loader2, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 
-interface SuggestProductFABProps {
-  companyId: string | null;
-}
+const MAX_FILE_MB = 20;
+const MAX_FILES = 5;
+const BUCKET = "product-images";
 
-export function SuggestProductFAB({ companyId }: SuggestProductFABProps) {
+type Props = {
+  companyId: string;
+  defaults?: { name?: string; whatsapp?: string };
+  /** posição do botão flutuante */
+  position?: "br" | "bl";
+};
+
+export function SuggestProductFAB({ companyId, defaults, position = "br" }: Props) {
   const [open, setOpen] = useState(false);
-  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [name, setName] = useState(defaults?.name ?? "");
+  const [whatsapp, setWhatsapp] = useState(defaults?.whatsapp ?? "");
+  const [item, setItem] = useState("");
+  const [reference, setReference] = useState("");
+  const [brand, setBrand] = useState("");
+  const [details, setDetails] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [attachments, setAttachments] = useState<File[]>([]);
 
-  const handleClose = useCallback(() => {
-    setOpen(false);
-    setMessage("");
-    setAttachments([]);
-  }, []);
-
-  const handleAttach = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (!files.length) return;
-    if (attachments.length + files.length > 3) {
-      toast.error("Máximo de 3 imagens.");
-      return;
-    }
-    setAttachments((prev) => [...prev, ...files]);
-    e.target.value = "";
+  const reset = () => {
+    setItem(""); setReference(""); setBrand(""); setDetails(""); setFiles([]);
   };
 
-  const handleRemove = (idx: number) =>
-    setAttachments((prev) => prev.filter((_, i) => i !== idx));
-
-  const handleSubmit = async () => {
-    if (!message.trim()) {
-      toast.error("Descreva o produto que procura.");
-      return;
-    }
-    if (!companyId) {
-      toast.error("Empresa não identificada.");
-      return;
-    }
-    setBusy(true);
-    try {
-      let imageUrls: string[] = [];
-      for (const file of attachments) {
-        const path = `${companyId}/suggestions/${Date.now()}_${file.name}`;
-        const { error: upErr } = await supabase.storage
-          .from("suggestions")
-          .upload(path, file);
-        if (upErr) {
-          toast.error("Erro ao enviar imagem: " + upErr.message);
-          setBusy(false);
-          return;
-        }
-        const { data } = supabase.storage.from("suggestions").getPublicUrl(path);
-        imageUrls.push(data.publicUrl);
-      }
-      const { error: dbErr } = await supabase.from("product_demands").insert({
-        company_id: companyId,
-        message: message.trim(),
-        image_urls: imageUrls.length ? imageUrls : null,
-      });
-      if (dbErr) {
-        toast.error(dbErr.message);
-        setBusy(false);
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    const merged = [...files, ...picked].slice(0, MAX_FILES);
+    for (const f of picked) {
+      if (f.size > MAX_FILE_MB * 1024 * 1024) {
+        toast.error(`"${f.name}" ultrapassa ${MAX_FILE_MB}MB e foi ignorada.`);
         return;
       }
-      toast.success("Sugestão enviada! Entraremos em contato em breve.");
-      handleClose();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Falha ao enviar sugestão.");
+    }
+    setFiles(merged);
+  };
+
+  const uploadImages = async (): Promise<string[]> => {
+    if (files.length === 0) return [];
+    const urls: string[] = [];
+    for (const f of files) {
+      const ext = (f.name.split(".").pop() || "jpg").toLowerCase();
+      const path = `suggestions/${companyId}/${crypto.randomUUID()}.${ext}`;
+      const { error } = await supabase.storage.from(BUCKET).upload(path, f, {
+        cacheControl: "3600", upsert: false, contentType: f.type || "image/jpeg",
+      });
+      if (error) throw error;
+      const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+      urls.push(data.publicUrl);
+    }
+    return urls;
+  };
+
+  const submit = async () => {
+    if (!name.trim()) return toast.error("Informe seu nome.");
+    if (!whatsapp.trim()) return toast.error("Informe seu WhatsApp.");
+    if (!item.trim()) return toast.error("Descreva o item desejado.");
+    setBusy(true);
+    try {
+      const image_urls = await uploadImages();
+      const { error } = await supabase.from("product_demands").insert({
+        company_id: companyId,
+        product_id: null,
+        product_name: item.trim(),
+        requested_qty: 1,
+        source: "suggestion",
+        requester_name: name.trim(),
+        requester_whatsapp: whatsapp.trim(),
+        requester_contact: `${name.trim()} — ${whatsapp.trim()}`,
+        suggested_reference: reference.trim() || null,
+        suggested_brand: brand.trim() || null,
+        suggested_details: details.trim() || null,
+        image_urls,
+      } as any);
+      if (error) throw error;
+      toast.success("Sugestão enviada! Entraremos em contato assim que incluirmos no catálogo.");
+      reset();
+      setOpen(false);
+    } catch (e: any) {
+      toast.error(e?.message ?? "Falha ao enviar sugestão.");
     } finally {
       setBusy(false);
     }
   };
 
+  const posCls = position === "br" ? "right-4 bottom-4 sm:right-6 sm:bottom-6" : "left-4 bottom-4 sm:left-6 sm:bottom-6";
+
   return (
     <>
       <button
+        type="button"
         onClick={() => setOpen(true)}
+        className={`fixed ${posCls} z-40 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-medium text-primary-foreground shadow-lg transition hover:brightness-110 active:scale-95`}
         aria-label="Sugerir produto"
-        className="fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition hover:bg-primary/90 hover:shadow-xl"
       >
-        <MessageSquarePlus className="h-6 w-6" />
+        <Lightbulb className="h-4 w-4" />
+        <span className="hidden sm:inline">Sugerir Produto</span>
       </button>
 
-      <Dialog open={open} onOpenChange={(o) => { if (!o) handleClose(); }}>
-        <DialogContent className="max-w-md">
+      <Dialog open={open} onOpenChange={(o) => { if (!busy) setOpen(o); }}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>Sugerir produto</DialogTitle>
             <DialogDescription>
-              Descreva o produto que você procura. Nossa equipe verificará a disponibilidade e
-              entrará em contato.
+              Não encontrou o que queria? Nos envie detalhes da peça que você precisa. Entraremos em contato assim que a incluirmos em nosso catálogo.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <Textarea
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-              placeholder="Ex: Filtro de óleo Bosch para Honda Civic 2020..."
-              rows={4}
-              maxLength={500}
-              className="resize-none"
-            />
-            <p className="text-xs text-muted-foreground">{message.length}/500</p>
+
+          <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="sug-name">Nome *</Label>
+                <Input id="sug-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+              </div>
+              <div>
+                <Label htmlFor="sug-wpp">WhatsApp *</Label>
+                <Input id="sug-wpp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="(00) 00000-0000" maxLength={20} />
+              </div>
+            </div>
             <div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleAttach}
-                className="hidden"
-              />
-              <div className="flex flex-wrap gap-2">
-                {attachments.map((f, i) => (
+              <Label htmlFor="sug-item">Item *</Label>
+              <Input id="sug-item" value={item} onChange={(e) => setItem(e.target.value)} placeholder="Ex: Filtro de óleo" maxLength={150} />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="sug-ref">Referência (opcional)</Label>
+                <Input id="sug-ref" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
+              </div>
+              <div>
+                <Label htmlFor="sug-brand">Marca (opcional)</Label>
+                <Input id="sug-brand" value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={80} />
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="sug-det">Detalhes</Label>
+              <Textarea id="sug-det" value={details} onChange={(e) => setDetails(e.target.value)} rows={3} maxLength={1000} placeholder="Qualquer informação que ajude a identificar a peça." />
+            </div>
+            <div>
+              <Label>Imagens (opcional)</Label>
+              <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={onPick} />
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                {files.map((f, i) => (
                   <div key={i} className="relative">
-                    <img
-                      src={URL.createObjectURL(f)}
-                      alt="Anexo"
-                      className="h-16 w-16 rounded-lg border object-cover"
-                    />
+                    <img src={URL.createObjectURL(f)} alt={f.name} className="h-16 w-16 rounded object-cover" />
                     <button
                       type="button"
-                      onClick={() => handleRemove(i)}
-                      className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-destructive text-destructive-foreground text-xs shadow"
+                      onClick={() => setFiles((arr) => arr.filter((_, idx) => idx !== i))}
+                      className="absolute -right-1.5 -top-1.5 grid h-5 w-5 place-items-center rounded-full bg-destructive text-destructive-foreground"
+                      aria-label="Remover imagem"
                     >
-                      ×
+                      <X className="h-3 w-3" />
                     </button>
                   </div>
                 ))}
-                {attachments.length < 3 && (
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed text-muted-foreground transition hover:border-primary hover:text-primary"
-                  >
-                    + foto
-                  </button>
+                {files.length < MAX_FILES && (
+                  <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} className="gap-1">
+                    <Upload className="h-3.5 w-3.5" /> Adicionar
+                  </Button>
                 )}
               </div>
-              {attachments.length > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">{attachments.length}/3 imagens</p>
-              )}
+              <p className="mt-1 text-xs text-muted-foreground">
+                Cada imagem deve ter no máximo {MAX_FILE_MB}MB. Até {MAX_FILES} imagens.
+              </p>
             </div>
           </div>
+
           <DialogFooter>
-            <Button variant="ghost" onClick={handleClose} disabled={busy}>
-              Cancelar
-            </Button>
-            <Button onClick={handleSubmit} disabled={busy || !message.trim()}>
-              {busy ? "Enviando..." : "Enviar sugestão"}
+            <Button variant="ghost" onClick={() => setOpen(false)} disabled={busy}>Cancelar</Button>
+            <Button onClick={submit} disabled={busy}>
+              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} Enviar sugestão
             </Button>
           </DialogFooter>
         </DialogContent>

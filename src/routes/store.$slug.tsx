@@ -240,7 +240,7 @@ function StorePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
+      <main className="mx-auto w-full max-w-5xl px-2 pt-8 pb-16 sm:px-6">
         <div className="flex flex-col items-center">
           <div className="w-full text-center">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" style={primary ? { color: primary } : undefined}>

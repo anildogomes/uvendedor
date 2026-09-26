@@ -277,7 +277,7 @@ function SearchPage() {
           <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
             {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
             <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-14 w-auto min-w-[170px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-2 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground [&>svg:last-child]:hidden">
+              <SelectTrigger className="relative h-14 w-auto min-w-0 shrink gap-1 rounded-l-full border-0 bg-transparent pr-2 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground [&>svg:last-child]:hidden">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent side="bottom" className="[&>div]:!origin-top-start">

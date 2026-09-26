@@ -197,7 +197,6 @@ function DashboardPage() {
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Busque por código, descrição, marca ou referência"
               className="h-11 rounded-xl border-border/70 bg-muted/40 pl-10 pr-4 text-sm placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary/50 transition-all"
             />
           </div>

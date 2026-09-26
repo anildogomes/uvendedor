@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -249,27 +249,21 @@ function StorePage() {
 
                       <div className="mt-8 w-full max-w-2xl">
               <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
-              <div className="group relative flex items-center gap-1 rounded-2xl border border-[#E5E7EB]/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)] backdrop-blur-sm transition-all duration-200 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:border-primary/30 sm:gap-1.5">
-                {/* Dropdown de marcas — fixo à esquerda, estilo Apple */}
+              <div className="relative flex h-11 items-center gap-2 rounded-full border border-[#D1D5DB] bg-[#F9FAFB] shadow-sm ring-[#D1D5DB]/50 transition-all duration-200 hover:border-[#9CA3AF] hover:shadow-md focus-within:border-[#1E293B] focus-within:shadow-lg focus-within:ring-1 focus-within:ring-[#1E293B]/30">
                 <Select value={brand} onValueChange={(v) => setBrand(v)}>
-                  <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px]">
+                  <SelectTrigger className="h-9 w-auto min-w-0 max-w-[140px] flex-shrink-0 rounded-l-full border-0 bg-transparent pl-3 pr-2 text-[13px] font-medium shadow-none hover:bg-[#F3F4F6] active:bg-[#E5E7EB] focus:ring-0 focus-visible:ring-0 data-[placeholder]:text-[#9CA3AF]">
                     <SelectValue placeholder="Todas" />
                   </SelectTrigger>
-                  <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
-                    <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
-                      <span className="flex items-center gap-2">
-                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
-                        Todas as marcas
-                      </span>
-                    </SelectItem>
+                  <SelectContent side="bottom" position="popper" sideOffset={6} className="z-50 max-h-64 rounded-xl border border-[#E5E7EB] bg-white shadow-xl">
+                    <SelectItem value="__all" className="text-[13px] focus:bg-[#F3F4F6]">Todas as marcas</SelectItem>
                     {brandOptions.map((b) => (
-                      <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
+                      <SelectItem key={b} value={b} className="text-[13px] focus:bg-[#F3F4F6]">{b}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <div className="h-6 w-px bg-[#E5E7EB]/60" />
-                <div className="relative flex flex-1 items-center">
-                  <Search className="absolute left-3 h-4 w-4 shrink-0 text-[#94A3B8] transition-all duration-200" />
+                <div className="h-4 w-px bg-[#D1D5DB]" />
+                <div className="relative flex flex-1 items-center pr-2">
+                  <Search className="absolute left-0 h-4 w-4 shrink-0 text-[#9CA3AF]" />
                   <input
                     id="store-search"
                     autoFocus
@@ -279,14 +273,14 @@ function StorePage() {
                     onKeyDown={(e) => { if (e.key === "Enter") setQuery(e.target.value); }}
                     placeholder="Buscar produtos..."
                     aria-label="Buscar produtos"
-                    className="h-12 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
+                    className="h-9 w-full bg-transparent pl-6 pr-2 text-[14px] text-[#1F2937] outline-none placeholder:text-[#9CA3AF]"
                   />
                   {query.length > 0 && (
                     <button
                       type="button"
                       aria-label="Limpar"
                       onClick={() => setQuery("")}
-                      className="absolute right-3 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
+                      className="ml-1 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#D1D5DB] text-[#6B7280] transition-colors duration-150 hover:bg-[#9CA3AF] hover:text-white"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -296,12 +290,9 @@ function StorePage() {
                   type="button"
                   aria-label="Buscar"
                   onClick={() => setQuery(query)}
-                  className={query.length > 0
-                    ? "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-white shadow-[0_2px_8px_rgba(0,0,0,0.15)] transition-all duration-200"
-                    : "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#1E293B] text-white hover:bg-[#334155] transition-all duration-200"
-                  }
+                  className="mr-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1F2937] text-white shadow-sm transition-colors duration-200 hover:bg-[#374151]"
                 >
-                  <Search className="h-[16px] w-[16px]" />
+                  <Search className="h-[15px] w-[15px]" />
                 </button>
               </div>
             </div>

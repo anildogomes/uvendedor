@@ -191,16 +191,16 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
-  // Mantém dropdown de marcas em sync com busca
+  // Mantém dropdown de marcas em sync com busca e seleção
   useEffect(() => {
     if (debounced.trim()) {
-      // Marcas filtradas pelo resultado da busca — calculado quando os resultados chegarem
-    } else {
+      // marcas filtradas pelo resultado da busca — calculado pelo effect de busca abaixo
+    } else if (!brand) {
+      // busca vazia E sem seleção: volta a mostrar todas
       setBrandOptionsFiltered(brandOptions);
-      // Limpa seleção de marca se busca foi apagada
-      if (brand) setBrand(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // quando brand está selecionada, deixa o effect de busca atualizar
+    // brandOptionsFiltered após os resultados chegarem (evita sobrescrever com outdated brandOptions)
   }, [debounced, brandOptions]);
 
   // Busca server-side com ordenação (limit 200 = todos carregados de uma vez)
@@ -236,10 +236,10 @@ function SearchPage() {
       const rows = data as Product[];
       setResults(rows);
       setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
-      // Filtra dropdown de marcas: só do resultado quando há busca; todas quando vazio
-      if (debounced.trim()) {
-        const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort();
-        setBrandOptionsFiltered(opts);
+      // Atualiza dropdown de marcas: só do resultado quando há busca ou seleção; todas quando vazio
+      const filteredBrands = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort();
+      if (debounced.trim() || brand) {
+        setBrandOptionsFiltered(filteredBrands);
       } else {
         setBrandOptionsFiltered(brandOptions);
       }

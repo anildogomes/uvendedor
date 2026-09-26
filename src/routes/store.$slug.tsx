@@ -127,7 +127,7 @@ function applyPriceList(basePrice: number, pl: PriceList | undefined): number {
     : basePrice * (1 - pct);
 }
 
-// ── componente radio button reutilizável ──────────────────────────────────
+// ── radio button reutilizável ──────────────────────────────────────────────
 function RadioOption({
   label,
   checked,
@@ -322,11 +322,11 @@ function StorePage() {
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:px-6">
 
-        {/* LINHA DE FILTROS — fundo cinza claro, blocos organizados */}
+        {/* LINHA DE FILTROS */}
         <div className="mx-auto mb-5 max-w-2xl rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
 
-            {/* ── Bloco 1: Estoque ── */}
+            {/* Bloco 1: Estoque */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[#1E293B]">Estoque:</span>
               <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 shadow-sm">
@@ -346,7 +346,7 @@ function StorePage() {
             {/* Separador */}
             <div className="hidden h-6 w-px bg-[#E5E7EB] sm:block" />
 
-            {/* ── Bloco 2: Ordem ── */}
+            {/* Bloco 2: Ordem */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[#1E293B]">Ordem:</span>
               <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 shadow-sm">
@@ -371,7 +371,7 @@ function StorePage() {
             {/* Separador */}
             <div className="hidden h-6 w-px bg-[#E5E7EB] sm:block" />
 
-            {/* ── Bloco 3: Padrão (lista de preço em destaque) ── */}
+            {/* Bloco 3: Padrão */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-bold text-[#1E293B]">Padrão:</span>
               {priceLists.length > 0 ? (
@@ -397,76 +397,82 @@ function StorePage() {
           </div>
         </div>
 
-        {/* BARRA DE BUSCA — estilo Apple refinado */}
+        {/* BARRA DE BUSCA — card cinza claro */}
         <div className="mx-auto mb-5 max-w-2xl">
-          <div className={cn(
-            "flex items-center gap-1 rounded-2xl border bg-white shadow-sm transition-all duration-200",
-            isSearchFocused
-              ? "border-primary/30 shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_4px_20px_rgba(0,0,0,0.08)]"
-              : "border-[#E5E7EB]/80 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
-          )}>
-            {/* Dropdown de marcas */}
-            <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-11 min-w-[120px] flex-shrink-0 rounded-l-2xl border-0 bg-[#F8FAFC] pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 [&>svg]:hidden data-[placeholder]:text-[#94A3B8]">
-                <SelectValue placeholder="Todas" />
-              </SelectTrigger>
-              <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md">
-                <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
-                  <span className="flex items-center gap-2">
-                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
-                    Todas as marcas
-                  </span>
-                </SelectItem>
-                {brandOptions.map((b) => (
-                  <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <div className="h-6 w-px bg-[#E5E7EB]/60" />
-            {/* Campo de busca */}
-            <div className="relative flex flex-1 items-center">
-              <Search className={cn("absolute left-3 h-4 w-4 shrink-0 transition-all duration-200", query.length > 0 ? "text-primary scale-110" : "text-[#94A3B8]")} />
-              <input
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
-                onFocus={() => setIsSearchFocused(true)}
-                onBlur={() => setIsSearchFocused(false)}
-                placeholder="Busque por código, descrição, marca ou referência"
-                aria-label="Buscar produtos"
-                className="h-11 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
-              />
-              {query.length > 0 && (
-                <button
-                  type="button"
-                  aria-label="Limpar"
-                  onClick={() => { setQuery(""); setSearchTrigger((n) => n + 1); }}
-                  className="absolute right-14 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
+          <div className="rounded-2xl border border-[#E5E7EB]/60 bg-[#F8FAFC] px-1.5 py-1.5 shadow-[0_1px_4px_rgba(0,0,0,0.06),0_4px_16px_rgba(0,0,0,0.04)]">
+            <div className={cn(
+              "flex items-center gap-1 transition-all duration-200",
+              isSearchFocused
+                ? "[&>div:first-child]:shadow-[0_0_0_3px_hsl(var(--primary)/0.10)]"
+                : "",
+            )}>
+              {/* Dropdown de marcas */}
+              <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
+                <SelectTrigger className="relative h-11 min-w-[140px] flex-shrink-0 rounded-xl border-0 bg-transparent pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#EFF3F7] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8]">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md">
+                  <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
+                    <span className="flex items-center gap-2">
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
+                      Todas as marcas
+                    </span>
+                  </SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Divisor */}
+              <div className="h-6 w-px bg-[#E5E7EB]/70 shrink-0" />
+
+              {/* Campo de busca */}
+              <div className="relative flex flex-1 items-center">
+                <Search className={cn("absolute left-3 h-4 w-4 shrink-0 transition-all duration-200", query.length > 0 ? "text-primary scale-110" : "text-[#94A3B8]")} />
+                <input
+                  autoFocus
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setIsSearchFocused(false)}
+                  placeholder="Busque por código, descrição, marca ou referência"
+                  aria-label="Buscar produtos"
+                  className="h-11 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
+                />
+                {query.length > 0 && (
+                  <button
+                    type="button"
+                    aria-label="Limpar"
+                    onClick={() => { setQuery(""); setSearchTrigger((n) => n + 1); }}
+                    className="absolute right-12 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* Botão buscar — círculo preto */}
+              <button
+                type="button"
+                aria-label="Buscar"
+                onClick={() => setSearchTrigger((n) => n + 1)}
+                className={cn(
+                  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition-all duration-200",
+                  query.length > 0
+                    ? "bg-[#1E293B] hover:bg-[#334155] shadow-[0_2px_8px_rgba(0,0,0,0.20)]"
+                    : "bg-[#1E293B] hover:bg-[#334155]"
+                )}
+              >
+                <Search className="h-[17px] w-[17px]" />
+              </button>
             </div>
-            {/* Botão buscar */}
-            <button
-              type="button"
-              aria-label="Buscar"
-              onClick={() => setSearchTrigger((n) => n + 1)}
-              className={cn(
-                "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white transition-all duration-200",
-                query.length > 0
-                  ? "bg-primary shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
-                  : "bg-[#1E293B] hover:bg-[#334155]"
-              )}
-            >
-              <Search className="h-[16px] w-[16px]" />
-            </button>
           </div>
         </div>
 
-        {/* BADGE DA LISTA SELECIONADA — quando há busca ativa */}
+        {/* BADGE DA LISTA SELECIONADA */}
         {hasQuery && currentPriceList && (
           <div className="mx-auto mb-6 max-w-2xl">
             <div className="flex items-center justify-center gap-2 rounded-full border-2 border-[#D9A46A]/30 bg-white px-5 py-2 shadow-sm">

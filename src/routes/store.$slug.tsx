@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 
-
 const SEARCH_LIMIT = 200;
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -135,7 +134,7 @@ function StorePage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  const hasQuery = debounced.length > 0;
+  const hasQuery = debounced.length > 0 || brand !== "__all";
 
   // Busca server-side ilimitada por nome, SKU, marca, categoria e descrição
   useEffect(() => {
@@ -247,15 +246,16 @@ function StorePage() {
               O que você procura?
             </h2>
             <p className="mt-3 text-base text-[#64748B]">
-              Busque por descrição, referencia ou marca
+              Busque por descrição, referência ou marca
             </p>
           </div>
 
           <div className="mt-8 w-full max-w-2xl">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-              <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
-                <SelectTrigger className="relative h-14 w-auto min-w-[160px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-1 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+              {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
+              <Select value={brand} onValueChange={(v) => setBrand(v)}>
+                <SelectTrigger className="relative h-14 w-auto min-w-[170px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-2 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
                   <SelectValue placeholder="Todas as marcas" />
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </SelectTrigger>
@@ -273,7 +273,7 @@ function StorePage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
+                onKeyDown={(e) => { if (e.key === "Enter") setQuery(e.target.value); }}
                 placeholder="Buscar produtos..."
                 aria-label="Buscar produtos"
                 className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
@@ -281,7 +281,7 @@ function StorePage() {
               <button
                 type="button"
                 aria-label="Buscar"
-                onClick={() => setSearchTrigger((n) => n + 1)}
+                onClick={() => setQuery(query)}
                 className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:bg-primary/90"
               >
                 <Search className="h-[18px] w-[18px]" />
@@ -307,7 +307,7 @@ function StorePage() {
                 </>
               ) : (
                 <p className="text-center text-sm text-muted-foreground">
-                  Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
+                  Nenhum produto encontrado para "<span className="text-foreground">{debounced || brand}</span>".
                 </p>
               )
             ) : (

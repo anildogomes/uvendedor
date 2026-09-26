@@ -239,8 +239,9 @@ function SearchPage() {
         <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
           <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
           <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
+            {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
             <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-10 w-auto min-w-[140px] shrink-0 gap-1 rounded-l-full border border-transparent bg-transparent pr-1 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+              <SelectTrigger className="relative h-14 w-auto min-w-[170px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-2 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
                 <SelectValue placeholder="Todas" />
                 <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
               </SelectTrigger>

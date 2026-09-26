@@ -195,18 +195,38 @@ function SearchPage() {
   }, [priceList, priceListOptions]);
 
 
-  // Busca server-side com regras de search bar:
-  // Cenário 1: search vazio + sem marca = todos produtos ordenados por SKU
-  // Cenário 2: marca selecionada = filtra pela marca, ordena por SKU
-  // Cenário 3: busca ativa = mostra marcas dos resultados da busca
+  // Busca server-side: só carrega produtos quando há marca selecionada ou texto digitado
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
     setLoading(true);
 
     (async () => {
-      // Cenário 1: search vazio E sem marca = busca todos ordenados por SKU
-      const isDefaultView = debounced.length === 0 && !brand && !category;
+      // Busca marcas disponíveis para o dropdown (sempre carrega para o Select)
+      const { data: allBrands } = await supabase
+        .from("products")
+        .select("brand")
+        .eq("company_id", currentCompanyId)
+        .eq("hidden" as any, false)
+        .not("brand", "is", null);
+      setBrandOptions(
+        Array.from(
+          new Set(
+            (allBrands ?? [])
+              .map((r: any) => r.brand)
+              .filter((v): v is string => !!v && String(v).trim() !== "")
+          )
+        ).sort()
+      );
+
+      // Cenário 1: search vazio E sem marca = NÃO carrega nada, deixa vazio
+      const isEmptySearch = debounced.length === 0 && !brand && !category;
+      if (isEmptySearch) {
+        setResults([]);
+        setCategoryOptions([]);
+        setLoading(false);
+        return;
+      }
 
       let req = supabase
         .from("products")
@@ -214,11 +234,8 @@ function SearchPage() {
         .eq("company_id", currentCompanyId)
         .eq("hidden" as any, false);
 
-      if (isDefaultView) {
-        // Cenário 1: ordena por SKU
-        req = req.order("sku", { ascending: true, nullsFirst: false });
-      } else if (debounced.length > 0) {
-        // Cenário 3: busca com texto
+      if (debounced.length > 0) {
+        // Cenário 3: busca com texto - mostra marcas dos resultados
         const tokens = debounced.split(/\s+/).filter(Boolean);
         for (const t of tokens) {
           const safe = t.replace(/[,()]/g, " ");
@@ -227,6 +244,7 @@ function SearchPage() {
         if (category) req = req.eq("category", category);
         if (availability === "available") req = req.gt("stock", 0);
         req = req.order("name");
+        setBrandOptions(Array.from(new Set([])).sort()); // limpa opções de marca na busca
       } else if (brand || category) {
         // Cenário 2: filtro por marca/categoria sem busca de texto
         if (category) req = req.eq("category", category);
@@ -240,31 +258,6 @@ function SearchPage() {
       if (error || !data) { setResults([]); setLoading(false); return; }
 
       const rows = data as Product[];
-
-      // Cenário 3: brandOptions vem dos resultados da busca
-      // Cenário 1 e 2: mantém todas as opções disponíveis
-      if (debounced.length > 0) {
-        // Cenário 3: só marcas dos resultados
-        setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
-      } else {
-        // Cenário 1 e 2: busca todas as marcas distintas para o dropdown
-        const { data: allBrands } = await supabase
-          .from("products")
-          .select("brand")
-          .eq("company_id", currentCompanyId)
-          .eq("hidden" as any, false)
-          .not("brand", "is", null);
-        setBrandOptions(
-          Array.from(
-            new Set(
-              (allBrands ?? [])
-                .map((r: any) => r.brand)
-                .filter((v): v is string => !!v && String(v).trim() !== "")
-            )
-          ).sort()
-        );
-      }
-
       setResults(rows);
       setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
       setLoading(false);

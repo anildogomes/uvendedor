@@ -277,7 +277,7 @@ function SearchPage() {
           <div className="group relative flex items-center gap-1 rounded-2xl border border-[#E5E7EB]/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)] backdrop-blur-sm transition-all duration-200 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:border-primary/30 sm:gap-1.5">
             {/* Dropdown de marcas — fixo à esquerda, estilo Apple */}
             <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px]">
+              <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px] [&>svg]:hidden [&>svg:last-child]:block">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">

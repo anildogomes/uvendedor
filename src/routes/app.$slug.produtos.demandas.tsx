@@ -481,7 +481,7 @@ function DemandsPage() {
 
       {/* Filters */}
       <div className="mb-3 rounded-xl border border-border bg-background p-3">
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto_auto_auto_auto_auto]">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_auto_auto_auto_auto]">
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input

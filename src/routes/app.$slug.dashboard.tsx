@@ -57,7 +57,7 @@ function SearchPage() {
   const [priceList, setPriceList] = useState<string | null>(null);
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
-  const [brandOptionsFiltered, setBrandOptionsFiltered] = useState<string[]>([]);
+  const [brandOptionsFiltered, setBrandOptionsFiltered] = useState<string[]>(() => []);
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
 
   const [orderBy, setOrderBy] = useState<OrderBy>("name");
@@ -191,6 +191,18 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
+  // Mantém dropdown de marcas em sync com busca
+  useEffect(() => {
+    if (debounced.trim()) {
+      // Marcas filtradas pelo resultado da busca — calculado quando os resultados chegarem
+    } else {
+      setBrandOptionsFiltered(brandOptions);
+      // Limpa seleção de marca se busca foi apagada
+      if (brand) setBrand(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced, brandOptions]);
+
   // Busca server-side com ordenação (limit 200 = todos carregados de uma vez)
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -224,7 +236,7 @@ function SearchPage() {
       const rows = data as Product[];
       setResults(rows);
       setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
-      // Filtra marcas no dropdown: só do resultado quando há busca; todas quando vazio
+      // Filtra dropdown de marcas: só do resultado quando há busca; todas quando vazio
       if (debounced.trim()) {
         const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort();
         setBrandOptionsFiltered(opts);
@@ -234,7 +246,7 @@ function SearchPage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, brand, category, availability, currentCompanyId, orderBy, orderDir, searchTrigger]);
+  }, [debounced, brand, category, availability, currentCompanyId, orderBy, orderDir, searchTrigger, brandOptions]);
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();

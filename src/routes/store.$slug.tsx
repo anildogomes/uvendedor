@@ -255,7 +255,7 @@ function StorePage() {
                 <SelectTrigger className="relative h-14 w-auto min-w-[170px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-2 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground [&>svg:last-child]:hidden">
                   <SelectValue placeholder="Todas as marcas" />
                 </SelectTrigger>
-                                  <SelectContent side="bottom">
+                                  <SelectContent side="bottom" className="[&>div]:!origin-top-start">
                     <SelectItem value="__all">Todas as marcas</SelectItem>
                     {brandOptions.map((b) => (
                     <SelectItem key={b} value={b}>{b}</SelectItem>

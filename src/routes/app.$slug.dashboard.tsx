@@ -52,7 +52,6 @@ function SearchPage() {
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
-  // kept for compatibility — price list selection was moved to finance page
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
@@ -264,24 +263,13 @@ function SearchPage() {
             aria-label="Buscar produtos"
             className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
           />
-          <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
-            <SelectTrigger className="mr-2 rounded-full bg-background pr-3">
-              <SelectValue placeholder="Todas as marcas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="__all">Todas as marcas</SelectItem>
-              {brandOptions.map((b) => (
-                <SelectItem key={b} value={b}>{b}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <button
             type="button"
             aria-label="Filtros"
             aria-expanded={isFilterOpen}
             onClick={() => setIsFilterOpen((v) => !v)}
             className={cn(
-              "relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition ease-in-out hover:bg-accent",
+              "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
               (isFilterOpen || brand || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
             )}
           >
@@ -289,20 +277,48 @@ function SearchPage() {
             {(brand || category || availability !== "available") && (
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
             )}
+
           </button>
         </div>
 
         {isFilterOpen && (
           <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
-              <SelectTrigger className="rounded-full bg-background">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="available">Disponíveis</SelectItem>
-                <SelectItem value="all">Todos</SelectItem>
-              </SelectContent>
-            </Select>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Disponíveis</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Todas marcas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas marcas</SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Lista de Preço" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default">Lista: Padrão</SelectItem>
+                  {priceListOptions
+                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                    .map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         )}
 

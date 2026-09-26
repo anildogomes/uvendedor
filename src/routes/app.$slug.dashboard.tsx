@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -241,10 +241,7 @@ function SearchPage() {
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">
         <div className="w-full text-center">
-          <p className="text-sm text-muted-foreground">
-            {greeting}, <span className="font-medium text-foreground">{profile?.name?.split(" ")[0] ?? "vendedor"}</span>
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+          <h1 className="text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
             O que você procura?
           </h1>
           <p className="mt-3 text-base text-[#64748B]">

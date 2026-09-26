@@ -238,7 +238,21 @@ function SearchPage() {
         <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
           <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
           <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-            <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            <button
+              type="button"
+              onClick={() => {
+                setBrand(null);
+                setQuery("");
+                setAvailability("available");
+              }}
+              className={cn(
+                "ml-2 shrink-0 rounded-full border border-transparent bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition hover:border-primary/30 hover:bg-primary/15",
+                !brand ? "ring-2 ring-primary/40" : "",
+              )}
+            >
+              Todas as marcas
+            </button>
+            <Search className="pointer-events-none ml-2 mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             <input
               id="product-search"
               autoFocus
@@ -247,7 +261,7 @@ function SearchPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar produtos..."
               aria-label="Buscar produtos"
-              className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+              className="h-14 w-full bg-transparent pr-3 text-base outline-none placeholder:text-muted-foreground"
             />
             <button
               type="button"
@@ -255,7 +269,7 @@ function SearchPage() {
               aria-expanded={isFilterOpen}
               onClick={() => setIsFilterOpen((v) => !v)}
               className={cn(
-                "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
+                "relative mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full transition ease-in-out hover:bg-accent",
                 (isFilterOpen || brand || availability !== "available" || orderBy !== "name" || orderDir !== "asc")
                   ? "text-primary"
                   : "text-muted-foreground",
@@ -270,7 +284,19 @@ function SearchPage() {
 
           {isFilterOpen && (
             <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
+                  <SelectTrigger className="rounded-full bg-background">
+                    <SelectValue placeholder="Selecione a marca" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all">Todas marcas</SelectItem>
+                    {brandOptions.map((b) => (
+                      <SelectItem key={b} value={b}>{b}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
                 <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
                   <SelectTrigger className="rounded-full bg-background">
                     <SelectValue />

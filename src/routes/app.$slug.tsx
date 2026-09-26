@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { performLogout, isLoggingOut } from "@/lib/logout";
 import { BirthdayBell } from "@/components/birthday-bell";
-import { SuggestProductFAB } from "@/components/suggest-product-fab";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -38,7 +37,7 @@ function AppLayout() {
   const [avatarBusy, setAvatarBusy] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (typeof window === "undefined") {
       window.localStorage.setItem(SIDEBAR_KEY, expanded ? "1" : "0");
     }
   }, [expanded]);
@@ -53,13 +52,11 @@ function AppLayout() {
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
   if (!session) {
-    // Durante logout manual, não redireciona para /auth — performLogout cuida do redirect para /.
     if (isLoggingOut()) return null;
     return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
   }
   if (memberships.length === 0) return <Navigate to="/onboarding" replace />;
   if (!membership) return <Navigate to="/select-company" replace />;
-  // Aguarda o switchCompany sincronizar antes de renderizar filhos que dependem de currentCompanyId
   if (membership.company_id !== currentCompanyId) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando empresa...</div>;
   }
@@ -74,6 +71,14 @@ function AppLayout() {
     (user?.app_metadata as { provider?: string; providers?: string[] } | undefined)?.provider === "google" ||
     ((user?.app_metadata as { providers?: string[] } | undefined)?.providers ?? []).includes("google") ||
     user?.identities?.some((i) => i.provider === "google") === true;
+
+  const greeting = (() => {
+    const h = new Date().getHours();
+    if (h < 12) return "Bom dia";
+    if (h < 18) return "Boa tarde";
+    return "Boa noite";
+  })();
+  const firstName = profile?.name?.split(" ")[0] ?? "";
 
   const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -384,7 +389,9 @@ function AppLayout() {
               >
                 <Menu className="h-5 w-5" />
               </button>
-
+              <span className="text-sm font-medium text-foreground">
+                {greeting}, <span className="font-semibold">{firstName}</span>
+              </span>
             </div>
             <div className="flex items-center gap-1">
               <BirthdayBell companyId={currentCompanyId} />
@@ -394,7 +401,6 @@ function AppLayout() {
           <main className="flex-1">
             <Outlet />
           </main>
-          {currentCompanyId && <SuggestProductFAB companyId={currentCompanyId} />}
         </div>
       </div>
     </TooltipProvider>

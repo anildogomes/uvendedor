@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, ArrowUp, ArrowDown } from "lucide-react";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -46,6 +46,7 @@ function SearchPage() {
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
+  const [searchTrigger, setSearchTrigger] = useState(0);
   const [results, setResults] = useState<Product[] | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
@@ -126,9 +127,9 @@ function SearchPage() {
   }, [isFilterOpen]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 300);
+    const t = setTimeout(() => setDebounced(query.trim()), 400);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, searchTrigger]);
 
   // load price list options
   useEffect(() => {
@@ -209,7 +210,7 @@ function SearchPage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, brand, category, availability, currentCompanyId, orderBy, orderDir]);
+  }, [debounced, brand, category, availability, currentCompanyId, orderBy, orderDir, searchTrigger]);
 
   const greeting = useMemo(() => {
     const h = new Date().getHours();
@@ -238,31 +239,38 @@ function SearchPage() {
         <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
           <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
           <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-            <button
-              type="button"
-              onClick={() => {
-                setBrand(null);
-                setQuery("");
-                setAvailability("available");
-              }}
-              className={cn(
-                "ml-2 shrink-0 rounded-full border border-transparent bg-primary/10 px-3 py-1 text-xs font-medium text-primary transition hover:border-primary/30 hover:bg-primary/15",
-                !brand ? "ring-2 ring-primary/40" : "",
-              )}
-            >
-              Todas as marcas
-            </button>
-            <Search className="pointer-events-none ml-2 mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
+              <SelectTrigger className="relative h-10 w-auto min-w-[140px] shrink-0 gap-1 rounded-l-full border border-transparent bg-primary/10 pr-1 text-xs font-medium shadow-none hover:bg-primary/15 focus:ring-0 data-[placeholder]:text-primary">
+                <SelectValue placeholder="Todas as marcas" />
+                <ChevronDown className="h-3.5 w-3.5" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all">Todas as marcas</SelectItem>
+                {brandOptions.map((b) => (
+                  <SelectItem key={b} value={b}>{b}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <div className="h-5 w-px bg-[#E5E7EB]" />
             <input
               id="product-search"
               autoFocus
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
               placeholder="Buscar produtos..."
               aria-label="Buscar produtos"
-              className="h-14 w-full bg-transparent pr-3 text-base outline-none placeholder:text-muted-foreground"
+              className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
             />
+            <button
+              type="button"
+              aria-label="Buscar"
+              onClick={() => setSearchTrigger((n) => n + 1)}
+              className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:bg-primary/90"
+            >
+              <Search className="h-[18px] w-[18px]" />
+            </button>
             <button
               type="button"
               aria-label="Filtros"
@@ -270,13 +278,13 @@ function SearchPage() {
               onClick={() => setIsFilterOpen((v) => !v)}
               className={cn(
                 "relative mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full transition ease-in-out hover:bg-accent",
-                (isFilterOpen || brand || availability !== "available" || orderBy !== "name" || orderDir !== "asc")
+                (isFilterOpen || availability !== "available" || orderBy !== "name" || orderDir !== "asc")
                   ? "text-primary"
                   : "text-muted-foreground",
               )}
             >
               <SlidersHorizontal className="h-[18px] w-[18px]" />
-              {(brand || availability !== "available" || orderBy !== "name" || orderDir !== "asc") && (
+              {(availability !== "available" || orderBy !== "name" || orderDir !== "asc") && (
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
               )}
             </button>

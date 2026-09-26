@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -254,38 +254,38 @@ function StorePage() {
           <div className="mt-8 w-full max-w-2xl">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-              <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+              <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
+                <SelectTrigger className="relative h-14 w-auto min-w-[160px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-1 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+                  <SelectValue placeholder="Todas as marcas" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__all">Todas as marcas</SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <div className="h-5 w-px bg-[#E5E7EB]" />
               <input
                 id="store-search"
                 autoFocus
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
                 placeholder="Buscar produtos..."
                 aria-label="Buscar produtos"
                 className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
               />
-            </div>
-
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="available">Apenas disponíveis</SelectItem>
-                  <SelectItem value="all">Todos os produtos</SelectItem>
-                </SelectContent>
-              </Select>
-              {brandOptions.length > 0 && (
-                <Select value={brand} onValueChange={setBrand}>
-                  <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all">Todas as marcas</SelectItem>
-                    {brandOptions.map((b) => (
-                      <SelectItem key={b} value={b}>{b}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+              <button
+                type="button"
+                aria-label="Buscar"
+                onClick={() => setSearchTrigger((n) => n + 1)}
+                className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:bg-primary/90"
+              >
+                <Search className="h-[18px] w-[18px]" />
+              </button>
             </div>
           </div>
 

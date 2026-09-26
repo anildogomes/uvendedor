@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, Bell, Tag, X } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -217,8 +217,6 @@ function StorePage() {
   };
 
   const productById = useMemo(() => new Map(featured.map((p) => [p.id, p])), [featured]);
-  const primary = company.primary_color || undefined;
-  const accent = company.accent_color || undefined;
 
   const renderCard = (p: StoreProduct, effectivePrice: number) => (
     <ProductCard
@@ -286,35 +284,11 @@ function StorePage() {
           </h2>
         </div>
 
-        {/* FILTROS ORGANIZADOS EM SEÇÕES */}
-        <div className="mx-auto mb-4 max-w-2xl space-y-3">
-          {/* Linha 1: Lista de preço em destaque */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-[#64748B]">Lista de preço:</span>
-            {priceLists.length > 0 && (
-              <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                <SelectTrigger className="h-9 min-w-[160px] rounded-full border-primary/30 bg-primary/5 px-3 text-sm font-semibold text-foreground shadow-sm hover:bg-primary/10 focus:ring-primary/30">
-                  <div className="flex items-center gap-1.5">
-                    <Tag className="h-3.5 w-3.5 text-primary" />
-                    <SelectValue placeholder="Selecione uma lista" />
-                  </div>
-                </SelectTrigger>
-                <SelectContent className="rounded-xl shadow-lg">
-                  {priceLists.map((pl) => (
-                    <SelectItem key={pl.id} value={pl.id}>
-                      <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
-                        {pl.name}{pl.is_default ? " (padrão)" : ""}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-          </div>
-
-          {/* Linha 2: Estoque + Ordenar por */}
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Estoque como pills */}
+        {/* FILTROS ORGANIZADOS EM LINHA ÚNICA (desktop) */}
+        <div className="mx-auto mb-4 max-w-2xl">
+          {/* Estoque + Lista de preço + Ordenar — todos em uma linha */}
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            {/* Estoque */}
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-[#64748B]">Estoque:</span>
               <div className="inline-flex rounded-full bg-[#F1F5F9] p-0.5">
@@ -345,9 +319,33 @@ function StorePage() {
               </div>
             </div>
 
-            {/* Ordenar por como pills */}
+            {/* Lista de preço em destaque */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#64748B]">Ordenar por:</span>
+              <span className="text-xs font-medium text-[#64748B]">Lista:</span>
+              {priceLists.length > 0 && (
+                <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
+                  <SelectTrigger className="h-8 min-w-[140px] rounded-full border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-foreground shadow-sm hover:bg-[#F1F5F9] focus:ring-primary/30">
+                    <div className="flex items-center gap-1.5">
+                      <Tag className="h-3 w-3 text-primary" />
+                      <SelectValue placeholder="Selecione" />
+                    </div>
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-lg">
+                    {priceLists.map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>
+                        <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
+                          {pl.name}{pl.is_default ? " (padrão)" : ""}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            {/* Ordenar por */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#64748B]">Ordenar:</span>
               <div className="inline-flex rounded-full bg-[#F1F5F9] p-0.5">
                 <button
                   type="button"
@@ -390,17 +388,17 @@ function StorePage() {
           </div>
         </div>
 
-        {/* BARRA DE BUSCA */}
-        <div className="mx-auto mb-4 max-w-2xl">
+        {/* BARRA DE BUSCA — estilo Apple refinado */}
+        <div className="mx-auto mb-5 max-w-2xl">
           <div className={cn(
             "flex items-center gap-1 rounded-2xl border bg-white shadow-sm transition-all duration-200",
             isSearchFocused
-              ? "border-primary/30 shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_4px_16px_rgba(0,0,0,0.08)]"
-              : "border-[#E5E7EB]/80 shadow-[0_1px_3px_rgba(0,0,0,0.06)]"
+              ? "border-primary/30 shadow-[0_0_0_3px_hsl(var(--primary)/0.12),0_4px_20px_rgba(0,0,0,0.08)]"
+              : "border-[#E5E7EB]/80 shadow-[0_1px_3px_rgba(0,0,0,0.05)]"
           )}>
             {/* Dropdown de marcas */}
             <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-12 w-auto min-w-[80px] flex-shrink-0 rounded-l-2xl border-0 bg-[#F8FAFC] pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8]">
+              <SelectTrigger className="relative h-11 w-auto min-w-[80px] flex-shrink-0 rounded-l-2xl border-0 bg-[#F8FAFC] pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8]">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md">
@@ -429,7 +427,7 @@ function StorePage() {
                 onBlur={() => setIsSearchFocused(false)}
                 placeholder="Busque por código, descrição, marca ou referência"
                 aria-label="Buscar produtos"
-                className="h-12 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
+                className="h-11 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
               />
               {query.length > 0 && (
                 <button
@@ -459,12 +457,12 @@ function StorePage() {
           </div>
         </div>
 
-        {/* BADGE DA LISTA SELECIONADA */}
+        {/* BADGE DA LISTA SELECIONADA — visual em destaque */}
         {currentPriceList && (
           <div className="mx-auto mb-6 max-w-2xl">
-            <div className="flex items-center justify-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5">
-              <Tag className="h-3.5 w-3.5 text-primary" />
-              <span className="text-sm font-semibold text-foreground">{currentPriceList.name}</span>
+            <div className="flex items-center justify-center gap-2 rounded-full border-2 border-primary/25 bg-white px-5 py-2 shadow-sm">
+              <Tag className="h-4 w-4 text-primary" />
+              <span className="text-sm font-bold text-foreground">{currentPriceList.name}</span>
               <span className="text-xs text-[#94A3B8]">— Preços da lista selecionada</span>
             </div>
           </div>
@@ -518,7 +516,7 @@ function StorePage() {
         </div>
       </main>
 
-      <CartButton slug={company.slug} accent={accent} />
+      <CartButton slug={company.slug} accent={company.accent_color || undefined} />
     </div>
   );
 }

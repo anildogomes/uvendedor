@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, TrendingUp, Package, Users, DollarSign, AlertTriangle, ChevronRight, Search, Bell, Plus, Tag, Eye } from "lucide-react";
-import { toast } from "sonner";
+import { Loader2, Package, Search, Plus, Eye, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -42,16 +41,143 @@ interface SummaryStats {
   pendingDemands: number;
 }
 
-interface RecentActivity {
-  id: string;
-  type: "demand" | "order" | "customer";
-  title: string;
-  description: string;
-  time: string;
-}
-
 const fmtBRL = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
+
+// ——— Componente de Busca Estilo Lovable/Gemini ———
+
+type StockFilter = "available" | "all";
+type SortOrder = "reference" | "name" | "brand";
+
+function RadioPill({
+  label,
+  checked,
+  onClick,
+}: {
+  label: string;
+  checked: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all cursor-pointer"
+      style={{
+        backgroundColor: checked ? "#c9a06a" : "#eef0f4",
+        color: checked ? "#fff" : "#374151",
+      }}
+    >
+      <span
+        className="h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center"
+        style={{
+          borderColor: checked ? "#fff" : "#c9a06a",
+          backgroundColor: checked ? "#1b2a4a" : "transparent",
+        }}
+      >
+        {checked && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+function PillSelect({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  options: { value: string; label: string }[];
+  label?: string;
+}) {
+  return (
+    <div
+      className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold"
+      style={{ backgroundColor: "#eef0f4" }}
+    >
+      {label && <span className="font-semibold text-gray-600">{label}</span>}
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="appearance-none bg-transparent pr-1 font-bold text-gray-800 outline-none cursor-pointer"
+        style={{ color: "#1b2a4a" }}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+    </div>
+  );
+}
+
+function SearchBar({
+  brands,
+  selectedBrand,
+  onBrandChange,
+  query,
+  onQueryChange,
+}: {
+  brands: string[];
+  selectedBrand: string;
+  onBrandChange: (v: string) => void;
+  query: string;
+  onQueryChange: (v: string) => void;
+}) {
+  return (
+    <div
+      className="flex items-stretch rounded-full overflow-hidden shadow-sm"
+      style={{ backgroundColor: "#eef0f4", maxWidth: 680, width: "100%" }}
+    >
+      {/* Dropdown Todas as marcas */}
+      <div className="flex items-center rounded-l-full px-4 py-2.5">
+        <select
+          value={selectedBrand}
+          onChange={(e) => onBrandChange(e.target.value)}
+          className="appearance-none bg-transparent pr-1 font-bold text-sm outline-none cursor-pointer"
+          style={{ color: "#1b2a4a" }}
+        >
+          <option value="all">Todas as marcas</option>
+          {brands.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-gray-500 ml-1" />
+      </div>
+
+      {/* Input branco central */}
+      <div className="flex-1 flex items-center bg-white rounded-full mx-1 my-1.5 px-4">
+        <Search className="h-4 w-4 shrink-0 text-gray-400 mr-2" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Busque por código, descrição, marca ou referência"
+          className="flex-1 h-9 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 outline-none"
+        />
+      </div>
+
+      {/* Botão lupa preto */}
+      <button
+        type="button"
+        className="flex items-center justify-center h-full rounded-r-full px-5 py-2.5 transition-opacity hover:opacity-80"
+        style={{ backgroundColor: "#14171f" }}
+        aria-label="Buscar"
+      >
+        <Search className="h-4 w-4 text-white" />
+      </button>
+    </div>
+  );
+}
+
+// ——— Página principal ———
 
 function DashboardPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
@@ -61,10 +187,12 @@ function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("all");
+  const [stockFilter, setStockFilter] = useState<StockFilter>("available");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
   const [products, setProducts] = useState<any[]>([]);
   const [brands, setBrands] = useState<string[]>([]);
 
-  // Fetch brands for filter
+  // Fetch brands
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -101,7 +229,7 @@ function DashboardPage() {
     });
   }, [currentCompanyId]);
 
-  // Fetch products with search/filter
+  // Fetch products
   useEffect(() => {
     if (!currentCompanyId) return;
     let query = supabase
@@ -109,19 +237,20 @@ function DashboardPage() {
       .select("id, name, brand, sku, stock, price, image_url")
       .eq("company_id", currentCompanyId)
       .eq("hidden", false)
-      .order("sku", { ascending: true })
       .limit(20);
 
-    if (selectedBrand !== "all") {
-      query = query.eq("brand", selectedBrand);
-    }
-
+    if (stockFilter === "available") query = query.gt("stock", 0);
+    if (selectedBrand !== "all") query = query.eq("brand", selectedBrand);
     if (searchQuery.trim()) {
       query = query.or(`name.ilike.%${searchQuery}%,sku.ilike.%${searchQuery}%,brand.ilike.%${searchQuery}%`);
     }
 
+    // Ordenação
+    const orderMap: Record<SortOrder, string> = { reference: "sku", name: "name", brand: "brand" };
+    query = query.order(orderMap[sortOrder], { ascending: true });
+
     query.then(({ data }) => setProducts(data ?? []));
-  }, [currentCompanyId, searchQuery, selectedBrand]);
+  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder]);
 
   if (loading) {
     return (
@@ -133,87 +262,111 @@ function DashboardPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-      {/* Page Header */}
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-          Visão geral
+      {/* Título */}
+      <div
+        className="mb-8 rounded-2xl px-6 py-10 text-center"
+        style={{ backgroundColor: "#f4f6fa" }}
+      >
+        <h1
+          className="text-3xl font-bold tracking-tight"
+          style={{ fontFamily: "Georgia, Times, serif", color: "#1b2a4a" }}
+        >
+          O que você procura?
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Acompanhe o desempenho da sua empresa em tempo real.
-        </p>
-      </header>
-
-      {/* Stats Grid */}
-      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <StatCard
-          icon={<Package className="h-5 w-5" />}
-          label="Produtos"
-          value={stats?.totalProducts ?? 0}
-          href={`/app/${slug}/produtos`}
-          color="blue"
-        />
-        <StatCard
-          icon={<Users className="h-5 w-5" />}
-          label="Clientes"
-          value={stats?.totalCustomers ?? 0}
-          href={`/app/${slug}/customers`}
-          color="green"
-        />
-        <StatCard
-          icon={<DollarSign className="h-5 w-5" />}
-          label="Faturamento"
-          value={stats?.totalRevenue ? fmtBRL(stats.totalRevenue) : "—"}
-          href={`/app/${slug}/orders`}
-          color="emerald"
-        />
-        <StatCard
-          icon={<AlertTriangle className="h-5 w-5" />}
-          label="Demandas"
-          value={stats?.pendingDemands ?? 0}
-          href={`/app/${slug}/produtos/demandas`}
-          color="amber"
-        />
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="mb-6 rounded-2xl border border-border/70 bg-background p-4 shadow-sm">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          {/* Brand filter — positioned before the search input as per user request */}
-          <Select value={selectedBrand} onValueChange={setSelectedBrand}>
-            <SelectTrigger className="w-full sm:w-52 h-11 rounded-xl border-border/70 bg-muted/40 text-sm font-medium focus:ring-2 focus:ring-primary/20 transition-all">
-              <SelectValue placeholder="Todas as marcas" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas as marcas</SelectItem>
-              {brands.map((b) => (
-                <SelectItem key={b} value={b}>{b}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+      {/* Filtros */}
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        {/* Estoque */}
+        <div
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2"
+          style={{ backgroundColor: "#eef0f4" }}
+        >
+          <span className="text-sm font-semibold text-gray-600">Estoque:</span>
+          <RadioPill
+            label="Disponíveis"
+            checked={stockFilter === "available"}
+            onClick={() => setStockFilter("available")}
+          />
+          <RadioPill
+            label="Todos"
+            checked={stockFilter === "all"}
+            onClick={() => setStockFilter("all")}
+          />
+        </div>
 
-          {/* Search input */}
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-11 rounded-xl border-border/70 bg-muted/40 pl-10 pr-4 text-sm placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:border-primary/50 transition-all"
-            />
-          </div>
+        {/* Ordem */}
+        <div
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2"
+          style={{ backgroundColor: "#eef0f4" }}
+        >
+          <span className="text-sm font-semibold text-gray-600">Ordem:</span>
+          <RadioPill
+            label="Referência"
+            checked={sortOrder === "reference"}
+            onClick={() => setSortOrder("reference")}
+          />
+          <RadioPill
+            label="Nome"
+            checked={sortOrder === "name"}
+            onClick={() => setSortOrder("name")}
+          />
+          <RadioPill
+            label="Marca"
+            checked={sortOrder === "brand"}
+            onClick={() => setSortOrder("brand")}
+          />
+        </div>
+
+        {/* Padrão */}
+        <div className="ml-auto">
+          <PillSelect
+            value="default"
+            onChange={() => {}}
+            options={[{ value: "default", label: "Padrão" }]}
+          />
         </div>
       </div>
 
-      {/* Products Table */}
-      <Card className="overflow-hidden border-border/70 shadow-sm">
+      {/* Barra de busca */}
+      <div className="mb-6 flex justify-center">
+        <SearchBar
+          brands={brands}
+          selectedBrand={selectedBrand}
+          onBrandChange={setSelectedBrand}
+          query={searchQuery}
+          onQueryChange={setSearchQuery}
+        />
+      </div>
+
+      {/* Stats compactas */}
+      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Produtos", value: stats?.totalProducts ?? 0, href: `/app/${slug}/produtos` },
+          { label: "Clientes", value: stats?.totalCustomers ?? 0, href: `/app/${slug}/customers` },
+          { label: "Faturamento", value: stats?.totalRevenue ? fmtBRL(stats.totalRevenue) : "—", href: `/app/${slug}/orders` },
+          { label: "Demandas", value: stats?.pendingDemands ?? 0, href: `/app/${slug}/produtos/demandas` },
+        ].map((s) => (
+          <Link key={s.label} to={s.href}>
+            <Card className="p-4 text-center transition hover:shadow-md">
+              <p className="text-xs font-medium text-muted-foreground">{s.label}</p>
+              <p className="mt-1 text-lg font-bold">{s.value}</p>
+            </Card>
+          </Link>
+        ))}
+      </div>
+
+      {/* Produtos */}
+      <Card className="overflow-hidden shadow-sm">
         <CardHeader className="border-b border-border/50 bg-muted/20 px-5 py-4">
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-base font-semibold">Produtos</CardTitle>
               <CardDescription className="text-xs mt-0.5">
-                Exibindo {products.length} resultado{products.length !== 1 ? "s" : ""}
+                {products.length} resultado{products.length !== 1 ? "s" : ""}
               </CardDescription>
             </div>
-            <Button asChild size="sm" className="rounded-xl h-9 px-4 text-sm font-medium transition-all hover:scale-[1.02]">
+            <Button asChild size="sm" className="rounded-xl h-9 px-4 text-sm font-medium">
               <Link to={`/app/${slug}/produtos/cadastrar`}>
                 <Plus className="mr-1.5 h-4 w-4" /> Cadastrar
               </Link>
@@ -232,13 +385,6 @@ function DashboardPage() {
                 ? "Tente ajustar os filtros ou limpar a busca."
                 : "Comece cadastrando seu primeiro produto."}
             </p>
-            {!searchQuery && selectedBrand === "all" && (
-              <Button asChild className="mt-4 rounded-xl h-9 px-5 text-sm font-medium">
-                <Link to={`/app/${slug}/produtos/cadastrar`}>
-                  <Plus className="mr-1.5 h-4 w-4" /> Cadastrar produto
-                </Link>
-              </Button>
-            )}
           </CardContent>
         ) : (
           <div className="overflow-x-auto">
@@ -267,11 +413,7 @@ function DashboardPage() {
                     <TableCell className="py-3">
                       <div className="flex items-center gap-3">
                         {p.image_url ? (
-                          <img
-                            src={p.image_url}
-                            alt={p.name}
-                            className="h-9 w-9 rounded-lg object-cover ring-1 ring-border/50"
-                          />
+                          <img src={p.image_url} alt={p.name} className="h-9 w-9 rounded-lg object-cover ring-1 ring-border/50" />
                         ) : (
                           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground/40">
                             <Package className="h-4 w-4" />
@@ -329,50 +471,5 @@ function DashboardPage() {
         )}
       </Card>
     </div>
-  );
-}
-
-interface StatCardProps {
-  icon: React.ReactNode;
-  label: string;
-  value: string | number;
-  href: string;
-  color: "blue" | "green" | "emerald" | "amber";
-}
-
-const COLOR_MAP = {
-  blue: "from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/20 border-blue-100 dark:border-blue-900/40 text-blue-600 dark:text-blue-400 bg-blue-100/60 dark:bg-blue-900/30",
-  green: "from-emerald-50 to-teal-50 dark:from-emerald-950/30 dark:to-teal-950/20 border-emerald-100 dark:border-emerald-900/40 text-emerald-600 dark:text-emerald-400 bg-emerald-100/60 dark:bg-emerald-900/30",
-  emerald: "from-green-50 to-emerald-50 dark:from-green-950/30 dark:to-emerald-950/20 border-green-100 dark:border-green-900/40 text-green-600 dark:text-green-400 bg-green-100/60 dark:bg-green-900/30",
-  amber: "from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/20 border-amber-100 dark:border-amber-900/40 text-amber-600 dark:text-amber-400 bg-amber-100/60 dark:bg-amber-900/30",
-};
-
-function StatCard({ icon, label, value, href, color }: StatCardProps) {
-  return (
-    <Link to={href} className="block">
-      <Card className="group relative overflow-hidden border-border/60 bg-background shadow-sm transition-all hover:shadow-md hover:border-border/90 hover:-translate-y-0.5">
-        <CardContent className="p-5">
-          {/* Subtle gradient overlay */}
-          <div className={`absolute inset-0 rounded-xl bg-gradient-to-br ${COLOR_MAP[color]} opacity-40 dark:opacity-20 transition-opacity group-hover:opacity-60`} />
-
-          <div className="relative flex items-start justify-between">
-            <div>
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground/70">
-                {label}
-              </p>
-              <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                {value}
-              </p>
-            </div>
-            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${COLOR_MAP[color]}`}>
-              {icon}
-            </div>
-          </div>
-
-          {/* Bottom accent line */}
-          <div className={`absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r ${COLOR_MAP[color].split(" ")[0]} opacity-0 group-hover:opacity-100 transition-opacity`} />
-        </CardContent>
-      </Card>
-    </Link>
   );
 }

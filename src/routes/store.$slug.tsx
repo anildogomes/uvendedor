@@ -127,6 +127,42 @@ function applyPriceList(basePrice: number, pl: PriceList | undefined): number {
     : basePrice * (1 - pct);
 }
 
+// ── componente radio button reutilizável ──────────────────────────────────
+function RadioOption({
+  label,
+  checked,
+  onClick,
+}: {
+  label: string;
+  checked: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-all duration-150",
+        checked
+          ? "bg-white text-[#1E293B] shadow-sm"
+          : "text-[#64748B] hover:text-[#1E293B]",
+      )}
+    >
+      <span
+        className={cn(
+          "flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+          checked ? "border-[#D9A46A] bg-[#D9A46A]" : "border-[#CBD5E1] bg-white",
+        )}
+      >
+        {checked && (
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+        )}
+      </span>
+      {label}
+    </button>
+  );
+}
+
 function StorePage() {
   const loaderData = Route.useLoaderData() as {
     company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null };
@@ -286,106 +322,77 @@ function StorePage() {
 
       <main className="mx-auto w-full max-w-5xl px-4 pt-8 pb-16 sm:px-6">
 
-        {/* FILTROS ORGANIZADOS EM LINHA ÚNICA (desktop) */}
-        <div className="mx-auto mb-4 max-w-2xl">
-          {/* Estoque + Lista de preço + Ordenar — todos em uma linha */}
-          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-            {/* Estoque */}
+        {/* LINHA DE FILTROS — fundo cinza claro, blocos organizados */}
+        <div className="mx-auto mb-5 max-w-2xl rounded-2xl border border-[#E5E7EB] bg-[#F8FAFC] p-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+
+            {/* ── Bloco 1: Estoque ── */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#64748B]">Estoque:</span>
-              <div className="inline-flex rounded-full bg-[#F1F5F9] p-0.5">
-                <button
-                  type="button"
+              <span className="text-xs font-bold text-[#1E293B]">Estoque:</span>
+              <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 shadow-sm">
+                <RadioOption
+                  label="Disponíveis"
+                  checked={stockFilter === "available"}
                   onClick={() => setStockFilter("available")}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
-                    stockFilter === "available"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]"
-                  )}
-                >
-                  Disponíveis
-                </button>
-                <button
-                  type="button"
+                />
+                <RadioOption
+                  label="Todos"
+                  checked={stockFilter === "all"}
                   onClick={() => setStockFilter("all")}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
-                    stockFilter === "all"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]"
-                  )}
-                >
-                  Todos
-                </button>
+                />
               </div>
             </div>
 
-            {/* Lista de preço em destaque */}
+            {/* Separador */}
+            <div className="hidden h-6 w-px bg-[#E5E7EB] sm:block" />
+
+            {/* ── Bloco 2: Ordem ── */}
             <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#64748B]">Lista:</span>
-              {priceLists.length > 0 && (
+              <span className="text-xs font-bold text-[#1E293B]">Ordem:</span>
+              <div className="flex items-center gap-0.5 rounded-full bg-white p-0.5 shadow-sm">
+                <RadioOption
+                  label="Referência"
+                  checked={orderBy === "sku"}
+                  onClick={() => setOrderBy("sku")}
+                />
+                <RadioOption
+                  label="Nome"
+                  checked={orderBy === "name"}
+                  onClick={() => setOrderBy("name")}
+                />
+                <RadioOption
+                  label="Marca"
+                  checked={orderBy === "brand"}
+                  onClick={() => setOrderBy("brand")}
+                />
+              </div>
+            </div>
+
+            {/* Separador */}
+            <div className="hidden h-6 w-px bg-[#E5E7EB] sm:block" />
+
+            {/* ── Bloco 3: Padrão (lista de preço em destaque) ── */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold text-[#1E293B]">Padrão:</span>
+              {priceLists.length > 0 ? (
                 <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                  <SelectTrigger className="h-8 min-w-[140px] rounded-full border border-[#E5E7EB] bg-white px-3 text-xs font-semibold text-foreground shadow-sm hover:bg-[#F1F5F9] focus:ring-primary/30">
+                  <SelectTrigger className="h-8 min-w-[140px] rounded-full border-2 border-[#D9A46A] bg-white px-3 text-xs font-bold text-foreground shadow-sm hover:bg-[#F1F5F9] focus:ring-0 focus:ring-offset-0">
                     <div className="flex items-center gap-1.5">
-                      <Tag className="h-3 w-3 text-primary" />
+                      <Tag className="h-3 w-3 shrink-0 text-[#D9A46A]" />
                       <SelectValue placeholder="Selecione" />
                     </div>
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-lg">
                     {priceLists.map((pl) => (
                       <SelectItem key={pl.id} value={pl.id}>
-                        <span className={pl.id === selectedPriceList ? "font-semibold" : ""}>
-                          {pl.name}{pl.is_default ? " (padrão)" : ""}
-                        </span>
+                        {pl.name}{pl.is_default ? " (padrão)" : ""}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+              ) : (
+                <span className="text-xs text-muted-foreground">—</span>
               )}
-            </div>
-
-            {/* Ordenar por */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[#64748B]">Ordenar:</span>
-              <div className="inline-flex rounded-full bg-[#F1F5F9] p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setOrderBy("sku")}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
-                    orderBy === "sku"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]"
-                  )}
-                >
-                  Referência
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderBy("name")}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
-                    orderBy === "name"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]"
-                  )}
-                >
-                  Nome
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOrderBy("brand")}
-                  className={cn(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
-                    orderBy === "brand"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]"
-                  )}
-                >
-                  Marca
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -459,11 +466,11 @@ function StorePage() {
           </div>
         </div>
 
-        {/* BADGE DA LISTA SELECIONADA — visual em destaque */}
-        {currentPriceList && (
+        {/* BADGE DA LISTA SELECIONADA — quando há busca ativa */}
+        {hasQuery && currentPriceList && (
           <div className="mx-auto mb-6 max-w-2xl">
-            <div className="flex items-center justify-center gap-2 rounded-full border-2 border-primary/25 bg-white px-5 py-2 shadow-sm">
-              <Tag className="h-4 w-4 text-primary" />
+            <div className="flex items-center justify-center gap-2 rounded-full border-2 border-[#D9A46A]/30 bg-white px-5 py-2 shadow-sm">
+              <Tag className="h-4 w-4 text-[#D9A46A]" />
               <span className="text-sm font-bold text-foreground">{currentPriceList.name}</span>
               <span className="text-xs text-[#94A3B8]">— Preços da lista selecionada</span>
             </div>

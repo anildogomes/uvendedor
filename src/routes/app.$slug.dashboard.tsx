@@ -237,13 +237,6 @@ function SearchPage() {
   }, [debounced, brand, category, availability, currentCompanyId]);
 
 
-  const greeting = useMemo(() => {
-    const h = new Date().getHours();
-    if (h < 12) return "Bom dia";
-    if (h < 18) return "Boa tarde";
-    return "Boa noite";
-  }, []);
-
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">

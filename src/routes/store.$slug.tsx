@@ -286,13 +286,14 @@ function StorePage() {
           </h2>
         </div>
 
-        {/* FILTROS SEMPRE VISÍVEIS */}
-        <div className="mx-auto mb-4 max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* Lista de preço — DESTAQUE */}
+        {/* FILTROS ORGANIZADOS EM SEÇÕES */}
+        <div className="mx-auto mb-4 max-w-2xl space-y-3">
+          {/* Linha 1: Lista de preço em destaque */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[#64748B]">Lista de preço:</span>
             {priceLists.length > 0 && (
               <Select value={selectedPriceList} onValueChange={setSelectedPriceList}>
-                <SelectTrigger className="h-9 rounded-xl border-primary/30 bg-primary/5 px-3 text-sm font-semibold text-foreground shadow-sm hover:bg-primary/10 focus:ring-primary/30">
+                <SelectTrigger className="h-9 min-w-[160px] rounded-full border-primary/30 bg-primary/5 px-3 text-sm font-semibold text-foreground shadow-sm hover:bg-primary/10 focus:ring-primary/30">
                   <div className="flex items-center gap-1.5">
                     <Tag className="h-3.5 w-3.5 text-primary" />
                     <SelectValue placeholder="Selecione uma lista" />
@@ -309,29 +310,83 @@ function StorePage() {
                 </SelectContent>
               </Select>
             )}
+          </div>
 
-            {/* Estoque */}
-            <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-              <SelectTrigger className="h-9 w-auto min-w-[120px] rounded-xl border-[#E5E7EB]/60 bg-white text-[13px] font-medium text-[#475569] shadow-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-lg">
-                <SelectItem value="available">Disponíveis</SelectItem>
-                <SelectItem value="all">Todos</SelectItem>
-              </SelectContent>
-            </Select>
+          {/* Linha 2: Estoque + Ordenar por */}
+          <div className="flex flex-wrap items-center gap-4">
+            {/* Estoque como pills */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#64748B]">Estoque:</span>
+              <div className="inline-flex rounded-full bg-[#F1F5F9] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setStockFilter("available")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
+                    stockFilter === "available"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]"
+                  )}
+                >
+                  Disponíveis
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStockFilter("all")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
+                    stockFilter === "all"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]"
+                  )}
+                >
+                  Todos
+                </button>
+              </div>
+            </div>
 
-            {/* Ordenar por */}
-            <Select value={orderBy} onValueChange={(v) => setOrderBy(v as "name" | "brand" | "sku")}>
-              <SelectTrigger className="h-9 w-auto min-w-[120px] rounded-xl border-[#E5E7EB]/60 bg-white text-[13px] font-medium text-[#475569] shadow-sm">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl shadow-lg">
-                <SelectItem value="name">Nome</SelectItem>
-                <SelectItem value="brand">Marca</SelectItem>
-                <SelectItem value="sku">Referência</SelectItem>
-              </SelectContent>
-            </Select>
+            {/* Ordenar por como pills */}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[#64748B]">Ordenar por:</span>
+              <div className="inline-flex rounded-full bg-[#F1F5F9] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setOrderBy("sku")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
+                    orderBy === "sku"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]"
+                  )}
+                >
+                  Referência
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderBy("name")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
+                    orderBy === "name"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]"
+                  )}
+                >
+                  Nome
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOrderBy("brand")}
+                  className={cn(
+                    "rounded-full px-3 py-1 text-xs font-medium transition-all duration-150",
+                    orderBy === "brand"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]"
+                  )}
+                >
+                  Marca
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -406,10 +461,12 @@ function StorePage() {
 
         {/* BADGE DA LISTA SELECIONADA */}
         {currentPriceList && (
-          <div className="mx-auto mb-6 max-w-2xl flex items-center justify-center gap-2 rounded-lg border border-primary/20 bg-primary/5 px-4 py-2">
-            <Tag className="h-3.5 w-3.5 text-primary" />
-            <span className="text-sm font-semibold text-foreground">{currentPriceList.name}</span>
-            <span className="text-sm text-muted-foreground">— Preços da lista selecionada</span>
+          <div className="mx-auto mb-6 max-w-2xl">
+            <div className="flex items-center justify-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-4 py-1.5">
+              <Tag className="h-3.5 w-3.5 text-primary" />
+              <span className="text-sm font-semibold text-foreground">{currentPriceList.name}</span>
+              <span className="text-xs text-[#94A3B8]">— Preços da lista selecionada</span>
+            </div>
           </div>
         )}
 

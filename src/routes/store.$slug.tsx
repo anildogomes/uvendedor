@@ -398,7 +398,7 @@ function StorePage() {
           )}>
             {/* Dropdown de marcas */}
             <Select value={brand} onValueChange={(v) => { setBrand(v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-11 w-auto min-w-[80px] flex-shrink-0 rounded-l-2xl border-0 bg-[#F8FAFC] pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8]">
+              <SelectTrigger className="relative h-11 min-w-[120px] flex-shrink-0 rounded-l-2xl border-0 bg-[#F8FAFC] pl-3 pr-2 text-sm font-medium text-[#475569] shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 [&>svg]:hidden data-[placeholder]:text-[#94A3B8]">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
               <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md">

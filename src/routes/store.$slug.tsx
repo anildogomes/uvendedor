@@ -254,7 +254,6 @@ function StorePage() {
               <Select value={brand} onValueChange={(v) => setBrand(v)}>
                 <SelectTrigger className="relative h-14 w-auto min-w-[170px] shrink-0 gap-1 rounded-l-full border-0 bg-transparent pr-2 text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
                   <SelectValue placeholder="Todas as marcas" />
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all">Todas as marcas</SelectItem>

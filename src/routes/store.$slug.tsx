@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronDown } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -249,41 +249,62 @@ function StorePage() {
 
                       <div className="mt-8 w-full max-w-2xl">
               <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
-              <div className="group relative flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md sm:gap-2">
-                {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
+              <div className="group relative flex items-center gap-1 rounded-2xl border border-[#E5E7EB]/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)] backdrop-blur-sm transition-all duration-200 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:border-primary/30 sm:gap-1.5">
+                {/* Dropdown de marcas — fixo à esquerda, estilo Apple */}
                 <Select value={brand} onValueChange={(v) => setBrand(v)}>
-                  <SelectTrigger className="relative h-14 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-full border-0 bg-transparent text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+                  <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px]">
                     <SelectValue placeholder="Todas" />
                   </SelectTrigger>
-                  <SelectContent side="bottom" position="popper" className="z-50">
-                    <SelectItem value="__all">Todas as marcas</SelectItem>
+                  <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
+                    <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
+                      <span className="flex items-center gap-2">
+                        <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
+                        Todas as marcas
+                      </span>
+                    </SelectItem>
                     {brandOptions.map((b) => (
-                      <SelectItem key={b} value={b}>{b}</SelectItem>
+                      <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-              <div className="h-5 w-px bg-[#E5E7EB]" />
-              <input
-                id="store-search"
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === "Enter") setQuery(e.target.value); }}
-                placeholder="Buscar produtos..."
-                aria-label="Buscar produtos"
-                className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
-              />
-              <button
-                type="button"
-                aria-label="Buscar"
-                onClick={() => setQuery(query)}
-                className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:bg-primary/90"
-              >
-                <Search className="h-[18px] w-[18px]" />
-              </button>
+                <div className="h-6 w-px bg-[#E5E7EB]/60" />
+                <div className="relative flex flex-1 items-center">
+                  <Search className="absolute left-3 h-4 w-4 shrink-0 text-[#94A3B8] transition-all duration-200" />
+                  <input
+                    id="store-search"
+                    autoFocus
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") setQuery(e.target.value); }}
+                    placeholder="Buscar produtos..."
+                    aria-label="Buscar produtos"
+                    className="h-12 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
+                  />
+                  {query.length > 0 && (
+                    <button
+                      type="button"
+                      aria-label="Limpar"
+                      onClick={() => setQuery("")}
+                      className="absolute right-3 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Buscar"
+                  onClick={() => setQuery(query)}
+                  className={query.length > 0
+                    ? "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-white shadow-[0_2px_8px_rgba(0,0,0,0.15)] transition-all duration-200"
+                    : "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#1E293B] text-white hover:bg-[#334155] transition-all duration-200"
+                  }
+                >
+                  <Search className="h-[16px] w-[16px]" />
+                </button>
+              </div>
             </div>
-          </div>
 
           <div className="mt-10 w-full max-w-5xl">
             {hasQuery ? (

@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, ArrowUp, ArrowDown, ChevronDown } from "lucide-react";
+import { Search, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, ArrowUp, ArrowDown, LayoutGridIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -274,60 +274,82 @@ function SearchPage() {
 
         <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
           <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
-          <div className="group relative flex items-center gap-1 rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md sm:gap-2">
-            {/* Dropdown de marcas — fixo à esquerda, estilo Amazon */}
+          <div className="group relative flex items-center gap-1 rounded-2xl border border-[#E5E7EB]/80 bg-white shadow-[0_1px_3px_rgba(0,0,0,0.06),0_4px_12px_rgba(0,0,0,0.04)] backdrop-blur-sm transition-all duration-200 hover:shadow-[0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:shadow-[0_0_0_2px_hsl(var(--primary)/0.15),0_2px_8px_rgba(0,0,0,0.08),0_8px_24px_rgba(0,0,0,0.06)] focus-within:border-primary/30 sm:gap-1.5">
+            {/* Dropdown de marcas — fixo à esquerda, estilo Apple */}
             <Select value={brand ?? "__all"} onValueChange={(v) => { setBrand(v === "__all" ? null : v); setSearchTrigger((n) => n + 1); }}>
-              <SelectTrigger className="relative h-14 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-full border-0 bg-transparent text-sm font-medium shadow-none hover:bg-accent/50 focus:ring-0 data-[placeholder]:text-muted-foreground">
+              <SelectTrigger className="relative h-12 w-0 min-w-0 flex-shrink-0 gap-1 rounded-l-2xl border-0 bg-transparent pl-4 pr-2 text-sm font-medium shadow-none hover:bg-[#F1F5F9] active:bg-[#E2E8F0] focus:ring-0 data-[placeholder]:text-[#94A3B8] [&>span]:truncate [&>span]:max-w-[100px]">
                 <SelectValue placeholder="Todas" />
               </SelectTrigger>
-              <SelectContent side="bottom" position="popper" className="z-50">
-                <SelectItem value="__all">Todas as marcas</SelectItem>
+              <SelectContent side="bottom" position="popper" className="z-50 rounded-xl border border-[#E5E7EB]/60 bg-white/95 shadow-[0_8px_30px_rgba(0,0,0,0.12),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-md animate-in fade-in zoom-in-95 duration-150">
+                <SelectItem value="__all" className="focus:bg-[#F1F5F9] focus:text-foreground">
+                  <span className="flex items-center gap-2">
+                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#94A3B8]" />
+                    Todas as marcas
+                  </span>
+                </SelectItem>
                 {brandOptionsFiltered.map((b) => (
-                  <SelectItem key={b} value={b}>{b}</SelectItem>
+                  <SelectItem key={b} value={b} className="focus:bg-[#F1F5F9] focus:text-foreground">{b}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            <div className="h-5 w-px bg-[#E5E7EB]" />
-            <input
-              id="product-search"
-              autoFocus
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
-              placeholder="Buscar produtos..."
-              aria-label="Buscar produtos"
-              className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
-            />
+            <div className="h-6 w-px bg-[#E5E7EB]/60" />
+            <div className="relative flex flex-1 items-center">
+              <Search className={cn("absolute left-3 h-4 w-4 shrink-0 transition-all duration-200", query.length > 0 ? "text-primary scale-110" : "text-[#94A3B8]")} />
+              <input
+                id="product-search"
+                autoFocus
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") setSearchTrigger((n) => n + 1); }}
+                placeholder="Buscar produtos..."
+                aria-label="Buscar produtos"
+                className="h-12 w-full bg-transparent pl-10 pr-3 text-[15px] text-[#1E293B] outline-none placeholder:text-[#94A3B8]"
+              />
+              {query.length > 0 && (
+                <button
+                  type="button"
+                  aria-label="Limpar"
+                  onClick={() => { setQuery(""); setSearchTrigger((n) => n + 1); }}
+                  className="absolute right-3 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-[#E2E8F0] text-[#64748B] transition-all duration-150 hover:bg-[#CBD5E1] hover:text-[#475569] active:scale-90"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </div>
             <button
               type="button"
               aria-label="Buscar"
               onClick={() => setSearchTrigger((n) => n + 1)}
-              className="mr-2 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition hover:bg-primary/90"
+              className={cn(
+                "mr-1 grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white transition-all duration-200",
+                query.length > 0
+                  ? "bg-primary shadow-[0_2px_8px_rgba(0,0,0,0.15)]"
+                  : "bg-[#1E293B] hover:bg-[#334155]"
+              )}
             >
-              <Search className="h-[18px] w-[18px]" />
+              <Search className="h-[16px] w-[16px]" />
             </button>
-
           </div>
 
           {isFilterOpen && (
-            <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="mt-2 rounded-2xl bg-[#F8FAFC] border border-[#E5E7EB]/50 p-3.5 animate-in fade-in slide-in-from-top-1 duration-200">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
-                  <SelectTrigger className="rounded-full bg-background">
+                  <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-xl shadow-lg">
                     <SelectItem value="available">Disponíveis</SelectItem>
                     <SelectItem value="all">Todos</SelectItem>
                   </SelectContent>
                 </Select>
 
                 <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
-                  <SelectTrigger className="rounded-full bg-background">
+                  <SelectTrigger className="rounded-xl bg-white border-[#E5E7EB]/60 text-[13px] font-medium text-[#475569] shadow-sm">
                     <SelectValue placeholder="Lista de Preço" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-xl shadow-lg">
                     <SelectItem value="__default">Lista: Padrão</SelectItem>
                     {priceListOptions
                       .filter((pl) => pl.name.toLowerCase() !== "padrão")
@@ -340,49 +362,49 @@ function SearchPage() {
 
               {/* Controles de ordenação */}
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Ordenar por:</span>
+                <span className="text-xs font-medium text-[#94A3B8]">Ordenar:</span>
                 <Select value={orderBy} onValueChange={(v) => setOrderBy(v as OrderBy)}>
-                  <SelectTrigger className="h-8 w-auto min-w-[120px] rounded-full bg-background text-xs">
+                  <SelectTrigger className="h-8 w-auto min-w-[110px] rounded-xl bg-white border-[#E5E7EB]/60 text-[12px] font-medium text-[#475569] shadow-sm">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="rounded-xl shadow-lg">
                     <SelectItem value="name">Descrição</SelectItem>
                     <SelectItem value="sku">SKU</SelectItem>
                     <SelectItem value="brand">Marca</SelectItem>
                   </SelectContent>
                 </Select>
 
-                <div className="flex items-center rounded-full border border-border bg-background">
+                <div className="flex items-center rounded-xl border border-[#E5E7EB]/60 bg-white shadow-sm">
                   <button
                     type="button"
                     aria-label="Ordem crescente"
                     aria-pressed={orderDir === "asc"}
                     onClick={() => setOrderDir("asc")}
                     className={cn(
-                      "flex h-8 items-center gap-1 rounded-l-full px-3 text-xs font-medium transition",
+                      "flex h-8 items-center gap-1 rounded-l-xl px-3 text-[12px] font-medium transition-all duration-150",
                       orderDir === "asc"
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                        ? "bg-[#1E293B] text-white"
+                        : "text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#1E293B]",
                     )}
                   >
                     <ArrowUp className="h-3 w-3" />
-                    Crescente
+                    A-Z
                   </button>
-                  <div className="h-4 w-px bg-border" />
+                  <div className="h-4 w-px bg-[#E5E7EB]" />
                   <button
                     type="button"
                     aria-label="Ordem decrescente"
                     aria-pressed={orderDir === "desc"}
                     onClick={() => setOrderDir("desc")}
                     className={cn(
-                      "flex h-8 items-center gap-1 rounded-r-full px-3 text-xs font-medium transition",
+                      "flex h-8 items-center gap-1 rounded-r-xl px-3 text-[12px] font-medium transition-all duration-150",
                       orderDir === "desc"
-                        ? "bg-primary/10 text-primary"
-                        : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                        ? "bg-[#1E293B] text-white"
+                        : "text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#1E293B]",
                     )}
                   >
                     <ArrowDown className="h-3 w-3" />
-                    Decrescente
+                    Z-A
                   </button>
                 </div>
 
@@ -390,10 +412,10 @@ function SearchPage() {
                   <button
                     type="button"
                     onClick={() => { setOrderBy("name"); setOrderDir("asc"); }}
-                    className="inline-flex h-8 items-center gap-1 rounded-full bg-primary/10 px-3 text-xs text-primary transition hover:bg-primary/15"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-[#1E293B] px-3 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#334155] active:scale-95"
                   >
-                    {ORDER_LABELS[orderBy]} · {orderDir === "asc" ? "▲" : "▼"}
-                    <X className="h-3 w-3" />
+                    {ORDER_LABELS[orderBy]} {orderDir === "asc" ? "↑" : "↓"}
+                    <X className="h-3 w-3 opacity-70" />
                   </button>
                 )}
               </div>
@@ -401,23 +423,23 @@ function SearchPage() {
           )}
 
           {(brand || category) && (
-            <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-1.5">
               {brand && (
                 <button
                   onClick={() => setBrand(null)}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] px-3 py-1 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#334155] active:scale-95"
                 >
                   {brand}
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3 opacity-70" />
                 </button>
               )}
               {category && (
                 <button
                   onClick={() => setCategory(null)}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E293B] px-3 py-1 text-[12px] font-medium text-white transition-all duration-150 hover:bg-[#334155] active:scale-95"
                 >
                   {category}
-                  <X className="h-3 w-3" />
+                  <X className="h-3 w-3 opacity-70" />
                 </button>
               )}
             </div>

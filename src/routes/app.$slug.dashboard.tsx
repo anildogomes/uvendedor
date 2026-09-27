@@ -428,93 +428,72 @@ function DashboardPage() {
           </div>
         </div>
 
-        {/* Filter row - compact pills */}
-        <div className="flex items-center gap-2 px-3 py-2 border-t border-slate-100 bg-slate-50/50 overflow-x-auto">
-          {/* Estoque */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">Estoque:</span>
-            <div className="flex items-center bg-white rounded-full border border-slate-200 p-0.5">
-              <button
-                type="button"
-                onClick={() => setStockFilter("available")}
-                className={cn(
-                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
-                  stockFilter === "available"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-500 hover:text-slate-700",
-                )}
-              >
-                Disponíveis
-              </button>
-              <button
-                type="button"
-                onClick={() => setStockFilter("all")}
-                className={cn(
-                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
-                  stockFilter === "all"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-500 hover:text-slate-700",
-                )}
-              >
-                Todos
-              </button>
-            </div>
+      </div>
+
+      {/* Controls bar */}
+      {showResults && (
+        <div className="flex flex-wrap items-center gap-3 mb-3">
+          <div className="flex items-center gap-1 bg-white rounded-full border border-slate-200 p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setStockFilter("available")}
+              className={cn(
+                "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all whitespace-nowrap",
+                stockFilter === "available"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-500 hover:text-slate-700",
+              )}
+            >
+              Estoque
+            </button>
+            <button
+              type="button"
+              onClick={() => setStockFilter("all")}
+              className={cn(
+                "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all whitespace-nowrap",
+                stockFilter === "all"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-500 hover:text-slate-700",
+              )}
+            >
+              Todos
+            </button>
           </div>
 
-          {/* Ordenar */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">Ordenar:</span>
-            <div className="flex items-center bg-white rounded-full border border-slate-200 p-0.5">
+          <div className="flex items-center gap-1 bg-white rounded-full border border-slate-200 p-1 shadow-sm">
+            {(["reference", "name", "brand"] as SortOrder[]).map((opt) => (
               <button
+                key={opt}
                 type="button"
-                onClick={() => setSortOrder("reference")}
+                onClick={() => setSortOrder(opt)}
                 className={cn(
-                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
-                  sortOrder === "reference"
+                  "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all whitespace-nowrap capitalize",
+                  sortOrder === opt
                     ? "bg-slate-900 text-white"
                     : "text-slate-500 hover:text-slate-700",
                 )}
               >
-                Ref.
+                {opt === "reference" ? "Ref." : opt}
               </button>
-              <button
-                type="button"
-                onClick={() => setSortOrder("name")}
-                className={cn(
-                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
-                  sortOrder === "name"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-500 hover:text-slate-700",
-                )}
-              >
-                Nome
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortOrder("brand")}
-                className={cn(
-                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
-                  sortOrder === "brand"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-500 hover:text-slate-700",
-                )}
-              >
-                Marca
-              </button>
-            </div>
+            ))}
           </div>
 
-          {/* Lista de preços */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap bg-white rounded-full border border-slate-200 px-2.5 py-1 hover:border-slate-300 hover:text-slate-700 transition-colors shrink-0"
-              >
-                {selectedPriceList ? (
-                  <>
-                    <span>{selectedPriceList.name}</span>
-                    <span className="text-blue-500 normal-case font-bold">
+          {priceLists.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={cn(
+                    "flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-all whitespace-nowrap",
+                    selectedPriceList
+                      ? "bg-blue-50 border-blue-200 text-blue-700"
+                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-800",
+                  )}
+                >
+                  <span className="text-[10px] text-slate-400">Lista:</span>
+                  <span>{selectedPriceList ? selectedPriceList.name : "Padrão"}</span>
+                  {selectedPriceList && (
+                    <span className="font-bold">
                       {(() => {
                         const pctVal = Math.abs(Number(selectedPriceList.adjustment_percent) || 0);
                         const isIncrease =
@@ -523,53 +502,48 @@ function DashboardPage() {
                         return pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
                       })()}
                     </span>
-                  </>
-                ) : (
-                  <span>Lista: Padrão</span>
-                )}
-                <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-52">
-              <DropdownMenuItem
-                className="flex items-center justify-between cursor-pointer"
-                onSelect={(e) => e.preventDefault()}
-                onClick={() => setFilterOptions({ ...filterOptions, priceListId: null })}
-              >
-                <span className="text-sm">Padrão</span>
-                {!filterOptions.priceListId && (
-                  <Check className="h-4 w-4 text-blue-500" />
-                )}
-              </DropdownMenuItem>
-              {priceLists.map((pl) => (
+                  )}
+                  <ChevronDown className="h-3 w-3 text-slate-400" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-52">
                 <DropdownMenuItem
-                  key={pl.id}
                   className="flex items-center justify-between cursor-pointer"
                   onSelect={(e) => e.preventDefault()}
-                  onClick={() => setFilterOptions({ ...filterOptions, priceListId: pl.id })}
+                  onClick={() => setFilterOptions({ ...filterOptions, priceListId: null })}
                 >
                   <div className="flex flex-col">
-                    <span className="text-sm">{pl.name}</span>
-                    {(() => {
-                      const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
-                      const isIncrease =
-                        pl.adjustment_type?.toLowerCase() === "increase" ||
-                        pl.adjustment_type?.toLowerCase() === "increment";
-                      const pct = pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
-                      return pct ? (
-                        <span className="text-[10px] text-muted-foreground">{pct}</span>
-                      ) : null;
-                    })()}
+                    <span className="text-sm font-medium">Padrão</span>
+                    <span className="text-[10px] text-muted-foreground">Sem ajuste</span>
                   </div>
-                  {filterOptions.priceListId === pl.id && (
-                    <Check className="h-4 w-4 text-blue-500" />
-                  )}
+                  {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
                 </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                {priceLists.map((pl) => {
+                  const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
+                  const isIncrease =
+                    pl.adjustment_type?.toLowerCase() === "increase" ||
+                    pl.adjustment_type?.toLowerCase() === "increment";
+                  const pct = pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
+                  return (
+                    <DropdownMenuItem
+                      key={pl.id}
+                      className="flex items-center justify-between cursor-pointer"
+                      onSelect={(e) => e.preventDefault()}
+                      onClick={() => setFilterOptions({ ...filterOptions, priceListId: pl.id })}
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium">{pl.name}</span>
+                        {pct && <span className="text-[10px] text-muted-foreground">{pct}</span>}
+                      </div>
+                      {filterOptions.priceListId === pl.id && <Check className="h-4 w-4 text-blue-500" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Results controls */}
       {showResults && (

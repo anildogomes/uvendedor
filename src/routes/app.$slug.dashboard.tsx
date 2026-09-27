@@ -13,6 +13,7 @@ import {
   EyeOff,
   Search,
   ChevronDown,
+  SlidersHorizontal,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -73,454 +74,6 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
   const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
   if (isIncrease) return basePrice * (1 + pct / 100);
   return basePrice * (1 - pct / 100);
-}
-
-// Radio pill button component
-function RadioPill({
-  label,
-  checked,
-  onClick,
-}: {
-  label: string;
-  checked: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "flex items-center gap-1 px-2 py-1 sm:px-3 sm:py-1.5 rounded-full text-[10px] sm:text-xs font-medium transition-all whitespace-nowrap",
-        checked
-          ? "bg-white text-slate-900 shadow-sm"
-          : "bg-transparent text-slate-500 hover:text-slate-700",
-      )}
-    >
-      <span
-        className={cn(
-          "w-3 h-3 sm:w-4 sm:h-4 rounded-full border-2 flex items-center justify-center transition-colors",
-          checked ? "border-[#c9a06a] bg-[#c9a06a]" : "border-[#c9a06a]",
-        )}
-      >
-        {checked && <span className="w-1.5 h-1.5 sm:w-1.5 sm:h-1.5 rounded-full bg-white" />}
-      </span>
-      {label}
-    </button>
-  );
-}
-
-// Pill filter container
-function FilterPill({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full bg-[#eef0f4] px-2.5 py-1.5 sm:px-4 sm:py-2">
-      {label && (
-        <span className="text-[10px] sm:text-xs font-semibold text-slate-500 whitespace-nowrap">
-          {label}
-        </span>
-      )}
-      {children}
-    </div>
-  );
-}
-
-// Search bar premium style
-function SearchBar({
-  brandOptions,
-  selectedBrand,
-  onBrandChange,
-  query,
-  onQueryChange,
-  filterOptions,
-  onFilterChange,
-  priceLists,
-}: {
-  brandOptions: string[];
-  selectedBrand: string;
-  onBrandChange: (v: string) => void;
-  query: string;
-  onQueryChange: (v: string) => void;
-  filterOptions: FilterOptions;
-  onFilterChange: (opts: FilterOptions) => void;
-  priceLists: PriceList[];
-}) {
-  return (
-    <div className="flex flex-col w-full max-w-2xl mx-auto rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      {/* Row 1: Brand + Search */}
-      <div className="flex items-center w-full">
-        {/* Brand dropdown */}
-        <div className="flex items-center bg-[#eef0f4] px-3 border-r border-slate-200 h-11 sm:h-14">
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap"
-              >
-                <span className="truncate max-w-[80px] sm:max-w-[120px]">
-                  {selectedBrand === "all" ? "Todas" : selectedBrand}
-                </span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-64 p-0" align="start">
-              <Command>
-                <CommandInput placeholder="Buscar marca..." className="h-9" />
-                <CommandList>
-                  <CommandEmpty>Nenhuma marca encontrada.</CommandEmpty>
-                  <CommandGroup>
-                    <CommandItem
-                      value="all"
-                      onSelect={() => onBrandChange("all")}
-                      className="flex items-center justify-between"
-                    >
-                      <span>Todas as marcas</span>
-                      {selectedBrand === "all" && (
-                        <Check className="h-4 w-4 text-primary" />
-                      )}
-                    </CommandItem>
-                    {brandOptions.map((brand) => (
-                      <CommandItem
-                        key={brand}
-                        value={brand}
-                        onSelect={() => onBrandChange(brand)}
-                        className="flex items-center justify-between"
-                      >
-                        <span>{brand}</span>
-                        {selectedBrand === brand && (
-                          <Check className="h-4 w-4 text-primary" />
-                        )}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
-        </div>
-
-        {/* Search input */}
-        <div className="flex-1 flex items-center px-3">
-          <Search className="h-4 w-4 shrink-0 text-slate-400 mr-2" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => onQueryChange(e.target.value)}
-            placeholder="Código, descrição, marca..."
-            className="flex-1 h-11 sm:h-14 bg-transparent text-sm sm:text-base text-slate-700 placeholder:text-slate-400 outline-none"
-          />
-        </div>
-      </div>
-
-      {/* Row 2: Filter options */}
-      <div className="flex items-center justify-end px-3 py-2 border-t border-slate-100 bg-slate-50">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="relative flex items-center text-slate-400 hover:text-slate-600 transition-colors p-1"
-            >
-              {filterOptions.hidePrices ? (
-                <EyeOff className="h-5 w-5" />
-              ) : (
-                <Eye className="h-5 w-5" />
-              )}
-              {(filterOptions.hidePrices || filterOptions.priceListId) && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
-                </span>
-              )}
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-              Opções de visualização
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              className="flex items-center justify-between cursor-pointer"
-              onSelect={(e) => e.preventDefault()}
-            >
-              <div className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium">Ocultar preços</span>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  onFilterChange({
-                    ...filterOptions,
-                    hidePrices: !filterOptions.hidePrices,
-                  })
-                }
-                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
-                  filterOptions.hidePrices ? "bg-blue-500" : "bg-slate-200"
-                }`}
-              >
-                <span
-                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
-                    filterOptions.hidePrices ? "translate-x-5" : "translate-x-1"
-                  }`}
-                />
-              </button>
-            </DropdownMenuItem>
-            {priceLists.length > 0 && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                  Lista de preços do cliente
-                </DropdownMenuLabel>
-                <DropdownMenuItem
-                  className="flex items-center justify-between cursor-pointer"
-                  onSelect={(e) => {
-                    e.preventDefault();
-                    onFilterChange({ ...filterOptions, priceListId: null });
-                  }}
-                >
-                  <div className="flex flex-col">
-                    <span className="text-sm">Padrão</span>
-                    <span className="text-[10px] text-muted-foreground">
-                      Preços sem ajuste
-                    </span>
-                  </div>
-                  {!filterOptions.priceListId && (
-                    <Check className="h-4 w-4 text-blue-500" />
-                  )}
-                </DropdownMenuItem>
-                {priceLists.map((pl) => {
-                  const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
-                  const isIncrease =
-                    pl.adjustment_type?.toLowerCase() === "increase" ||
-                    pl.adjustment_type?.toLowerCase() === "increment";
-                  const pct =
-                    pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
-                  return (
-                    <DropdownMenuItem
-                      key={pl.id}
-                      className="flex items-center justify-between cursor-pointer"
-                      onSelect={(e) => {
-                        e.preventDefault();
-                        onFilterChange({ ...filterOptions, priceListId: pl.id });
-                      }}
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-sm">{pl.name}</span>
-                        {pct && (
-                          <span className="text-[10px] text-muted-foreground">{pct}</span>
-                        )}
-                      </div>
-                      {filterOptions.priceListId === pl.id && (
-                        <Check className="h-4 w-4 text-blue-500" />
-                      )}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </div>
-  );
-}
-
-// Product row in list view
-function ProductRow({
-  product,
-  slug,
-  hidePrices,
-  priceList,
-}: {
-  product: any;
-  slug: string;
-  hidePrices: boolean;
-  priceList: PriceList | null;
-}) {
-  const stock = product.stock ?? 0;
-  const stockColor =
-    stock <= 0
-      ? "bg-red-50 text-red-600"
-      : stock <= 5
-        ? "bg-amber-50 text-amber-600"
-        : "bg-emerald-50 text-emerald-600";
-
-  const displayPrice =
-    product.price != null
-      ? applyPriceAdjustment(Number(product.price), priceList)
-      : null;
-
-  return (
-    <div className="group flex items-center gap-2 sm:gap-4 px-3 sm:px-6 py-3 hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-b-0">
-      <div className="relative shrink-0">
-        {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="h-10 w-10 sm:h-11 sm:w-11 rounded-lg object-cover ring-1 ring-slate-200/80"
-          />
-        ) : (
-          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg bg-slate-100">
-            <Package className="h-4 w-4 sm:h-5 sm:w-5 text-slate-300" />
-          </div>
-        )}
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1 sm:gap-2">
-          {product.sku && (
-            <span className="font-mono text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate max-w-[60px] sm:max-w-none">
-              {product.sku}
-            </span>
-          )}
-          {product.brand && (
-            <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 hidden sm:inline">• {product.brand}</span>
-          )}
-        </div>
-        <p className="text-xs sm:text-sm font-medium text-slate-800 truncate leading-snug">{product.name}</p>
-        {product.brand && (
-          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 sm:hidden">{product.brand}</span>
-        )}
-      </div>
-
-      <div className="shrink-0 hidden xs:flex">
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-semibold tabular-nums",
-            stockColor,
-          )}
-        >
-          {stock <= 0 ? "0" : `${stock}`}
-        </span>
-      </div>
-
-      <div className="shrink-0 text-right min-w-[70px] sm:min-w-[88px]">
-        {hidePrices ? (
-          <span className="text-[10px] sm:text-xs text-slate-400 italic">oculto</span>
-        ) : (
-          <p className="text-xs sm:text-sm font-semibold text-slate-800">
-            {displayPrice != null ? fmtBRL(displayPrice) : "—"}
-          </p>
-        )}
-      </div>
-
-      <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
-        <Button
-          asChild
-          size="sm"
-          variant="ghost"
-          className="h-7 w-7 sm:h-8 sm:w-8 p-0 rounded-lg hover:bg-slate-200"
-        >
-          <Link
-            to="/app/$slug/produtos/$productId"
-            params={{ slug, productId: String(product.id) }}
-          >
-            <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
-          </Link>
-        </Button>
-        <Button
-          asChild
-          size="sm"
-          variant="ghost"
-          className="h-7 w-7 sm:h-8 sm:w-8 p-0 rounded-lg hover:bg-slate-200"
-        >
-          <Link to="/app/$slug/orders/new" params={{ slug }}>
-            <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
-          </Link>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-// Product card in grid view
-function ProductCardGrid({
-  product,
-  slug,
-  hidePrices,
-  priceList,
-}: {
-  product: any;
-  slug: string;
-  hidePrices: boolean;
-  priceList: PriceList | null;
-}) {
-  const stock = product.stock ?? 0;
-  const stockColor =
-    stock <= 0 ? "text-red-600" : stock <= 5 ? "text-amber-600" : "text-emerald-600";
-  const out = stock <= 0;
-
-  const displayPrice =
-    product.price != null
-      ? applyPriceAdjustment(Number(product.price), priceList)
-      : null;
-
-  return (
-    <div className="group flex flex-col overflow-hidden rounded-lg sm:rounded-xl border border-slate-200 bg-white hover:shadow-md transition-shadow">
-      <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
-        {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="h-full w-full object-cover transition group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <Package className="h-10 w-10 sm:h-12 sm:w-12 text-slate-200" />
-          </div>
-        )}
-        {out && (
-          <span className="absolute left-1.5 top-1.5 sm:left-2 sm:top-2 rounded-full bg-slate-900/80 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-medium text-white">
-            Esgotado
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col gap-0.5 sm:gap-1 p-2 sm:p-3">
-        {product.sku && (
-          <span className="font-mono text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate">
-            {product.sku}
-          </span>
-        )}
-        <p className="text-xs sm:text-sm font-medium text-slate-800 line-clamp-2 leading-tight">
-          {product.name}
-        </p>
-        {product.brand && <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">{product.brand}</p>}
-        <div className="mt-auto flex items-center justify-between pt-1 sm:pt-2">
-          {hidePrices ? (
-            <span className="text-[10px] sm:text-xs text-slate-400 italic truncate">preço oculto</span>
-          ) : (
-            <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
-              {displayPrice != null ? fmtBRL(displayPrice) : "—"}
-            </p>
-          )}
-          <span className={cn("text-[10px] sm:text-[11px] font-medium shrink-0 ml-1", stockColor)}>{stock} un.</span>
-        </div>
-        <div className="flex items-center gap-1 pt-1">
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="h-6 sm:h-7 flex-1 text-[9px] sm:text-[10px] px-1"
-          >
-            <Link
-              to="/app/$slug/produtos/$productId"
-              params={{ slug, productId: String(product.id) }}
-            >
-              <Eye className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" /> Ver
-            </Link>
-          </Button>
-          <Button asChild size="sm" className="h-6 sm:h-7 flex-1 text-[9px] sm:text-[10px] px-1">
-            <Link to="/app/$slug/orders/new" params={{ slug }}>
-              <ShoppingCart className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" /> Add
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 // Empty state
@@ -692,79 +245,296 @@ function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 pt-16 pb-10">
-      {/* Title container */}
-      <div className="bg-[#f4f6fa] rounded-2xl px-8 py-10 mb-6 text-center">
+    <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 pt-16 pb-10">
+      {/* Title */}
+      <div className="bg-[#f4f6fa] rounded-2xl px-6 sm:px-8 py-8 sm:py-10 mb-5 text-center">
         <h1
-          className="text-3xl sm:text-4xl font-bold tracking-tight"
+          className="text-2xl sm:text-3xl font-bold tracking-tight"
           style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "#1b2a4a" }}
         >
           O que você procura?
         </h1>
       </div>
 
-      {/* Filter pills row */}
-      <div className="flex items-center gap-2 sm:gap-3 mb-4 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap sm:justify-center scrollbar-hide">
-        {/* Estoque filter */}
-        <FilterPill label="Estoque:">
-          <div className="flex items-center gap-1 bg-white rounded-full px-1 py-0.5">
-            <RadioPill
-              label="Disponíveis"
-              checked={stockFilter === "available"}
-              onClick={() => setStockFilter("available")}
-            />
-            <RadioPill
-              label="Todos"
-              checked={stockFilter === "all"}
-              onClick={() => setStockFilter("all")}
+      {/* Search bar - main element */}
+      <div className="relative rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition mb-3">
+        {/* Search row */}
+        <div className="flex items-center w-full">
+          {/* Brand dropdown */}
+          <div className="flex items-center bg-[#eef0f4] px-3 border-r border-slate-200 h-12 sm:h-14">
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap"
+                >
+                  <span className="truncate max-w-[70px] sm:max-w-[100px]">
+                    {selectedBrand === "all" ? "Todas" : selectedBrand}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-64 p-0" align="start">
+                <Command>
+                  <CommandInput placeholder="Buscar marca..." className="h-9" />
+                  <CommandList>
+                    <CommandEmpty>Nenhuma marca encontrada.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="all"
+                        onSelect={() => onBrandChange("all")}
+                        className="flex items-center justify-between"
+                      >
+                        <span>Todas as marcas</span>
+                        {selectedBrand === "all" && (
+                          <Check className="h-4 w-4 text-primary" />
+                        )}
+                      </CommandItem>
+                      {filteredBrandOptions.map((brand) => (
+                        <CommandItem
+                          key={brand}
+                          value={brand}
+                          onSelect={() => handleBrandChange(brand)}
+                          className="flex items-center justify-between"
+                        >
+                          <span>{brand}</span>
+                          {selectedBrand === brand && (
+                            <Check className="h-4 w-4 text-primary" />
+                          )}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Search input */}
+          <div className="flex-1 flex items-center px-3">
+            <Search className="h-4 w-4 shrink-0 text-slate-400 mr-2" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => handleQueryChange(e.target.value)}
+              placeholder="Código, descrição, marca, referência..."
+              className="flex-1 h-12 sm:h-14 bg-transparent text-sm sm:text-base text-slate-700 placeholder:text-slate-400 outline-none"
             />
           </div>
-        </FilterPill>
 
-        {/* Ordenar filter */}
-        <FilterPill label="Ordenar:">
-          <div className="flex items-center gap-1 bg-white rounded-full px-1 py-0.5">
-            <RadioPill
-              label="Referência"
-              checked={sortOrder === "reference"}
-              onClick={() => setSortOrder("reference")}
-            />
-            <RadioPill
-              label="Nome"
-              checked={sortOrder === "name"}
-              onClick={() => setSortOrder("name")}
-            />
-            <RadioPill
-              label="Marca"
-              checked={sortOrder === "brand"}
-              onClick={() => setSortOrder("brand")}
-            />
+          {/* Filter button */}
+          <div className="flex items-center gap-1 px-3 border-l border-slate-100">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="relative flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-100 transition-colors"
+                >
+                  <SlidersHorizontal className="h-4 w-4 text-slate-500" />
+                  {(filterOptions.hidePrices || filterOptions.priceListId) && (
+                    <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                      <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
+                      <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
+                    </span>
+                  )}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                  Opções de visualização
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="flex items-center justify-between cursor-pointer"
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-sm font-medium">Ocultar preços</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilterOptions({
+                        ...filterOptions,
+                        hidePrices: !filterOptions.hidePrices,
+                      })
+                    }
+                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                      filterOptions.hidePrices ? "bg-blue-500" : "bg-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                        filterOptions.hidePrices ? "translate-x-5" : "translate-x-1"
+                      }`}
+                    />
+                  </button>
+                </DropdownMenuItem>
+                {priceLists.length > 0 && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                      Lista de preços do cliente
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
+                      className="flex items-center justify-between cursor-pointer"
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setFilterOptions({ ...filterOptions, priceListId: null });
+                      }}
+                    >
+                      <div className="flex flex-col">
+                        <span className="text-sm">Padrão</span>
+                        <span className="text-[10px] text-muted-foreground">
+                          Preços sem ajuste
+                        </span>
+                      </div>
+                      {!filterOptions.priceListId && (
+                        <Check className="h-4 w-4 text-blue-500" />
+                      )}
+                    </DropdownMenuItem>
+                    {priceLists.map((pl) => {
+                      const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
+                      const isIncrease =
+                        pl.adjustment_type?.toLowerCase() === "increase" ||
+                        pl.adjustment_type?.toLowerCase() === "increment";
+                      const pct =
+                        pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
+                      return (
+                        <DropdownMenuItem
+                          key={pl.id}
+                          className="flex items-center justify-between cursor-pointer"
+                          onSelect={(e) => {
+                            e.preventDefault();
+                            setFilterOptions({ ...filterOptions, priceListId: pl.id });
+                          }}
+                        >
+                          <div className="flex flex-col">
+                            <span className="text-sm">{pl.name}</span>
+                            {pct && (
+                              <span className="text-[10px] text-muted-foreground">{pct}</span>
+                            )}
+                          </div>
+                          {filterOptions.priceListId === pl.id && (
+                            <Check className="h-4 w-4 text-blue-500" />
+                          )}
+                        </DropdownMenuItem>
+                      );
+                    })}
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-        </FilterPill>
+        </div>
 
-        {/* Price list dropdown */}
-        <FilterPill label="">
+        {/* Filter row - compact pills */}
+        <div className="flex items-center gap-2 px-3 py-2 border-t border-slate-100 bg-slate-50/50 overflow-x-auto">
+          {/* Estoque */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">Estoque:</span>
+            <div className="flex items-center bg-white rounded-full border border-slate-200 p-0.5">
+              <button
+                type="button"
+                onClick={() => setStockFilter("available")}
+                className={cn(
+                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
+                  stockFilter === "available"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-500 hover:text-slate-700",
+                )}
+              >
+                Disponíveis
+              </button>
+              <button
+                type="button"
+                onClick={() => setStockFilter("all")}
+                className={cn(
+                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
+                  stockFilter === "all"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-500 hover:text-slate-700",
+                )}
+              >
+                Todos
+              </button>
+            </div>
+          </div>
+
+          {/* Ordenar */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide whitespace-nowrap">Ordenar:</span>
+            <div className="flex items-center bg-white rounded-full border border-slate-200 p-0.5">
+              <button
+                type="button"
+                onClick={() => setSortOrder("reference")}
+                className={cn(
+                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
+                  sortOrder === "reference"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-500 hover:text-slate-700",
+                )}
+              >
+                Ref.
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortOrder("name")}
+                className={cn(
+                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
+                  sortOrder === "name"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-500 hover:text-slate-700",
+                )}
+              >
+                Nome
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortOrder("brand")}
+                className={cn(
+                  "px-2 py-1 rounded-full text-[10px] font-medium transition-all whitespace-nowrap",
+                  sortOrder === "brand"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-500 hover:text-slate-700",
+                )}
+              >
+                Marca
+              </button>
+            </div>
+          </div>
+
+          {/* Lista de preços */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors bg-white rounded-full px-2.5 py-1 sm:px-3 sm:py-1.5"
+                className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 uppercase tracking-wide whitespace-nowrap bg-white rounded-full border border-slate-200 px-2.5 py-1 hover:border-slate-300 hover:text-slate-700 transition-colors shrink-0"
               >
-                <span className="truncate max-w-[60px] sm:max-w-none">Padrão</span>
-                <ChevronDown className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-slate-400" />
+                {selectedPriceList ? (
+                  <>
+                    <span>{selectedPriceList.name}</span>
+                    <span className="text-blue-500 normal-case font-bold">
+                      {(() => {
+                        const pctVal = Math.abs(Number(selectedPriceList.adjustment_percent) || 0);
+                        const isIncrease =
+                          selectedPriceList.adjustment_type?.toLowerCase() === "increase" ||
+                          selectedPriceList.adjustment_type?.toLowerCase() === "increment";
+                        return pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
+                      })()}
+                    </span>
+                  </>
+                ) : (
+                  <span>Lista: Padrão</span>
+                )}
+                <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />
               </button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                Lista de preços
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
+            <DropdownMenuContent align="start" className="w-52">
               <DropdownMenuItem
                 className="flex items-center justify-between cursor-pointer"
                 onSelect={(e) => e.preventDefault()}
-                onClick={() =>
-                  setFilterOptions({ ...filterOptions, priceListId: null })
-                }
+                onClick={() => setFilterOptions({ ...filterOptions, priceListId: null })}
               >
                 <span className="text-sm">Padrão</span>
                 {!filterOptions.priceListId && (
@@ -776,11 +546,21 @@ function DashboardPage() {
                   key={pl.id}
                   className="flex items-center justify-between cursor-pointer"
                   onSelect={(e) => e.preventDefault()}
-                  onClick={() =>
-                    setFilterOptions({ ...filterOptions, priceListId: pl.id })
-                  }
+                  onClick={() => setFilterOptions({ ...filterOptions, priceListId: pl.id })}
                 >
-                  <span className="text-sm">{pl.name}</span>
+                  <div className="flex flex-col">
+                    <span className="text-sm">{pl.name}</span>
+                    {(() => {
+                      const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
+                      const isIncrease =
+                        pl.adjustment_type?.toLowerCase() === "increase" ||
+                        pl.adjustment_type?.toLowerCase() === "increment";
+                      const pct = pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
+                      return pct ? (
+                        <span className="text-[10px] text-muted-foreground">{pct}</span>
+                      ) : null;
+                    })()}
+                  </div>
                   {filterOptions.priceListId === pl.id && (
                     <Check className="h-4 w-4 text-blue-500" />
                   )}
@@ -788,52 +568,48 @@ function DashboardPage() {
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-        </FilterPill>
+        </div>
       </div>
-
-      {/* Search bar */}
-      <SearchBar
-        brandOptions={filteredBrandOptions}
-        selectedBrand={selectedBrand}
-        onBrandChange={handleBrandChange}
-        query={searchQuery}
-        onQueryChange={handleQueryChange}
-        filterOptions={filterOptions}
-        onFilterChange={setFilterOptions}
-        priceLists={priceLists}
-      />
 
       {/* Results controls */}
       {showResults && (
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          {/* Toggle Grade / Lista */}
-          <div className="inline-flex rounded-full bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setViewMode("grid")}
-              className={cn(
-                "p-1.5 rounded-full transition",
-                viewMode === "grid"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-400 hover:text-slate-600",
-              )}
-              title="Grade"
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode("list")}
-              className={cn(
-                "p-1.5 rounded-full transition",
-                viewMode === "list"
-                  ? "bg-white text-slate-900 shadow-sm"
-                  : "text-slate-400 hover:text-slate-600",
-              )}
-              title="Lista"
-            >
-              <List className="h-3.5 w-3.5" />
-            </button>
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <div className="flex items-center gap-2">
+            {/* Toggle Grade / Lista */}
+            <div className="inline-flex rounded-full bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setViewMode("grid")}
+                className={cn(
+                  "p-1.5 rounded-full transition",
+                  viewMode === "grid"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-400 hover:text-slate-600",
+                )}
+                title="Grade"
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={cn(
+                  "p-1.5 rounded-full transition",
+                  viewMode === "list"
+                    ? "bg-white text-slate-900 shadow-sm"
+                    : "text-slate-400 hover:text-slate-600",
+                )}
+                title="Lista"
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {products.length > 0 && (
+              <span className="text-xs text-slate-400">
+                {products.length} resultado{products.length !== 1 ? "s" : ""}
+              </span>
+            )}
           </div>
 
           {/* Botão Ver em PDF */}
@@ -846,22 +622,16 @@ function DashboardPage() {
             <FileText className="h-3.5 w-3.5" />
             {exportingPdf ? "Gerando..." : "Ver em PDF"}
           </button>
-
-          {products.length > 0 && (
-            <span className="text-xs text-slate-400">
-              {products.length} resultado{products.length !== 1 ? "s" : ""}
-            </span>
-          )}
         </div>
       )}
 
       {/* Products section */}
-      <div className="mt-5">
+      <div>
         {!showResults ? (
           <EmptyState hasFilters={false} />
         ) : (
           <div className="rounded-xl sm:rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-3 sm:px-6 py-3 sm:py-4 border-b border-slate-100">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100">
               <h2 className="text-xs sm:text-sm font-semibold text-slate-800">Produtos</h2>
               <Button
                 asChild
@@ -909,6 +679,201 @@ function DashboardPage() {
             )}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+// Product row in list view
+function ProductRow({
+  product,
+  slug,
+  hidePrices,
+  priceList,
+}: {
+  product: any;
+  slug: string;
+  hidePrices: boolean;
+  priceList: PriceList | null;
+}) {
+  const stock = product.stock ?? 0;
+  const stockColor =
+    stock <= 0
+      ? "bg-red-50 text-red-600"
+      : stock <= 5
+        ? "bg-amber-50 text-amber-600"
+        : "bg-emerald-50 text-emerald-600";
+
+  const displayPrice =
+    product.price != null
+      ? applyPriceAdjustment(Number(product.price), priceList)
+      : null;
+
+  return (
+    <div className="group flex items-center gap-2 sm:gap-4 px-3 sm:px-6 py-3 hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-b-0">
+      <div className="relative shrink-0">
+        {product.image_url ? (
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="h-10 w-10 sm:h-11 sm:w-11 rounded-lg object-cover ring-1 ring-slate-200/80"
+          />
+        ) : (
+          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg bg-slate-100">
+            <Package className="h-4 w-4 sm:h-5 sm:w-5 text-slate-300" />
+          </div>
+        )}
+      </div>
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-1 sm:gap-2">
+          {product.sku && (
+            <span className="font-mono text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate max-w-[60px] sm:max-w-none">
+              {product.sku}
+            </span>
+          )}
+          {product.brand && (
+            <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 hidden sm:inline">• {product.brand}</span>
+          )}
+        </div>
+        <p className="text-xs sm:text-sm font-medium text-slate-800 truncate leading-snug">{product.name}</p>
+        {product.brand && (
+          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 sm:hidden">{product.brand}</span>
+        )}
+      </div>
+
+      <div className="shrink-0 hidden xs:flex">
+        <span
+          className={cn(
+            "inline-flex items-center rounded-full px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-semibold tabular-nums",
+            stockColor,
+          )}
+        >
+          {stock <= 0 ? "0" : `${stock}`}
+        </span>
+      </div>
+
+      <div className="shrink-0 text-right min-w-[70px] sm:min-w-[88px]">
+        {hidePrices ? (
+          <span className="text-[10px] sm:text-xs text-slate-400 italic">oculto</span>
+        ) : (
+          <p className="text-xs sm:text-sm font-semibold text-slate-800">
+            {displayPrice != null ? fmtBRL(displayPrice) : "—"}
+          </p>
+        )}
+      </div>
+
+      <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
+        <Button
+          asChild
+          size="sm"
+          variant="ghost"
+          className="h-7 w-7 sm:h-8 sm:w-8 p-0 rounded-lg hover:bg-slate-200"
+        >
+          <Link
+            to="/app/$slug/produtos/$productId"
+            params={{ slug, productId: String(product.id) }}
+          >
+            <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
+          </Link>
+        </Button>
+        <Button
+          asChild
+          size="sm"
+          variant="ghost"
+          className="h-7 w-7 sm:h-8 sm:w-8 p-0 rounded-lg hover:bg-slate-200"
+        >
+          <Link to="/app/$slug/orders/new" params={{ slug }}>
+            <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// Product card in grid view
+function ProductCardGrid({
+  product,
+  slug,
+  hidePrices,
+  priceList,
+}: {
+  product: any;
+  slug: string;
+  hidePrices: boolean;
+  priceList: PriceList | null;
+}) {
+  const stock = product.stock ?? 0;
+  const stockColor =
+    stock <= 0 ? "text-red-600" : stock <= 5 ? "text-amber-600" : "text-emerald-600";
+  const out = stock <= 0;
+
+  const displayPrice =
+    product.price != null
+      ? applyPriceAdjustment(Number(product.price), priceList)
+      : null;
+
+  return (
+    <div className="group flex flex-col overflow-hidden rounded-lg sm:rounded-xl border border-slate-200 bg-white hover:shadow-md transition-shadow">
+      <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
+        {product.image_url ? (
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="h-full w-full object-cover transition group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <Package className="h-10 w-10 sm:h-12 sm:w-12 text-slate-200" />
+          </div>
+        )}
+        {out && (
+          <span className="absolute left-1.5 top-1.5 sm:left-2 sm:top-2 rounded-full bg-slate-900/80 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-medium text-white">
+            Esgotado
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-0.5 sm:gap-1 p-2 sm:p-3">
+        {product.sku && (
+          <span className="font-mono text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate">
+            {product.sku}
+          </span>
+        )}
+        <p className="text-xs sm:text-sm font-medium text-slate-800 line-clamp-2 sm:line-clamp-3 leading-tight">
+          {product.name}
+        </p>
+        {product.brand && <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">{product.brand}</p>}
+        <div className="mt-auto flex items-center justify-between pt-1 sm:pt-2">
+          {hidePrices ? (
+            <span className="text-[10px] sm:text-xs text-slate-400 italic truncate">preço oculto</span>
+          ) : (
+            <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+              {displayPrice != null ? fmtBRL(displayPrice) : "—"}
+            </p>
+          )}
+          <span className={cn("text-[10px] sm:text-[11px] font-medium shrink-0 ml-1", stockColor)}>{stock} un.</span>
+        </div>
+        <div className="flex items-center gap-1 pt-1">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="h-6 sm:h-7 flex-1 text-[9px] sm:text-[10px] px-1"
+          >
+            <Link
+              to="/app/$slug/produtos/$productId"
+              params={{ slug, productId: String(product.id) }}
+            >
+              <Eye className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" /> Ver
+            </Link>
+          </Button>
+          <Button asChild size="sm" className="h-6 sm:h-7 flex-1 text-[9px] sm:text-[10px] px-1">
+            <Link to="/app/$slug/orders/new" params={{ slug }}>
+              <ShoppingCart className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" /> Add
+            </Link>
+          </Button>
+        </div>
       </div>
     </div>
   );

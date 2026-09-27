@@ -392,9 +392,7 @@ function DashboardPage() {
           >
             O que você procura?
           </h1>
-          <p className="mt-2 text-sm text-slate-300">
-            Busque por código, descrição, marca ou referência
-          </p>
+
         </div>
       </div>
 

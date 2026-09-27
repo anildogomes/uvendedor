@@ -179,7 +179,7 @@ function DashboardPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   const { currentCompanyId } = useAuth();
 
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("available");

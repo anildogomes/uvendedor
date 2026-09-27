@@ -38,42 +38,41 @@ function SearchBar({
 }) {
   return (
     <div className="flex items-stretch w-full max-w-2xl mx-auto rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      <div className="relative flex items-center pl-5 pr-2">
+      <div className="relative flex items-center px-3 gap-1">
         {showBrandsDropdown ? (
           <>
             <select
               value={selectedBrand}
               onChange={(e) => onBrandChange(e.target.value)}
-              className="appearance-none bg-transparent pr-5 text-sm font-medium text-slate-700 outline-none cursor-pointer"
+              className="appearance-none bg-transparent pr-4 text-xs font-medium text-slate-700 outline-none cursor-pointer h-9"
             >
               <option value="all">Todas as marcas</option>
               {brandOptions.map((b) => (
                 <option key={b} value={b}>{b}</option>
               ))}
             </select>
-            <ChevronDown className="h-3.5 w-3.5 absolute right-2 text-slate-400 pointer-events-none" />
+            <ChevronDown className="h-3 w-3 absolute right-2 text-slate-400 pointer-events-none" />
           </>
         ) : (
-          <span className="text-sm font-medium text-slate-400 select-none">Todas as marcas</span>
+          <span className="text-xs font-medium text-slate-400 select-none">Todas as marcas</span>
         )}
-        {!showBrandsDropdown && <ChevronDown className="h-3.5 w-3.5 text-slate-400 ml-1" />}
+        {!showBrandsDropdown && <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />}
       </div>
 
-      <div className="self-center h-5 w-px bg-slate-200" />
+      <div className="self-center h-4 w-px bg-slate-200" />
 
-      <div className="flex-1 flex items-center px-4">
-        <Search className="h-4 w-4 shrink-0 text-slate-400 mr-2" />
+      <div className="flex-1 flex items-center px-3">
+        <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 mr-2" />
         <input
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Buscar produtos..."
-          className="flex-1 h-12 bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
+          className="flex-1 h-9 bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
         />
       </div>
 
-      <div className="flex items-center px-4 text-slate-400">
-        <SlidersHorizontal className="h-4 w-4" />
+      <div className="flex items-center px-3 text-slate-400">
+        <SlidersHorizontal className="h-3.5 w-3.5" />
       </div>
     </div>
   );

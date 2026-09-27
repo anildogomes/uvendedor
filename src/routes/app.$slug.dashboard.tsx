@@ -476,7 +476,7 @@ function DashboardPage() {
               <EmptyState hasFilters={true} />
             ) : viewMode === "grid" ? (
               <div className="p-4">
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {products.map((p) => (
                     <ProductCardGrid key={p.id} product={p} slug={slug} />
                   ))}

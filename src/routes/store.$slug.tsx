@@ -17,7 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SuggestProductFAB } from "@/components/suggest-product-fab";
 
-const SEARCH_LIMIT = 200;
+
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 type StoreProduct = {
@@ -69,8 +69,7 @@ export const Route = createFileRoute("/store/$slug")({
       .select("brand")
       .eq("company_id", company.id)
       .eq("hidden" as any, false)
-      .not("brand", "is", null)
-      .limit(1000);
+      .not("brand", "is", null);
     const allBrands = Array.from(
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
@@ -137,7 +136,7 @@ function StorePage() {
 
   const hasQuery = debounced.length > 0;
 
-  // Busca server-side ilimitada por nome, SKU, marca, categoria e descrição
+  // Busca por nome, SKU, marca, categoria e descrição — sem limite de resultados
   useEffect(() => {
     if (!hasQuery) { setResults(null); return; }
     let cancelled = false;
@@ -155,7 +154,7 @@ function StorePage() {
       }
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (brand !== "__all") req = req.eq("brand", brand);
-      const { data } = await req.order("name").limit(SEARCH_LIMIT);
+      const { data } = await req.order("name");
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
@@ -298,8 +297,7 @@ function StorePage() {
               ) : results && results.length > 0 ? (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    {results.length}{results.length >= SEARCH_LIMIT ? "+" : ""} {results.length === 1 ? "produto" : "produtos"}
-                    {results.length >= SEARCH_LIMIT && " — refine sua busca para ver mais"}
+                    {results.length} {results.length === 1 ? "produto" : "produtos"}
                   </p>
                   <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                     {results.map((p) => renderCard(p))}

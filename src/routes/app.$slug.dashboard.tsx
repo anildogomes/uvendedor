@@ -318,6 +318,29 @@ function DashboardPage() {
           />
         </div>
 
+        {/* Ordenar por */}
+        <div
+          className="inline-flex items-center gap-2 rounded-full px-4 py-2"
+          style={{ backgroundColor: "#eef0f4" }}
+        >
+          <span className="text-sm font-semibold text-gray-600">Ordenar por:</span>
+          <RadioPill
+            label="Referência"
+            checked={sortOrder === "reference"}
+            onClick={() => setSortOrder("reference")}
+          />
+          <RadioPill
+            label="Descrição"
+            checked={sortOrder === "name"}
+            onClick={() => setSortOrder("name")}
+          />
+          <RadioPill
+            label="Marca"
+            checked={sortOrder === "brand"}
+            onClick={() => setSortOrder("brand")}
+          />
+        </div>
+
         {/* Padrão */}
         <div className="ml-auto">
           <PillSelect

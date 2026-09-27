@@ -38,7 +38,7 @@ function SearchBar({
 }) {
   return (
     <div className="flex items-stretch w-full max-w-2xl mx-auto rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      <div className="relative flex items-center px-3 gap-1">
+      <div className="relative flex items-center px-3 gap-1 bg-blue-50">
         {showBrandsDropdown ? (
           <>
             <select

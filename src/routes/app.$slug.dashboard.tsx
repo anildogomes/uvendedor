@@ -173,7 +173,6 @@ function SearchBar({
             >
               <div className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium">Ocultar preços</span>
-                <span className="text-xs text-muted-foreground">Previne que preços sejam exibidos</span>
               </div>
               <button
                 type="button"
@@ -197,33 +196,25 @@ function SearchBar({
                 </DropdownMenuLabel>
                 <DropdownMenuItem
                   className="flex items-center justify-between cursor-pointer"
-                  onSelect={(e) => e.preventDefault()}
+                  onSelect={(e) => {
+                    e.preventDefault();
+                    onFilterChange({ ...filterOptions, priceListId: null });
+                  }}
                 >
                   <span className="text-sm text-muted-foreground">Nenhuma</span>
                   {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
-                  <button
-                    type="button"
-                    className="sr-only"
-                    onClick={() => onFilterChange({ ...filterOptions, priceListId: null })}
-                  >
-                    Selecionar
-                  </button>
                 </DropdownMenuItem>
                 {priceLists.map((pl) => (
                   <DropdownMenuItem
                     key={pl.id}
                     className="flex items-center justify-between cursor-pointer"
-                    onSelect={(e) => e.preventDefault()}
+                    onSelect={(e) => {
+                      e.preventDefault();
+                      onFilterChange({ ...filterOptions, priceListId: pl.id });
+                    }}
                   >
                     <span className="text-sm">{pl.name}</span>
                     {filterOptions.priceListId === pl.id && <Check className="h-4 w-4 text-blue-500" />}
-                    <button
-                      type="button"
-                      className="sr-only"
-                      onClick={() => onFilterChange({ ...filterOptions, priceListId: pl.id })}
-                    >
-                      Selecionar
-                    </button>
                   </DropdownMenuItem>
                 ))}
               </>
@@ -236,7 +227,7 @@ function SearchBar({
 }
 
 // Linha de produto clean
-function ProductRow({ product, slug }: { product: any; slug: string }) {
+function ProductRow({ product, slug, hidePrices }: { product: any; slug: string; hidePrices: boolean }) {
   const stock = product.stock ?? 0;
   const stockColor =
     stock <= 0 ? "bg-red-50 text-red-600" :
@@ -280,9 +271,13 @@ function ProductRow({ product, slug }: { product: any; slug: string }) {
       </div>
 
       <div className="shrink-0 text-right min-w-[88px]">
-        <p className="text-sm font-semibold text-slate-800">
-          {product.price != null ? fmtBRL(Number(product.price)) : "—"}
-        </p>
+        {hidePrices ? (
+          <span className="text-xs text-slate-400 italic">oculto</span>
+        ) : (
+          <p className="text-sm font-semibold text-slate-800">
+            {product.price != null ? fmtBRL(Number(product.price)) : "—"}
+          </p>
+        )}
       </div>
 
       <div className="shrink-0 flex items-center gap-1">
@@ -312,7 +307,7 @@ function ProductRow({ product, slug }: { product: any; slug: string }) {
 }
 
 // Card de produto em grade
-function ProductCardGrid({ product, slug }: { product: any; slug: string }) {
+function ProductCardGrid({ product, slug, hidePrices }: { product: any; slug: string; hidePrices: boolean }) {
   const stock = product.stock ?? 0;
   const stockColor =
     stock <= 0 ? "text-red-600" :
@@ -351,9 +346,13 @@ function ProductCardGrid({ product, slug }: { product: any; slug: string }) {
           <p className="text-[11px] text-slate-400">{product.brand}</p>
         )}
         <div className="mt-auto flex items-center justify-between pt-2">
-          <p className="text-sm font-semibold text-slate-900">
-            {product.price != null ? fmtBRL(Number(product.price)) : "—"}
-          </p>
+          {hidePrices ? (
+            <span className="text-xs text-slate-400 italic">preço oculto</span>
+          ) : (
+            <p className="text-sm font-semibold text-slate-900">
+              {product.price != null ? fmtBRL(Number(product.price)) : "—"}
+            </p>
+          )}
           <span className={cn("text-[11px] font-medium", stockColor)}>
             {stock} un.
           </span>
@@ -451,7 +450,6 @@ function DashboardPage() {
   useEffect(() => {
     if (!currentCompanyId) return;
 
-    // Cenario 1 - estado limpo
     if (!searchQuery.trim() && selectedBrand === "all") {
       setProducts([]);
       setShowResults(false);
@@ -484,12 +482,10 @@ function DashboardPage() {
       setProducts(rows);
       setLoading(false);
 
-      // Cenario 3: pesquisar restringe dropdown de marcas aos resultados
       if (searchQuery.trim()) {
         const brandsInResults = [...new Set(rows.map((p: any) => p.brand).filter(Boolean))].sort();
         setFilteredBrandOptions(brandsInResults);
       } else {
-        // Cenario 2: marca selecionada sem query - todas as marcas
         setFilteredBrandOptions(allBrands);
       }
     });
@@ -501,7 +497,6 @@ function DashboardPage() {
 
   const handleBrandChange = (value: string) => {
     setSelectedBrand(value);
-    // Cenario 2: voltar para "all" sem query esconde resultados
     if (value === "all" && !searchQuery.trim()) {
       setShowResults(false);
       setProducts([]);
@@ -515,7 +510,7 @@ function DashboardPage() {
     }
     setExportingPdf(true);
     try {
-      await generateCatalogPdf(products, "grid");
+      await generateCatalogPdf(products, "grid", { hidePrices: filterOptions.hidePrices });
       toast.success("PDF gerado com sucesso!");
     } catch (err) {
       toast.error("Falha ao gerar o PDF.");
@@ -650,14 +645,14 @@ function DashboardPage() {
               <div className="p-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {products.map((p) => (
-                    <ProductCardGrid key={p.id} product={p} slug={slug} />
+                    <ProductCardGrid key={p.id} product={p} slug={slug} hidePrices={filterOptions.hidePrices} />
                   ))}
                 </div>
               </div>
             ) : (
               <div>
                 {products.map((p) => (
-                  <ProductRow key={p.id} product={p} slug={slug} />
+                  <ProductRow key={p.id} product={p} slug={slug} hidePrices={filterOptions.hidePrices} />
                 ))}
               </div>
             )}

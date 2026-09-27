@@ -44,7 +44,7 @@ function SearchBar({
             <select
               value={selectedBrand}
               onChange={(e) => onBrandChange(e.target.value)}
-              className="appearance-none bg-transparent pr-5 text-sm font-medium text-slate-700 outline-none cursor-pointer h-14"
+              className="appearance-none bg-transparent text-sm font-medium text-slate-700 outline-none cursor-pointer h-14 pl-0 pr-0"
             >
               <option value="all">Todas as marcas</option>
               {brandOptions.map((b) => (

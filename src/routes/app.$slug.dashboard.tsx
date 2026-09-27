@@ -57,11 +57,12 @@ const fmtBRL = (n: number) =>
 function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
   if (!priceList || !priceList.adjustment_percent) return basePrice;
   const pct = Math.abs(Number(priceList.adjustment_percent));
-  const isIncrease = priceList.adjustment_type === "increase" || priceList.adjustment_type === "increment";
+  const adjType = (priceList.adjustment_type || "").toUpperCase();
+  const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
   if (isIncrease) {
     return basePrice * (1 + pct / 100);
   }
-  // "discount" ou padrão = redução
+  // "DECREASE" ou padrão = redução
   return basePrice * (1 - pct / 100);
 }
 

@@ -1,12 +1,25 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, SlidersHorizontal, LayoutGrid, List, FileText } from "lucide-react";
+import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, SlidersHorizontal, LayoutGrid, List, FileText, Check } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { generateCatalogPdf } from "@/lib/catalog-pdf";
 import { toast } from "sonner";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Uvendedor" }] }),
@@ -27,32 +40,58 @@ function SearchBar({
   onBrandChange,
   query,
   onQueryChange,
-  showBrandsDropdown,
 }: {
   brandOptions: string[];
   selectedBrand: string;
   onBrandChange: (v: string) => void;
   query: string;
   onQueryChange: (v: string) => void;
-  showBrandsDropdown: boolean;
 }) {
   return (
     <div className="flex items-stretch w-full max-w-2xl mx-auto rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      <div className="relative flex items-center bg-blue-50">
-        {showBrandsDropdown ? (
-          <select
-            value={selectedBrand}
-            onChange={(e) => onBrandChange(e.target.value)}
-            className="appearance-none bg-transparent text-sm font-medium text-slate-700 outline-none cursor-pointer h-14"
-          >
-            <option value="all">Todas as marcas</option>
-            {brandOptions.map((b) => (
-              <option key={b} value={b}>{b}</option>
-            ))}
-          </select>
-        ) : (
-          <span className="text-sm font-medium text-slate-400 select-none">Todas as marcas <ChevronDown className="h-4 w-4 text-slate-400 shrink-0 inline" /></span>
-        )}
+      <div className="flex items-center bg-blue-50 px-4">
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors"
+            >
+              <span className="truncate max-w-[140px]">
+                {selectedBrand === "all" ? "Todas as marcas" : selectedBrand}
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-0" align="start">
+            <Command>
+              <CommandInput placeholder="Buscar marca..." className="h-9" />
+              <CommandList>
+                <CommandEmpty>Nenhuma marca encontrada.</CommandEmpty>
+                <CommandGroup>
+                  <CommandItem
+                    value="all"
+                    onSelect={() => onBrandChange("all")}
+                    className="flex items-center justify-between"
+                  >
+                    <span>Todas as marcas</span>
+                    {selectedBrand === "all" && <Check className="h-4 w-4 text-primary" />}
+                  </CommandItem>
+                  {brandOptions.map((brand) => (
+                    <CommandItem
+                      key={brand}
+                      value={brand}
+                      onSelect={() => onBrandChange(brand)}
+                      className="flex items-center justify-between"
+                    >
+                      <span>{brand}</span>
+                      {selectedBrand === brand && <Check className="h-4 w-4 text-primary" />}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </CommandList>
+            </Command>
+          </PopoverContent>
+        </Popover>
       </div>
 
       <div className="flex-1 flex items-center px-3">
@@ -319,7 +358,7 @@ function DashboardPage() {
         setFilteredBrandOptions(allBrands);
       }
     });
-  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder]);
+  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder, allBrands]);
 
   const handleQueryChange = (value: string) => {
     setSearchQuery(value);
@@ -365,7 +404,6 @@ function DashboardPage() {
         onBrandChange={handleBrandChange}
         query={searchQuery}
         onQueryChange={handleQueryChange}
-        showBrandsDropdown={hasFilters || allBrands.length > 0}
       />
 
       {showResults && (

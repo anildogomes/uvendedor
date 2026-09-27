@@ -512,8 +512,7 @@ function DashboardPage() {
       .from("products")
       .select("id, name, brand, sku, stock, price, image_url")
       .eq("company_id", currentCompanyId)
-      .eq("hidden", false)
-      .limit(20);
+      .eq("hidden", false);
 
     if (stockFilter === "available") q = q.gt("stock", 0);
     if (selectedBrand !== "all") q = q.eq("brand", selectedBrand);

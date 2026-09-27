@@ -127,11 +127,10 @@ function SearchBar({
       {/* Input central */}
       <div className="flex-1 flex items-center px-4 py-3">
         <Search className="h-4 w-4 shrink-0 text-slate-300 mr-2.5" />
-        <input
+                  <input
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Busque por código, descrição, marca ou referência"
           className="flex-1 h-5 bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
         />
       </div>

@@ -288,7 +288,7 @@ function DashboardPage() {
   const [selectedBrand, setSelectedBrand] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("available");
   const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
-  const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [products, setProducts] = useState<any[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);

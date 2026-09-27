@@ -323,7 +323,7 @@ function DashboardPage() {
         setFilteredBrandOptions(allBrands);
       }
     });
-  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder, allBrands]);
+  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder]);
 
   const handleQueryChange = (value: string) => {
     setSearchQuery(value);

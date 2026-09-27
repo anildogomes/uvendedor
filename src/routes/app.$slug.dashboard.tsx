@@ -1,10 +1,12 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, SlidersHorizontal } from "lucide-react";
+import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, SlidersHorizontal, LayoutGrid, List, FileText } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { generateCatalogPdf } from "@/lib/catalog-pdf";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Uvendedor" }] }),
@@ -13,6 +15,7 @@ export const Route = createFileRoute("/app/$slug/dashboard")({
 
 type StockFilter = "available" | "all";
 type SortOrder = "reference" | "name" | "brand";
+type ViewMode = "grid" | "list";
 
 const fmtBRL = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
@@ -152,6 +155,79 @@ function ProductRow({ product, slug }: { product: any; slug: string }) {
   );
 }
 
+// Card de produto em grade
+function ProductCardGrid({ product, slug }: { product: any; slug: string }) {
+  const stock = product.stock ?? 0;
+  const stockColor =
+    stock <= 0 ? "text-red-600" :
+    stock <= 5 ? "text-amber-600" :
+    "text-emerald-600";
+  const out = stock <= 0;
+
+  return (
+    <div className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white hover:shadow-md transition-shadow">
+      <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
+        {product.image_url ? (
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="h-full w-full object-cover transition group-hover:scale-105"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center">
+            <Package className="h-12 w-12 text-slate-200" />
+          </div>
+        )}
+        {out && (
+          <span className="absolute left-2 top-2 rounded-full bg-slate-900/80 px-2 py-0.5 text-[10px] font-medium text-white">
+            Esgotado
+          </span>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 p-3">
+        {product.sku && (
+          <span className="font-mono text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+            {product.sku}
+          </span>
+        )}
+        <p className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">{product.name}</p>
+        {product.brand && (
+          <p className="text-[11px] text-slate-400">{product.brand}</p>
+        )}
+        <div className="mt-auto flex items-center justify-between pt-2">
+          <p className="text-sm font-semibold text-slate-900">
+            {product.price != null ? fmtBRL(Number(product.price)) : "—"}
+          </p>
+          <span className={cn("text-[11px] font-medium", stockColor)}>
+            {stock} un.
+          </span>
+        </div>
+        <div className="flex items-center gap-1 pt-1">
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="h-7 flex-1 text-[10px]"
+          >
+            <Link to={`/app/${slug}/produtos/${product.id}`}>
+              <Eye className="h-3 w-3 mr-1" /> Ver
+            </Link>
+          </Button>
+          <Button
+            asChild
+            size="sm"
+            className="h-7 flex-1 text-[10px]"
+          >
+            <Link to={`/app/${slug}/orders/new`}>
+              <ShoppingCart className="h-3 w-3 mr-1" /> Add
+            </Link>
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Empty state
 function EmptyState({ hasFilters }: { hasFilters: boolean }) {
   return (
@@ -180,10 +256,12 @@ function DashboardPage() {
   const [selectedBrand, setSelectedBrand] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("available");
   const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
+  const [viewMode, setViewMode] = useState<ViewMode>("list");
   const [products, setProducts] = useState<any[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
   const [showResults, setShowResults] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const hasFilters = searchQuery.trim().length > 0 || selectedBrand !== "all";
 
@@ -263,15 +341,29 @@ function DashboardPage() {
     }
   };
 
+  const handleExportPdf = async () => {
+    if (products.length === 0) {
+      toast.error("Nenhum produto para exportar.");
+      return;
+    }
+    setExportingPdf(true);
+    try {
+      await generateCatalogPdf(products, "grid");
+      toast.success("PDF gerado com sucesso!");
+    } catch (err) {
+      toast.error("Falha ao gerar o PDF.");
+      console.error(err);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   return (
     <div className="mx-auto w-full max-w-3xl px-6 pt-16 pb-10">
       <div className="text-center mb-6">
         <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900">
           O que você procura?
         </h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Busque por código, descrição, marca ou referência
-        </p>
       </div>
 
       <SearchBar
@@ -322,8 +414,45 @@ function DashboardPage() {
             <ChevronDown className="h-3 w-3 absolute right-2 text-slate-400 pointer-events-none" />
           </div>
 
+          {/* Toggle Grade / Lista */}
+          <div className="ml-auto inline-flex rounded-full bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              className={cn(
+                "p-1.5 rounded-full transition",
+                viewMode === "grid" ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600",
+              )}
+              title="Grade"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={cn(
+                "p-1.5 rounded-full transition",
+                viewMode === "list" ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600",
+              )}
+              title="Lista"
+            >
+              <List className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {/* Botão Ver em PDF */}
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={exportingPdf || products.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 hover:text-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            {exportingPdf ? "Gerando..." : "Ver em PDF"}
+          </button>
+
           {products.length > 0 && (
-            <span className="ml-auto text-xs text-slate-400">
+            <span className="text-xs text-slate-400">
               {products.length} resultado{products.length !== 1 ? "s" : ""}
             </span>
           )}
@@ -348,6 +477,14 @@ function DashboardPage() {
               <div className="px-6 py-10 text-center text-sm text-slate-400">Carregando...</div>
             ) : products.length === 0 ? (
               <EmptyState hasFilters={true} />
+            ) : viewMode === "grid" ? (
+              <div className="p-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {products.map((p) => (
+                    <ProductCardGrid key={p.id} product={p} slug={slug} />
+                  ))}
+                </div>
+              </div>
             ) : (
               <div>
                 {products.map((p) => (

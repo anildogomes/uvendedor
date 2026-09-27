@@ -150,71 +150,74 @@ function SearchBar({
   priceLists: PriceList[];
 }) {
   return (
-    <div className="flex flex-col sm:flex-row items-stretch w-full max-w-2xl mx-auto rounded-2xl sm:rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      {/* Brand dropdown */}
-      <div className="flex items-center bg-[#eef0f4] px-3 sm:px-4 border-b sm:border-b-0 sm:border-r border-slate-200 py-2 sm:py-0">
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap max-w-[120px] sm:max-w-none"
-            >
-              <span className="truncate">
-                {selectedBrand === "all" ? "Todas as marcas" : selectedBrand}
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-slate-400" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-64 p-0" align="start">
-            <Command>
-              <CommandInput placeholder="Buscar marca..." className="h-9" />
-              <CommandList>
-                <CommandEmpty>Nenhuma marca encontrada.</CommandEmpty>
-                <CommandGroup>
-                  <CommandItem
-                    value="all"
-                    onSelect={() => onBrandChange("all")}
-                    className="flex items-center justify-between"
-                  >
-                    <span>Todas as marcas</span>
-                    {selectedBrand === "all" && (
-                      <Check className="h-4 w-4 text-primary" />
-                    )}
-                  </CommandItem>
-                  {brandOptions.map((brand) => (
+    <div className="flex flex-col w-full max-w-2xl mx-auto rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
+      {/* Row 1: Brand + Search */}
+      <div className="flex items-center w-full">
+        {/* Brand dropdown */}
+        <div className="flex items-center bg-[#eef0f4] px-3 border-r border-slate-200 h-11 sm:h-14">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap"
+              >
+                <span className="truncate max-w-[80px] sm:max-w-[120px]">
+                  {selectedBrand === "all" ? "Todas" : selectedBrand}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-64 p-0" align="start">
+              <Command>
+                <CommandInput placeholder="Buscar marca..." className="h-9" />
+                <CommandList>
+                  <CommandEmpty>Nenhuma marca encontrada.</CommandEmpty>
+                  <CommandGroup>
                     <CommandItem
-                      key={brand}
-                      value={brand}
-                      onSelect={() => onBrandChange(brand)}
+                      value="all"
+                      onSelect={() => onBrandChange("all")}
                       className="flex items-center justify-between"
                     >
-                      <span>{brand}</span>
-                      {selectedBrand === brand && (
+                      <span>Todas as marcas</span>
+                      {selectedBrand === "all" && (
                         <Check className="h-4 w-4 text-primary" />
                       )}
                     </CommandItem>
-                  ))}
-                </CommandGroup>
-              </CommandList>
-            </Command>
-          </PopoverContent>
-        </Popover>
+                    {brandOptions.map((brand) => (
+                      <CommandItem
+                        key={brand}
+                        value={brand}
+                        onSelect={() => onBrandChange(brand)}
+                        className="flex items-center justify-between"
+                      >
+                        <span>{brand}</span>
+                        {selectedBrand === brand && (
+                          <Check className="h-4 w-4 text-primary" />
+                        )}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        </div>
+
+        {/* Search input */}
+        <div className="flex-1 flex items-center px-3">
+          <Search className="h-4 w-4 shrink-0 text-slate-400 mr-2" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => onQueryChange(e.target.value)}
+            placeholder="Código, descrição, marca..."
+            className="flex-1 h-11 sm:h-14 bg-transparent text-sm sm:text-base text-slate-700 placeholder:text-slate-400 outline-none"
+          />
+        </div>
       </div>
 
-      {/* Search input */}
-      <div className="flex-1 flex items-center px-3 py-2 sm:py-0 sm:px-3">
-        <Search className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 text-slate-400 mr-2 sm:mr-3" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => onQueryChange(e.target.value)}
-          placeholder="Código, descrição, marca..."
-          className="flex-1 h-10 sm:h-14 bg-transparent text-sm sm:text-base text-slate-700 placeholder:text-slate-400 outline-none"
-        />
-      </div>
-
-      {/* Filter options */}
-      <div className="flex items-center justify-end px-3 py-2 sm:py-0 sm:px-3 border-t sm:border-t-0 border-slate-100">
+      {/* Row 2: Filter options */}
+      <div className="flex items-center justify-end px-3 py-2 border-t border-slate-100 bg-slate-50">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button

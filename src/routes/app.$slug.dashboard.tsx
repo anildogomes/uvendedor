@@ -38,21 +38,18 @@ function SearchBar({
 }) {
   return (
     <div className="flex items-stretch w-full max-w-2xl mx-auto rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      <div className="relative flex items-center px-3 gap-0 bg-blue-50">
+      <div className="relative flex items-center bg-blue-50">
         {showBrandsDropdown ? (
-          <div className="flex items-center">
-            <select
-              value={selectedBrand}
-              onChange={(e) => onBrandChange(e.target.value)}
-              className="appearance-none bg-transparent text-sm font-medium text-slate-700 outline-none cursor-pointer h-14 pl-0 pr-0"
-            >
-              <option value="all">Todas as marcas</option>
-              {brandOptions.map((b) => (
-                <option key={b} value={b}>{b}</option>
-              ))}
-            </select>
-            <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
-          </div>
+          <select
+            value={selectedBrand}
+            onChange={(e) => onBrandChange(e.target.value)}
+            className="appearance-none bg-transparent text-sm font-medium text-slate-700 outline-none cursor-pointer h-14"
+          >
+            <option value="all">Todas as marcas</option>
+            {brandOptions.map((b) => (
+              <option key={b} value={b}>{b}</option>
+            ))}
+          </select>
         ) : (
           <span className="text-sm font-medium text-slate-400 select-none">Todas as marcas <ChevronDown className="h-4 w-4 text-slate-400 shrink-0 inline" /></span>
         )}

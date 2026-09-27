@@ -16,10 +16,11 @@ export type ProductSearchResult = {
 
 /**
  * Busca produtos por empresa com busca completa:
- * - código (SKU)
+ * - código (SKU) — busca parcial ou integral
  * - descrição (nome, category, description)
  * - marca (brand)
  * - referência (sku, brand)
+ * - conversões de produtos (original_sku, equivalent_sku)
  *
  * NÃO limita resultados — retorna TODOS os produtos que matching.
  * Para catálogos grandes (150k, 300k+) pode demorar mais na primeira
@@ -42,6 +43,38 @@ export async function sharedProductSearch(
 ): Promise<ProductSearchResult[]> {
   const { hideHidden = false, stockFilter = "all", brandFilter = null } = options;
 
+  const tokens = (query ?? "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((t) => t.replace(/[,()]/g, " "));
+
+  // Se há query, busca primeiro as conversões para encontrar SKUs equivalentes
+  let conversionSkus: string[] = [];
+  if (tokens.length > 0) {
+    const { data: convData } = await supabase
+      .from("product_conversions")
+      .select("original_sku, equivalent_sku")
+      .eq("company_id", companyId)
+      .or(`original_sku.ilike.%${tokens[0]}%,equivalent_sku.ilike.%${tokens[0]}%`);
+
+    if (convData && convData.length > 0) {
+      // Coleta todos os SKUs de conversões que batem com a busca
+      const matchedSkus = new Set<string>();
+      for (const conv of convData) {
+        // Verifica se o token bate com original ou equivalent
+        const tokenLower = tokens[0].toLowerCase();
+        const origMatch = conv.original_sku?.toLowerCase().includes(tokenLower);
+        const equivMatch = conv.equivalent_sku?.toLowerCase().includes(tokenLower);
+        if (origMatch || equivMatch) {
+          if (conv.original_sku) matchedSkus.add(conv.original_sku.toLowerCase());
+          if (conv.equivalent_sku) matchedSkus.add(conv.equivalent_sku.toLowerCase());
+        }
+      }
+      conversionSkus = Array.from(matchedSkus);
+    }
+  }
+
   let req = supabase
     .from("products")
     .select("id, name, sku, brand, category, description, price, stock, image_url, hidden, company_id")
@@ -63,24 +96,27 @@ export async function sharedProductSearch(
   }
 
   // Busca por tokens: divide o query em palavras e busca todas no OR
-  const tokens = (query ?? "")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => t.replace(/[,()]/g, " "));
-
   if (tokens.length > 0) {
-    // Busca por nome, SKU, marca, categoria e descrição
-    const orExpr = tokens
-      .flatMap((tok) => [
-        `name.ilike.%${tok}%`,
-        `sku.ilike.%${tok}%`,
-        `brand.ilike.%${tok}%`,
-        `category.ilike.%${tok}%`,
-        `description.ilike.%${tok}%`,
-      ])
-      .join(",");
-    req = req.or(orExpr);
+    // Componentes da busca
+    const searchComponents: string[] = [];
+
+    // Nome, SKU, marca, categoria e descrição
+    const productFields = tokens.flatMap((tok) => [
+      `name.ilike.%${tok}%`,
+      `sku.ilike.%${tok}%`,
+      `brand.ilike.%${tok}%`,
+      `category.ilike.%${tok}%`,
+      `description.ilike.%${tok}%`,
+    ]);
+    searchComponents.push(...productFields);
+
+    // Adiciona SKUs de conversões encontradas
+    if (conversionSkus.length > 0) {
+      const conversionSearches = conversionSkus.map((sku) => `sku.ilike.%${sku}%`);
+      searchComponents.push(...conversionSearches);
+    }
+
+    req = req.or(searchComponents.join(","));
   }
 
   // Ordena por nome — sem limite

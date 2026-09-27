@@ -90,7 +90,8 @@ function InvitePage() {
 
     type RpcResult = { slug?: string } | null;
     type RpcError = { message: string } | null;
-    const { data, error: rErr } = await (supabase.rpc as never)<{ data: RpcResult; error: RpcError }>("accept_invite", { _token: safeToken });
+    const rpc = supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: RpcResult; error: RpcError }>;
+    const { data, error: rErr } = await rpc("accept_invite", { _token: safeToken });
     if (rErr) {
       const msg = rErr.message || "Falha ao aceitar convite.";
       if (msg.includes("invite_email_mismatch")) toast.error("E-mail do convite não confere com a sua conta.");

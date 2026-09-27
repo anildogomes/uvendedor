@@ -4,13 +4,6 @@ import { Loader2, Package, Search, Plus, Eye, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -186,7 +179,6 @@ function DashboardPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   const { currentCompanyId } = useAuth();
 
-  const [stats, setStats] = useState<SummaryStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBrand, setSelectedBrand] = useState("all");
@@ -195,6 +187,7 @@ function DashboardPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
+  const [showResults, setShowResults] = useState(false);
 
   // Fetch todas as marcas (para Cenario 1)
   useEffect(() => {
@@ -213,30 +206,17 @@ function DashboardPage() {
       });
   }, [currentCompanyId]);
 
-  // Fetch stats
-  useEffect(() => {
-    if (!currentCompanyId) return;
-    setLoading(true);
-    Promise.all([
-      supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", currentCompanyId).eq("hidden", false),
-      supabase.from("customers").select("id", { count: "exact", head: true }).eq("company_id", currentCompanyId),
-      supabase.from("quotes").select("total").eq("company_id", currentCompanyId).eq("status", "CONVERTED"),
-      supabase.from("product_demands").select("id", { count: "exact", head: true }).eq("company_id", currentCompanyId).eq("status", "open"),
-    ]).then(([p, c, q, d]) => {
-      const totalRevenue = (q.data as any[] ?? []).reduce((s: number, r: any) => s + Number(r.total ?? 0), 0);
-      setStats({
-        totalProducts: p.count ?? 0,
-        totalCustomers: c.count ?? 0,
-        totalRevenue,
-        pendingDemands: d.count ?? 0,
-      });
-      setLoading(false);
-    });
-  }, [currentCompanyId]);
-
   // Fetch products com reatividade aos filtros
   useEffect(() => {
     if (!currentCompanyId) return;
+
+    // Só busca se tiver busca ativa (texto ou marca selecionada)
+    if (!searchQuery.trim() && selectedBrand === "all") {
+      setProducts([]);
+      setShowResults(false);
+      return;
+    }
+
     let query = supabase
       .from("products")
       .select("id, name, brand, sku, stock, price, image_url")
@@ -253,11 +233,12 @@ function DashboardPage() {
     const orderMap: Record<SortOrder, string> = { reference: "sku", name: "name", brand: "brand" };
     query = query.order(orderMap[sortOrder], { ascending: true });
 
+    setShowResults(true);
+
     query.then(({ data }) => {
       setProducts(data ?? []);
 
       // Cenario 3: atualiza dropdown com marcas dos resultados quando há busca
-      // Cenario 1/2: limpa e volta para todas quando busca é vazia
       if (searchQuery.trim()) {
         const brandsInResults = [...new Set((data ?? []).map((p: any) => p.brand).filter(Boolean) as string[])].sort();
         setFilteredBrandOptions(brandsInResults);
@@ -271,26 +252,33 @@ function DashboardPage() {
   const resetToInitial = () => {
     setSelectedBrand("all");
     setFilteredBrandOptions(allBrands);
+    setSearchQuery("");
+    setProducts([]);
+    setShowResults(false);
   };
 
   const handleSearch = () => {
     if (!searchQuery.trim()) {
-      resetToInitial();
+      // Se não tem texto mas tem marca, mantém resultados da marca
     }
   };
 
   const handleQueryChange = (value: string) => {
     setSearchQuery(value);
-    // Se limpou o campo, volta ao estado inicial
-    if (!value.trim()) {
+    if (!value.trim() && selectedBrand === "all") {
       resetToInitial();
     } else {
-      // Cenario 3: marcas serão filtradas pelo useEffect quando results chegarem
+      setShowResults(true);
     }
   };
 
   const handleBrandChange = (value: string) => {
     setSelectedBrand(value);
+    if (value === "all" && !searchQuery.trim()) {
+      resetToInitial();
+    } else {
+      setShowResults(true);
+    }
   };
 
   if (loading) {
@@ -381,137 +369,135 @@ function DashboardPage() {
         />
       </div>
 
-      {/* Stats compactas */}
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: "Produtos", value: stats?.totalProducts ?? 0, href: `/app/${slug}/produtos` },
-          { label: "Clientes", value: stats?.totalCustomers ?? 0, href: `/app/${slug}/customers` },
-          { label: "Faturamento", value: stats?.totalRevenue ? fmtBRL(stats.totalRevenue) : "—", href: `/app/${slug}/orders` },
-          { label: "Demandas", value: stats?.pendingDemands ?? 0, href: `/app/${slug}/produtos/demandas` },
-        ].map((s) => (
-          <Link key={s.label} to={s.href}>
-            <Card className="p-4 text-center transition hover:shadow-md">
-              <p className="text-xs font-medium text-muted-foreground">{s.label}</p>
-              <p className="mt-1 text-lg font-bold">{s.value}</p>
-            </Card>
-          </Link>
-        ))}
-      </div>
+      {/* Estado vazio: não mostra nada até buscar ou selecionar marca */}
+      {!showResults && (
+        <div className="flex flex-col items-center justify-center py-20 text-center">
+          <div className="mb-4 rounded-full bg-muted/60 p-5">
+            <Search className="h-10 w-10 text-muted-foreground/40" />
+          </div>
+          <h3 className="text-base font-medium text-foreground">
+            Busque por código, descrição, marca ou referência
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground max-w-sm">
+            Digite no campo acima ou selecione uma marca para ver os produtos.
+          </p>
+        </div>
+      )}
 
       {/* Produtos */}
-      <Card className="overflow-hidden shadow-sm">
-        <CardHeader className="border-b border-border/50 bg-muted/20 px-5 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-base font-semibold">Produtos</CardTitle>
-              <CardDescription className="text-xs mt-0.5">
-                {products.length} resultado{products.length !== 1 ? "s" : ""}
-              </CardDescription>
+      {showResults && (
+        <Card className="overflow-hidden shadow-sm">
+          <CardHeader className="border-b border-border/50 bg-muted/20 px-5 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-semibold">Produtos</CardTitle>
+                <CardDescription className="text-xs mt-0.5">
+                  {products.length} resultado{products.length !== 1 ? "s" : ""}
+                </CardDescription>
+              </div>
+              <Button asChild size="sm" className="rounded-xl h-9 px-4 text-sm font-medium">
+                <Link to={`/app/${slug}/produtos/cadastrar`}>
+                  <Plus className="mr-1.5 h-4 w-4" /> Cadastrar
+                </Link>
+              </Button>
             </div>
-            <Button asChild size="sm" className="rounded-xl h-9 px-4 text-sm font-medium">
-              <Link to={`/app/${slug}/produtos/cadastrar`}>
-                <Plus className="mr-1.5 h-4 w-4" /> Cadastrar
-              </Link>
-            </Button>
-          </div>
-        </CardHeader>
+          </CardHeader>
 
-        {products.length === 0 ? (
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="mb-4 rounded-full bg-muted/60 p-4">
-              <Package className="h-8 w-8 text-muted-foreground/50" />
-            </div>
-            <h3 className="text-sm font-medium text-foreground">Nenhum produto encontrado</h3>
-            <p className="mt-1 text-xs text-muted-foreground max-w-xs">
-              {searchQuery || selectedBrand !== "all"
-                ? "Tente ajustar os filtros ou limpar a busca."
-                : "Comece cadastrando seu primeiro produto."}
-            </p>
-          </CardContent>
-        ) : (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="border-border/50 hover:bg-transparent">
-                  <TableHead className="h-11 px-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">SKU</TableHead>
-                  <TableHead className="h-11 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Produto</TableHead>
-                  <TableHead className="h-11 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Marca</TableHead>
-                  <TableHead className="h-11 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Estoque</TableHead>
-                  <TableHead className="h-11 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Preço</TableHead>
-                  <TableHead className="h-11 px-5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Ações</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {products.map((p) => (
-                  <TableRow
-                    key={p.id}
-                    className="group border-border/40 transition-colors hover:bg-muted/40"
-                  >
-                    <TableCell className="px-5 py-3">
-                      <span className="font-mono text-xs font-medium text-muted-foreground/80">
-                        {p.sku ?? "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="py-3">
-                      <div className="flex items-center gap-3">
-                        {p.image_url ? (
-                          <img src={p.image_url} alt={p.name} className="h-9 w-9 rounded-lg object-cover ring-1 ring-border/50" />
-                        ) : (
-                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground/40">
-                            <Package className="h-4 w-4" />
-                          </div>
-                        )}
-                        <span className="text-sm font-medium leading-tight">{p.name}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-3">
-                      {p.brand ? (
-                        <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-medium border-muted-foreground/20 text-muted-foreground">
-                          {p.brand}
-                        </Badge>
-                      ) : (
-                        <span className="text-xs text-muted-foreground/50">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-3 text-right">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                          (p.stock ?? 0) <= 0
-                            ? "bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400"
-                            : (p.stock ?? 0) <= 5
-                              ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
-                              : "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
-                        }`}
-                      >
-                        {p.stock ?? 0}
-                      </span>
-                    </TableCell>
-                    <TableCell className="py-3 text-right">
-                      <span className="text-sm font-semibold tabular-nums">
-                        {p.price != null ? fmtBRL(Number(p.price)) : "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="px-5 py-3">
-                      <div className="flex items-center justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                        <Button
-                          asChild
-                          size="sm"
-                          variant="ghost"
-                          className="h-8 w-8 p-0 rounded-lg hover:bg-muted transition-colors"
-                        >
-                          <Link to={`/app/${slug}/produtos/${p.id}`} title="Ver produto">
-                            <Eye className="h-4 w-4" />
-                          </Link>
-                        </Button>
-                      </div>
-                    </TableCell>
+          {products.length === 0 ? (
+            <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="mb-4 rounded-full bg-muted/60 p-4">
+                <Package className="h-8 w-8 text-muted-foreground/50" />
+              </div>
+              <h3 className="text-sm font-medium text-foreground">Nenhum produto encontrado</h3>
+              <p className="mt-1 text-xs text-muted-foreground max-w-xs">
+                Tente ajustar os filtros ou limpar a busca.
+              </p>
+            </CardContent>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="border-border/50 hover:bg-transparent">
+                    <TableHead className="h-11 px-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">SKU</TableHead>
+                    <TableHead className="h-11 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Produto</TableHead>
+                    <TableHead className="h-11 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Marca</TableHead>
+                    <TableHead className="h-11 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Estoque</TableHead>
+                    <TableHead className="h-11 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Preço</TableHead>
+                    <TableHead className="h-11 px-5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Ações</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {products.map((p) => (
+                    <TableRow
+                      key={p.id}
+                      className="group border-border/40 transition-colors hover:bg-muted/40"
+                    >
+                      <TableCell className="px-5 py-3">
+                        <span className="font-mono text-xs font-medium text-muted-foreground/80">
+                          {p.sku ?? "—"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="py-3">
+                        <div className="flex items-center gap-3">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-9 w-9 rounded-lg object-cover ring-1 ring-border/50" />
+                          ) : (
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground/40">
+                              <Package className="h-4 w-4" />
+                            </div>
+                          )}
+                          <span className="text-sm font-medium leading-tight">{p.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3">
+                        {p.brand ? (
+                          <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-medium border-muted-foreground/20 text-muted-foreground">
+                            {p.brand}
+                          </Badge>
+                        ) : (
+                          <span className="text-xs text-muted-foreground/50">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3 text-right">
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                            (p.stock ?? 0) <= 0
+                              ? "bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400"
+                              : (p.stock ?? 0) <= 5
+                                ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
+                                : "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
+                          }`}
+                        >
+                          {p.stock ?? 0}
+                        </span>
+                      </TableCell>
+                      <TableCell className="py-3 text-right">
+                        <span className="text-sm font-semibold tabular-nums">
+                          {p.price != null ? fmtBRL(Number(p.price)) : "—"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="px-5 py-3">
+                        <div className="flex items-center justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 w-8 p-0 rounded-lg hover:bg-muted transition-colors"
+                          >
+                            <Link to={`/app/${slug}/produtos/${p.id}`} title="Ver produto">
+                              <Eye className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

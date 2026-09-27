@@ -10,10 +10,9 @@ import {
   List,
   FileText,
   Check,
-  EyeOff,
   Search,
   ChevronDown,
-  SlidersHorizontal,
+  EyeIcon,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,11 +20,6 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { generateCatalogPdf } from "@/lib/catalog-pdf";
 import { toast } from "sonner";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,13 +36,17 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Uvendedor" }] }),
   component: DashboardPage,
 });
 
-type StockFilter = "available" | "all";
 type SortOrder = "reference" | "name" | "brand";
 type ViewMode = "grid" | "list";
 
@@ -106,7 +104,6 @@ function DashboardPage() {
     logo_url: string | null;
   } | null>(null);
   const [selectedBrand, setSelectedBrand] = useState("all");
-  const [stockFilter, setStockFilter] = useState<StockFilter>("available");
   const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
   const [viewMode, setViewMode] = useState<ViewMode>("grid");
   const [products, setProducts] = useState<any[]>([]);
@@ -174,9 +171,9 @@ function DashboardPage() {
       .from("products")
       .select("id, name, brand, sku, stock, price, image_url")
       .eq("company_id", currentCompanyId)
-      .eq("hidden", false);
+      .eq("hidden", false)
+      .gt("stock", 0); // Sempre mostra apenas disponíveis
 
-    if (stockFilter === "available") q = q.gt("stock", 0);
     if (selectedBrand !== "all") q = q.eq("brand", selectedBrand);
     if (searchQuery.trim()) {
       q = q.or(
@@ -205,7 +202,7 @@ function DashboardPage() {
         setFilteredBrandOptions(allBrands);
       }
     });
-  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder, allBrands]);
+  }, [currentCompanyId, searchQuery, selectedBrand, sortOrder, allBrands]);
 
   const handleQueryChange = (value: string) => {
     setSearchQuery(value);
@@ -282,7 +279,7 @@ function DashboardPage() {
                     <CommandGroup>
                       <CommandItem
                         value="all"
-                        onSelect={() => onBrandChange("all")}
+                        onSelect={() => handleBrandChange("all")}
                         className="flex items-center justify-between"
                       >
                         <span>Todas as marcas</span>
@@ -322,7 +319,7 @@ function DashboardPage() {
             />
           </div>
 
-          {/* Filter button */}
+          {/* Visualização button (olho) */}
           <div className="flex items-center gap-1 px-3 border-l border-slate-100">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -330,7 +327,7 @@ function DashboardPage() {
                   type="button"
                   className="relative flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-100 transition-colors"
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-slate-500" />
+                  <EyeIcon className="h-4 w-4 text-slate-500" />
                   {(filterOptions.hidePrices || filterOptions.priceListId) && (
                     <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
                       <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
@@ -344,6 +341,65 @@ function DashboardPage() {
                   Opções de visualização
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+
+                {/* Ordenar por */}
+                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
+                  Ordenar por
+                </DropdownMenuLabel>
+                {([
+                  { value: "reference" as SortOrder, label: "Referência" },
+                  { value: "name" as SortOrder, label: "Descrição" },
+                  { value: "brand" as SortOrder, label: "Marca" },
+                ]).map((opt) => (
+                  <DropdownMenuItem
+                    key={opt.value}
+                    className="flex items-center justify-between cursor-pointer"
+                    onSelect={(e) => e.preventDefault()}
+                    onClick={() => setSortOrder(opt.value)}
+                  >
+                    <span className="text-sm">{opt.label}</span>
+                    {sortOrder === opt.value && (
+                      <Check className="h-4 w-4 text-blue-500" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
+
+                <DropdownMenuSeparator />
+
+                {/* Exibição */}
+                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
+                  Exibição
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  className="flex items-center justify-between cursor-pointer"
+                  onSelect={(e) => e.preventDefault()}
+                  onClick={() => setViewMode("grid")}
+                >
+                  <div className="flex items-center gap-2">
+                    <LayoutGrid className="h-4 w-4 text-slate-500" />
+                    <span className="text-sm">Grade</span>
+                  </div>
+                  {viewMode === "grid" && (
+                    <Check className="h-4 w-4 text-blue-500" />
+                  )}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="flex items-center justify-between cursor-pointer"
+                  onSelect={(e) => e.preventDefault()}
+                  onClick={() => setViewMode("list")}
+                >
+                  <div className="flex items-center gap-2">
+                    <List className="h-4 w-4 text-slate-500" />
+                    <span className="text-sm">Lista</span>
+                  </div>
+                  {viewMode === "list" && (
+                    <Check className="h-4 w-4 text-blue-500" />
+                  )}
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                {/* Ocultar preços */}
                 <DropdownMenuItem
                   className="flex items-center justify-between cursor-pointer"
                   onSelect={(e) => e.preventDefault()}
@@ -353,12 +409,13 @@ function DashboardPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setFilterOptions({
                         ...filterOptions,
                         hidePrices: !filterOptions.hidePrices,
-                      })
-                    }
+                      });
+                    }}
                     className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
                       filterOptions.hidePrices ? "bg-blue-500" : "bg-slate-200"
                     }`}
@@ -370,11 +427,13 @@ function DashboardPage() {
                     />
                   </button>
                 </DropdownMenuItem>
+
+                {/* Lista de preços */}
                 {priceLists.length > 0 && (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                      Lista de preços do cliente
+                      Lista de preços
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                       className="flex items-center justify-between cursor-pointer"
@@ -427,158 +486,12 @@ function DashboardPage() {
             </DropdownMenu>
           </div>
         </div>
-
       </div>
 
-      {/* Controls bar */}
-      {showResults && (
-        <div className="flex flex-wrap items-center gap-3 mb-3">
-          <div className="flex items-center gap-1 bg-white rounded-full border border-slate-200 p-1 shadow-sm">
-            <button
-              type="button"
-              onClick={() => setStockFilter("available")}
-              className={cn(
-                "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all whitespace-nowrap",
-                stockFilter === "available"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-500 hover:text-slate-700",
-              )}
-            >
-              Estoque
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter("all")}
-              className={cn(
-                "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all whitespace-nowrap",
-                stockFilter === "all"
-                  ? "bg-slate-900 text-white"
-                  : "text-slate-500 hover:text-slate-700",
-              )}
-            >
-              Todos
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1 bg-white rounded-full border border-slate-200 p-1 shadow-sm">
-            {(["reference", "name", "brand"] as SortOrder[]).map((opt) => (
-              <button
-                key={opt}
-                type="button"
-                onClick={() => setSortOrder(opt)}
-                className={cn(
-                  "px-2.5 py-1 rounded-full text-[11px] font-medium transition-all whitespace-nowrap capitalize",
-                  sortOrder === opt
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-500 hover:text-slate-700",
-                )}
-              >
-                {opt === "reference" ? "Ref." : opt}
-              </button>
-            ))}
-          </div>
-
-          {priceLists.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    "flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-medium transition-all whitespace-nowrap",
-                    selectedPriceList
-                      ? "bg-blue-50 border-blue-200 text-blue-700"
-                      : "bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-800",
-                  )}
-                >
-                  <span className="text-[10px] text-slate-400">Lista:</span>
-                  <span>{selectedPriceList ? selectedPriceList.name : "Padrão"}</span>
-                  {selectedPriceList && (
-                    <span className="font-bold">
-                      {(() => {
-                        const pctVal = Math.abs(Number(selectedPriceList.adjustment_percent) || 0);
-                        const isIncrease =
-                          selectedPriceList.adjustment_type?.toLowerCase() === "increase" ||
-                          selectedPriceList.adjustment_type?.toLowerCase() === "increment";
-                        return pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
-                      })()}
-                    </span>
-                  )}
-                  <ChevronDown className="h-3 w-3 text-slate-400" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-52">
-                <DropdownMenuItem
-                  className="flex items-center justify-between cursor-pointer"
-                  onSelect={(e) => e.preventDefault()}
-                  onClick={() => setFilterOptions({ ...filterOptions, priceListId: null })}
-                >
-                  <div className="flex flex-col">
-                    <span className="text-sm font-medium">Padrão</span>
-                    <span className="text-[10px] text-muted-foreground">Sem ajuste</span>
-                  </div>
-                  {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
-                </DropdownMenuItem>
-                {priceLists.map((pl) => {
-                  const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
-                  const isIncrease =
-                    pl.adjustment_type?.toLowerCase() === "increase" ||
-                    pl.adjustment_type?.toLowerCase() === "increment";
-                  const pct = pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
-                  return (
-                    <DropdownMenuItem
-                      key={pl.id}
-                      className="flex items-center justify-between cursor-pointer"
-                      onSelect={(e) => e.preventDefault()}
-                      onClick={() => setFilterOptions({ ...filterOptions, priceListId: pl.id })}
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-sm font-medium">{pl.name}</span>
-                        {pct && <span className="text-[10px] text-muted-foreground">{pct}</span>}
-                      </div>
-                      {filterOptions.priceListId === pl.id && <Check className="h-4 w-4 text-blue-500" />}
-                    </DropdownMenuItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      )}
-
-      {/* Results controls */}
+      {/* Results header */}
       {showResults && (
         <div className="flex items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
-            {/* Toggle Grade / Lista */}
-            <div className="inline-flex rounded-full bg-slate-100 p-1">
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                className={cn(
-                  "p-1.5 rounded-full transition",
-                  viewMode === "grid"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-400 hover:text-slate-600",
-                )}
-                title="Grade"
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("list")}
-                className={cn(
-                  "p-1.5 rounded-full transition",
-                  viewMode === "list"
-                    ? "bg-white text-slate-900 shadow-sm"
-                    : "text-slate-400 hover:text-slate-600",
-                )}
-                title="Lista"
-              >
-                <List className="h-3.5 w-3.5" />
-              </button>
-            </div>
-
             {products.length > 0 && (
               <span className="text-xs text-slate-400">
                 {products.length} resultado{products.length !== 1 ? "s" : ""}
@@ -606,7 +519,7 @@ function DashboardPage() {
         ) : (
           <div className="rounded-xl sm:rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100">
-              <h2 className="text-xs sm:text-sm font-semibold text-slate-800">Produtos</h2>
+              <h2 className="text-xs sm:text-sm font-semibold text-slate-800">Produtos Disponíveis</h2>
               <Button
                 asChild
                 size="sm"

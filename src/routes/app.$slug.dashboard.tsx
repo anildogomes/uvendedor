@@ -4,7 +4,6 @@ import { Loader2, Package, Search, Plus, Eye, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -117,17 +116,19 @@ function PillSelect({
 }
 
 function SearchBar({
-  brands,
+  brandOptions,
   selectedBrand,
   onBrandChange,
   query,
   onQueryChange,
+  onSearch,
 }: {
-  brands: string[];
+  brandOptions: string[];
   selectedBrand: string;
   onBrandChange: (v: string) => void;
   query: string;
   onQueryChange: (v: string) => void;
+  onSearch: () => void;
 }) {
   return (
     <div
@@ -143,7 +144,7 @@ function SearchBar({
           style={{ color: "#1b2a4a" }}
         >
           <option value="all">Todas as marcas</option>
-          {brands.map((b) => (
+          {brandOptions.map((b) => (
             <option key={b} value={b}>
               {b}
             </option>
@@ -159,6 +160,7 @@ function SearchBar({
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && onSearch()}
           placeholder="Busque por código, descrição, marca ou referência"
           className="flex-1 h-9 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 outline-none"
         />
@@ -167,6 +169,7 @@ function SearchBar({
       {/* Botão lupa preto */}
       <button
         type="button"
+        onClick={onSearch}
         className="flex items-center justify-center h-full rounded-r-full px-5 py-2.5 transition-opacity hover:opacity-80"
         style={{ backgroundColor: "#14171f" }}
         aria-label="Buscar"
@@ -190,9 +193,10 @@ function DashboardPage() {
   const [stockFilter, setStockFilter] = useState<StockFilter>("available");
   const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
   const [products, setProducts] = useState<any[]>([]);
-  const [brands, setBrands] = useState<string[]>([]);
+  const [allBrands, setAllBrands] = useState<string[]>([]);
+  const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
 
-  // Fetch brands
+  // Fetch todas as marcas (para Cenario 1)
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -203,7 +207,8 @@ function DashboardPage() {
       .then(({ data }) => {
         if (data) {
           const unique = [...new Set(data.map((p: any) => p.brand).filter(Boolean))].sort();
-          setBrands(unique as string[]);
+          setAllBrands(unique as string[]);
+          setFilteredBrandOptions(unique as string[]);
         }
       });
   }, [currentCompanyId]);
@@ -229,7 +234,7 @@ function DashboardPage() {
     });
   }, [currentCompanyId]);
 
-  // Fetch products
+  // Fetch products com reatividade aos filtros
   useEffect(() => {
     if (!currentCompanyId) return;
     let query = supabase
@@ -245,12 +250,48 @@ function DashboardPage() {
       query = query.or(`name.ilike.%${searchQuery}%,sku.ilike.%${searchQuery}%,brand.ilike.%${searchQuery}%`);
     }
 
-    // Ordenação
     const orderMap: Record<SortOrder, string> = { reference: "sku", name: "name", brand: "brand" };
     query = query.order(orderMap[sortOrder], { ascending: true });
 
-    query.then(({ data }) => setProducts(data ?? []));
-  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder]);
+    query.then(({ data }) => {
+      setProducts(data ?? []);
+
+      // Cenario 3: atualiza dropdown com marcas dos resultados quando há busca
+      // Cenario 1/2: limpa e volta para todas quando busca é vazia
+      if (searchQuery.trim()) {
+        const brandsInResults = [...new Set((data ?? []).map((p: any) => p.brand).filter(Boolean) as string[])].sort();
+        setFilteredBrandOptions(brandsInResults);
+      } else {
+        setFilteredBrandOptions(allBrands);
+      }
+    });
+  }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder, allBrands]);
+
+  // Resetar para estado inicial (Cenario 1)
+  const resetToInitial = () => {
+    setSelectedBrand("all");
+    setFilteredBrandOptions(allBrands);
+  };
+
+  const handleSearch = () => {
+    if (!searchQuery.trim()) {
+      resetToInitial();
+    }
+  };
+
+  const handleQueryChange = (value: string) => {
+    setSearchQuery(value);
+    // Se limpou o campo, volta ao estado inicial
+    if (!value.trim()) {
+      resetToInitial();
+    } else {
+      // Cenario 3: marcas serão filtradas pelo useEffect quando results chegarem
+    }
+  };
+
+  const handleBrandChange = (value: string) => {
+    setSelectedBrand(value);
+  };
 
   if (loading) {
     return (
@@ -331,11 +372,12 @@ function DashboardPage() {
       {/* Barra de busca */}
       <div className="mb-6 flex justify-center">
         <SearchBar
-          brands={brands}
+          brandOptions={filteredBrandOptions}
           selectedBrand={selectedBrand}
-          onBrandChange={setSelectedBrand}
+          onBrandChange={handleBrandChange}
           query={searchQuery}
-          onQueryChange={setSearchQuery}
+          onQueryChange={handleQueryChange}
+          onSearch={handleSearch}
         />
       </div>
 

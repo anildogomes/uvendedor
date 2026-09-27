@@ -342,30 +342,6 @@ function DashboardPage() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
 
-                {/* Ordenar por */}
-                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
-                  Ordenar por
-                </DropdownMenuLabel>
-                {([
-                  { value: "reference" as SortOrder, label: "Referência" },
-                  { value: "name" as SortOrder, label: "Descrição" },
-                  { value: "brand" as SortOrder, label: "Marca" },
-                ]).map((opt) => (
-                  <DropdownMenuItem
-                    key={opt.value}
-                    className="flex items-center justify-between cursor-pointer"
-                    onSelect={(e) => e.preventDefault()}
-                    onClick={() => setSortOrder(opt.value)}
-                  >
-                    <span className="text-sm">{opt.label}</span>
-                    {sortOrder === opt.value && (
-                      <Check className="h-4 w-4 text-blue-500" />
-                    )}
-                  </DropdownMenuItem>
-                ))}
-
-                <DropdownMenuSeparator />
-
                 {/* Exibição */}
                 <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
                   Exibição
@@ -482,6 +458,30 @@ function DashboardPage() {
                     })}
                   </>
                 )}
+
+                <DropdownMenuSeparator />
+
+                {/* Ordenar por */}
+                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
+                  Ordenar por
+                </DropdownMenuLabel>
+                {([
+                  { value: "reference" as SortOrder, label: "Referência" },
+                  { value: "name" as SortOrder, label: "Descrição" },
+                  { value: "brand" as SortOrder, label: "Marca" },
+                ]).map((opt) => (
+                  <DropdownMenuItem
+                    key={opt.value}
+                    className="flex items-center justify-between cursor-pointer"
+                    onSelect={(e) => e.preventDefault()}
+                    onClick={() => setSortOrder(opt.value)}
+                  >
+                    <span className="text-sm">{opt.label}</span>
+                    {sortOrder === opt.value && (
+                      <Check className="h-4 w-4 text-blue-500" />
+                    )}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>

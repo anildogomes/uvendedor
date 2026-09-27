@@ -1,170 +1,147 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Loader2, Package, Search, Plus, Eye, ChevronDown } from "lucide-react";
+import { Loader2, Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Uvendedor" }] }),
   component: DashboardPage,
 });
 
-interface SummaryStats {
-  totalProducts: number;
-  totalCustomers: number;
-  totalRevenue: number;
-  pendingDemands: number;
-}
+type StockFilter = "available" | "all";
+type SortOrder = "reference" | "name" | "brand";
 
 const fmtBRL = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 
-// ——— Componente de Busca Estilo Lovable/Gemini ———
-
-type StockFilter = "available" | "all";
-type SortOrder = "reference" | "name" | "brand";
-
-function RadioPill({
+// ——— Pill seletável com círculo laranja ———
+function FilterPill({
   label,
-  checked,
+  active,
   onClick,
 }: {
   label: string;
-  checked: boolean;
+  active: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-all cursor-pointer"
-      style={{
-        backgroundColor: checked ? "#c9a06a" : "#eef0f4",
-        color: checked ? "#fff" : "#374151",
-      }}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all cursor-pointer select-none",
+        active
+          ? "text-white shadow-sm"
+          : "text-slate-600 hover:bg-slate-200/70",
+      )}
+      style={active ? { backgroundColor: "#D9A46A" } : { backgroundColor: "#f1f3f7" }}
     >
       <span
-        className="h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center"
+        className="h-4 w-4 shrink-0 rounded-full border-2 flex items-center justify-center transition-all"
         style={{
-          borderColor: checked ? "#fff" : "#c9a06a",
-          backgroundColor: checked ? "#1b2a4a" : "transparent",
+          borderColor: active ? "#fff" : "#D9A46A",
+          backgroundColor: active ? "#1b2a4a" : "transparent",
         }}
       >
-        {checked && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
+        {active && <span className="h-1.5 w-1.5 rounded-full bg-white" />}
       </span>
       {label}
     </button>
   );
 }
 
-function PillSelect({
+// ——— Seletor de ordenação com dropdown ———
+function SortSelect({
   value,
   onChange,
-  options,
-  label,
 }: {
-  value: string;
-  onChange: (v: string) => void;
-  options: { value: string; label: string }[];
-  label?: string;
+  value: SortOrder;
+  onChange: (v: SortOrder) => void;
 }) {
+  const options: { value: SortOrder; label: string }[] = [
+    { value: "reference", label: "Referência" },
+    { value: "name", label: "Descrição" },
+    { value: "brand", label: "Marca" },
+  ];
+  const active = options.find((o) => o.value === value)!;
+
   return (
     <div
-      className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold"
-      style={{ backgroundColor: "#eef0f4" }}
+      className="relative inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all"
+      style={{ backgroundColor: value ? "#D9A46A" : "#f1f3f7", color: value ? "#fff" : "#64748b" }}
     >
-      {label && <span className="font-semibold text-gray-600">{label}</span>}
+      <span>Ordenar: <span className="font-semibold">{active.label}</span></span>
       <select
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="appearance-none bg-transparent pr-1 font-bold text-gray-800 outline-none cursor-pointer"
-        style={{ color: "#1b2a4a" }}
+        onChange={(e) => onChange(e.target.value as SortOrder)}
+        className="absolute inset-0 cursor-pointer appearance-none opacity-0"
       >
         {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
+          <option key={o.value} value={o.value}>{o.label}</option>
         ))}
       </select>
-      <ChevronDown className="h-3.5 w-3.5 shrink-0 text-gray-500" />
+      <ChevronDown className="h-3.5 w-3.5 shrink-0" style={{ color: value ? "#fff" : "#94a3b8" }} />
     </div>
   );
 }
 
+// ——— Barra de busca elegante ———
 function SearchBar({
   brandOptions,
   selectedBrand,
   onBrandChange,
   query,
   onQueryChange,
-  onSearch,
 }: {
   brandOptions: string[];
   selectedBrand: string;
   onBrandChange: (v: string) => void;
   query: string;
   onQueryChange: (v: string) => void;
-  onSearch: () => void;
 }) {
   return (
     <div
-      className="flex items-stretch rounded-full overflow-hidden shadow-sm"
-      style={{ backgroundColor: "#eef0f4", maxWidth: 680, width: "100%" }}
+      className="flex items-stretch overflow-hidden rounded-2xl shadow-lg border border-slate-200/60"
+      style={{ backgroundColor: "#fff", maxWidth: 720, width: "100%" }}
     >
-      {/* Dropdown Todas as marcas */}
-      <div className="flex items-center rounded-l-full px-4 py-2.5">
+      {/* Dropdown de marcas */}
+      <div className="relative flex items-center border-r border-slate-100 px-4 py-3">
         <select
           value={selectedBrand}
           onChange={(e) => onBrandChange(e.target.value)}
-          className="appearance-none bg-transparent pr-1 font-bold text-sm outline-none cursor-pointer"
+          className="appearance-none bg-transparent pr-6 font-semibold text-sm outline-none cursor-pointer"
           style={{ color: "#1b2a4a" }}
         >
           <option value="all">Todas as marcas</option>
           {brandOptions.map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
+            <option key={b} value={b}>{b}</option>
           ))}
         </select>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-gray-500 ml-1" />
+        <ChevronDown className="h-3.5 w-3.5 absolute right-3 text-slate-400 pointer-events-none" />
       </div>
 
-      {/* Input branco central */}
-      <div className="flex-1 flex items-center bg-white rounded-full mx-1 my-1.5 px-4">
-        <Search className="h-4 w-4 shrink-0 text-gray-400 mr-2" />
+      {/* Input central */}
+      <div className="flex-1 flex items-center px-4 py-3">
+        <Search className="h-4 w-4 shrink-0 text-slate-300 mr-2.5" />
         <input
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && onSearch()}
-          placeholder=""
-          className="flex-1 h-9 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 outline-none"
+          placeholder="Busque por código, descrição, marca ou referência"
+          className="flex-1 h-5 bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
         />
       </div>
 
-      {/* Botão lupa preto */}
+      {/* Botão buscar */}
       <button
         type="button"
-        onClick={onSearch}
-        className="flex items-center justify-center h-full rounded-r-full px-5 py-2.5 transition-opacity hover:opacity-80"
-        style={{ backgroundColor: "#14171f" }}
+        onClick={() => {}}
+        className="flex items-center justify-center rounded-r-xl px-6 py-3 transition-opacity hover:opacity-90"
+        style={{ backgroundColor: "#1b2a4a" }}
         aria-label="Buscar"
       >
         <Search className="h-4 w-4 text-white" />
@@ -173,8 +150,127 @@ function SearchBar({
   );
 }
 
-// ——— Página principal ———
+// ——— Skeleton de produto ———
+function ProductSkeleton() {
+  return (
+    <div className="flex items-center gap-4 p-4 border-b border-slate-100 animate-pulse">
+      <div className="h-14 w-14 rounded-xl bg-slate-200 shrink-0" />
+      <div className="flex-1 space-y-2">
+        <div className="h-3 w-20 rounded bg-slate-200" />
+        <div className="h-4 w-48 rounded bg-slate-200" />
+      </div>
+      <div className="h-5 w-16 rounded-full bg-slate-200" />
+      <div className="h-4 w-16 rounded bg-slate-200" />
+    </div>
+  );
+}
 
+// ——— Card de produto elegante ———
+function ProductCard({ product, slug }: { product: any; slug: string }) {
+  const stock = product.stock ?? 0;
+  const stockColor =
+    stock <= 0 ? "bg-red-50 text-red-600" :
+    stock <= 5 ? "bg-amber-50 text-amber-600" :
+    "bg-emerald-50 text-emerald-600";
+
+  return (
+    <div className="group flex items-center gap-4 p-4 hover:bg-slate-50/80 transition-colors border-b border-slate-100">
+      {/* Imagem */}
+      <div className="relative shrink-0">
+        {product.image_url ? (
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="h-14 w-14 rounded-xl object-cover ring-1 ring-slate-200/80"
+          />
+        ) : (
+          <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-100">
+            <Package className="h-6 w-6 text-slate-300" />
+          </div>
+        )}
+        {stock <= 0 && (
+          <div className="absolute -top-1 -right-1 rounded-full bg-red-500 text-white text-[9px] font-bold px-1.5 py-0.5">
+            ESGOTADO
+          </div>
+        )}
+      </div>
+
+      {/* Info */}
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 mb-0.5">
+          {product.sku && (
+            <span className="font-mono text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+              {product.sku}
+            </span>
+          )}
+        </div>
+        <p className="text-sm font-semibold text-slate-800 truncate leading-tight">{product.name}</p>
+        {product.brand && (
+          <span className="inline-block mt-1 text-xs font-medium text-slate-500">{product.brand}</span>
+        )}
+      </div>
+
+      {/* Estoque */}
+      <div className="shrink-0 text-right">
+        <span className={cn("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums", stockColor)}>
+          {stock <= 0 ? "0 un." : `${stock} un.`}
+        </span>
+      </div>
+
+      {/* Preço */}
+      <div className="shrink-0 text-right min-w-[80px]">
+        <p className="text-sm font-bold text-slate-800">
+          {product.price != null ? fmtBRL(Number(product.price)) : "—"}
+        </p>
+      </div>
+
+      {/* Ações */}
+      <div className="shrink-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <Button
+          asChild
+          size="sm"
+          variant="ghost"
+          className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 transition-colors"
+        >
+          <Link to={`/app/${slug}/produtos/${product.id}`} title="Ver produto">
+            <Eye className="h-4 w-4 text-slate-500" />
+          </Link>
+        </Button>
+        <Button
+          asChild
+          size="sm"
+          variant="ghost"
+          className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200 transition-colors"
+        >
+          <Link to={`/app/${slug}/orders/new`} title="Fazer pedido">
+            <ShoppingCart className="h-4 w-4 text-slate-500" />
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ——— Empty state ———
+function EmptyState({ hasFilters }: { hasFilters: boolean }) {
+  return (
+    <div className="flex flex-col items-center justify-center py-20 text-center">
+      <div className="mb-6 rounded-full bg-slate-100 p-6">
+        <PackageSearch className="h-12 w-12 text-slate-300" />
+      </div>
+      <h3 className="text-base font-semibold text-slate-700">
+        {hasFilters ? "Nenhum produto encontrado" : "Comece a buscar"}
+      </h3>
+      <p className="mt-2 text-sm text-slate-400 max-w-sm">
+        {hasFilters
+          ? "Tente ajustar os filtros ou buscar por outro termo."
+          : "Digite no campo acima ou selecione uma marca para ver os produtos."}
+      </p>
+    </div>
+  );
+}
+
+// ——— Página ———
 function DashboardPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   const { currentCompanyId } = useAuth();
@@ -189,7 +285,7 @@ function DashboardPage() {
   const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
   const [showResults, setShowResults] = useState(false);
 
-  // Fetch todas as marcas (para Cenario 1)
+  // Fetch todas as marcas
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -206,17 +302,17 @@ function DashboardPage() {
       });
   }, [currentCompanyId]);
 
-  // Fetch products com reatividade aos filtros
+  // Fetch products
   useEffect(() => {
     if (!currentCompanyId) return;
 
-    // Só busca se tiver busca ativa (texto ou marca selecionada)
     if (!searchQuery.trim() && selectedBrand === "all") {
       setProducts([]);
       setShowResults(false);
       return;
     }
 
+    setLoading(true);
     let query = supabase
       .from("products")
       .select("id, name, brand, sku, stock, price, image_url")
@@ -234,11 +330,10 @@ function DashboardPage() {
     query = query.order(orderMap[sortOrder], { ascending: true });
 
     setShowResults(true);
-
     query.then(({ data }) => {
       setProducts(data ?? []);
+      setLoading(false);
 
-      // Cenario 3: atualiza dropdown com marcas dos resultados quando há busca
       if (searchQuery.trim()) {
         const brandsInResults = [...new Set((data ?? []).map((p: any) => p.brand).filter(Boolean) as string[])].sort();
         setFilteredBrandOptions(brandsInResults);
@@ -248,19 +343,12 @@ function DashboardPage() {
     });
   }, [currentCompanyId, searchQuery, selectedBrand, stockFilter, sortOrder, allBrands]);
 
-  // Resetar para estado inicial (Cenario 1)
   const resetToInitial = () => {
     setSelectedBrand("all");
     setFilteredBrandOptions(allBrands);
     setSearchQuery("");
     setProducts([]);
     setShowResults(false);
-  };
-
-  const handleSearch = () => {
-    if (!searchQuery.trim()) {
-      // Se não tem texto mas tem marca, mantém resultados da marca
-    }
   };
 
   const handleQueryChange = (value: string) => {
@@ -281,79 +369,33 @@ function DashboardPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
+  const hasFilters = searchQuery.trim() || selectedBrand !== "all";
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-      {/* Título */}
+      {/* Hero */}
       <div
-        className="mb-8 rounded-2xl px-6 py-10 text-center"
-        style={{ backgroundColor: "#f4f6fa" }}
+        className="mb-8 rounded-2xl px-6 py-12 text-center relative overflow-hidden"
+        style={{
+          background: "linear-gradient(135deg, #1b2a4a 0%, #2d4a7c 50%, #1b2a4a 100%)",
+        }}
       >
-        <h1
-          className="text-3xl font-bold tracking-tight"
-          style={{ fontFamily: "Georgia, Times, serif", color: "#1b2a4a" }}
-        >
-          O que você procura?
-        </h1>
-      </div>
-
-      {/* Filtros */}
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        {/* Estoque */}
-        <div
-          className="inline-flex items-center gap-2 rounded-full px-4 py-2"
-          style={{ backgroundColor: "#eef0f4" }}
-        >
-          <span className="text-sm font-semibold text-gray-600">Estoque:</span>
-          <RadioPill
-            label="Disponíveis"
-            checked={stockFilter === "available"}
-            onClick={() => setStockFilter("available")}
-          />
-          <RadioPill
-            label="Todos"
-            checked={stockFilter === "all"}
-            onClick={() => setStockFilter("all")}
-          />
+        {/* Padrão decorativo */}
+        <div className="absolute inset-0 opacity-5">
+          <div className="absolute top-4 left-8 w-32 h-32 rounded-full border-2 border-white" />
+          <div className="absolute bottom-6 right-12 w-24 h-24 rounded-full border border-white" />
+          <div className="absolute top-1/2 left-1/4 w-16 h-16 rounded-full border border-white" />
         </div>
-
-        {/* Ordenar por */}
-        <div
-          className="inline-flex items-center gap-2 rounded-full px-4 py-2"
-          style={{ backgroundColor: "#eef0f4" }}
-        >
-          <span className="text-sm font-semibold text-gray-600">Ordenar por:</span>
-          <RadioPill
-            label="Referência"
-            checked={sortOrder === "reference"}
-            onClick={() => setSortOrder("reference")}
-          />
-          <RadioPill
-            label="Descrição"
-            checked={sortOrder === "name"}
-            onClick={() => setSortOrder("name")}
-          />
-          <RadioPill
-            label="Marca"
-            checked={sortOrder === "brand"}
-            onClick={() => setSortOrder("brand")}
-          />
-        </div>
-
-        {/* Padrão */}
-        <div className="ml-auto">
-          <PillSelect
-            value="default"
-            onChange={() => {}}
-            options={[{ value: "default", label: "Padrão" }]}
-          />
+        <div className="relative">
+          <h1
+            className="text-3xl font-bold tracking-tight text-white"
+            style={{ fontFamily: "Georgia, Times, serif" }}
+          >
+            O que você procura?
+          </h1>
+          <p className="mt-2 text-sm text-slate-300">
+            Busque por código, descrição, marca ou referência
+          </p>
         </div>
       </div>
 
@@ -365,138 +407,73 @@ function DashboardPage() {
           onBrandChange={handleBrandChange}
           query={searchQuery}
           onQueryChange={handleQueryChange}
-          onSearch={handleSearch}
         />
       </div>
 
-      {/* Estado vazio: não mostra nada até buscar ou selecionar marca */}
-      {!showResults && (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <div className="mb-4 rounded-full bg-muted/60 p-5">
-            <Search className="h-10 w-10 text-muted-foreground/40" />
+      {/* Filtros */}
+      {showResults && (
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          {/* Estoque */}
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-slate-500">Estoque:</span>
+            <FilterPill
+              label="Disponíveis"
+              active={stockFilter === "available"}
+              onClick={() => setStockFilter("available")}
+            />
+            <FilterPill
+              label="Todos"
+              active={stockFilter === "all"}
+              onClick={() => setStockFilter("all")}
+            />
           </div>
-          <h3 className="text-base font-medium text-foreground">
-            Busque por código, descrição, marca ou referência
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground max-w-sm">
-            Digite no campo acima ou selecione uma marca para ver os produtos.
-          </p>
+
+          {/* Ordenar */}
+          <div className="flex items-center gap-2">
+            <SortSelect value={sortOrder} onChange={setSortOrder} />
+          </div>
+
+          {/* Resultado count */}
+          {products.length > 0 && (
+            <span className="ml-auto text-sm text-slate-400">
+              {products.length} resultado{products.length !== 1 ? "s" : ""}
+            </span>
+          )}
         </div>
       )}
 
-      {/* Produtos */}
-      {showResults && (
-        <Card className="overflow-hidden shadow-sm">
-          <CardHeader className="border-b border-border/50 bg-muted/20 px-5 py-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-base font-semibold">Produtos</CardTitle>
-                <CardDescription className="text-xs mt-0.5">
-                  {products.length} resultado{products.length !== 1 ? "s" : ""}
-                </CardDescription>
-              </div>
-              <Button asChild size="sm" className="rounded-xl h-9 px-4 text-sm font-medium">
-                <Link to={`/app/${slug}/produtos/cadastrar`}>
-                  <Plus className="mr-1.5 h-4 w-4" /> Cadastrar
-                </Link>
-              </Button>
+      {/* Resultados */}
+      {showResults ? (
+        <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div>
+              <h2 className="text-base font-semibold text-slate-800">Produtos</h2>
             </div>
-          </CardHeader>
+            <Button asChild size="sm" className="rounded-xl h-9 px-4 text-sm font-medium bg-[#1b2a4a] hover:bg-[#2d4a7c]">
+              <Link to={`/app/${slug}/produtos/cadastrar`}>
+                <Plus className="mr-1.5 h-4 w-4" /> Cadastrar
+              </Link>
+            </Button>
+          </div>
 
-          {products.length === 0 ? (
-            <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="mb-4 rounded-full bg-muted/60 p-4">
-                <Package className="h-8 w-8 text-muted-foreground/50" />
-              </div>
-              <h3 className="text-sm font-medium text-foreground">Nenhum produto encontrado</h3>
-              <p className="mt-1 text-xs text-muted-foreground max-w-xs">
-                Tente ajustar os filtros ou limpar a busca.
-              </p>
-            </CardContent>
+          {/* Lista */}
+          {loading ? (
+            <div>
+              {[...Array(5)].map((_, i) => <ProductSkeleton key={i} />)}
+            </div>
+          ) : products.length === 0 ? (
+            <EmptyState hasFilters={hasFilters} />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="border-border/50 hover:bg-transparent">
-                    <TableHead className="h-11 px-5 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">SKU</TableHead>
-                    <TableHead className="h-11 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Produto</TableHead>
-                    <TableHead className="h-11 text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Marca</TableHead>
-                    <TableHead className="h-11 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Estoque</TableHead>
-                    <TableHead className="h-11 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Preço</TableHead>
-                    <TableHead className="h-11 px-5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground/80">Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {products.map((p) => (
-                    <TableRow
-                      key={p.id}
-                      className="group border-border/40 transition-colors hover:bg-muted/40"
-                    >
-                      <TableCell className="px-5 py-3">
-                        <span className="font-mono text-xs font-medium text-muted-foreground/80">
-                          {p.sku ?? "—"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-3">
-                        <div className="flex items-center gap-3">
-                          {p.image_url ? (
-                            <img src={p.image_url} alt={p.name} className="h-9 w-9 rounded-lg object-cover ring-1 ring-border/50" />
-                          ) : (
-                            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground/40">
-                              <Package className="h-4 w-4" />
-                            </div>
-                          )}
-                          <span className="text-sm font-medium leading-tight">{p.name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3">
-                        {p.brand ? (
-                          <Badge variant="outline" className="rounded-full px-2.5 py-0.5 text-xs font-medium border-muted-foreground/20 text-muted-foreground">
-                            {p.brand}
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground/50">—</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="py-3 text-right">
-                        <span
-                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
-                            (p.stock ?? 0) <= 0
-                              ? "bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400"
-                              : (p.stock ?? 0) <= 5
-                                ? "bg-amber-50 text-amber-600 dark:bg-amber-950/30 dark:text-amber-400"
-                                : "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/30 dark:text-emerald-400"
-                          }`}
-                        >
-                          {p.stock ?? 0}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-3 text-right">
-                        <span className="text-sm font-semibold tabular-nums">
-                          {p.price != null ? fmtBRL(Number(p.price)) : "—"}
-                        </span>
-                      </TableCell>
-                      <TableCell className="px-5 py-3">
-                        <div className="flex items-center justify-end gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
-                          <Button
-                            asChild
-                            size="sm"
-                            variant="ghost"
-                            className="h-8 w-8 p-0 rounded-lg hover:bg-muted transition-colors"
-                          >
-                            <Link to={`/app/${slug}/produtos/${p.id}`} title="Ver produto">
-                              <Eye className="h-4 w-4" />
-                            </Link>
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div>
+              {products.map((p) => (
+                <ProductCard key={p.id} product={p} slug={slug} />
+              ))}
             </div>
           )}
-        </Card>
+        </div>
+      ) : (
+        <EmptyState hasFilters={false} />
       )}
     </div>
   );

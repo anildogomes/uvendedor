@@ -227,9 +227,9 @@ function SearchBar({
                   {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
                 </DropdownMenuItem>
                 {priceLists.map((pl) => {
-                  const absPct = Math.abs(Number(pl.adjustment_percent) || 0);
-                  const isIncrease = pl.adjustment_type === "increase" || pl.adjustment_type === "increment";
-                  const pct = absPct > 0 ? `${isIncrease ? "+" : "-"}${absPct}%` : "";
+                  const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
+                  const isIncrease = pl.adjustment_type?.toLowerCase() === "increase" || pl.adjustment_type?.toLowerCase() === "increment";
+                  const pct = pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
                   return (
                     <DropdownMenuItem
                       key={pl.id}

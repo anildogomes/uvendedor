@@ -133,7 +133,7 @@ function ProductRow({ product, slug }: { product: any; slug: string }) {
           variant="ghost"
           className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200"
         >
-          <Link to={`/app/${slug}/produtos/${product.id}`}>
+          <Link to="/app/$slug/produtos/$productId" params={{ slug, productId: String(product.id) }}>
             <Eye className="h-4 w-4 text-slate-500" />
           </Link>
         </Button>
@@ -143,7 +143,7 @@ function ProductRow({ product, slug }: { product: any; slug: string }) {
           variant="ghost"
           className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200"
         >
-          <Link to={`/app/${slug}/orders/new`}>
+          <Link to="/app/$slug/orders/new" params={{ slug }}>
             <ShoppingCart className="h-4 w-4 text-slate-500" />
           </Link>
         </Button>
@@ -206,7 +206,7 @@ function ProductCardGrid({ product, slug }: { product: any; slug: string }) {
             variant="outline"
             className="h-7 flex-1 text-[10px]"
           >
-            <Link to={`/app/${slug}/produtos/${product.id}`}>
+            <Link to="/app/$slug/produtos/$productId" params={{ slug, productId: String(product.id) }}>
               <Eye className="h-3 w-3 mr-1" /> Ver
             </Link>
           </Button>
@@ -215,7 +215,7 @@ function ProductCardGrid({ product, slug }: { product: any; slug: string }) {
             size="sm"
             className="h-7 flex-1 text-[10px]"
           >
-            <Link to={`/app/${slug}/orders/new`}>
+            <Link to="/app/$slug/orders/new" params={{ slug }}>
               <ShoppingCart className="h-3 w-3 mr-1" /> Add
             </Link>
           </Button>
@@ -464,7 +464,7 @@ function DashboardPage() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <h2 className="text-sm font-semibold text-slate-800">Produtos</h2>
               <Button asChild size="sm" className="rounded-full h-8 px-4 text-xs font-medium bg-slate-900 hover:bg-slate-800">
-                <Link to={`/app/${slug}/produtos/cadastrar`}>
+                <Link to="/app/$slug/produtos/cadastrar" params={{ slug }}>
                   <Plus className="mr-1 h-3.5 w-3.5" /> Cadastrar
                 </Link>
               </Button>

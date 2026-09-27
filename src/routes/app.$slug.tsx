@@ -37,7 +37,7 @@ function AppLayout() {
   const [avatarBusy, setAvatarBusy] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") {
+    if (typeof window !== "undefined") {
       window.localStorage.setItem(SIDEBAR_KEY, expanded ? "1" : "0");
     }
   }, [expanded]);

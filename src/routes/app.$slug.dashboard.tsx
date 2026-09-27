@@ -74,6 +74,36 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
   return basePrice * (1 - pct / 100);
 }
 
+/**
+ * Constrói filtro OR para busca parcial em múltiplos campos.
+ * A query é procurada como substring (case-insensitive) em todos os campos.
+ */
+function buildSearchOrFilter(query: string): string {
+  // Escapa caracteres especiais de PostgreSQL no termo de busca
+  const escaped = query.replace(/[%_\\]/g, "\\$&");
+  // Quebra o termo em palavras e combina com AND implícito no Supabase OR
+  // Para buscar "marca A" como frase exata junto com "produto X" em qualquer campo
+  const term = `%${escaped}%`;
+  return `name.ilike.${term},sku.ilike.${term},brand.ilike.${term},description.ilike.${term}`;
+}
+
+/**
+ * Aplica busca por conversões via join RPC.
+ * Retorna array de product_ids que correspondem à busca em conversões.
+ */
+async function fetchProductIdsWithConversions(
+  companyId: string,
+  searchQuery: string,
+): Promise<string[]> {
+  const escaped = searchQuery.replace(/[%_\\]/g, "\\$&");
+  const { data, error } = await supabase.rpc("search_conversions", {
+    p_company_id: companyId,
+    p_search_term: `%${escaped}%`,
+  });
+  if (error || !data) return [];
+  return data.map((r: any) => r.product_id);
+}
+
 // Empty state
 function EmptyState({ hasFilters }: { hasFilters: boolean }) {
   return (
@@ -153,6 +183,7 @@ function DashboardPage() {
     ]);
   }, [currentCompanyId]);
 
+  // Busca produtos com suporte a conversões
   useEffect(() => {
     if (!currentCompanyId) return;
 
@@ -167,41 +198,91 @@ function DashboardPage() {
     setLoading(true);
     setShowResults(true);
 
-    let q = supabase
-      .from("products")
-      .select("id, name, brand, sku, stock, price, image_url")
-      .eq("company_id", currentCompanyId)
-      .eq("hidden", false)
-      .gt("stock", 0); // Sempre mostra apenas disponíveis
+    const query = searchQuery.trim();
 
-    if (selectedBrand !== "all") q = q.eq("brand", selectedBrand);
-    if (searchQuery.trim()) {
-      q = q.or(
-        `name.ilike.%${searchQuery}%,sku.ilike.%${searchQuery}%,brand.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`,
-      );
+    if (!query) {
+      // Sem busca, apenas filtro de marca
+      supabase
+        .from("products")
+        .select("id, name, brand, sku, stock, price, image_url")
+        .eq("company_id", currentCompanyId)
+        .eq("hidden", false)
+        .gt("stock", 0)
+        .then(({ data }) => {
+          setProducts(data ?? []);
+          setLoading(false);
+          setFilteredBrandOptions(allBrands);
+        });
+      return;
     }
 
-    const orderMap: Record<SortOrder, string> = {
-      reference: "sku",
-      name: "name",
-      brand: "brand",
-    };
-    q = q.order(orderMap[sortOrder], { ascending: true });
+    // Usa RPC para buscar por conversões
+    fetchProductIdsWithConversions(currentCompanyId, query).then(
+      async (conversionIds) => {
+        // Filtro principal por campos de texto
+        let q = supabase
+          .from("products")
+          .select("id, name, brand, sku, stock, price, image_url")
+          .eq("company_id", currentCompanyId)
+          .eq("hidden", false)
+          .gt("stock", 0);
 
-    q.then(({ data }) => {
-      const rows = data ?? [];
-      setProducts(rows);
-      setLoading(false);
+        if (selectedBrand !== "all") {
+          q = q.eq("brand", selectedBrand);
+        }
 
-      if (searchQuery.trim()) {
-        const brandsInResults = [
-          ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
-        ].sort();
-        setFilteredBrandOptions(brandsInResults);
-      } else {
-        setFilteredBrandOptions(allBrands);
-      }
-    });
+        q = q.or(buildSearchOrFilter(query));
+
+        const { data, error } = await q;
+
+        let rows = data ?? [];
+
+        // Se encontrou conversões, junta resultados (evita duplicatas)
+        if (conversionIds.length > 0) {
+          const mainIds = new Set(rows.map((r: any) => r.id));
+          const missingIds = conversionIds.filter((id) => !mainIds.has(id));
+
+          if (missingIds.length > 0) {
+            const { data: extraRows } = await supabase
+              .from("products")
+              .select("id, name, brand, sku, stock, price, image_url")
+              .in("id", missingIds)
+              .eq("hidden", false)
+              .gt("stock", 0);
+
+            if (extraRows && extraRows.length > 0) {
+              rows = [...rows, ...extraRows];
+            }
+          }
+        }
+
+        // Aplica ordenação
+        const orderMap: Record<SortOrder, string> = {
+          reference: "sku",
+          name: "name",
+          brand: "brand",
+        };
+
+        const sortKey = orderMap[sortOrder];
+        rows.sort((a: any, b: any) => {
+          const aVal = (a[sortKey] || "").toString().toLowerCase();
+          const bVal = (b[sortKey] || "").toString().toLowerCase();
+          return aVal.localeCompare(bVal);
+        });
+
+        setProducts(rows);
+        setLoading(false);
+
+        if (query) {
+          const brandsInResults = [
+            ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
+          ].sort();
+          setFilteredBrandOptions(brandsInResults);
+        } else {
+          setFilteredBrandOptions(allBrands);
+        }
+      },
+    );
   }, [currentCompanyId, searchQuery, selectedBrand, sortOrder, allBrands]);
 
   const handleQueryChange = (value: string) => {

@@ -1,6 +1,19 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, LayoutGrid, List, FileText, Check, EyeOff } from "lucide-react";
+import {
+  Package,
+  Plus,
+  Eye,
+  ShoppingCart,
+  PackageSearch,
+  LayoutGrid,
+  List,
+  FileText,
+  Check,
+  EyeOff,
+  Search,
+  ChevronDown,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -53,30 +66,70 @@ type FilterOptions = {
 const fmtBRL = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 
-// Aplica ajuste de lista de preços ao preço original
 function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
   if (!priceList || !priceList.adjustment_percent) return basePrice;
   const pct = Math.abs(Number(priceList.adjustment_percent));
   const adjType = (priceList.adjustment_type || "").toUpperCase();
   const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
-  if (isIncrease) {
-    return basePrice * (1 + pct / 100);
-  }
-  // "DECREASE" ou padrão = redução
+  if (isIncrease) return basePrice * (1 + pct / 100);
   return basePrice * (1 - pct / 100);
 }
 
-// Indicador de filtros ativos
-function FilterBadge({ label }: { label: string }) {
+// Radio pill button component
+function RadioPill({
+  label,
+  checked,
+  onClick,
+}: {
+  label: string;
+  checked: boolean;
+  onClick: () => void;
+}) {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 text-blue-700 text-[10px] font-medium px-2 py-0.5">
-      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-all",
+        checked
+          ? "bg-white text-slate-900 shadow-sm"
+          : "bg-transparent text-slate-500 hover:text-slate-700",
+      )}
+    >
+      <span
+        className={cn(
+          "w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors",
+          checked ? "border-[#c9a06a] bg-[#c9a06a]" : "border-[#c9a06a]",
+        )}
+      >
+        {checked && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+      </span>
       {label}
-    </span>
+    </button>
   );
 }
 
-// Search bar minimalista arredondada com menu de filtros
+// Pill filter container
+function FilterPill({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="inline-flex items-center gap-2 rounded-full bg-[#eef0f4] px-4 py-2">
+      {label && (
+        <span className="text-xs font-semibold text-slate-500 whitespace-nowrap">
+          {label}
+        </span>
+      )}
+      {children}
+    </div>
+  );
+}
+
+// Search bar premium style
 function SearchBar({
   brandOptions,
   selectedBrand,
@@ -96,25 +149,17 @@ function SearchBar({
   onFilterChange: (opts: FilterOptions) => void;
   priceLists: PriceList[];
 }) {
-  const hasActiveFilters = filterOptions.hidePrices || filterOptions.priceListId;
-
-  const activeLabels: string[] = [];
-  if (filterOptions.hidePrices) activeLabels.push("Preços ocultos");
-  if (filterOptions.priceListId) {
-    const pl = priceLists.find((p) => p.id === filterOptions.priceListId);
-    if (pl) activeLabels.push(pl.name);
-  }
-
   return (
     <div className="flex items-stretch w-full max-w-2xl mx-auto rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
-      <div className="flex items-center bg-blue-50 px-4">
+      {/* Brand dropdown */}
+      <div className="flex items-center bg-[#eef0f4] px-4 border-r border-slate-200">
         <Popover>
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-slate-900 transition-colors"
+              className="flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap"
             >
-              <span className="truncate max-w-[140px]">
+              <span>
                 {selectedBrand === "all" ? "Todas as marcas" : selectedBrand}
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
@@ -132,7 +177,9 @@ function SearchBar({
                     className="flex items-center justify-between"
                   >
                     <span>Todas as marcas</span>
-                    {selectedBrand === "all" && <Check className="h-4 w-4 text-primary" />}
+                    {selectedBrand === "all" && (
+                      <Check className="h-4 w-4 text-primary" />
+                    )}
                   </CommandItem>
                   {brandOptions.map((brand) => (
                     <CommandItem
@@ -142,7 +189,9 @@ function SearchBar({
                       className="flex items-center justify-between"
                     >
                       <span>{brand}</span>
-                      {selectedBrand === brand && <Check className="h-4 w-4 text-primary" />}
+                      {selectedBrand === brand && (
+                        <Check className="h-4 w-4 text-primary" />
+                      )}
                     </CommandItem>
                   ))}
                 </CommandGroup>
@@ -152,16 +201,19 @@ function SearchBar({
         </Popover>
       </div>
 
+      {/* Search input */}
       <div className="flex-1 flex items-center px-3">
         <Search className="h-5 w-5 shrink-0 text-slate-400 mr-3" />
         <input
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
+          placeholder="Busque por código, descrição, marca ou referência"
           className="flex-1 h-14 bg-transparent text-base text-slate-700 placeholder:text-slate-400 outline-none"
         />
       </div>
 
+      {/* Filter options */}
       <div className="flex items-center px-3 text-slate-400">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -174,7 +226,7 @@ function SearchBar({
               ) : (
                 <Eye className="h-5 w-5" />
               )}
-              {hasActiveFilters && (
+              {(filterOptions.hidePrices || filterOptions.priceListId) && (
                 <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
@@ -196,7 +248,12 @@ function SearchBar({
               </div>
               <button
                 type="button"
-                onClick={() => onFilterChange({ ...filterOptions, hidePrices: !filterOptions.hidePrices })}
+                onClick={() =>
+                  onFilterChange({
+                    ...filterOptions,
+                    hidePrices: !filterOptions.hidePrices,
+                  })
+                }
                 className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
                   filterOptions.hidePrices ? "bg-blue-500" : "bg-slate-200"
                 }`}
@@ -223,14 +280,21 @@ function SearchBar({
                 >
                   <div className="flex flex-col">
                     <span className="text-sm">Padrão</span>
-                    <span className="text-[10px] text-muted-foreground">Preços sem ajuste</span>
+                    <span className="text-[10px] text-muted-foreground">
+                      Preços sem ajuste
+                    </span>
                   </div>
-                  {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
+                  {!filterOptions.priceListId && (
+                    <Check className="h-4 w-4 text-blue-500" />
+                  )}
                 </DropdownMenuItem>
                 {priceLists.map((pl) => {
                   const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
-                  const isIncrease = pl.adjustment_type?.toLowerCase() === "increase" || pl.adjustment_type?.toLowerCase() === "increment";
-                  const pct = pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
+                  const isIncrease =
+                    pl.adjustment_type?.toLowerCase() === "increase" ||
+                    pl.adjustment_type?.toLowerCase() === "increment";
+                  const pct =
+                    pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
                   return (
                     <DropdownMenuItem
                       key={pl.id}
@@ -242,9 +306,13 @@ function SearchBar({
                     >
                       <div className="flex flex-col">
                         <span className="text-sm">{pl.name}</span>
-                        {pct && <span className="text-[10px] text-muted-foreground">{pct}</span>}
+                        {pct && (
+                          <span className="text-[10px] text-muted-foreground">{pct}</span>
+                        )}
                       </div>
-                      {filterOptions.priceListId === pl.id && <Check className="h-4 w-4 text-blue-500" />}
+                      {filterOptions.priceListId === pl.id && (
+                        <Check className="h-4 w-4 text-blue-500" />
+                      )}
                     </DropdownMenuItem>
                   );
                 })}
@@ -257,15 +325,30 @@ function SearchBar({
   );
 }
 
-// Linha de produto clean
-function ProductRow({ product, slug, hidePrices, priceList }: { product: any; slug: string; hidePrices: boolean; priceList: PriceList | null }) {
+// Product row in list view
+function ProductRow({
+  product,
+  slug,
+  hidePrices,
+  priceList,
+}: {
+  product: any;
+  slug: string;
+  hidePrices: boolean;
+  priceList: PriceList | null;
+}) {
   const stock = product.stock ?? 0;
   const stockColor =
-    stock <= 0 ? "bg-red-50 text-red-600" :
-    stock <= 5 ? "bg-amber-50 text-amber-600" :
-    "bg-emerald-50 text-emerald-600";
+    stock <= 0
+      ? "bg-red-50 text-red-600"
+      : stock <= 5
+        ? "bg-amber-50 text-amber-600"
+        : "bg-emerald-50 text-emerald-600";
 
-  const displayPrice = product.price != null ? applyPriceAdjustment(Number(product.price), priceList) : null;
+  const displayPrice =
+    product.price != null
+      ? applyPriceAdjustment(Number(product.price), priceList)
+      : null;
 
   return (
     <div className="group flex items-center gap-4 px-6 py-3.5 hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-b-0">
@@ -298,7 +381,12 @@ function ProductRow({ product, slug, hidePrices, priceList }: { product: any; sl
       </div>
 
       <div className="shrink-0">
-        <span className={cn("inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums", stockColor)}>
+        <span
+          className={cn(
+            "inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums",
+            stockColor,
+          )}
+        >
           {stock <= 0 ? "0 un." : `${stock} un.`}
         </span>
       </div>
@@ -320,7 +408,10 @@ function ProductRow({ product, slug, hidePrices, priceList }: { product: any; sl
           variant="ghost"
           className="h-8 w-8 p-0 rounded-lg hover:bg-slate-200"
         >
-          <Link to="/app/$slug/produtos/$productId" params={{ slug, productId: String(product.id) }}>
+          <Link
+            to="/app/$slug/produtos/$productId"
+            params={{ slug, productId: String(product.id) }}
+          >
             <Eye className="h-4 w-4 text-slate-500" />
           </Link>
         </Button>
@@ -339,16 +430,27 @@ function ProductRow({ product, slug, hidePrices, priceList }: { product: any; sl
   );
 }
 
-// Card de produto em grade
-function ProductCardGrid({ product, slug, hidePrices, priceList }: { product: any; slug: string; hidePrices: boolean; priceList: PriceList | null }) {
+// Product card in grid view
+function ProductCardGrid({
+  product,
+  slug,
+  hidePrices,
+  priceList,
+}: {
+  product: any;
+  slug: string;
+  hidePrices: boolean;
+  priceList: PriceList | null;
+}) {
   const stock = product.stock ?? 0;
   const stockColor =
-    stock <= 0 ? "text-red-600" :
-    stock <= 5 ? "text-amber-600" :
-    "text-emerald-600";
+    stock <= 0 ? "text-red-600" : stock <= 5 ? "text-amber-600" : "text-emerald-600";
   const out = stock <= 0;
 
-  const displayPrice = product.price != null ? applyPriceAdjustment(Number(product.price), priceList) : null;
+  const displayPrice =
+    product.price != null
+      ? applyPriceAdjustment(Number(product.price), priceList)
+      : null;
 
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white hover:shadow-md transition-shadow">
@@ -376,10 +478,10 @@ function ProductCardGrid({ product, slug, hidePrices, priceList }: { product: an
             {product.sku}
           </span>
         )}
-        <p className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">{product.name}</p>
-        {product.brand && (
-          <p className="text-[11px] text-slate-400">{product.brand}</p>
-        )}
+        <p className="text-sm font-medium text-slate-800 line-clamp-2 leading-snug">
+          {product.name}
+        </p>
+        {product.brand && <p className="text-[11px] text-slate-400">{product.brand}</p>}
         <div className="mt-auto flex items-center justify-between pt-2">
           {hidePrices ? (
             <span className="text-xs text-slate-400 italic">preço oculto</span>
@@ -388,9 +490,7 @@ function ProductCardGrid({ product, slug, hidePrices, priceList }: { product: an
               {displayPrice != null ? fmtBRL(displayPrice) : "—"}
             </p>
           )}
-          <span className={cn("text-[11px] font-medium", stockColor)}>
-            {stock} un.
-          </span>
+          <span className={cn("text-[11px] font-medium", stockColor)}>{stock} un.</span>
         </div>
         <div className="flex items-center gap-1 pt-1">
           <Button
@@ -399,15 +499,14 @@ function ProductCardGrid({ product, slug, hidePrices, priceList }: { product: an
             variant="outline"
             className="h-7 flex-1 text-[10px]"
           >
-            <Link to="/app/$slug/produtos/$productId" params={{ slug, productId: String(product.id) }}>
+            <Link
+              to="/app/$slug/produtos/$productId"
+              params={{ slug, productId: String(product.id) }}
+            >
               <Eye className="h-3 w-3 mr-1" /> Ver
             </Link>
           </Button>
-          <Button
-            asChild
-            size="sm"
-            className="h-7 flex-1 text-[10px]"
-          >
+          <Button asChild size="sm" className="h-7 flex-1 text-[10px]">
             <Link to="/app/$slug/orders/new" params={{ slug }}>
               <ShoppingCart className="h-3 w-3 mr-1" /> Add
             </Link>
@@ -443,7 +542,10 @@ function DashboardPage() {
 
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [companyData, setCompanyData] = useState<{ name: string; logo_url: string | null } | null>(null);
+  const [companyData, setCompanyData] = useState<{
+    name: string;
+    logo_url: string | null;
+  } | null>(null);
   const [selectedBrand, setSelectedBrand] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("available");
   const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
@@ -453,13 +555,14 @@ function DashboardPage() {
   const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
-  const [filterOptions, setFilterOptions] = useState<FilterOptions>({ hidePrices: false, priceListId: null });
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
+    hidePrices: false,
+    priceListId: null,
+  });
   const [priceLists, setPriceLists] = useState<PriceList[]>([]);
 
-  const hasFilters = searchQuery.trim().length > 0 || selectedBrand !== "all";
-
-  // Lista de preços selecionada (para ajustar preços na tela)
-  const selectedPriceList = priceLists.find((p) => p.id === filterOptions.priceListId) ?? null;
+  const selectedPriceList =
+    priceLists.find((p) => p.id === filterOptions.priceListId) ?? null;
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -517,10 +620,16 @@ function DashboardPage() {
     if (stockFilter === "available") q = q.gt("stock", 0);
     if (selectedBrand !== "all") q = q.eq("brand", selectedBrand);
     if (searchQuery.trim()) {
-      q = q.or(`name.ilike.%${searchQuery}%,sku.ilike.%${searchQuery}%,brand.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`);
+      q = q.or(
+        `name.ilike.%${searchQuery}%,sku.ilike.%${searchQuery}%,brand.ilike.%${searchQuery}%,description.ilike.%${searchQuery}%`,
+      );
     }
 
-    const orderMap: Record<SortOrder, string> = { reference: "sku", name: "name", brand: "brand" };
+    const orderMap: Record<SortOrder, string> = {
+      reference: "sku",
+      name: "name",
+      brand: "brand",
+    };
     q = q.order(orderMap[sortOrder], { ascending: true });
 
     q.then(({ data }) => {
@@ -529,7 +638,9 @@ function DashboardPage() {
       setLoading(false);
 
       if (searchQuery.trim()) {
-        const brandsInResults = [...new Set(rows.map((p: any) => p.brand).filter(Boolean))].sort();
+        const brandsInResults = [
+          ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
+        ].sort();
         setFilteredBrandOptions(brandsInResults);
       } else {
         setFilteredBrandOptions(allBrands);
@@ -558,7 +669,10 @@ function DashboardPage() {
     try {
       await generateCatalogPdf(products, "grid", {
         title: companyData?.name || "Catálogo",
-        company: { name: companyData?.name || "", logoUrl: companyData?.logo_url || "" },
+        company: {
+          name: companyData?.name || "",
+          logoUrl: companyData?.logo_url || "",
+        },
         hidePrices: filterOptions.hidePrices,
         priceList: selectedPriceList,
       });
@@ -573,12 +687,105 @@ function DashboardPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 pt-16 pb-10">
-      <div className="text-center mb-6">
-        <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900">
+      {/* Title container */}
+      <div className="bg-[#f4f6fa] rounded-2xl px-8 py-10 mb-6 text-center">
+        <h1
+          className="text-3xl sm:text-4xl font-bold tracking-tight"
+          style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "#1b2a4a" }}
+        >
           O que você procura?
         </h1>
       </div>
 
+      {/* Filter pills row */}
+      <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
+        {/* Estoque filter */}
+        <FilterPill label="Estoque:">
+          <div className="flex items-center gap-1 bg-white rounded-full px-1 py-0.5">
+            <RadioPill
+              label="Disponíveis"
+              checked={stockFilter === "available"}
+              onClick={() => setStockFilter("available")}
+            />
+            <RadioPill
+              label="Todos"
+              checked={stockFilter === "all"}
+              onClick={() => setStockFilter("all")}
+            />
+          </div>
+        </FilterPill>
+
+        {/* Ordenar filter */}
+        <FilterPill label="Ordenar:">
+          <div className="flex items-center gap-1 bg-white rounded-full px-1 py-0.5">
+            <RadioPill
+              label="Referência"
+              checked={sortOrder === "reference"}
+              onClick={() => setSortOrder("reference")}
+            />
+            <RadioPill
+              label="Nome"
+              checked={sortOrder === "name"}
+              onClick={() => setSortOrder("name")}
+            />
+            <RadioPill
+              label="Marca"
+              checked={sortOrder === "brand"}
+              onClick={() => setSortOrder("brand")}
+            />
+          </div>
+        </FilterPill>
+
+        {/* Price list dropdown */}
+        <FilterPill label="">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex items-center gap-1.5 text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors bg-white rounded-full px-3 py-1.5"
+              >
+                <span>Padrão</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                Lista de preços
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                className="flex items-center justify-between cursor-pointer"
+                onSelect={(e) => e.preventDefault()}
+                onClick={() =>
+                  setFilterOptions({ ...filterOptions, priceListId: null })
+                }
+              >
+                <span className="text-sm">Padrão</span>
+                {!filterOptions.priceListId && (
+                  <Check className="h-4 w-4 text-blue-500" />
+                )}
+              </DropdownMenuItem>
+              {priceLists.map((pl) => (
+                <DropdownMenuItem
+                  key={pl.id}
+                  className="flex items-center justify-between cursor-pointer"
+                  onSelect={(e) => e.preventDefault()}
+                  onClick={() =>
+                    setFilterOptions({ ...filterOptions, priceListId: pl.id })
+                  }
+                >
+                  <span className="text-sm">{pl.name}</span>
+                  {filterOptions.priceListId === pl.id && (
+                    <Check className="h-4 w-4 text-blue-500" />
+                  )}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </FilterPill>
+      </div>
+
+      {/* Search bar */}
       <SearchBar
         brandOptions={filteredBrandOptions}
         selectedBrand={selectedBrand}
@@ -590,53 +797,19 @@ function DashboardPage() {
         priceLists={priceLists}
       />
 
+      {/* Results controls */}
       {showResults && (
         <div className="mt-5 flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-full bg-slate-100 p-1">
-            <button
-              type="button"
-              onClick={() => setStockFilter("available")}
-              className={cn(
-                "px-3 py-1 rounded-full text-xs font-medium transition",
-                stockFilter === "available" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
-              )}
-            >
-              Disponíveis
-            </button>
-            <button
-              type="button"
-              onClick={() => setStockFilter("all")}
-              className={cn(
-                "px-3 py-1 rounded-full text-xs font-medium transition",
-                stockFilter === "all" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700",
-              )}
-            >
-              Todos
-            </button>
-          </div>
-
-          <div className="relative inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5">
-            <span className="text-xs text-slate-500 mr-1">Ordenar:</span>
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as SortOrder)}
-              className="appearance-none bg-transparent pr-4 text-xs font-medium text-slate-700 outline-none cursor-pointer"
-            >
-              <option value="reference">Referência</option>
-              <option value="name">Descrição</option>
-              <option value="brand">Marca</option>
-            </select>
-            <ChevronDown className="h-3 w-3 absolute right-2 text-slate-400 pointer-events-none" />
-          </div>
-
           {/* Toggle Grade / Lista */}
-          <div className="ml-auto inline-flex rounded-full bg-slate-100 p-1">
+          <div className="inline-flex rounded-full bg-slate-100 p-1">
             <button
               type="button"
               onClick={() => setViewMode("grid")}
               className={cn(
                 "p-1.5 rounded-full transition",
-                viewMode === "grid" ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600",
+                viewMode === "grid"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-400 hover:text-slate-600",
               )}
               title="Grade"
             >
@@ -647,7 +820,9 @@ function DashboardPage() {
               onClick={() => setViewMode("list")}
               className={cn(
                 "p-1.5 rounded-full transition",
-                viewMode === "list" ? "bg-white text-slate-900 shadow-sm" : "text-slate-400 hover:text-slate-600",
+                viewMode === "list"
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-400 hover:text-slate-600",
               )}
               title="Lista"
             >
@@ -674,6 +849,7 @@ function DashboardPage() {
         </div>
       )}
 
+      {/* Products section */}
       <div className="mt-5">
         {!showResults ? (
           <EmptyState hasFilters={false} />
@@ -681,7 +857,11 @@ function DashboardPage() {
           <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <h2 className="text-sm font-semibold text-slate-800">Produtos</h2>
-              <Button asChild size="sm" className="rounded-full h-8 px-4 text-xs font-medium bg-slate-900 hover:bg-slate-800">
+              <Button
+                asChild
+                size="sm"
+                className="rounded-full h-8 px-4 text-xs font-medium bg-slate-900 hover:bg-slate-800"
+              >
                 <Link to="/app/$slug/produtos/cadastrar" params={{ slug }}>
                   <Plus className="mr-1 h-3.5 w-3.5" /> Cadastrar
                 </Link>
@@ -689,21 +869,35 @@ function DashboardPage() {
             </div>
 
             {loading ? (
-              <div className="px-6 py-10 text-center text-sm text-slate-400">Carregando...</div>
+              <div className="px-6 py-10 text-center text-sm text-slate-400">
+                Carregando...
+              </div>
             ) : products.length === 0 ? (
               <EmptyState hasFilters={true} />
             ) : viewMode === "grid" ? (
               <div className="p-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {products.map((p) => (
-                    <ProductCardGrid key={p.id} product={p} slug={slug} hidePrices={filterOptions.hidePrices} priceList={selectedPriceList} />
+                    <ProductCardGrid
+                      key={p.id}
+                      product={p}
+                      slug={slug}
+                      hidePrices={filterOptions.hidePrices}
+                      priceList={selectedPriceList}
+                    />
                   ))}
                 </div>
               </div>
             ) : (
               <div>
                 {products.map((p) => (
-                  <ProductRow key={p.id} product={p} slug={slug} hidePrices={filterOptions.hidePrices} priceList={selectedPriceList} />
+                  <ProductRow
+                    key={p.id}
+                    product={p}
+                    slug={slug}
+                    hidePrices={filterOptions.hidePrices}
+                    priceList={selectedPriceList}
+                  />
                 ))}
               </div>
             )}

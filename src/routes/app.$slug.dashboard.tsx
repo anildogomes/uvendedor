@@ -59,8 +59,6 @@ function SearchBar({
         {!showBrandsDropdown && <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />}
       </div>
 
-      <div className="self-center h-4 w-px bg-slate-200" />
-
       <div className="flex-1 flex items-center px-3">
         <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 mr-2" />
         <input

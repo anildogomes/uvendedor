@@ -161,7 +161,7 @@ function SearchBar({
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && onSearch()}
-          placeholder="Busque por código, descrição, marca ou referência"
+          placeholder=""
           className="flex-1 h-9 bg-transparent text-sm text-gray-800 placeholder:text-gray-400 outline-none"
         />
       </div>

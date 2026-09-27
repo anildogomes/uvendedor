@@ -56,8 +56,9 @@ const fmtBRL = (n: number) =>
 // Aplica ajuste de lista de preços ao preço original
 function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
   if (!priceList || !priceList.adjustment_percent) return basePrice;
-  const pct = Number(priceList.adjustment_percent);
-  if (priceList.adjustment_type === "increase" || priceList.adjustment_type === "increment") {
+  const pct = Math.abs(Number(priceList.adjustment_percent));
+  const isIncrease = priceList.adjustment_type === "increase" || priceList.adjustment_type === "increment";
+  if (isIncrease) {
     return basePrice * (1 + pct / 100);
   }
   // "discount" ou padrão = redução
@@ -226,7 +227,9 @@ function SearchBar({
                   {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
                 </DropdownMenuItem>
                 {priceLists.map((pl) => {
-                  const pct = pl.adjustment_percent ? `${pl.adjustment_type === "increase" || pl.adjustment_type === "increment" ? "+" : "-"}${pl.adjustment_percent}%` : "";
+                  const absPct = Math.abs(Number(pl.adjustment_percent) || 0);
+                  const isIncrease = pl.adjustment_type === "increase" || pl.adjustment_type === "increment";
+                  const pct = absPct > 0 ? `${isIncrease ? "+" : "-"}${absPct}%` : "";
                   return (
                     <DropdownMenuItem
                       key={pl.id}

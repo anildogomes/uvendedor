@@ -65,7 +65,7 @@ function PriceListsPage() {
     const trimmed = name.trim();
     if (!trimmed) { toast.error("Informe o nome da lista."); return; }
     const pct = Number(percent);
-    if (Number.isNaN(pct) || pct < 0) { toast.error("Porcentagem inválida."); return; }
+    if (Number.isNaN(pct) || pct < 0 || pct === 0) { toast.error("Informe uma porcentagem válida maior que zero."); return; }
     setSaving(true);
     const payload = {
       company_id: currentCompanyId,

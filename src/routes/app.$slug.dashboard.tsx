@@ -44,33 +44,33 @@ function SearchBar({
             <select
               value={selectedBrand}
               onChange={(e) => onBrandChange(e.target.value)}
-              className="appearance-none bg-transparent pr-4 text-xs font-medium text-slate-700 outline-none cursor-pointer h-9"
+              className="appearance-none bg-transparent pr-5 text-sm font-medium text-slate-700 outline-none cursor-pointer h-14"
             >
               <option value="all">Todas as marcas</option>
               {brandOptions.map((b) => (
                 <option key={b} value={b}>{b}</option>
               ))}
             </select>
-            <ChevronDown className="h-3 w-3 absolute right-2 text-slate-400 pointer-events-none" />
+            <ChevronDown className="h-4 w-4 absolute right-3 text-slate-400 pointer-events-none" />
           </>
         ) : (
-          <span className="text-xs font-medium text-slate-400 select-none">Todas as marcas</span>
+          <span className="text-sm font-medium text-slate-400 select-none">Todas as marcas</span>
         )}
-        {!showBrandsDropdown && <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />}
+        {!showBrandsDropdown && <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />}
       </div>
 
       <div className="flex-1 flex items-center px-3">
-        <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 mr-2" />
+        <Search className="h-5 w-5 shrink-0 text-slate-400 mr-3" />
         <input
           type="search"
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          className="flex-1 h-9 bg-transparent text-sm text-slate-700 placeholder:text-slate-400 outline-none"
+          className="flex-1 h-14 bg-transparent text-base text-slate-700 placeholder:text-slate-400 outline-none"
         />
       </div>
 
       <div className="flex items-center px-3 text-slate-400">
-        <SlidersHorizontal className="h-3.5 w-3.5" />
+        <SlidersHorizontal className="h-5 w-5" />
       </div>
     </div>
   );

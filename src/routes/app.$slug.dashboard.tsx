@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, SlidersHorizontal, LayoutGrid, List, FileText, Check } from "lucide-react";
+import { Package, Search, Plus, Eye, ChevronDown, ShoppingCart, PackageSearch, LayoutGrid, List, FileText, Check, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Command,
   CommandEmpty,
@@ -30,23 +38,53 @@ type StockFilter = "available" | "all";
 type SortOrder = "reference" | "name" | "brand";
 type ViewMode = "grid" | "list";
 
+type FilterOptions = {
+  hidePrices: boolean;
+  priceListId: string | null;
+};
+
 const fmtBRL = (n: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 
-// Search bar minimalista arredondada
+// Indicador de filtros ativos
+function FilterBadge({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 text-blue-700 text-[10px] font-medium px-2 py-0.5">
+      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+      {label}
+    </span>
+  );
+}
+
+// Search bar minimalista arredondada com menu de filtros
 function SearchBar({
   brandOptions,
   selectedBrand,
   onBrandChange,
   query,
   onQueryChange,
+  filterOptions,
+  onFilterChange,
+  priceLists,
 }: {
   brandOptions: string[];
   selectedBrand: string;
   onBrandChange: (v: string) => void;
   query: string;
   onQueryChange: (v: string) => void;
+  filterOptions: FilterOptions;
+  onFilterChange: (opts: FilterOptions) => void;
+  priceLists: { id: string; name: string }[];
 }) {
+  const hasActiveFilters = filterOptions.hidePrices || filterOptions.priceListId;
+
+  const activeLabels: string[] = [];
+  if (filterOptions.hidePrices) activeLabels.push("Preços ocultos");
+  if (filterOptions.priceListId) {
+    const pl = priceLists.find((p) => p.id === filterOptions.priceListId);
+    if (pl) activeLabels.push(pl.name);
+  }
+
   return (
     <div className="flex items-stretch w-full max-w-2xl mx-auto rounded-full border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition">
       <div className="flex items-center bg-blue-50 px-4">
@@ -105,7 +143,93 @@ function SearchBar({
       </div>
 
       <div className="flex items-center px-3 text-slate-400">
-        <SlidersHorizontal className="h-5 w-5" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="relative flex items-center text-slate-400 hover:text-slate-600 transition-colors"
+            >
+              {filterOptions.hidePrices ? (
+                <EyeOff className="h-5 w-5" />
+              ) : (
+                <Eye className="h-5 w-5" />
+              )}
+              {hasActiveFilters && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
+                </span>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-72">
+            <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+              Opções de visualização
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              className="flex items-center justify-between cursor-pointer"
+              onSelect={(e) => e.preventDefault()}
+            >
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium">Ocultar preços</span>
+                <span className="text-xs text-muted-foreground">Previne que preços sejam exibidos</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onFilterChange({ ...filterOptions, hidePrices: !filterOptions.hidePrices })}
+                className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
+                  filterOptions.hidePrices ? "bg-blue-500" : "bg-slate-200"
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                    filterOptions.hidePrices ? "translate-x-5" : "translate-x-1"
+                  }`}
+                />
+              </button>
+            </DropdownMenuItem>
+            {priceLists.length > 0 && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
+                  Lista de preços do cliente
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                  className="flex items-center justify-between cursor-pointer"
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  <span className="text-sm text-muted-foreground">Nenhuma</span>
+                  {!filterOptions.priceListId && <Check className="h-4 w-4 text-blue-500" />}
+                  <button
+                    type="button"
+                    className="sr-only"
+                    onClick={() => onFilterChange({ ...filterOptions, priceListId: null })}
+                  >
+                    Selecionar
+                  </button>
+                </DropdownMenuItem>
+                {priceLists.map((pl) => (
+                  <DropdownMenuItem
+                    key={pl.id}
+                    className="flex items-center justify-between cursor-pointer"
+                    onSelect={(e) => e.preventDefault()}
+                  >
+                    <span className="text-sm">{pl.name}</span>
+                    {filterOptions.priceListId === pl.id && <Check className="h-4 w-4 text-blue-500" />}
+                    <button
+                      type="button"
+                      className="sr-only"
+                      onClick={() => onFilterChange({ ...filterOptions, priceListId: pl.id })}
+                    >
+                      Selecionar
+                    </button>
+                  </DropdownMenuItem>
+                ))}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );
@@ -294,23 +418,34 @@ function DashboardPage() {
   const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
   const [showResults, setShowResults] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [filterOptions, setFilterOptions] = useState<FilterOptions>({ hidePrices: false, priceListId: null });
+  const [priceLists, setPriceLists] = useState<{ id: string; name: string }[]>([]);
 
   const hasFilters = searchQuery.trim().length > 0 || selectedBrand !== "all";
 
   useEffect(() => {
     if (!currentCompanyId) return;
-    supabase
-      .from("products")
-      .select("brand")
-      .eq("company_id", currentCompanyId)
-      .not("brand", "is", null)
-      .then(({ data }) => {
-        if (data) {
-          const unique = [...new Set(data.map((p: any) => p.brand).filter(Boolean))].sort();
-          setAllBrands(unique);
-          setFilteredBrandOptions(unique);
-        }
-      });
+    Promise.all([
+      supabase
+        .from("products")
+        .select("brand")
+        .eq("company_id", currentCompanyId)
+        .not("brand", "is", null)
+        .then(({ data }) => {
+          if (data) {
+            const unique = [...new Set(data.map((p: any) => p.brand).filter(Boolean))].sort();
+            setAllBrands(unique);
+            setFilteredBrandOptions(unique);
+          }
+        }),
+      supabase
+        .from("price_lists")
+        .select("id, name")
+        .eq("company_id", currentCompanyId)
+        .then(({ data }) => {
+          if (data) setPriceLists(data);
+        }),
+    ]);
   }, [currentCompanyId]);
 
   useEffect(() => {
@@ -404,6 +539,9 @@ function DashboardPage() {
         onBrandChange={handleBrandChange}
         query={searchQuery}
         onQueryChange={handleQueryChange}
+        filterOptions={filterOptions}
+        onFilterChange={setFilterOptions}
+        priceLists={priceLists}
       />
 
       {showResults && (

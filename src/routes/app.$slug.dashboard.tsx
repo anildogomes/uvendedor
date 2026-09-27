@@ -483,6 +483,14 @@ function DashboardPage() {
         .then(({ data }) => {
           if (data) setPriceLists(data as PriceList[]);
         }),
+      supabase
+        .from("companies")
+        .select("name, logo_url")
+        .eq("id", currentCompanyId)
+        .single()
+        .then(({ data }) => {
+          if (data) setCompanyData({ name: data.name, logo_url: data.logo_url });
+        }),
     ]);
   }, [currentCompanyId]);
 
@@ -550,6 +558,8 @@ function DashboardPage() {
     setExportingPdf(true);
     try {
       await generateCatalogPdf(products, "grid", {
+        title: companyData?.name || "Catálogo",
+        company: { name: companyData?.name || "", logoUrl: companyData?.logo_url || "" },
         hidePrices: filterOptions.hidePrices,
         priceList: selectedPriceList,
       });

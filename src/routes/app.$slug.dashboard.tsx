@@ -548,8 +548,10 @@ function DashboardPage() {
     }
     setExportingPdf(true);
     try {
-      // Passa a lista de preços selecionada para o PDF ajustar os preços
-      await generateCatalogPdf(products, "grid", { hidePrices: filterOptions.hidePrices, priceList: selectedPriceList });
+      await generateCatalogPdf(products, "grid", {
+        hidePrices: filterOptions.hidePrices,
+        priceList: selectedPriceList,
+      });
       toast.success("PDF gerado com sucesso!");
     } catch (err) {
       toast.error("Falha ao gerar o PDF.");

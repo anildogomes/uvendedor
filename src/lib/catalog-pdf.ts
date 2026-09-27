@@ -13,12 +13,35 @@ export type CatalogProduct = {
 
 export type CatalogFormat = "list" | "grid" | "grid-no-price";
 
+type PriceList = {
+  id: string;
+  name: string;
+  adjustment_type: string | null;
+  adjustment_percent: number | null;
+};
+
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
+  if (!priceList || !priceList.adjustment_percent) return basePrice;
+  const pct = Math.abs(Number(priceList.adjustment_percent));
+  const adjType = (priceList.adjustment_type || "").toUpperCase();
+  const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
+  if (isIncrease) {
+    return basePrice * (1 + pct / 100);
+  }
+  return basePrice * (1 - pct / 100);
+}
 
 export async function generateCatalogPdf(
   products: CatalogProduct[],
   format: CatalogFormat,
-  opts: { title?: string; company?: { name?: string | null; logoUrl?: string | null } } = {},
+  opts: {
+    title?: string;
+    company?: { name?: string | null; logoUrl?: string | null };
+    hidePrices?: boolean;
+    priceList?: PriceList | null;
+  } = {},
 ) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
@@ -29,12 +52,22 @@ export async function generateCatalogPdf(
   const logoDataUrl = opts.company?.logoUrl ? await loadImageDataUrl(opts.company.logoUrl) : null;
   const hasBrand = !!(logoDataUrl || companyName);
   const headerH = hasBrand ? 20 : 10;
+  const hidePrices = opts.hidePrices ?? false;
+  const priceList = opts.priceList ?? null;
+
+  // Apply price adjustments
+  const adjustedProducts = products.map((p) => ({
+    ...p,
+    price: hidePrices
+      ? null
+      : applyPriceAdjustment(Number(p.price), priceList),
+  }));
 
   // Pre-load product images (skip for list format — text only)
   const imageCache = new Map<string, string | null>();
   if (format !== "list") {
     await Promise.all(
-      products.map(async (p) => {
+      adjustedProducts.map(async (p) => {
         if (p.image_url && !imageCache.has(p.image_url)) {
           imageCache.set(p.image_url, await loadImageDataUrl(p.image_url));
         }
@@ -97,7 +130,7 @@ export async function generateCatalogPdf(
     doc.line(margin, y + 1.5, pageW - margin, y + 1.5);
     y += 6;
 
-    for (const p of products) {
+    for (const p of adjustedProducts) {
       if (y + rowH > pageH - 12) {
         doc.addPage();
         drawHeader();
@@ -117,7 +150,9 @@ export async function generateCatalogPdf(
       doc.setFont("helvetica", "bold");
       doc.setFontSize(9);
       doc.setTextColor(238, 77, 45);
-      doc.text(brl.format(Number(p.price)), colPrice, y, { align: "right" });
+      if (p.price != null) {
+        doc.text(brl.format(p.price), colPrice, y, { align: "right" });
+      }
       doc.setTextColor(0);
       doc.setDrawColor(235);
       doc.line(margin, y + 2, pageW - margin, y + 2);
@@ -135,7 +170,7 @@ export async function generateCatalogPdf(
     const startY = margin + headerH;
     const showPrice = format === "grid";
 
-    products.forEach((p, i) => {
+    adjustedProducts.forEach((p, i) => {
       const pageIdx = Math.floor(i / (cols * rows));
       const idx = i % (cols * rows);
       if (idx === 0) {
@@ -178,11 +213,11 @@ export async function generateCatalogPdf(
 
         doc.setTextColor(0);
       }
-      if (showPrice) {
+      if (showPrice && p.price != null) {
         doc.setFont("helvetica", "bold");
         doc.setFontSize(10);
         doc.setTextColor(238, 77, 45);
-        doc.text(brl.format(Number(p.price)), x + cellW - 2, y + cellH - 2, { align: "right" });
+        doc.text(brl.format(p.price), x + cellW - 2, y + cellH - 2, { align: "right" });
         doc.setTextColor(0);
       }
     });

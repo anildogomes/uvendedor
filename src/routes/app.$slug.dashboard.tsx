@@ -443,6 +443,7 @@ function DashboardPage() {
 
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [companyData, setCompanyData] = useState<{ name: string; logo_url: string | null } | null>(null);
   const [selectedBrand, setSelectedBrand] = useState("all");
   const [stockFilter, setStockFilter] = useState<StockFilter>("available");
   const [sortOrder, setSortOrder] = useState<SortOrder>("reference");

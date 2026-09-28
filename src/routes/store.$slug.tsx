@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -16,11 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SuggestProductFAB } from "@/components/suggest-product-fab";
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-} from "@/components/ui/carousel";
+
 
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -383,54 +379,13 @@ function StorePage() {
                       .filter(matchesFilters);
                     if (items.length === 0) return null;
                     return (
-                      <section key={sec.id}>
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <h3 className="text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
-                          <div className="flex shrink-0 items-center gap-1">
-                            <button
-                              type="button"
-                              aria-label={`Ver seção anterior de ${sec.title}`}
-                              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-                              onClick={(event) => {
-                                const carousel = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-control='prev']");
-                                carousel?.click();
-                              }}
-                            >
-                              <ChevronLeft className="h-4 w-4" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Ver próxima seção de ${sec.title}`}
-                              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-                              onClick={(event) => {
-                                const carousel = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-control='next']");
-                                carousel?.click();
-                              }}
-                            >
-                              <ChevronRight className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </div>
-                        <Carousel opts={{ align: "start", loop: items.length > 1 }}>
-                          <CarouselContent className="-ml-0 gap-2 sm:gap-3">
-                            {items.map((p) => (
-                              <CarouselItem key={p.id} className="basis-[48%] pl-0 sm:basis-[32%] lg:basis-[24%]">
-                                {renderCard(p)}
-                              </CarouselItem>
-                            ))}
-                          </CarouselContent>
-                          <div className="sr-only">
-                            <button type="button" data-carousel-control="prev" onClick={(event) => {
-                              const viewport = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-viewport]");
-                              viewport?.querySelector<HTMLElement>("[data-carousel-prev]")?.click();
-                            }}>Anterior</button>
-                            <button type="button" data-carousel-control="next" onClick={(event) => {
-                              const viewport = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-viewport]");
-                              viewport?.querySelector<HTMLElement>("[data-carousel-next]")?.click();
-                            }}>Próximo</button>
-                          </div>
-                        </Carousel>
-                      </section>
+                      <ProductSection
+                        key={sec.id}
+                        title={sec.title}
+                        primaryColor={primary}
+                        items={items}
+                        renderItem={renderCard}
+                      />
                     );
                   })
                 )}
@@ -441,6 +396,117 @@ function StorePage() {
       </main>
       <SuggestProductFAB companyId={company.id} />
     </div>
+  );
+}
+
+function ProductSection({
+  title,
+  primaryColor,
+  items,
+  renderItem,
+}: {
+  title: string;
+  primaryColor?: string;
+  items: StoreProduct[];
+  renderItem: (product: StoreProduct) => ReactNode;
+}) {
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const [canGoBack, setCanGoBack] = useState(false);
+  const [canGoForward, setCanGoForward] = useState(items.length > 1);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+
+    const updateControls = () => {
+      const maxScroll = viewport.scrollWidth - viewport.clientWidth;
+      setCanGoBack(viewport.scrollLeft > 2);
+      setCanGoForward(maxScroll > 2 && viewport.scrollLeft < maxScroll - 2);
+    };
+
+    const frame = requestAnimationFrame(updateControls);
+    viewport.addEventListener("scroll", updateControls, { passive: true });
+    const resizeObserver = new ResizeObserver(updateControls);
+    resizeObserver.observe(viewport);
+    if (viewport.firstElementChild) resizeObserver.observe(viewport.firstElementChild);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("scroll", updateControls);
+      resizeObserver.disconnect();
+    };
+  }, [items.length]);
+
+  const move = (direction: -1 | 1) => {
+    const viewport = viewportRef.current;
+    const firstCard = viewport?.querySelector<HTMLElement>("[data-product-rail-card]");
+    if (!viewport || !firstCard) return;
+
+    const styles = window.getComputedStyle(viewport);
+    const gap = Number.parseFloat(styles.columnGap || styles.gap) || 0;
+    const step = firstCard.getBoundingClientRect().width + gap;
+    const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+    const tolerance = Math.min(4, step * 0.08);
+
+    if (direction > 0 && viewport.scrollLeft >= maxScroll - tolerance) {
+      viewport.scrollTo({ left: 0, behavior: "smooth" });
+      return;
+    }
+
+    if (direction < 0 && viewport.scrollLeft <= tolerance) {
+      viewport.scrollTo({ left: maxScroll, behavior: "smooth" });
+      return;
+    }
+
+    viewport.scrollBy({ left: step * direction, behavior: "smooth" });
+  };
+
+  return (
+    <section aria-label={title}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="min-w-0 truncate text-lg font-semibold sm:text-xl" style={primaryColor ? { color: primaryColor } : undefined}>
+          {title}
+        </h3>
+        <div className="flex shrink-0 items-center gap-1">
+          <button
+            type="button"
+            aria-label={`Ver produto anterior em ${title}`}
+            className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-foreground disabled:opacity-40"
+            onClick={() => move(-1)}
+            disabled={items.length <= 1}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Ver próximo produto em ${title}`}
+            className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-foreground disabled:opacity-40"
+            onClick={() => move(1)}
+            disabled={items.length <= 1}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div
+        ref={viewportRef}
+        role="region"
+        aria-label={`Produtos de ${title}`}
+        tabIndex={0}
+        className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3"
+      >
+        {items.map((product) => (
+          <div
+            key={product.id}
+            data-product-rail-card="true"
+            className="w-[72%] shrink-0 snap-start sm:w-[42%] md:w-[32%] lg:w-[27%] xl:w-[25%]"
+          >
+            {renderItem(product)}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

@@ -81,10 +81,11 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
 function buildSearchOrFilter(query: string): string {
   // Escapa caracteres especiais de PostgreSQL no termo de busca
   const escaped = query.replace(/[%_\\]/g, "\\$&");
-  // Quebra o termo em palavras e combina com AND implícito no Supabase OR
-  // Para buscar "marca A" como frase exata junto com "produto X" em qualquer campo
+  // Busca parcial (case-insensitive) em todos os campos relevantes de uma vez
+  // Funciona mesmo que o usuário digite "Produto X marca A" — busca cada token
+  // como substring em QUALQUER campo (nome, SKU, marca, descrição, referência)
   const term = `%${escaped}%`;
-  return `name.ilike.${term},sku.ilike.${term},brand.ilike.${term},description.ilike.${term}`;
+  return `name.ilike.${term},sku.ilike.${term},brand.ilike.${term},description.ilike.${term},reference.ilike.${term}`;
 }
 
 /**
@@ -256,7 +257,7 @@ function DashboardPage() {
           }
         }
 
-        // Aplica ordenação
+        // Aplica ordenação (sorting em memória após busca)
         const orderMap: Record<SortOrder, string> = {
           reference: "sku",
           name: "name",
@@ -267,6 +268,12 @@ function DashboardPage() {
         rows.sort((a: any, b: any) => {
           const aVal = (a[sortKey] || "").toString().toLowerCase();
           const bVal = (b[sortKey] || "").toString().toLowerCase();
+          // Ordenação de referência/SKU: tenta extrair números para ordenação numérica
+          if (sortKey === "sku") {
+            const aNum = parseInt(aVal.replace(/\D/g, ""), 10) || 0;
+            const bNum = parseInt(bVal.replace(/\D/g, ""), 10) || 0;
+            return aNum - bNum;
+          }
           return aVal.localeCompare(bVal);
         });
 

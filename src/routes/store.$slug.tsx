@@ -26,6 +26,15 @@ type StoreProduct = {
   image_url: string | null; sku: string | null;
 };
 
+function normalizeBrandName(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/g, " ")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("pt-BR");
+}
+
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
     const { data: companyRow } = await supabase
@@ -81,7 +90,9 @@ export const Route = createFileRoute("/store/$slug")({
       .eq("company_id", company.id);
     const brandLogos: Record<string, string> = {};
     (logoRows ?? []).forEach((l: any) => {
-      if (l.brand_name && l.logo_url) brandLogos[l.brand_name] = l.logo_url;
+      if (l.brand_name && l.logo_url) {
+        brandLogos[normalizeBrandName(l.brand_name)] = l.logo_url;
+      }
     });
 
     return { company, featured, sections, allBrands, brandLogos };
@@ -192,11 +203,14 @@ function StorePage() {
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
 
-  // Monta lista de marcas com logo para a seção especial
+  // Monta a vitrine somente com marcas que aparecem nos produtos e possuem logo.
   const brandsWithLogo = useMemo(() => {
-    return allBrands
-      .filter((b) => brandLogos[b])
-      .map((b) => ({ name: b, logoUrl: brandLogos[b] }));
+    const names = new Map<string, string>();
+    for (const name of allBrands) {
+      const key = normalizeBrandName(name);
+      if (key && brandLogos[key] && !names.has(key)) names.set(key, name);
+    }
+    return Array.from(names, ([key, name]) => ({ name, logoUrl: brandLogos[key] }));
   }, [allBrands, brandLogos]);
 
   const handleBrandClick = (brandName: string) => {
@@ -325,25 +339,50 @@ function StorePage() {
             </div>
           </div>
 
-          {/* Seção: As melhores marcas estão aqui */}
+          {/* Vitrine horizontal contínua das marcas com produtos e logos. */}
           {!hasQuery && brandsWithLogo.length > 0 && (
-            <div className="mt-10 w-full max-w-5xl">
-              <h3 className="mb-4 text-center text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
+            <section
+              className="-mx-2 mt-10 w-[calc(100%+1rem)] overflow-hidden sm:-mx-6 sm:w-[calc(100%+3rem)]"
+              aria-labelledby="store-brands-title"
+            >
+              <h3
+                id="store-brands-title"
+                className="mb-4 px-2 text-center text-lg font-semibold sm:px-6 sm:text-xl"
+                style={primary ? { color: primary } : undefined}
+              >
                 As melhores marcas estão aqui
               </h3>
-              <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-                {brandsWithLogo.map((b) => (
-                  <button
-                    key={b.name}
-                    onClick={() => handleBrandClick(b.name)}
-                    title={`Ver produtos ${b.name}`}
-                    className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2 transition-shadow hover:shadow-md"
-                  >
-                    <img src={b.logoUrl} alt={b.name} className="max-h-full max-w-full object-contain" />
-                  </button>
-                ))}
+              <div className="store-brand-marquee group relative w-full overflow-hidden py-1">
+                <div className="store-brand-marquee__track flex w-max items-center gap-3 motion-reduce:translate-x-0">
+                  {[0, 1].map((copyIndex) => (
+                    <div
+                      key={copyIndex}
+                      className="flex shrink-0 items-center gap-3 pr-3"
+                      aria-hidden={copyIndex === 1 ? "true" : undefined}
+                    >
+                      {brandsWithLogo.map((brandItem) => (
+                        <button
+                          key={`${copyIndex}-${brandItem.name}`}
+                          type="button"
+                          tabIndex={copyIndex === 1 ? -1 : undefined}
+                          onClick={() => handleBrandClick(brandItem.name)}
+                          title={`Ver produtos ${brandItem.name}`}
+                          aria-label={`Ver produtos da marca ${brandItem.name}`}
+                          className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:h-28 sm:w-28"
+                        >
+                          <img
+                            src={brandItem.logoUrl}
+                            alt={brandItem.name}
+                            className="max-h-full max-w-full object-contain"
+                            loading="lazy"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            </section>
           )}
 
           <div className="mt-10 w-full max-w-5xl">

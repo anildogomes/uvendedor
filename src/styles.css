@@ -143,6 +143,27 @@
   }
 }
 
+@keyframes store-brand-marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.store-brand-marquee__track {
+  animation: store-brand-marquee-scroll 38s linear infinite;
+  will-change: transform;
+}
+
+.store-brand-marquee:hover .store-brand-marquee__track,
+.store-brand-marquee:focus-within .store-brand-marquee__track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .store-brand-marquee__track {
+    animation: none;
+  }
+}
+
 /* NEXUS-PRO:WATERMARK-HIDE:START */
 /* Overlay do badge oficial ocultado por conflito com UI custom.
    Bloco idempotente gerenciado pela extensão Nexus Pro.

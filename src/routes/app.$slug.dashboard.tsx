@@ -281,29 +281,52 @@ function SearchPage() {
               onClick={() => setIsFilterOpen((v) => !v)}
               className={cn(
                 "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
-                (isFilterOpen || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
+                (isFilterOpen || category || priceList) ? "text-primary" : "text-muted-foreground",
               )}
             >
               <Eye className="h-[18px] w-[18px]" />
-              {(category || availability !== "available") && (
+              {(category || priceList) && (
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
               )}
             </button>
           </div>
         </div>
 
+        {debounced.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">Exibir:</span>
+            <div className="inline-flex rounded-full border border-[#E5E7EB] bg-background">
+              <button
+                type="button"
+                onClick={() => setAvailability("available")}
+                className={cn(
+                  "rounded-l-full px-3 py-1 text-xs font-medium transition",
+                  availability === "available"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-accent",
+                )}
+              >
+                Disponíveis
+              </button>
+              <button
+                type="button"
+                onClick={() => setAvailability("all")}
+                className={cn(
+                  "rounded-r-full px-3 py-1 text-xs font-medium transition",
+                  availability === "all"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-accent",
+                )}
+              >
+                Todos
+              </button>
+            </div>
+          </div>
+        )}
+
         {isFilterOpen && (
           <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
-                <SelectTrigger className="rounded-full bg-background">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="available">Disponíveis</SelectItem>
-                  <SelectItem value="all">Todos</SelectItem>
-                </SelectContent>
-              </Select>
               <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
                 <SelectTrigger className="rounded-full bg-background">
                   <SelectValue placeholder="Lista de Preço" />

@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Truck } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Truck, Tag } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/suppliers")({
   head: () => ({ meta: [{ title: "Fornecedores — Uvendedor" }] }),
@@ -7,6 +7,7 @@ export const Route = createFileRoute("/app/$slug/suppliers")({
 });
 
 function SuppliersPage() {
+  const { slug } = Route.useParams();
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">
@@ -18,6 +19,24 @@ function SuppliersPage() {
           <p className="text-sm text-muted-foreground">Gerencie seus fornecedores.</p>
         </div>
       </div>
+
+      {/* Quick access to Brands */}
+      <div className="mb-4">
+        <Link
+          to="/app/$slug/brands"
+          params={{ slug }}
+          className="flex items-center gap-3 rounded-xl border border-border bg-background p-4 transition-shadow hover:shadow-md"
+        >
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/30 dark:text-blue-400">
+            <Tag className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-semibold">Marcas</h2>
+            <p className="text-xs text-muted-foreground">Cadastre logos das marcas dos seus produtos</p>
+          </div>
+        </Link>
+      </div>
+
       <div className="rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
         Nenhum fornecedor cadastrado ainda.
       </div>

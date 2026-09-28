@@ -29,7 +29,10 @@ const saveLogoSchema = z.object({
 export const saveBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => saveLogoSchema.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, middlewares }) => {
+    const auth = middlewares?.get("requireSupabaseAuth");
+    const userId = (auth as any)?.user?.id ?? null;
+
     // Garante que o bucket existe
     const { data: bucket } = await supabaseAdmin.storage.getBucket(BUCKET);
     if (!bucket) {
@@ -43,23 +46,30 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
       }
     }
 
-    // Remove arquivo anterior se existir
-    if (data.existingLogoId) {
-      const { data: old } = await supabaseAdmin
+    // Busca o logo existente para remover arquivo antigo
+    let existingId: string | null = data.existingLogoId ?? null;
+    let existingUrl: string | null = null;
+    if (!existingId) {
+      const { data: existing } = await supabaseAdmin
         .from("brand_logos")
-        .select("logo_url")
-        .eq("id", data.existingLogoId)
+        .select("id, logo_url")
+        .eq("company_id", data.companyId)
+        .eq("brand_name", data.brandName)
         .maybeSingle();
-      if (old?.logo_url) {
-        const oldPath = extractStoragePath(old.logo_url);
-        if (oldPath) await supabaseAdmin.storage.from(BUCKET).remove([oldPath]);
-      }
+      existingId = existing?.id ?? null;
+      existingUrl = existing?.logo_url ?? null;
+    }
+
+    // Remove arquivo anterior se existir
+    if (existingUrl) {
+      const oldPath = extractStoragePath(existingUrl);
+      if (oldPath) await supabaseAdmin.storage.from(BUCKET).remove([oldPath]);
     }
 
     // Faz upload do arquivo
     const ext = (data.filename.split(".").pop() || "jpg").toLowerCase();
     const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
-    const idPart = data.existingLogoId ?? "new";
+    const idPart = existingId ?? "new";
     const path = `${data.companyId}/${idPart}-${Date.now()}.${safeExt}`;
 
     const buffer = Buffer.from(data.dataBase64, "base64");
@@ -69,21 +79,28 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
     if (upErr) throw new Error(upErr.message);
 
     const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
-    const publicUrl = (pub?.publicUrl ?? pub?.publicURL) as string | null;
+    const publicUrl = (pub?.publicUrl ?? (pub as any)?.publicURL) as string | null;
     if (!publicUrl) throw new Error("Não foi possível obter URL pública do arquivo.");
+
+    // Prepara dados para upsert — inclui id quando existente para fazer UPDATE, não INSERT
+    const upsertData: Record<string, unknown> = {
+      company_id: data.companyId,
+      brand_name: data.brandName,
+      logo_url: publicUrl,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (existingId) {
+      upsertData.id = existingId;
+    } else {
+      upsertData.created_at = new Date().toISOString();
+      if (userId) upsertData.created_by = userId;
+    }
 
     // Upsert no banco
     const { error: upsertErr } = await supabaseAdmin
       .from("brand_logos")
-      .upsert(
-        {
-          company_id: data.companyId,
-          brand_name: data.brandName,
-          logo_url: publicUrl,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "company_id,brand_name" },
-      );
+      .upsert(upsertData, { onConflict: "id" });
     if (upsertErr) throw new Error(upsertErr.message);
 
     return { publicUrl, path };

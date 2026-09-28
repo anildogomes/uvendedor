@@ -132,6 +132,8 @@ function StorePage() {
     company.store_default_stock_filter === "available" ? "available" : "all",
   );
   const [brand, setBrand] = useState<string>("__all");
+  const [liveBrandLogos, setLiveBrandLogos] = useState<Record<string, string>>(brandLogos);
+  const brandLogosRequestRef = useRef(0);
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [brandOptions, setBrandOptions] = useState<string[]>(() => {
@@ -150,6 +152,51 @@ function StorePage() {
     setFeatured((prev) => patch(prev) ?? prev);
     setResults((prev) => patch(prev));
   });
+
+  useEffect(() => {
+    setLiveBrandLogos(brandLogos);
+  }, [brandLogos]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel(`store-brand-logos:${company.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "brand_logos",
+          filter: `company_id=eq.${company.id}`,
+        },
+        () => {
+          const requestId = ++brandLogosRequestRef.current;
+          void supabase
+            .from("brand_logos")
+            .select("brand_name, logo_url")
+            .eq("company_id", company.id)
+            .then(({ data, error }) => {
+              if (requestId !== brandLogosRequestRef.current) return;
+              if (error) {
+                console.error("[StorePage] Erro ao sincronizar logos das marcas:", error);
+                return;
+              }
+
+              const nextLogos: Record<string, string> = {};
+              for (const row of data ?? []) {
+                if (!row.brand_name || !row.logo_url) continue;
+                nextLogos[normalizeBrandName(row.brand_name)] = row.logo_url;
+              }
+              setLiveBrandLogos(nextLogos);
+            });
+        },
+      )
+      .subscribe();
+
+    return () => {
+      brandLogosRequestRef.current += 1;
+      void supabase.removeChannel(channel);
+    };
+  }, [company.id]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300);
@@ -203,15 +250,19 @@ function StorePage() {
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
 
-  // Monta a vitrine somente com marcas que aparecem nos produtos e possuem logo.
-  const brandsWithLogo = useMemo(() => {
+  // Exibe todas as marcas dos produtos. A imagem é usada quando existe;
+  // caso contrário, o próprio nome identifica a marca na vitrine.
+  const visibleBrands = useMemo(() => {
     const names = new Map<string, string>();
     for (const name of allBrands) {
       const key = normalizeBrandName(name);
-      if (key && brandLogos[key] && !names.has(key)) names.set(key, name);
+      if (key && !names.has(key)) names.set(key, name);
     }
-    return Array.from(names, ([key, name]) => ({ name, logoUrl: brandLogos[key] }));
-  }, [allBrands, brandLogos]);
+    return Array.from(names, ([key, name]) => ({
+      name,
+      logoUrl: liveBrandLogos[key] ?? null,
+    }));
+  }, [allBrands, liveBrandLogos]);
 
   const handleBrandClick = (brandName: string) => {
     setBrand(brandName);
@@ -340,7 +391,7 @@ function StorePage() {
           </div>
 
           {/* Vitrine horizontal contínua das marcas com produtos e logos. */}
-          {!hasQuery && brandsWithLogo.length > 0 && (
+          {!hasQuery && visibleBrands.length > 0 && (
             <section
               className="-mx-2 mt-10 w-[calc(100%+1rem)] overflow-hidden sm:-mx-6 sm:w-[calc(100%+3rem)]"
               aria-labelledby="store-brands-title"
@@ -360,7 +411,7 @@ function StorePage() {
                       className="flex shrink-0 items-center gap-3 pr-3"
                       aria-hidden={copyIndex === 1 ? "true" : undefined}
                     >
-                      {brandsWithLogo.map((brandItem) => (
+                      {visibleBrands.map((brandItem) => (
                         <button
                           key={`${copyIndex}-${brandItem.name}`}
                           type="button"
@@ -368,14 +419,20 @@ function StorePage() {
                           onClick={() => handleBrandClick(brandItem.name)}
                           title={`Ver produtos ${brandItem.name}`}
                           aria-label={`Ver produtos da marca ${brandItem.name}`}
-                          className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:h-28 sm:w-28"
+                          className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2.5 text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:h-28 sm:w-28"
                         >
-                          <img
-                            src={brandItem.logoUrl}
-                            alt={brandItem.name}
-                            className="max-h-full max-w-full object-contain"
-                            loading="lazy"
-                          />
+                          {brandItem.logoUrl ? (
+                            <img
+                              src={brandItem.logoUrl}
+                              alt={brandItem.name}
+                              className="max-h-full max-w-full object-contain"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <span className="line-clamp-3 px-1 text-sm font-semibold leading-snug text-foreground">
+                              {brandItem.name}
+                            </span>
+                          )}
                         </button>
                       ))}
                     </div>

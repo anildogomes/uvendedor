@@ -176,6 +176,30 @@ function BrandsPage() {
     };
   }, [loadBrands]);
 
+  useEffect(() => {
+    if (!currentCompanyId) return;
+
+    const channel = supabase
+      .channel(`brands-page-logo:${currentCompanyId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "brand_logos",
+          filter: `company_id=eq.${currentCompanyId}`,
+        },
+        () => {
+          void loadBrands();
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [currentCompanyId, loadBrands]);
+
   const openEdit = (brand: MergedBrand) => {
     setEditingBrand(brand);
     setBrandName(brand.brandName);

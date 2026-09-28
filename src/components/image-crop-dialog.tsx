@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -37,10 +37,24 @@ export function ImageCropDialog({
   onConfirm: (blob: Blob) => void;
   busy?: boolean;
 }) {
-  const [src] = useState(() => (file ? URL.createObjectURL(file) : ""));
+  const [src, setSrc] = useState<string>("");
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area | null>(null);
+
+  // Atualiza src reativamente quando o arquivo muda
+  useEffect(() => {
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setSrc(url);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setArea(null);
+      return () => URL.revokeObjectURL(url);
+    } else {
+      setSrc("");
+    }
+  }, [file]);
 
   const onCropComplete = useCallback((_: Area, pixels: Area) => setArea(pixels), []);
 

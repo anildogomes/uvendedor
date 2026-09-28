@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,6 +16,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SuggestProductFAB } from "@/components/suggest-product-fab";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+} from "@/components/ui/carousel";
 
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -379,10 +384,52 @@ function StorePage() {
                     if (items.length === 0) return null;
                     return (
                       <section key={sec.id}>
-                        <h3 className="mb-3 text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
-                        <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                          {items.map((p) => renderCard(p))}
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <h3 className="text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>{sec.title}</h3>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Ver seção anterior de ${sec.title}`}
+                              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                              onClick={(event) => {
+                                const carousel = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-control='prev']");
+                                carousel?.click();
+                              }}
+                            >
+                              <ChevronLeft className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Ver próxima seção de ${sec.title}`}
+                              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition hover:border-primary hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
+                              onClick={(event) => {
+                                const carousel = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-control='next']");
+                                carousel?.click();
+                              }}
+                            >
+                              <ChevronRight className="h-4 w-4" />
+                            </button>
+                          </div>
                         </div>
+                        <Carousel opts={{ align: "start", loop: items.length > 1 }}>
+                          <CarouselContent className="-ml-0 gap-2 sm:gap-3">
+                            {items.map((p) => (
+                              <CarouselItem key={p.id} className="basis-[48%] pl-0 sm:basis-[32%] lg:basis-[24%]">
+                                {renderCard(p)}
+                              </CarouselItem>
+                            ))}
+                          </CarouselContent>
+                          <div className="sr-only">
+                            <button type="button" data-carousel-control="prev" onClick={(event) => {
+                              const viewport = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-viewport]");
+                              viewport?.querySelector<HTMLElement>("[data-carousel-prev]")?.click();
+                            }}>Anterior</button>
+                            <button type="button" data-carousel-control="next" onClick={(event) => {
+                              const viewport = event.currentTarget.closest("section")?.querySelector<HTMLElement>("[data-carousel-viewport]");
+                              viewport?.querySelector<HTMLElement>("[data-carousel-next]")?.click();
+                            }}>Próximo</button>
+                          </div>
+                        </Carousel>
                       </section>
                     );
                   })

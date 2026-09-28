@@ -149,8 +149,16 @@
 }
 
 .store-brand-marquee__track {
-  animation: store-brand-marquee-scroll 38s linear infinite;
+  animation: store-brand-marquee-scroll 80s linear infinite;
   will-change: transform;
+}
+
+.store-brand-marquee [data-brand-row="forward"] .store-brand-marquee__track {
+  animation-direction: normal;
+}
+
+.store-brand-marquee [data-brand-row="backward"] .store-brand-marquee__track {
+  animation-direction: reverse;
 }
 
 .store-brand-marquee:hover .store-brand-marquee__track,

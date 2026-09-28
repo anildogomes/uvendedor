@@ -390,6 +390,14 @@ function StorePage() {
             </div>
           </div>
 
+          {!hasQuery && (
+            <BrandShowcase
+              primaryColor={primary}
+              brands={visibleBrands}
+              onSelect={handleBrandClick}
+            />
+          )}
+
           <div className="mt-10 w-full max-w-5xl">
             {hasQuery ? (
               loading ? (
@@ -437,62 +445,93 @@ function StorePage() {
             )}
           </div>
 
-          {/* Vitrine horizontal contínua das marcas, mantida ao final da loja. */}
-          {visibleBrands.length > 0 && (
-            <section
-              className="-mx-2 mt-10 w-[calc(100%+1rem)] overflow-hidden pb-2 sm:-mx-6 sm:w-[calc(100%+3rem)]"
-              aria-labelledby="store-brands-title"
-            >
-              <h3
-                id="store-brands-title"
-                className="mb-4 px-2 text-center text-lg font-semibold sm:px-6 sm:text-xl"
-                style={primary ? { color: primary } : undefined}
-              >
-                As melhores marcas estão aqui
-              </h3>
-              <div className="store-brand-marquee group relative w-full overflow-hidden py-1">
-                <div className="store-brand-marquee__track flex w-max items-center gap-3 motion-reduce:translate-x-0">
-                  {[0, 1].map((copyIndex) => (
-                    <div
-                      key={copyIndex}
-                      className="flex shrink-0 items-center gap-3 pr-3"
-                      aria-hidden={copyIndex === 1 ? "true" : undefined}
-                    >
-                      {visibleBrands.map((brandItem) => (
-                        <button
-                          key={`${copyIndex}-${brandItem.name}`}
-                          type="button"
-                          tabIndex={copyIndex === 1 ? -1 : undefined}
-                          onClick={() => handleBrandClick(brandItem.name)}
-                          title={`Ver produtos ${brandItem.name}`}
-                          aria-label={`Ver produtos da marca ${brandItem.name}`}
-                          className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2.5 text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:h-28 sm:w-28"
-                        >
-                          {brandItem.logoUrl ? (
-                            <img
-                              src={brandItem.logoUrl}
-                              alt={brandItem.name}
-                              className="max-h-full max-w-full object-contain"
-                              loading="lazy"
-                            />
-                          ) : (
-                            <span className="line-clamp-3 px-1 text-sm font-semibold leading-snug text-foreground">
-                              {brandItem.name}
-                            </span>
-                          )}
-                        </button>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </section>
+          {hasQuery && (
+            <BrandShowcase
+              primaryColor={primary}
+              brands={visibleBrands}
+              onSelect={handleBrandClick}
+              className="mt-10"
+            />
           )}
         </div>
       </main>
       <SuggestProductFAB companyId={company.id} />
     </div>
   );
+}
+
+function BrandShowcase({
+  primaryColor,
+  brands,
+  onSelect,
+  className = "mt-10",
+}: {
+  primaryColor?: string;
+  brands: Array<{ name: string; logoUrl: string | null }>;
+  onSelect: (brandName: string) => void;
+  className?: string;
+}) {
+  if (brands.length === 0) return null;
+
+  const renderBrands = (rowIndex: number) => (
+    <div className="store-brand-marquee__track flex w-max items-center gap-3 motion-reduce:translate-x-0">
+      {[0, 1].map((copyIndex) => (
+        <div
+          key={copyIndex}
+          className="flex shrink-0 items-center gap-3 pr-3"
+          aria-hidden={copyIndex === 1 ? "true" : undefined}
+        >
+          {brands.map((brandItem) => (
+            <button
+              key={`${copyIndex}-${brandItem.name}`}
+              type="button"
+              tabIndex={copyIndex === 1 ? -1 : undefined}
+              onClick={() => onSelect(brandItem.name)}
+              title={`Ver produtos ${brandItem.name}`}
+              aria-label={`Ver produtos da marca ${brandItem.name}`}
+              className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2.5 text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:h-28 sm:w-28"
+            >
+              {brandItem.logoUrl ? (
+                <img
+                  src={brandItem.logoUrl}
+                  alt={brandItem.name}
+                  className="max-h-full max-w-full object-contain"
+                  loading="lazy"
+                />
+              ) : (
+                <span className="line-clamp-3 px-1 text-sm font-semibold leading-snug text-foreground">
+                  {brandItem.name}
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <section
+      className={`-mx-2 w-[calc(100%+1rem)] overflow-hidden pb-2 sm:-mx-6 sm:w-[calc(100%+3rem)] ${className}`}
+      aria-labelledby={`store-brands-title-${rowAriaId(brands)}`}
+    >
+      <h3
+        id={`store-brands-title-${rowAriaId(brands)}`}
+        className="mb-4 px-2 text-center text-lg font-semibold sm:px-6 sm:text-xl"
+        style={primaryColor ? { color: primaryColor } : undefined}
+      >
+        As melhores marcas estão aqui
+      </h3>
+      <div className="store-brand-marquee group relative w-full overflow-hidden py-1" data-row={rowAriaId(brands)}>
+        <div data-brand-row="forward">{renderBrands(0)}</div>
+        <div data-brand-row="backward" className="mt-1">{renderBrands(1)}</div>
+      </div>
+    </section>
+  );
+}
+
+function rowAriaId(brands: Array<{ name: string }>): string {
+  return brands.map((brand) => normalizeBrandName(brand.name)).join("-").slice(0, 80);
 }
 
 function ProductSection({

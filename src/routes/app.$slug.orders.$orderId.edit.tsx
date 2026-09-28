@@ -15,6 +15,7 @@ import { ProductCard } from "@/components/product-card";
 import { updateQuote } from "@/lib/quotes-update.functions";
 import { validatePayment } from "@/lib/payment-rules";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
+import { sharedProductSearch } from "@/lib/product-search.functions";
 
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
@@ -119,23 +120,28 @@ function EditQuotePage() {
 
   const productsTick = useProductsRealtime(currentCompanyId);
 
+  // Usa sharedProductSearch — mesma lógica da loja virtual: busca por nome, SKU, marca, categoria, descrição e conversões
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = productQuery.trim();
     if (q.length < 2) { setProductResults([]); setSearching(false); return; }
     setSearching(true);
-    const tokens = q.split(/\s+/).filter(Boolean);
-    const t = setTimeout(() => {
-      let req = supabase.from("products").select("id, name, sku, price, brand, category, stock, image_url").eq("company_id", currentCompanyId).eq("hidden" as any, false);
-      for (const tok of tokens) {
-        const safe = tok.replace(/[,()]/g, " ");
-        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%`);
-      }
-      if (!showOutOfStock) req = req.gt("stock", 0);
-      req.order("name").limit(50).then(({ data }) => {
-        setProductResults((data as Product[]) ?? []);
-        setSearching(false);
+    const t = setTimeout(async () => {
+      const results = await sharedProductSearch(currentCompanyId, q, {
+        hideHidden: true,
+        stockFilter: showOutOfStock ? "all" : "available",
       });
+      setProductResults(results.map((p) => ({
+        id: p.id,
+        name: p.name,
+        sku: p.sku,
+        price: p.price,
+        brand: p.brand,
+        category: p.category,
+        stock: p.stock,
+        image_url: p.image_url,
+      })));
+      setSearching(false);
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);

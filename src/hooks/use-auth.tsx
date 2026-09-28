@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -35,12 +35,17 @@ interface AuthContextValue {
   currentMembership: Membership | null;
   isOwner: boolean;
   loading: boolean;
+  authError: string | null;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   switchCompany: (companyId: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function clearCurrentCompany() {
+  if (typeof window !== "undefined") window.localStorage.removeItem(CURRENT_COMPANY_KEY);
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -51,24 +56,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return window.localStorage.getItem(CURRENT_COMPANY_KEY);
   });
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const authGenerationRef = useRef(0);
+  const initializedRef = useRef(false);
+  const mountedRef = useRef(true);
 
-  const loadAll = useCallback(async (userId: string) => {
-    const [{ data: p }, { data: m }] = await Promise.all([
-      supabase.from("profiles").select("id, name, email, role, company_id, avatar_url").eq("id", userId).maybeSingle(),
+  const resetAuthState = useCallback(() => {
+    authGenerationRef.current += 1;
+    setProfile(null);
+    setMemberships([]);
+    setCurrentCompanyId(null);
+    clearCurrentCompany();
+    setAuthError(null);
+  }, []);
+
+  const loadAll = useCallback(async (userId: string, generation: number) => {
+    if (!mountedRef.current || generation !== authGenerationRef.current) return;
+
+    const [profileResult, membershipsResult] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, name, email, role, company_id, avatar_url")
+        .eq("id", userId)
+        .maybeSingle(),
       supabase
         .from("memberships")
         .select("id, user_id, company_id, role, status, company:companies(id, name, slug)")
         .eq("user_id", userId)
         .eq("status", "ACTIVE"),
     ]);
-    setProfile((p as AppProfile | null) ?? null);
-    const list = (m as unknown as Membership[]) ?? [];
-    setMemberships(list);
 
-    setCurrentCompanyId((prev) => {
-      const valid = prev && list.some((x) => x.company_id === prev);
-      if (valid) return prev;
-      const next = list.length === 1 ? list[0].company_id : null;
+    if (!mountedRef.current || generation !== authGenerationRef.current) return;
+
+    if (profileResult.error) console.error("[AuthProvider] Erro ao carregar perfil:", profileResult.error);
+    if (membershipsResult.error) console.error("[AuthProvider] Erro ao carregar empresas:", membershipsResult.error);
+
+    if (profileResult.error || membershipsResult.error) {
+      setProfile((profileResult.data as AppProfile | null) ?? null);
+      setMemberships((membershipsResult.data as unknown as Membership[]) ?? []);
+      setAuthError("Não foi possível carregar seus dados. Atualize a página para tentar novamente.");
+      return;
+    }
+
+    const nextProfile = (profileResult.data as AppProfile | null) ?? null;
+    const list = (membershipsResult.data as unknown as Membership[]) ?? [];
+    setProfile(nextProfile);
+    setMemberships(list);
+    setAuthError(null);
+
+    setCurrentCompanyId((previous) => {
+      const valid = previous !== null && list.some((item) => item.company_id === previous);
+      const next = valid ? previous : list.length === 1 ? list[0].company_id : null;
       if (typeof window !== "undefined") {
         if (next) window.localStorage.setItem(CURRENT_COMPANY_KEY, next);
         else window.localStorage.removeItem(CURRENT_COMPANY_KEY);
@@ -78,58 +116,83 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    let mounted = true;
-    let initialized = false;
+    mountedRef.current = true;
+    initializedRef.current = false;
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event, newSession) => {
-      if (!mounted) return;
-      setSession(newSession);
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mountedRef.current) return;
 
-      if (event === "TOKEN_REFRESHED") return; // não recarrega dados em refresh silencioso
+      setSession(nextSession);
+      if (event === "TOKEN_REFRESHED") return;
 
-      if (newSession?.user) {
-        loadAll(newSession.user.id).finally(() => {
-          if (mounted) setLoading(false);
-          initialized = true;
+      if (nextSession?.user) {
+        const generation = ++authGenerationRef.current;
+        setLoading(true);
+        void loadAll(nextSession.user.id, generation).finally(() => {
+          if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
         });
       } else {
-        setProfile(null);
-        setMemberships([]);
-        setCurrentCompanyId(null);
-        if (typeof window !== "undefined") window.localStorage.removeItem(CURRENT_COMPANY_KEY);
+        resetAuthState();
         setLoading(false);
-        initialized = true;
+        initializedRef.current = true;
       }
     });
 
-    // Fallback: caso INITIAL_SESSION não dispare em algum runtime
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted || initialized) return;
+    void supabase.auth.getSession().then(async ({ data, error }) => {
+      if (!mountedRef.current || initializedRef.current) return;
+      initializedRef.current = true;
+
+      if (error) {
+        console.error("[AuthProvider] Erro ao recuperar sessão:", error);
+        resetAuthState();
+        setAuthError("Não foi possível recuperar sua sessão. Entre novamente.");
+        setLoading(false);
+        return;
+      }
+
       setSession(data.session);
-      if (data.session?.user) loadAll(data.session.user.id).finally(() => mounted && setLoading(false));
-      else setLoading(false);
+      if (!data.session?.user) {
+        resetAuthState();
+        setLoading(false);
+        return;
+      }
+
+      const generation = ++authGenerationRef.current;
+      await loadAll(data.session.user.id, generation);
+      if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
     });
 
     return () => {
-      mounted = false;
-      sub.subscription.unsubscribe();
+      mountedRef.current = false;
+      authGenerationRef.current += 1;
+      subscription.subscription.unsubscribe();
     };
-  }, [loadAll]);
+  }, [loadAll, resetAuthState]);
 
-  const signOut = async () => {
-    await supabase.auth.signOut();
-  };
+  const signOut = useCallback(async () => {
+    resetAuthState();
+    setLoading(false);
+    const { error } = await supabase.auth.signOut();
+    if (error) console.error("[AuthProvider] Erro ao encerrar sessão:", error);
+  }, [resetAuthState]);
 
   const refresh = useCallback(async () => {
-    if (session?.user) await loadAll(session.user.id);
-  }, [session, loadAll]);
+    if (!session?.user) return;
+    const generation = ++authGenerationRef.current;
+    await loadAll(session.user.id, generation);
+  }, [loadAll, session]);
 
   const switchCompany = useCallback((companyId: string) => {
+    if (!memberships.some((membership) => membership.company_id === companyId)) {
+      console.warn("[AuthProvider] Tentativa de trocar para uma empresa sem vínculo ativo.");
+      return;
+    }
+
     setCurrentCompanyId(companyId);
     if (typeof window !== "undefined") window.localStorage.setItem(CURRENT_COMPANY_KEY, companyId);
-  }, []);
+  }, [memberships]);
 
-  const currentMembership = memberships.find((m) => m.company_id === currentCompanyId) ?? null;
+  const currentMembership = memberships.find((membership) => membership.company_id === currentCompanyId) ?? null;
   const isOwner = currentMembership?.role === "OWNER";
 
   return (
@@ -143,6 +206,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         currentMembership,
         isOwner,
         loading,
+        authError,
         signOut,
         refresh,
         switchCompany,
@@ -154,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 export function useAuth() {
-  const ctx = useContext(AuthContext);
-  if (!ctx) throw new Error("useAuth must be used within AuthProvider");
-  return ctx;
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("useAuth deve ser usado dentro de AuthProvider");
+  return context;
 }

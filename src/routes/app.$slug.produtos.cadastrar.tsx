@@ -303,16 +303,14 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-type TargetKey = "name" | "sku" | "price" | "brand" | "category" | "stock" | "description";
+type TargetKey = "name" | "sku" | "price" | "brand" | "stock";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
   { key: "sku", label: "SKU *", required: true },
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
-  { key: "category", label: "Categoria" },
   { key: "stock", label: "Estoque" },
-  { key: "description", label: "Descrição" },
 ];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
@@ -323,9 +321,7 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
     sku: ["sku", "codigo", "cod", "referencia", "ref", "code"],
     price: ["preco", "valor", "price", "precovenda"],
     brand: ["marca", "brand", "fabricante"],
-    category: ["categoria", "category", "grupo"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
-    description: ["descricaolonga", "obs", "observacao", "description", "detalhes"],
   };
   for (const f of TARGET_FIELDS) {
     const found = headers.find((h) => aliases[f.key].includes(norm(h)));

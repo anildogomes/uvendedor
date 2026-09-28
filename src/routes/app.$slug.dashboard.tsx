@@ -68,7 +68,7 @@ function SearchPage() {
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
   const [availability, setAvailability] = useState<"available" | "all">("available");
-  const [sortBy, setSortBy] = useState<string>("name_asc");
+  const [sortBy, setSortBy] = useState<string>("sku_asc");
   const SORT_OPTIONS = [
     { value: "sku_asc", label: "Referência: menor para maior" },
     { value: "sku_desc", label: "Referência: maior para menor" },

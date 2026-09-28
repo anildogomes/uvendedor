@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -284,7 +284,7 @@ function SearchPage() {
                 (isFilterOpen || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
               )}
             >
-              <SlidersHorizontal className="h-[18px] w-[18px]" />
+              <Eye className="h-[18px] w-[18px]" />
               {(category || availability !== "available") && (
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
               )}

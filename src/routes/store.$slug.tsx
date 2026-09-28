@@ -528,6 +528,17 @@ function BrandShowcase({
                   alt={brandItem.name}
                   className="max-h-full max-w-full object-contain"
                   loading="lazy"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                    const parent = event.currentTarget.parentElement;
+                    if (parent && !parent.querySelector("[data-brand-fallback]")) {
+                      const fallback = document.createElement("span");
+                      fallback.dataset.brandFallback = "true";
+                      fallback.className = "line-clamp-3 px-1 text-sm font-semibold leading-snug text-foreground";
+                      fallback.textContent = brandItem.name;
+                      parent.appendChild(fallback);
+                    }
+                  }}
                 />
               ) : (
                 <span className="line-clamp-3 px-1 text-sm font-semibold leading-snug text-foreground">

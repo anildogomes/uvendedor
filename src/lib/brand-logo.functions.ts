@@ -8,9 +8,19 @@ const PUBLIC_MARK = `/storage/v2/object/public/${BUCKET}/`;
 
 function extractStoragePath(url: string | null | undefined): string | null {
   if (!url) return null;
-  const i = url.indexOf(PUBLIC_MARK);
-  if (i === -1) return null;
-  return url.substring(i + PUBLIC_MARK.length);
+
+  // URLs públicas do Supabase podem usar a versão v1 ou v2 do endpoint.
+  const markers = [
+    `/storage/v2/object/public/${BUCKET}/`,
+    `/storage/v1/object/public/${BUCKET}/`,
+    `/storage/object/public/${BUCKET}/`,
+  ];
+  for (const marker of markers) {
+    const index = url.indexOf(marker);
+    if (index !== -1) return url.substring(index + marker.length).split("?")[0];
+  }
+
+  return null;
 }
 
 const saveLogoSchema = z.object({

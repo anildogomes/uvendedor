@@ -422,6 +422,15 @@ function BrandsPage() {
                       alt={`Logo da marca ${brand.brandName}`}
                       className="max-h-20 max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.04]"
                       loading="lazy"
+                      onError={() => {
+                        // Não deixa uma URL inválida ou expirada aparecer como imagem quebrada.
+                        // A marca continua identificada pelo nome abaixo.
+                        setBrands((previous) =>
+                          previous.map((item) =>
+                            item.brandName === brand.brandName ? { ...item, logo: null } : item,
+                          ),
+                        );
+                      }}
                     />
                   ) : (
                     <span className="line-clamp-2 px-2 text-sm font-semibold text-muted-foreground">

@@ -10,12 +10,22 @@ import {
   ImageIcon,
   Loader2,
   Check,
+  Store,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { saveBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -37,13 +47,18 @@ type BrandLogo = {
   brand_name: string;
   logo_url: string | null;
   created_by: string | null;
-  created_at: string;
+  created_at: string | null;
   updated_at: string | null;
 };
 
 type ProductBrandRow = {
   brand: string | null;
   stock: number | null;
+};
+
+type SupplierOption = {
+  id: string;
+  name: string;
 };
 
 type MergedBrand = {
@@ -64,50 +79,48 @@ function normalizeBrandName(value: string): string {
 }
 
 function logoSource(logo: BrandLogo | null): string | null {
-  if (!logo?.logo_url) return null;
+  const source = logo?.logo_url;
+  if (!source || source.startsWith("data:")) return source;
 
-  const cacheVersion = logo.updated_at ?? logo.created_at;
-  if (!cacheVersion) return logo.logo_url;
+  const cacheVersion = logo?.updated_at ?? logo?.created_at;
+  if (!cacheVersion) return source;
 
   try {
-    const url = new URL(logo.logo_url);
+    const url = new URL(source);
     url.searchParams.set("v", cacheVersion);
     return url.toString();
   } catch {
-    const separator = logo.logo_url.includes("?") ? "&" : "?";
-    return `${logo.logo_url}${separator}v=${encodeURIComponent(cacheVersion)}`;
+    const separator = source.includes("?") ? "&" : "?";
+    return `${source}${separator}v=${encodeURIComponent(cacheVersion)}`;
   }
-}
-
-function retryLogoSource(url: string, attempt: number): string {
-  if (attempt > 1) return url;
-  const separator = url.includes("?") ? "&" : "?";
-  return `${url}${separator}brand_logo_retry=${Date.now()}`;
 }
 
 function BrandsPage() {
   const { slug } = Route.useParams();
   const { currentCompanyId } = useAuth();
   const loadRequestRef = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [brands, setBrands] = useState<MergedBrand[]>([]);
+  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingBrand, setEditingBrand] = useState<MergedBrand | null>(null);
   const [brandName, setBrandName] = useState("");
+  const [supplierId, setSupplierId] = useState("unlinked");
+  const [notes, setNotes] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const loadBrands = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
     if (!currentCompanyId) {
       setBrands([]);
+      setSuppliers([]);
       setLoading(false);
       setLoadError(null);
       return;
@@ -116,7 +129,7 @@ function BrandsPage() {
     setLoading(true);
     setLoadError(null);
 
-    const [productsResult, logosResult] = await Promise.all([
+    const [productsResult, logosResult, suppliersResult] = await Promise.all([
       supabase
         .from("products")
         .select("brand, stock")
@@ -126,6 +139,11 @@ function BrandsPage() {
       supabase
         .from("brand_logos")
         .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at")
+        .eq("company_id", currentCompanyId)
+        .order("brand_name"),
+      supabase
+        .from("suppliers")
+        .select("id, name")
         .eq("company_id", currentCompanyId)
         .order("name"),
     ]);
@@ -137,6 +155,9 @@ function BrandsPage() {
     }
     if (logosResult.error) {
       console.error("[BrandsPage] Erro ao carregar logos:", logosResult.error);
+    }
+    if (suppliersResult.error) {
+      console.error("[BrandsPage] Erro ao carregar fornecedores:", suppliersResult.error);
     }
 
     if (productsResult.error && logosResult.error) {
@@ -156,10 +177,8 @@ function BrandsPage() {
       const displayName = product.brand.trim().replace(/\s+/g, " ");
       const key = normalizeBrandName(displayName);
       if (!key) continue;
-
       if (!productNames.has(key)) productNames.set(key, displayName);
-      const hasStock = product.stock == null || Number(product.stock) > 0;
-      if (hasStock) stockByBrand.set(key, true);
+      if (product.stock == null || Number(product.stock) > 0) stockByBrand.set(key, true);
     }
 
     const logoByBrand = new Map<string, BrandLogo>();
@@ -168,19 +187,25 @@ function BrandsPage() {
       const key = normalizeBrandName(logo.brand_name);
       if (!key) continue;
       const current = logoByBrand.get(key);
-      if (!current || current.updated_at < logo.updated_at) logoByBrand.set(key, logo);
+      if (!current || (current.updated_at ?? "") < (logo.updated_at ?? "")) {
+        logoByBrand.set(key, logo);
+      }
     }
 
     const allKeys = new Set([...productNames.keys(), ...logoByBrand.keys()]);
-    const merged: MergedBrand[] = Array.from(allKeys)
-      .map((key) => ({
-        brandName: productNames.get(key) ?? logoByBrand.get(key)!.brand_name.trim(),
-        logo: logoByBrand.get(key) ?? null,
-        hasStock: stockByBrand.get(key) ?? false,
-      }))
+    const merged = Array.from(allKeys)
+      .map((key) => {
+        const logo = logoByBrand.get(key) ?? null;
+        return {
+          brandName: productNames.get(key) ?? logo?.brand_name.trim() ?? key,
+          logo,
+          hasStock: stockByBrand.get(key) ?? false,
+        };
+      })
       .sort((a, b) => a.brandName.localeCompare(b.brandName, "pt-BR"));
 
     setBrands(merged);
+    setSuppliers((suppliersResult.data ?? []) as SupplierOption[]);
     setLoading(false);
   }, [currentCompanyId]);
 
@@ -204,9 +229,7 @@ function BrandsPage() {
           table: "brand_logos",
           filter: `company_id=eq.${currentCompanyId}`,
         },
-        () => {
-          void loadBrands();
-        },
+        () => void loadBrands(),
       )
       .subscribe();
 
@@ -219,6 +242,8 @@ function BrandsPage() {
     setEditingBrand(brand);
     setBrandName(brand.brandName);
     setLogoUrl(logoSource(brand.logo));
+    setSupplierId("unlinked");
+    setNotes("");
     setDialogOpen(true);
   };
 
@@ -229,27 +254,27 @@ function BrandsPage() {
     setBrandName("");
     setLogoUrl(null);
     setCropFile(null);
+    setSupplierId("unlinked");
+    setNotes("");
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-
     if (file.size > MAX_SIZE) {
-      toast.error("Imagem muito grande. Máximo 5MB.");
+      toast.error("Imagem muito grande. O limite é 5 MB.");
       return;
     }
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
       toast.error("Selecione uma imagem JPG, PNG ou WebP.");
       return;
     }
-
     setCropFile(file);
     setCropOpen(true);
   };
 
-  const handleCropConfirm = async (blob: Blob) => {
+  const handleCropConfirm = async (blob: Blob | null) => {
     setCropOpen(false);
     if (!blob) return;
     try {
@@ -260,13 +285,51 @@ function BrandsPage() {
     }
   };
 
+  const applyOptimisticLogo = (name: string, preview: string) => {
+    const normalizedName = name.trim().replace(/\s+/g, " ");
+    if (!normalizedName || !currentCompanyId) return;
+
+    const now = new Date().toISOString();
+    const optimisticLogo: BrandLogo = {
+      id: editingBrand?.logo?.id ?? crypto.randomUUID(),
+      company_id: currentCompanyId,
+      brand_name: normalizedName,
+      logo_url: preview,
+      created_by: editingBrand?.logo?.created_by ?? null,
+      created_at: editingBrand?.logo?.created_at ?? now,
+      updated_at: now,
+    };
+
+    setBrands((current) => {
+      const found = current.some(
+        (item) => normalizeBrandName(item.brandName) === normalizeBrandName(normalizedName),
+      );
+      const next = found
+        ? current.map((item) =>
+            normalizeBrandName(item.brandName) === normalizeBrandName(normalizedName)
+              ? { ...item, brandName: normalizedName, logo: optimisticLogo }
+              : item,
+          )
+        : [
+            ...current,
+            {
+              brandName: normalizedName,
+              logo: optimisticLogo,
+              hasStock: editingBrand?.hasStock ?? false,
+            },
+          ];
+      return next.sort((a, b) => a.brandName.localeCompare(b.brandName, "pt-BR"));
+    });
+  };
+
   const handleSave = async () => {
-    if (!brandName.trim()) {
+    const normalizedName = brandName.trim().replace(/\s+/g, " ");
+    if (!normalizedName) {
       toast.error("Informe o nome da marca.");
       return;
     }
     if (!logoUrl) {
-      toast.error("Selecione uma imagem.");
+      toast.error("Selecione uma imagem para a marca.");
       return;
     }
     if (!currentCompanyId) {
@@ -275,29 +338,29 @@ function BrandsPage() {
     }
 
     setBusy(true);
+    applyOptimisticLogo(normalizedName, logoUrl);
+
     try {
       const base64 = dataUrlToBase64(logoUrl);
       const contentType = dataUrlContentType(logoUrl);
-      const filename = `logo.${contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg"}`;
+      const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
 
       await saveBrandLogo({
         companyId: currentCompanyId,
-        brandName: brandName.trim().replace(/\s+/g, " "),
+        brandName: normalizedName,
         existingLogoId: editingBrand?.logo?.id,
         dataBase64: base64,
-        filename,
+        filename: `logo.${extension}`,
         contentType,
       });
 
-      toast.success(editingBrand?.logo ? "Logo atualizada." : "Logo cadastrada.");
-      setDialogOpen(false);
-      setEditingBrand(null);
-      setBrandName("");
-      setLogoUrl(null);
+      closeDialog();
+      toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
       await loadBrands();
     } catch (error) {
       console.error("[BrandsPage] Erro ao salvar logo:", error);
-      toast.error(error instanceof Error ? error.message : "Erro ao salvar a logo.");
+      await loadBrands();
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar a logo.");
     } finally {
       setBusy(false);
     }
@@ -305,7 +368,7 @@ function BrandsPage() {
 
   const handleDeleteLogo = async (brand: MergedBrand) => {
     if (!brand.logo || !currentCompanyId) return;
-    if (!window.confirm(`Remover o logo da marca "${brand.brandName}"?`)) return;
+    if (!window.confirm(`Remover a logo da marca “${brand.brandName}”?`)) return;
 
     setBusy(true);
     try {
@@ -313,83 +376,74 @@ function BrandsPage() {
         logoId: brand.logo.id,
         logoUrl: brand.logo.logo_url ?? undefined,
       });
+      setBrands((current) =>
+        current.map((item) => (item.brandName === brand.brandName ? { ...item, logo: null } : item)),
+      );
       toast.success("Logo removida.");
       await loadBrands();
     } catch (error) {
       console.error("[BrandsPage] Erro ao remover logo:", error);
-      toast.error(error instanceof Error ? error.message : "Erro ao remover a logo.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível remover a logo.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-      <nav aria-label="breadcrumb" className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
-        <Link to="/app/$slug/suppliers" params={{ slug }} className="hover:text-foreground">Fornecedores</Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="text-foreground">Marcas</span>
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <nav aria-label="breadcrumb" className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+        <Link to="/app/$slug/suppliers" params={{ slug }} className="transition-colors hover:text-foreground">
+          Fornecedores
+        </Link>
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        <span className="font-medium text-foreground">Marcas</span>
       </nav>
 
-      <header className="mb-7 flex flex-col gap-5 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-8 flex flex-col gap-5 border-b border-border/70 pb-7 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-start gap-4">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[20px] bg-foreground text-background shadow-sm">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-foreground text-background shadow-sm">
             <Tag className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
-            <p className="mb-1.5 text-xs font-medium text-muted-foreground">
-              Fornecedores
+          <div>
+            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+              Vitrine da loja
             </p>
-            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-              Marcas
-            </h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
-              Centralize os logos das suas marcas e personalize a vitrine da loja virtual.
+            <h1 className="text-3xl font-semibold tracking-[-0.04em] text-foreground sm:text-4xl">Marcas</h1>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Gerencie as marcas dos seus produtos e personalize a vitrine da sua loja virtual
             </p>
           </div>
         </div>
-        <div className="flex w-fit items-center gap-2 rounded-full bg-secondary px-3.5 py-2 text-sm text-secondary-foreground">
+        <div className="flex w-fit shrink-0 items-center gap-2 rounded-full border border-border/70 bg-secondary/70 px-4 py-2 text-sm font-medium text-secondary-foreground">
           <span className="text-base font-semibold tabular-nums text-foreground">{brands.length}</span>
-          <span>
-            {brands.length === 1 ? "marca" : "marcas"}
-          </span>
+          <span>{brands.length === 1 ? "marca cadastrada" : "marcas cadastradas"}</span>
         </div>
       </header>
 
       {loading ? (
-        <div
-          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
-          role="status"
-          aria-label="Carregando marcas"
-        >
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="status" aria-label="Carregando marcas">
           {Array.from({ length: 5 }).map((_, index) => (
             <div key={index} className="rounded-[28px] border border-border/60 bg-card p-3">
               <div className="aspect-[4/3] animate-pulse rounded-[20px] bg-muted" />
               <div className="mx-auto mt-4 h-4 w-2/3 animate-pulse rounded-full bg-muted" />
-              <div className="mx-auto mt-2 h-3 w-1/2 animate-pulse rounded-full bg-muted/70" />
             </div>
           ))}
         </div>
       ) : loadError ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/20 bg-card px-5 py-16 text-center shadow-sm">
-          <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-destructive/10 text-destructive">
-            <ImageIcon className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <p className="text-base font-semibold text-foreground">{loadError}</p>
-          <p className="mb-5 mt-1 max-w-sm text-sm text-muted-foreground">
-            Verifique sua conexão e tente carregar as marcas novamente.
-          </p>
-          <Button size="sm" variant="outline" onClick={() => void loadBrands()}>
+        <div className="rounded-[28px] border border-destructive/20 bg-card px-6 py-16 text-center shadow-sm">
+          <ImageIcon className="mx-auto mb-4 h-7 w-7 text-destructive" />
+          <p className="font-semibold text-foreground">{loadError}</p>
+          <Button className="mt-5" variant="outline" onClick={() => void loadBrands()}>
             Tentar novamente
           </Button>
         </div>
       ) : brands.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-[28px] border border-dashed border-border bg-card/60 px-6 py-20 text-center">
-          <div className="mb-5 grid h-14 w-14 place-items-center rounded-[20px] bg-secondary text-foreground">
-            <Tag className="h-6 w-6" aria-hidden="true" />
+        <div className="rounded-[28px] border border-dashed border-border bg-card/60 px-6 py-20 text-center">
+          <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-secondary">
+            <Tag className="h-6 w-6" />
           </div>
-          <p className="text-lg font-semibold tracking-[-0.01em]">Nenhuma marca encontrada</p>
-          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+          <p className="text-lg font-semibold">Nenhuma marca encontrada</p>
+          <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
             Cadastre produtos com o campo da marca preenchido para começar sua vitrine.
           </p>
         </div>
@@ -397,64 +451,51 @@ function BrandsPage() {
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {brands.map((brand) => {
             const imageUrl = logoSource(brand.logo);
-            const brandKey = normalizeBrandName(brand.brandName);
-
+            const key = normalizeBrandName(brand.brandName);
             return (
               <article
-                key={brandKey}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-border/60 bg-card text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition duration-300 hover:-translate-y-1 hover:border-border hover:shadow-[0_18px_45px_rgba(15,23,42,0.10)] focus-within:border-foreground/20"
+                key={key}
+                role="button"
+                tabIndex={0}
+                onClick={() => openEdit(brand)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openEdit(brand);
+                  }
+                }}
+                className="group flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-[28px] border border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition duration-300 hover:-translate-y-1 hover:border-foreground/15 hover:shadow-[0_18px_45px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_top,var(--color-secondary),var(--color-card)_72%)] px-5">
-                  {brand.hasStock && (
-                    <div
-                      className="absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm"
-                      title="Marca com estoque"
-                      aria-label="Marca com estoque"
-                    >
-                      <Check className="h-3.5 w-3.5" />
+                  {brand.logo && (
+                    <div className="absolute right-3 top-3 grid h-7 w-7 place-items-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm" title="Logo configurada" aria-label="Logo configurada">
+                      <Check className="h-4 w-4" />
                     </div>
                   )}
-
-                  {imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={`Logo da marca ${brand.brandName}`}
-                      className="max-h-24 max-w-full object-contain transition duration-300 group-hover:scale-[1.035]"
-                      loading="lazy"
-                      onError={(event) => {
-                        const image = event.currentTarget;
-                        if (image.dataset.retry !== "true") {
-                          image.dataset.retry = "true";
-                          image.src = retryLogoSource(image.src, 1);
-                          return;
-                        }
-                        image.style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <span className="line-clamp-2 px-2 text-sm font-semibold text-muted-foreground">
-                      {brand.brandName}
-                    </span>
-                  )}
+                  <BrandLogoPreview source={imageUrl} brandName={brand.brandName} />
                 </div>
 
-                <div className="flex min-h-20 flex-1 flex-col px-4 pb-4 pt-4">
+                <div className="flex min-h-24 flex-1 flex-col px-4 pb-4 pt-4">
                   <p className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground">
                     {brand.brandName}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+                  <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+                    <span className={`h-1.5 w-1.5 rounded-full ${brand.logo ? "bg-emerald-500" : "bg-amber-400"}`} />
                     {brand.logo ? "Logo configurada" : "Aguardando logo"}
-                  </p>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-center gap-1 border-t border-border/50 bg-background/70 px-3 py-2.5">
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => openEdit(brand)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      openEdit(brand);
+                    }}
                     className="h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    title={brand.logo ? "Trocar logo" : "Adicionar logo"}
-                    aria-label={brand.logo ? `Trocar logo de ${brand.brandName}` : `Adicionar logo de ${brand.brandName}`}
+                    title={brand.logo ? "Editar marca" : "Adicionar logo"}
+                    aria-label={brand.logo ? `Editar ${brand.brandName}` : `Adicionar logo de ${brand.brandName}`}
                   >
                     {brand.logo ? <Pencil className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
                   </Button>
@@ -462,7 +503,10 @@ function BrandsPage() {
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => void handleDeleteLogo(brand)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void handleDeleteLogo(brand);
+                      }}
                       className="h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       title="Remover logo"
                       aria-label={`Remover logo de ${brand.brandName}`}
@@ -478,44 +522,76 @@ function BrandsPage() {
         </div>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={(open) => open ? setDialogOpen(true) : closeDialog()}>
-        <DialogContent className="max-w-md rounded-[28px] border-border/70 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.16)] sm:rounded-[28px]">
-          <DialogHeader>
-            <DialogTitle>{editingBrand?.logo ? "Trocar logo" : "Adicionar logo"}</DialogTitle>
-            <DialogDescription>Adicione ou substitua a logo da marca.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/50">
-                {logoUrl ? (
-                  <img src={logoUrl} alt="Pré-visualização da logo" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <ImageIcon className="h-8 w-8 text-muted-foreground/40" aria-hidden="true" />
-                )}
-                {logoUrl && (
-                  <button type="button" onClick={() => setLogoUrl(null)} className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80" title="Remover pré-visualização" aria-label="Remover imagem selecionada">
-                    <X className="h-3 w-3" />
-                  </button>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileChange} />
-                <Button type="button" variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} disabled={busy}>
-                  <Upload className="mr-1 h-4 w-4" />{logoUrl ? "Trocar imagem" : "Upload"}
-                </Button>
-                <p className="mt-1 text-xs text-muted-foreground">JPG, PNG ou WebP · máx. 5MB</p>
-              </div>
+      <Dialog open={dialogOpen} onOpenChange={(open) => (open ? setDialogOpen(true) : closeDialog())}>
+        <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto rounded-[28px] p-0 sm:rounded-[28px]">
+          <div className="border-b border-border/70 px-6 py-5">
+            <DialogHeader>
+              <DialogTitle className="text-xl">{editingBrand?.logo ? "Editar marca" : "Adicionar logo"}</DialogTitle>
+              <DialogDescription>
+                Atualize a identidade da marca exibida na vitrine da sua loja virtual.
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          <div className="space-y-5 px-6 py-5">
+            <div>
+              <label htmlFor="brand-name" className="mb-2 block text-sm font-medium">Nome da marca</label>
+              <Input id="brand-name" value={brandName} onChange={(event) => setBrandName(event.target.value)} placeholder="Ex.: Nike" />
             </div>
 
             <div>
-              <label className="mb-1 block text-sm font-medium">Marca</label>
-              <div className="rounded-md border bg-muted/50 px-3 py-2 text-sm">{brandName}</div>
+              <label className="mb-2 block text-sm font-medium">Fabricante ou fornecedor associado</label>
+              <Select value={supplierId} onValueChange={setSupplierId}>
+                <SelectTrigger className="h-11 rounded-xl">
+                  <SelectValue placeholder="Selecione um fornecedor" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unlinked">Não associar</SelectItem>
+                  {suppliers.map((supplier) => (
+                    <SelectItem key={supplier.id} value={supplier.id}>{supplier.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1.5 text-xs text-muted-foreground">A associação permanente será salva quando o modelo de marcas oferecer este campo.</p>
+            </div>
+
+            <div>
+              <label htmlFor="brand-notes" className="mb-2 block text-sm font-medium">Descrição ou observações</label>
+              <Textarea id="brand-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Adicione uma observação sobre esta marca" className="min-h-24 resize-none rounded-xl" />
+              <p className="mt-1.5 text-xs text-muted-foreground">As observações não são persistidas enquanto o banco não possuir um campo para elas.</p>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">Logo da marca</label>
+              <div className="flex items-center gap-4 rounded-2xl border border-border/70 bg-secondary/30 p-4">
+                <div className="relative grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-white">
+                  {logoUrl ? <BrandLogoPreview source={logoUrl} brandName={brandName || "Marca"} /> : <ImageIcon className="h-8 w-8 text-muted-foreground/35" />}
+                  {logoUrl && (
+                    <button type="button" onClick={() => setLogoUrl(null)} className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-black/65 text-white transition hover:bg-black/80" title="Remover imagem" aria-label="Remover imagem selecionada">
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleFileChange} />
+                  <Button type="button" variant="outline" className="rounded-xl" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+                    <Upload className="mr-2 h-4 w-4" />{logoUrl ? "Trocar imagem" : "Selecionar imagem"}
+                  </Button>
+                  <p className="mt-2 text-xs leading-5 text-muted-foreground">JPG, PNG ou WebP · máximo de 5 MB</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-3 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground">
+              <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+              Após salvar, a imagem será exibida imediatamente no card e sincronizada com a loja virtual.
             </div>
           </div>
-          <DialogFooter>
+
+          <DialogFooter className="border-t border-border/70 bg-background/70 px-6 py-4 sm:rounded-b-[28px]">
             <Button variant="ghost" onClick={closeDialog} disabled={busy}>Cancelar</Button>
-            <Button onClick={() => void handleSave()} disabled={busy || !logoUrl}>
-              {busy ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" /> Salvando...</> : "Salvar"}
+            <Button onClick={() => void handleSave()} disabled={busy || !logoUrl || !brandName.trim()} className="min-w-28">
+              {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando</> : "Salvar alterações"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -523,6 +599,41 @@ function BrandsPage() {
 
       <ImageCropDialog open={cropOpen} onOpenChange={setCropOpen} file={cropFile} onConfirm={(blob) => void handleCropConfirm(blob)} />
     </div>
+  );
+}
+
+function BrandLogoPreview({ source, brandName }: { source: string | null; brandName: string }) {
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    setFailed(false);
+    setRetry(0);
+  }, [source]);
+
+  if (!source || failed) {
+    return (
+      <div className="flex flex-col items-center gap-2 text-center">
+        <ImageIcon className="h-8 w-8 text-muted-foreground/30" aria-hidden="true" />
+        <span className="text-xs font-medium text-muted-foreground">Aguardando logo</span>
+      </div>
+    );
+  }
+
+  const separated = source.includes("?") ? "&" : "?";
+  const imageSource = retry > 0 ? `${source}${separated}brand_logo_retry=${retry}` : source;
+
+  return (
+    <img
+      src={imageSource}
+      alt={`Logo da marca ${brandName}`}
+      className="max-h-24 max-w-full object-contain transition duration-300 group-hover:scale-[1.035]"
+      loading="lazy"
+      onError={() => {
+        if (retry === 0) setRetry(Date.now());
+        else setFailed(true);
+      }}
+    />
   );
 }
 

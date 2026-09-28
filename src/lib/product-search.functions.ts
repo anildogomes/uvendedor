@@ -15,16 +15,12 @@ export type ProductSearchResult = {
 };
 
 /**
- * Busca produtos por empresa com busca completa:
- * - código (SKU) — busca parcial ou integral
- * - descrição (nome, category, description)
- * - marca (brand)
- * - referência (sku, brand)
- * - conversões de produtos (original_sku, equivalent_sku)
+ * Busca produtos por empresa — mesma lógica da loja virtual:
+ * - Cada token gera um OR (name, sku, brand, category, description) acumulado
+ * - Tokens são combinados com AND (todos precisam bater)
+ * - Busca parcial ou integral em todos os campos
  *
  * NÃO limita resultados — retorna TODOS os produtos que matching.
- * Para catálogos grandes (150k, 300k+) pode demorar mais na primeira
- * chamada; subsequent calls benefit from CDN/browser caching.
  *
  * @param companyId  UUID da empresa
  * @param query      Texto digitado pelo usuário (será tokenizado por espaços)
@@ -46,34 +42,7 @@ export async function sharedProductSearch(
   const tokens = (query ?? "")
     .trim()
     .split(/\s+/)
-    .filter(Boolean)
-    .map((t) => t.replace(/[,()]/g, " "));
-
-  // Se há query, busca primeiro as conversões para encontrar SKUs equivalentes
-  let conversionSkus: string[] = [];
-  if (tokens.length > 0) {
-    const { data: convData } = await supabase
-      .from("product_conversions")
-      .select("original_sku, equivalent_sku")
-      .eq("company_id", companyId)
-      .or(`original_sku.ilike.%${tokens[0]}%,equivalent_sku.ilike.%${tokens[0]}%`);
-
-    if (convData && convData.length > 0) {
-      // Coleta todos os SKUs de conversões que batem com a busca
-      const matchedSkus = new Set<string>();
-      for (const conv of convData) {
-        // Verifica se o token bate com original ou equivalent
-        const tokenLower = tokens[0].toLowerCase();
-        const origMatch = conv.original_sku?.toLowerCase().includes(tokenLower);
-        const equivMatch = conv.equivalent_sku?.toLowerCase().includes(tokenLower);
-        if (origMatch || equivMatch) {
-          if (conv.original_sku) matchedSkus.add(conv.original_sku.toLowerCase());
-          if (conv.equivalent_sku) matchedSkus.add(conv.equivalent_sku.toLowerCase());
-        }
-      }
-      conversionSkus = Array.from(matchedSkus);
-    }
-  }
+    .filter(Boolean);
 
   let req = supabase
     .from("products")
@@ -95,28 +64,15 @@ export async function sharedProductSearch(
     req = req.eq("brand", brandFilter);
   }
 
-  // Busca por tokens: divide o query em palavras e busca todas no OR
+  // Busca por tokens: cada token gera OR em múltiplos campos (mesmo padrão da loja virtual)
+  // Cada .or() é acumulado na query — o resultado é AND entre tokens e OR entre campos
   if (tokens.length > 0) {
-    // Componentes da busca
-    const searchComponents: string[] = [];
-
-    // Nome, SKU, marca, categoria e descrição
-    const productFields = tokens.flatMap((tok) => [
-      `name.ilike.%${tok}%`,
-      `sku.ilike.%${tok}%`,
-      `brand.ilike.%${tok}%`,
-      `category.ilike.%${tok}%`,
-      `description.ilike.%${tok}%`,
-    ]);
-    searchComponents.push(...productFields);
-
-    // Adiciona SKUs de conversões encontradas
-    if (conversionSkus.length > 0) {
-      const conversionSearches = conversionSkus.map((sku) => `sku.ilike.%${sku}%`);
-      searchComponents.push(...conversionSearches);
+    for (const tok of tokens) {
+      const safe = tok.replace(/[,()]/g, " ");
+      req = req.or(
+        `name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`,
+      );
     }
-
-    req = req.or(searchComponents.join(","));
   }
 
   // Ordena por nome — sem limite

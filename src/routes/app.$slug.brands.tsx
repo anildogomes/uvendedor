@@ -327,70 +327,146 @@ function BrandsPage() {
         <span className="text-foreground">Marcas</span>
       </nav>
 
-      <header className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <Tag className="h-5 w-5" />
+      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.06] px-5 py-5 shadow-sm sm:px-6 sm:py-6">
+        <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+              <Tag className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
+                Fornecedores
+              </p>
+              <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">
+                Marcas
+              </h1>
+              <p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
+                Gerencie as marcas dos seus produtos e personalize a vitrine da sua loja virtual.
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">Marcas</h1>
-            <p className="hidden text-sm text-muted-foreground sm:block">Logos das marcas extraídas dos seus produtos.</p>
+          <div className="flex shrink-0 items-center gap-2 self-start rounded-xl border border-primary/15 bg-background/80 px-3 py-2 text-sm shadow-sm backdrop-blur sm:self-auto">
+            <span className="font-semibold text-primary">{brands.length}</span>
+            <span className="text-muted-foreground">
+              {brands.length === 1 ? "marca cadastrada" : "marcas cadastradas"}
+            </span>
           </div>
         </div>
-        <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-          {brands.length} {brands.length === 1 ? "marca" : "marcas"}
-        </span>
       </header>
 
       {loading ? (
-        <div className="flex items-center justify-center py-20 text-muted-foreground" role="status">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Carregando marcas...
+        <div
+          className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+          role="status"
+          aria-label="Carregando marcas"
+        >
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div
+              key={index}
+              className="h-64 animate-pulse rounded-2xl border border-border/70 bg-card p-4"
+            >
+              <div className="mb-4 h-32 rounded-xl bg-muted" />
+              <div className="mx-auto h-4 w-2/3 rounded-full bg-muted" />
+              <div className="mx-auto mt-3 h-3 w-1/2 rounded-full bg-muted/70" />
+            </div>
+          ))}
         </div>
       ) : loadError ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-16 text-center">
-          <p className="mb-1 text-sm font-medium text-destructive">{loadError}</p>
-          <p className="mb-4 text-xs text-muted-foreground">Verifique sua conexão e tente novamente.</p>
-          <Button size="sm" variant="outline" onClick={() => void loadBrands()}>Tentar novamente</Button>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-destructive/20 bg-card px-5 py-16 text-center shadow-sm">
+          <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-destructive/10 text-destructive">
+            <ImageIcon className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <p className="text-base font-semibold text-foreground">{loadError}</p>
+          <p className="mb-5 mt-1 max-w-sm text-sm text-muted-foreground">
+            Verifique sua conexão e tente carregar as marcas novamente.
+          </p>
+          <Button size="sm" variant="outline" onClick={() => void loadBrands()}>
+            Tentar novamente
+          </Button>
         </div>
       ) : brands.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-20 text-center">
-          <ImageIcon className="mb-3 h-10 w-10 text-muted-foreground/50" />
-          <p className="mb-1 text-sm font-medium text-muted-foreground">Nenhuma marca encontrada</p>
-          <p className="mb-4 text-xs text-muted-foreground">Cadastre produtos com marca para vê-las aqui.</p>
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-5 py-20 text-center">
+          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+            <Tag className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <p className="text-base font-semibold">Nenhuma marca encontrada</p>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Cadastre produtos com a marca preenchida para que elas apareçam automaticamente nesta página.
+          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {brands.map((brand) => {
             const imageUrl = logoSource(brand.logo);
-            return (
-              <div key={normalizeBrandName(brand.brandName)} className="group relative flex flex-col items-center rounded-xl border border-border bg-background p-4 text-center transition-shadow hover:shadow-md">
-                {brand.hasStock && (
-                  <div className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-green-100 text-green-600" title="Marca com estoque">
-                    <Check className="h-3 w-3" />
-                  </div>
-                )}
+            const brandKey = normalizeBrandName(brand.brandName);
 
-                <div className="mb-3 flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-muted/50">
+            return (
+              <article
+                key={brandKey}
+                className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg focus-within:border-primary/30"
+              >
+                <div className="relative flex h-32 items-center justify-center overflow-hidden border-b border-border/60 bg-gradient-to-br from-muted/35 to-background px-3">
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
+                  {brand.hasStock && (
+                    <div
+                      className="absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm"
+                      title="Marca com estoque"
+                      aria-label="Marca com estoque"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </div>
+                  )}
+
                   {imageUrl ? (
-                    <img src={imageUrl} alt={`Logo da marca ${brand.brandName}`} className="max-h-full max-w-full object-contain" loading="lazy" />
+                    <img
+                      src={imageUrl}
+                      alt={`Logo da marca ${brand.brandName}`}
+                      className="max-h-20 max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.04]"
+                      loading="lazy"
+                    />
                   ) : (
-                    <ImageIcon className="h-10 w-10 text-muted-foreground/30" aria-hidden="true" />
+                    <span className="line-clamp-2 px-2 text-sm font-semibold text-muted-foreground">
+                      {brand.brandName}
+                    </span>
                   )}
                 </div>
 
-                <p className="mb-3 line-clamp-2 min-h-[2.5rem] w-full text-sm font-medium">{brand.brandName}</p>
+                <div className="flex min-h-20 flex-1 flex-col px-3 py-3">
+                  <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-foreground">
+                    {brand.brandName}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {brand.logo ? "Logo configurada" : "Aguardando logo"}
+                  </p>
+                </div>
 
-                <div className="mt-auto flex w-full items-center justify-center gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => openEdit(brand)} className="h-8 w-8 p-0" title={brand.logo ? "Trocar logo" : "Adicionar logo"} aria-label={brand.logo ? `Trocar logo de ${brand.brandName}` : `Adicionar logo de ${brand.brandName}`}>
+                <div className="flex items-center justify-center gap-1 border-t border-border/60 bg-muted/20 px-2 py-2">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => openEdit(brand)}
+                    className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                    title={brand.logo ? "Trocar logo" : "Adicionar logo"}
+                    aria-label={brand.logo ? `Trocar logo de ${brand.brandName}` : `Adicionar logo de ${brand.brandName}`}
+                  >
                     {brand.logo ? <Pencil className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
                   </Button>
                   {brand.logo && (
-                    <Button size="sm" variant="ghost" onClick={() => void handleDeleteLogo(brand)} className="h-8 w-8 p-0 text-destructive hover:text-destructive" title="Remover logo" aria-label={`Remover logo de ${brand.brandName}`} disabled={busy}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void handleDeleteLogo(brand)}
+                      className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      title="Remover logo"
+                      aria-label={`Remover logo de ${brand.brandName}`}
+                      disabled={busy}
+                    >
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   )}
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

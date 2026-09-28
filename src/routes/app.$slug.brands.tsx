@@ -38,7 +38,7 @@ type BrandLogo = {
   logo_url: string | null;
   created_by: string | null;
   created_at: string;
-  updated_at: string;
+  updated_at: string | null;
 };
 
 type ProductBrandRow = {
@@ -65,9 +65,20 @@ function normalizeBrandName(value: string): string {
 
 function logoSource(logo: BrandLogo | null): string | null {
   if (!logo?.logo_url) return null;
-  const separator = logo.updated_at.indexOf("?");
-  const base = separator === -1 ? logo.logo_url : logo.logo_url.slice(0, separator);
-  return `${base}?v=${encodeURIComponent(logo.updated_at)}`;
+
+  const cacheVersion = logo.updated_at ?? logo.created_at;
+  const hashIndex = logo.logo_url.indexOf("#");
+  const urlWithoutHash = hashIndex === -1
+    ? logo.logo_url
+    : logo.logo_url.slice(0, hashIndex);
+  const hash = hashIndex === -1 ? "" : logo.logo_url.slice(hashIndex);
+  const queryIndex = urlWithoutHash.indexOf("?");
+  const baseUrl = queryIndex === -1
+    ? urlWithoutHash
+    : urlWithoutHash.slice(0, queryIndex);
+
+  if (!cacheVersion) return `${urlWithoutHash}${hash}`;
+  return `${baseUrl}?v=${encodeURIComponent(cacheVersion)}${hash}`;
 }
 
 function BrandsPage() {

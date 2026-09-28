@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Cropper from "react-easy-crop";
 import type { Area } from "react-easy-crop";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 
@@ -69,6 +69,9 @@ export function ImageCropDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Ajustar imagem</DialogTitle>
+          <DialogDescription>
+            Posicione e ajuste o enquadramento da logo antes de confirmar.
+          </DialogDescription>
         </DialogHeader>
         <div className="relative h-72 w-full overflow-hidden rounded-lg bg-muted">
           {src && (

@@ -362,11 +362,13 @@ function BrandsPage() {
       }
 
       await saveBrandLogo({
-        companyId: currentCompanyId,
-        brandName: normalizedName,
-        existingLogoId: editingBrand?.logo?.id,
-        logoPath: uploadedPath,
-        previousLogoUrl: editingBrand?.logo?.logo_url ?? undefined,
+        data: {
+          companyId: currentCompanyId,
+          brandName: normalizedName,
+          existingLogoId: editingBrand?.logo?.id,
+          logoPath: uploadedPath,
+          previousLogoUrl: editingBrand?.logo?.logo_url ?? undefined,
+        },
       });
 
       closeDialog();
@@ -394,8 +396,10 @@ function BrandsPage() {
     setBusy(true);
     try {
       await deleteBrandLogo({
-        logoId: brand.logo.id,
-        logoUrl: brand.logo.logo_url ?? undefined,
+        data: {
+          logoId: brand.logo.id,
+          logoUrl: brand.logo.logo_url ?? undefined,
+        },
       });
       setBrands((current) =>
         current.map((item) => (item.brandName === brand.brandName ? { ...item, logo: null } : item)),

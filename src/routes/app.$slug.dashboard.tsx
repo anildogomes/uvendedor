@@ -36,6 +36,21 @@ type Product = {
   image_url: string | null;
 };
 
+function applySortToList(list: Product[], sortBy: string): Product[] {
+  const sorted = [...list];
+  switch (sortBy) {
+    case "sku_asc": return sorted.sort((a, b) => (a.sku || "").localeCompare(b.sku || ""));
+    case "sku_desc": return sorted.sort((a, b) => (b.sku || "").localeCompare(a.sku || ""));
+    case "name_asc": return sorted.sort((a, b) => a.name.localeCompare(b.name));
+    case "name_desc": return sorted.sort((a, b) => b.name.localeCompare(a.name));
+    case "brand_asc": return sorted.sort((a, b) => (a.brand || "").localeCompare(b.brand || ""));
+    case "brand_desc": return sorted.sort((a, b) => (b.brand || "").localeCompare(a.brand || ""));
+    case "price_asc": return sorted.sort((a, b) => Number(a.price) - Number(b.price));
+    case "price_desc": return sorted.sort((a, b) => Number(b.price) - Number(a.price));
+    default: return sorted;
+  }
+}
+
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   
@@ -246,6 +261,18 @@ function SearchPage() {
 
   }, [debounced, brand, category, availability, currentCompanyId]);
 
+  // Calcula produtos ordenados (derivado de results + sortBy + priceList)
+  const sortedProducts = (() => {
+    if (!results || results.length === 0) return null;
+    const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
+    const multiplier = selectedList
+      ? selectedList.adjustment_type === "DECREASE"
+        ? 1 - selectedList.adjustment_percent / 100
+        : 1 + selectedList.adjustment_percent / 100
+      : 1;
+    const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+    return applySortToList(adjusted, sortBy);
+  })();
 
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
@@ -385,35 +412,11 @@ function SearchPage() {
           null
         ) : loading ? (
           <ResultsSkeleton />
-        ) : results && results.length > 0 ? (
-          (() => {
-            const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
-            const multiplier = selectedList
-              ? selectedList.adjustment_type === "DECREASE"
-                ? 1 - selectedList.adjustment_percent / 100
-                : 1 + selectedList.adjustment_percent / 100
-              : 1;
-            const applySort = (list: Product[]) => {
-              const sorted = [...list];
-              switch (sortBy) {
-                case "sku_asc": return sorted.sort((a, b) => (a.sku || "").localeCompare(b.sku || ""));
-                case "sku_desc": return sorted.sort((a, b) => (b.sku || "").localeCompare(a.sku || ""));
-                case "name_asc": return sorted.sort((a, b) => a.name.localeCompare(b.name));
-                case "name_desc": return sorted.sort((a, b) => b.name.localeCompare(a.name));
-                case "brand_asc": return sorted.sort((a, b) => (a.brand || "").localeCompare(b.brand || ""));
-                case "brand_desc": return sorted.sort((a, b) => (b.brand || "").localeCompare(a.brand || ""));
-                case "price_asc": return sorted.sort((a, b) => Number(a.price) - Number(b.price));
-                case "price_desc": return sorted.sort((a, b) => Number(b.price) - Number(a.price));
-                default: return sorted;
-              }
-            };
-            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
-            const sorted = applySort(adjusted);
-            return (
+        ) : sortedProducts && sortedProducts.length > 0 ? (
           <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs text-muted-foreground">{sorted.length} {sorted.length === 1 ? "produto" : "produtos"}</p>
+              <p className="text-xs text-muted-foreground">{sortedProducts.length} {sortedProducts.length === 1 ? "produto" : "produtos"}</p>
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                 {SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "Ordenar por"}
               </span>
@@ -450,7 +453,7 @@ function SearchPage() {
                   <List className="h-4 w-4" />
                 </button>
               </div>
-              <CatalogExportButton products={sorted} companyId={currentCompanyId} />
+              <CatalogExportButton products={sortedProducts} companyId={currentCompanyId} />
             </div>
           </div>
           <div className={cn(
@@ -458,7 +461,7 @@ function SearchPage() {
               ? "flex flex-col gap-2"
               : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
           )}>
-            {sorted.map((p) => (
+            {sortedProducts.map((p) => (
               <div key={p.id} className="relative">
                 {selectMode && (
                   <button
@@ -521,8 +524,6 @@ function SearchPage() {
             ))}
           </div>
           </>
-            );
-          })()
         ) : (
           <p className="text-center text-sm text-muted-foreground">
             Nenhum produto encontrado{debounced ? <>( para "<span className="text-foreground">{debounced}</span>")</> : null}.

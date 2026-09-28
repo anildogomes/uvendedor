@@ -449,77 +449,132 @@ function SearchPage() {
         )}
       </div>
 
-      <div className="mt-10 w-full max-w-3xl">
+      <div className="mt-10 w-full max-w-4xl">
         {debounced.length === 0 && !brand && !category ? (
           null
         ) : loading ? (
           <ResultsSkeleton />
         ) : sortedProducts && sortedProducts.length > 0 ? (
           <>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs text-muted-foreground">{sortedProducts.length} {sortedProducts.length === 1 ? "produto" : "produtos"}</p>
-              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                {SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "Ordenar por"}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              {canHideProducts && (
-                <button
-                  type="button"
-                  onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
-                  className={cn(
-                    "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
-                    selectMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent",
-                  )}
-                >
-                  <CheckSquare className="h-3.5 w-3.5" />
-                  {selectMode ? "Cancelar" : "Selecionar"}
-                </button>
-              )}
-              <div className="flex items-center rounded-md border border-border p-0.5">
-                <button
-                  type="button"
-                  aria-label="Visualizar em grade"
-                  onClick={() => setViewMode("grid")}
-                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
-                >
-                  <LayoutGrid className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Visualizar em lista"
-                  onClick={() => setViewMode("list")}
-                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "list" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
-                >
-                  <List className="h-4 w-4" />
-                </button>
+          {/* Barra de resultados futurista */}
+          <div className="relative mb-6 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-slate-900/95 via-slate-800/95 to-slate-900/95 p-4 backdrop-blur-xl shadow-2xl shadow-black/20">
+            {/* Linhas decorativas */}
+            <div className="absolute inset-0 bg-gradient-to-r from-primary/5 via-transparent to-primary/5" />
+            <div className="absolute left-0 top-0 h-full w-1 bg-gradient-to-b from-primary via-primary/50 to-transparent" />
+            
+            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              {/* Info esquerda */}
+              <div className="flex items-center gap-4">
+                {/* Contador futurista */}
+                <div className="flex items-center gap-3">
+                  <div className="relative">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
+                      <span className="text-xl font-bold text-primary">{sortedProducts.length}</span>
+                    </div>
+                    <div className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-primary/60 animate-pulse" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-white/40">Encontrados</p>
+                    <p className="text-sm font-semibold text-white">{sortedProducts.length === 1 ? "produto" : "produtos"}</p>
+                  </div>
+                </div>
+                
+                {/* Tag de ordenação */}
+                <div className="hidden sm:block h-8 w-px bg-white/10" />
+                
+                {/* Ordenação atual */}
+                <div className="hidden md:flex items-center gap-2">
+                  <div className="flex h-7 items-center gap-1.5 rounded-full bg-white/5 px-3 border border-white/10">
+                    <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                    <span className="text-xs text-white/70">{SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "Ordenar por"}</span>
+                  </div>
+                </div>
               </div>
-              <CatalogExportButton products={sortedProducts} companyId={currentCompanyId} />
+              
+              {/* Controles direita */}
+              <div className="flex flex-wrap items-center gap-2">
+                {canHideProducts && (
+                  <button
+                    type="button"
+                    onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
+                    className={cn(
+                      "inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-all",
+                      selectMode 
+                        ? "border-primary/50 bg-primary/15 text-primary shadow-lg shadow-primary/10" 
+                        : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white",
+                    )}
+                  >
+                    <CheckSquare className="h-4 w-4" />
+                    <span className="hidden sm:inline">{selectMode ? "Cancelar" : "Selecionar"}</span>
+                  </button>
+                )}
+                
+                {/* View mode */}
+                <div className="flex items-center rounded-xl border border-white/10 bg-white/5 p-1">
+                  <button
+                    type="button"
+                    aria-label="Visualizar em grade"
+                    onClick={() => setViewMode("grid")}
+                    className={cn(
+                      "grid h-8 w-8 place-items-center rounded-lg transition-all",
+                      viewMode === "grid" 
+                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
+                        : "text-white/50 hover:text-white",
+                    )}
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Visualizar em lista"
+                    onClick={() => setViewMode("list")}
+                    className={cn(
+                      "grid h-8 w-8 place-items-center rounded-lg transition-all",
+                      viewMode === "list" 
+                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
+                        : "text-white/50 hover:text-white",
+                    )}
+                  >
+                    <List className="h-4 w-4" />
+                  </button>
+                </div>
+                
+                <CatalogExportButton products={sortedProducts} companyId={currentCompanyId} />
+              </div>
             </div>
           </div>
+          
+          {/* Grid de produtos */}
           <div className={cn(
             viewMode === "list"
-              ? "flex flex-col gap-2"
-              : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
+              ? "flex flex-col gap-3"
+              : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
           )}>
             {sortedProducts.map((p) => (
-              <div key={p.id} className="relative">
+              <div key={p.id} className="relative group">
+                {/* Glow effect on hover */}
+                <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-primary/0 via-primary/20 to-primary/0 opacity-0 group-hover:opacity-100 blur-sm transition duration-500" />
+                
                 {selectMode && (
                   <button
                     type="button"
                     onClick={() => toggleSel(p.id)}
                     aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
                     className={cn(
-                      "absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded border-2 bg-background/90 backdrop-blur transition",
-                      selected.has(p.id) ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                      "absolute left-2 top-2 z-20 grid h-7 w-7 place-items-center rounded-xl border-2 bg-background/95 backdrop-blur transition-all",
+                      selected.has(p.id) 
+                        ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/30" 
+                        : "border-white/20 hover:border-primary/50",
                     )}
                   >
-                    {selected.has(p.id) ? "✓" : ""}
+                    {selected.has(p.id) && <CheckSquare className="h-4 w-4" />}
                   </button>
                 )}
                 <div
-                  className={cn(selectMode && "cursor-pointer")}
+                  className={cn(
+                    "relative rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-3 backdrop-blur-sm transition-all duration-300",
+                    selectMode ? "cursor-pointer hover:border-primary/30" : "hover:border-white/10 hover:shadow-xl hover:shadow-black/10",
+                  )}
                   onClickCapture={(e) => {
                     if (!selectMode) return;
                     e.preventDefault();
@@ -568,9 +623,15 @@ function SearchPage() {
           </div>
           </>
         ) : (
-          <p className="text-center text-sm text-muted-foreground">
-            Nenhum produto encontrado{debounced ? <>( para "<span className="text-foreground">{debounced}</span>")</> : null}.
-          </p>
+          <div className="rounded-2xl border border-dashed border-white/10 bg-gradient-to-b from-white/[0.03] to-transparent p-12 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
+              <Search className="h-8 w-8 text-white/20" />
+            </div>
+            <p className="text-sm text-white/50">
+              Nenhum produto encontrado{debounced ? <>( para "<span className="text-white/80">{debounced}</span>")</> : null}.
+            </p>
+            <p className="mt-2 text-xs text-white/30">Tente buscar por outro termo ou remova os filtros</p>
+          </div>
         )}
       </div>
 

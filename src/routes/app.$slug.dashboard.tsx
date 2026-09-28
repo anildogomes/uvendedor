@@ -53,6 +53,17 @@ function SearchPage() {
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
   const [availability, setAvailability] = useState<"available" | "all">("available");
+  const [sortBy, setSortBy] = useState<string>("name_asc");
+  const SORT_OPTIONS = [
+    { value: "sku_asc", label: "Referência: menor para maior" },
+    { value: "sku_desc", label: "Referência: maior para menor" },
+    { value: "name_asc", label: "Descrição A-Z" },
+    { value: "name_desc", label: "Descrição Z-A" },
+    { value: "brand_asc", label: "Marca A-Z" },
+    { value: "brand_desc", label: "Marca Z-A" },
+    { value: "price_asc", label: "Preço: menor para maior" },
+    { value: "price_desc", label: "Preço: maior para menor" },
+  ];
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
@@ -321,6 +332,18 @@ function SearchPage() {
                 Todos
               </button>
             </div>
+            <div className="flex items-center gap-2">
+              <Select value={sortBy} onValueChange={setSortBy}>
+                <SelectTrigger className="h-8 rounded-full border-[#E5E7EB] bg-background text-xs">
+                  <SelectValue placeholder="Ordenar por" />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         )}
 
@@ -370,17 +393,28 @@ function SearchPage() {
                 ? 1 - selectedList.adjustment_percent / 100
                 : 1 + selectedList.adjustment_percent / 100
               : 1;
-            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+            const applySort = (list: typeof adjusted) => {
+              const sorted = [...list];
+              switch (sortBy) {
+                case "sku_asc": return sorted.sort((a, b) => (a.sku || "").localeCompare(b.sku || ""));
+                case "sku_desc": return sorted.sort((a, b) => (b.sku || "").localeCompare(a.sku || ""));
+                case "name_asc": return sorted.sort((a, b) => a.name.localeCompare(b.name));
+                case "name_desc": return sorted.sort((a, b) => b.name.localeCompare(a.name));
+                case "brand_asc": return sorted.sort((a, b) => (a.brand || "").localeCompare(b.brand || ""));
+                case "brand_desc": return sorted.sort((a, b) => (b.brand || "").localeCompare(a.brand || ""));
+                case "price_asc": return sorted.sort((a, b) => Number(a.price) - Number(b.price));
+                case "price_desc": return sorted.sort((a, b) => Number(b.price) - Number(a.price));
+                default: return sorted;
+              }
+            };
+            const sorted = applySort(multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier })));
             return (
           <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+              <p className="text-xs text-muted-foreground">{sorted.length} {sorted.length === 1 ? "produto" : "produtos"}</p>
               <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
-                Lista: {selectedList?.name ?? "Padrão"}
-                {selectedList && selectedList.adjustment_percent > 0 && (
-                  <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{selectedList.adjustment_percent}%</>
-                )}
+                {SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "Ordenar por"}
               </span>
             </div>
             <div className="flex items-center gap-1">
@@ -423,7 +457,7 @@ function SearchPage() {
               ? "flex flex-col gap-2"
               : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
           )}>
-            {adjusted.map((p) => (
+            {sorted.map((p) => (
               <div key={p.id} className="relative">
                 {selectMode && (
                   <button

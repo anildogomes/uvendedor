@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
+import { uploadBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -42,7 +43,6 @@ type BrandLogo = {
   updated_at: string;
 };
 
-const BUCKET = "brand-logos";
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
 type MergedBrand = {
@@ -159,29 +159,6 @@ function BrandsPage() {
     setLogoUrl(url);
   };
 
-  const uploadLogo = async (blob: Blob, brandId?: string): Promise<string | null> => {
-    if (!currentCompanyId) return null;
-    const filename = `logo-${Date.now()}.jpg`;
-    const arrayBuffer = await blob.arrayBuffer();
-    const base64 = btoa(
-      new Uint8Array(arrayBuffer).reduce(
-        (data, byte) => data + String.fromCharCode(byte),
-        "",
-      ),
-    );
-    const path = `${currentCompanyId}/${brandId ?? "new"}/${filename}`;
-    const { error: uploadError } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, base64, { contentType: "image/jpeg", upsert: true });
-    if (uploadError) {
-      throw new Error(uploadError.message);
-    }
-    const { data: urlData } = supabase.storage
-      .from(BUCKET)
-      .getPublicUrl(path);
-    return urlData.publicUrl;
-  };
-
   const handleSave = async () => {
     if (!brandName.trim()) {
       toast.error("Informe o nome da marca.");
@@ -191,11 +168,25 @@ function BrandsPage() {
     setBusy(true);
     try {
       let finalLogoUrl = logoUrl;
+
+      // Só faz upload se a imagem for local (blob URL) e o arquivo existir
       if (logoUrl && logoUrl.startsWith("blob:")) {
         const response = await fetch(logoUrl);
         const blob = await response.blob();
-        finalLogoUrl = await uploadLogo(blob, editingBrand?.logo?.id);
+        const base64 = await blobToBase64(blob);
+
+        const result = await uploadBrandLogo({
+          companyId: currentCompanyId,
+          brandName: brandName.trim(),
+          existingLogoId: editingBrand?.logo?.id,
+          dataBase64: base64,
+          filename: "logo.jpg",
+          contentType: "image/jpeg",
+        });
+
+        finalLogoUrl = result.publicUrl;
       }
+
       if (editingBrand?.logo) {
         // Atualiza logo existente
         const { error } = await supabase
@@ -222,6 +213,7 @@ function BrandsPage() {
       setDialogOpen(false);
       loadBrands();
     } catch (err) {
+      console.error("[BrandsPage] handleSave error:", err);
       toast.error(err instanceof Error ? err.message : "Erro ao salvar.");
     } finally {
       setBusy(false);
@@ -231,22 +223,19 @@ function BrandsPage() {
   const handleDeleteLogo = async (brand: MergedBrand) => {
     if (!brand.logo) return;
     if (!confirm(`Remover o logo da marca "${brand.brandName}"?`)) return;
+    setBusy(true);
     try {
-      if (brand.logo.logo_url) {
-        const pathMatch = brand.logo.logo_url.match("/storage/v2/object/public/brand-logos/(.+)");
-        if (pathMatch) {
-          await supabase.storage.from(BUCKET).remove([pathMatch[1]]);
-        }
-      }
-      const { error } = await supabase
-        .from("brand_logos")
-        .delete()
-        .eq("id", brand.logo.id);
-      if (error) throw error;
+      await deleteBrandLogo({
+        logoId: brand.logo.id,
+        logoUrl: brand.logo.logo_url ?? undefined,
+      });
       toast.success("Logo removida.");
       loadBrands();
     } catch (err) {
+      console.error("[BrandsPage] handleDeleteLogo error:", err);
       toast.error(err instanceof Error ? err.message : "Erro ao remover.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -296,14 +285,12 @@ function BrandsPage() {
               key={brand.brandName}
               className="group relative flex flex-col items-center rounded-xl border border-border bg-background p-4 text-center transition-shadow hover:shadow-md"
             >
-              {/* Indicador de estoque */}
               {brand.hasStock && (
                 <div className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-600">
                   <Check className="h-3 w-3" />
                 </div>
               )}
 
-              {/* Logo */}
               <div className="mb-3 flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-muted/50">
                 {brand.logo?.logo_url ? (
                   <img
@@ -316,12 +303,10 @@ function BrandsPage() {
                 )}
               </div>
 
-              {/* Nome */}
               <p className="mb-3 line-clamp-2 min-h-[2.5rem] w-full text-sm font-medium">
                 {brand.brandName}
               </p>
 
-              {/* Ações */}
               <div className="mt-auto flex w-full items-center justify-center gap-1">
                 <Button
                   size="sm"
@@ -330,11 +315,7 @@ function BrandsPage() {
                   className="h-8 w-8 p-0"
                   title={brand.logo ? "Trocar logo" : "Adicionar logo"}
                 >
-                  {brand.logo ? (
-                    <Pencil className="h-4 w-4" />
-                  ) : (
-                    <Upload className="h-4 w-4" />
-                  )}
+                  {brand.logo ? <Pencil className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
                 </Button>
                 {brand.logo && (
                   <Button
@@ -342,6 +323,7 @@ function BrandsPage() {
                     variant="ghost"
                     onClick={() => handleDeleteLogo(brand)}
                     className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                    disabled={busy}
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -352,27 +334,19 @@ function BrandsPage() {
         </div>
       )}
 
-      {/* Dialog para adicionar/trocar logo */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
               {editingBrand?.logo ? "Trocar logo" : "Adicionar logo"}
             </DialogTitle>
-            <DialogDescription>
-              Adicione ou substitua a logo da marca.
-            </DialogDescription>
+            <DialogDescription>Adicione ou substitua a logo da marca.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            {/* Preview */}
             <div className="flex items-center gap-3">
               <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/50">
                 {logoUrl ? (
-                  <img
-                    src={logoUrl}
-                    alt="Logo"
-                    className="max-h-full max-w-full object-contain"
-                  />
+                  <img src={logoUrl} alt="Logo" className="max-h-full max-w-full object-contain" />
                 ) : (
                   <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
                 )}
@@ -408,7 +382,6 @@ function BrandsPage() {
               </div>
             </div>
 
-            {/* Nome (só leitura) */}
             <div>
               <label className="mb-1 block text-sm font-medium">Marca</label>
               <Input value={brandName} disabled className="bg-muted/50" />
@@ -419,13 +392,7 @@ function BrandsPage() {
               Cancelar
             </Button>
             <Button onClick={handleSave} disabled={busy || !logoUrl}>
-              {busy ? (
-                <>
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" /> Salvando...
-                </>
-              ) : (
-                "Salvar"
-              )}
+              {busy ? <><Loader2 className="mr-1 h-4 w-4 animate-spin" /> Salvando...</> : "Salvar"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -439,4 +406,19 @@ function BrandsPage() {
       />
     </div>
   );
+}
+
+// Helper: Blob → base64 string
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = reader.result as string;
+      // Remove o prefixo "data:...;base64," se presente
+      const base64 = result.includes(",") ? result.split(",")[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
 }

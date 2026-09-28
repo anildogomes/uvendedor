@@ -71,6 +71,7 @@ function SearchPage() {
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
   const [brand, setBrand] = useState<string | null>(null);
+  const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [showAllBrands, setShowAllBrands] = useState(false);
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
@@ -87,7 +88,6 @@ function SearchPage() {
     { value: "price_asc", label: "Menor preço" },
     { value: "price_desc", label: "Maior preço" },
   ];
-  const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
@@ -185,27 +185,6 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
-  // reset to default state (cenario 1)
-  const resetToDefault = () => {
-    setBrand(null);
-    setShowAllBrands(false);
-    setSortBy("sku_asc");
-    if (currentCompanyId) {
-      supabase
-        .from("products")
-        .select("brand")
-        .eq("company_id", currentCompanyId)
-        .eq("hidden", false)
-        .not("brand", "is", null)
-        .not("brand", "eq", "")
-        .then(({ data }) => {
-          if (!data) return;
-          const brands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
-          setBrandOptions(brands);
-        });
-    }
-  };
-
   // load price list options
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -248,14 +227,37 @@ function SearchPage() {
     }
   }, [priceList, priceListOptions]);
 
+  // Reset to default state
+  const resetToDefault = () => {
+    setBrand(null);
+    setQuery("");
+    setDebounced("");
+    setSortBy("sku_asc");
+    setShowAllBrands(false);
+    if (currentCompanyId) {
+      supabase
+        .from("products")
+        .select("brand")
+        .eq("company_id", currentCompanyId)
+        .eq("hidden", false)
+        .not("brand", "is", null)
+        .not("brand", "eq", "")
+        .then(({ data }) => {
+          if (!data) return;
+          const brands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
+          setBrandOptions(brands);
+        });
+    }
+  };
+
+  // Determina o que buscar: texto digitado OU marca selecionada
+  const searchTerm = brand ? brand : debounced;
 
   // Busca server-side ilimitada usando fuzzy_product_search
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (debounced.length === 0 && !brand && !category) {
+    if (!searchTerm && !brand) {
       setResults(null);
-      setBrandOptions([]);
-      setCategoryOptions([]);
       return;
     }
     let cancelled = false;
@@ -264,7 +266,7 @@ function SearchPage() {
       try {
         const { data: funcData, error: funcError } = await supabase.rpc("fuzzy_product_search", {
           _company: currentCompanyId,
-          _query: debounced.length > 0 ? debounced : (brand ?? ""),
+          _query: searchTerm,
           _limit_count: 200,
           _show_all: availability === "all",
           _order_by: "sku",
@@ -278,15 +280,11 @@ function SearchPage() {
             .select("id, name, sku, brand, category, price, stock, image_url")
             .eq("company_id", currentCompanyId)
             .eq("hidden" as any, false);
-          if (debounced.length > 0) {
-            const tokens = debounced.split(/\s+/).filter(Boolean);
-            for (const t of tokens) {
-              const safe = t.replace(/[,()]/g, " ");
-              req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
-            }
+          const tokens = searchTerm.split(/\s+/).filter(Boolean);
+          for (const t of tokens) {
+            const safe = t.replace(/[,()]/g, " ");
+            req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
           }
-          if (category) req = req.eq("category", category);
-          if (brand) req = req.eq("brand", brand);
           if (availability === "available") req = req.gt("stock", 0);
           const { data, error } = await req.order("sku").limit(200);
           if (cancelled) return;
@@ -294,7 +292,6 @@ function SearchPage() {
           const rows = data as Product[];
           setResults(rows);
           setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
-          setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
           setLoading(false);
           return;
         }
@@ -303,14 +300,13 @@ function SearchPage() {
         const rows = funcData as Product[];
         setResults(rows);
         setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
-        setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
         setLoading(false);
       } catch {
         if (!cancelled) { setResults([]); setLoading(false); }
       }
     })();
     return () => { cancelled = true; };
-  }, [debounced, brand, category, availability, currentCompanyId]);
+  }, [searchTerm, availability, currentCompanyId]);
 
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
@@ -340,21 +336,27 @@ function SearchPage() {
         <div className="mt-8 w-full max-w-2xl space-y-3">
           {/* Barra de Busca Principal - Novo Design */}
           <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
-            {/* Seleção de Marca - Azul suave */}
-            {(brandOptions.length > 0 && (showAllBrands || debounced.length > 0)) ? (
+            {/* Seleção de Marca - sempre visível */}
+            {brandOptions.length > 0 && (
               <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-3 py-2">
-                <Select value={brand ?? "__all"} onValueChange={(v) => {
-                  if (v === "__all") {
-                    setBrand(null);
-                  } else {
-                    setBrand(v);
-                  }
-                }}>
-                  <SelectTrigger className="w-auto min-w-[110px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE]">
-                    <SelectValue placeholder={brand ?? "Marcas"} />
+                <Select
+                  value={brand ?? "__all"}
+                  onValueChange={(v) => {
+                    if (v === "__all") {
+                      setBrand(null);
+                      setResults(null);
+                    } else {
+                      setBrand(v);
+                      setQuery("");
+                      setDebounced("");
+                    }
+                  }}
+                >
+                  <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE]">
+                    <SelectValue placeholder={brand || "Todas marcas"} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__all">Todas</SelectItem>
+                    <SelectItem value="__all">Todas marcas</SelectItem>
                     {brandOptions.map((b) => (
                       <SelectItem key={b} value={b}>{b}</SelectItem>
                     ))}
@@ -372,7 +374,7 @@ function SearchPage() {
                   </button>
                 )}
               </div>
-            ) : null}
+            )}
 
             {/* Campo de Texto */}
             <Search className="ml-3 h-5 w-5 shrink-0 text-[#94A3B8]" aria-hidden />
@@ -381,7 +383,10 @@ function SearchPage() {
               autoFocus
               type="search"
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                if (e.target.value) setBrand(null);
+              }}
               placeholder="BUSCAR PRODUTOS..."
               aria-label="Buscar produtos"
               className="h-14 w-full bg-transparent px-3 text-sm font-medium uppercase tracking-wide outline-none placeholder:text-[#94A3B8] placeholder:normal-case"
@@ -542,7 +547,7 @@ function SearchPage() {
       </div>
 
       <div className="mt-10 w-full max-w-4xl">
-        {debounced.length === 0 && !brand && !category ? (
+        {!searchTerm ? (
           null
         ) : loading ? (
           <ResultsSkeleton />
@@ -650,7 +655,7 @@ function SearchPage() {
               <Search className="h-8 w-8 text-[#94A3B8]" />
             </div>
             <p className="text-sm text-[#64748B]">
-              Nenhum produto encontrado{debounced ? <> (para "<span className="text-[#1E293B]">{debounced}</span>")</> : null}.
+              Nenhum produto encontrado{searchTerm ? <> (para "<span className="text-[#1E293B]">{searchTerm}</span>")</> : null}.
             </p>
             <p className="mt-2 text-xs text-[#94A3B8]">Tente buscar por outro termo ou remova os filtros</p>
           </div>

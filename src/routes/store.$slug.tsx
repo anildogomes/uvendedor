@@ -390,10 +390,57 @@ function StorePage() {
             </div>
           </div>
 
-          {/* Vitrine horizontal contínua das marcas com produtos e logos. */}
-          {!hasQuery && visibleBrands.length > 0 && (
+          <div className="mt-10 w-full max-w-5xl">
+            {hasQuery ? (
+              loading ? (
+                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
+                </p>
+              ) : results && results.length > 0 ? (
+                <>
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    {results.length} {results.length === 1 ? "produto" : "produtos"}
+                    {brand !== "__all" && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    {results.map((p) => renderCard(p))}
+                  </div>
+                </>
+              ) : (
+                <p className="text-center text-sm text-muted-foreground">
+                  Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
+                </p>
+              )
+            ) : (
+              <div className="space-y-10">
+                {sections.length === 0 ? (
+                  <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
+                ) : (
+                  sections.map((sec) => {
+                    const items = (sec.product_ids ?? [])
+                      .map((id) => productById.get(id))
+                      .filter((p): p is StoreProduct => !!p)
+                      .filter(matchesFilters);
+                    if (items.length === 0) return null;
+                    return (
+                      <ProductSection
+                        key={sec.id}
+                        title={sec.title}
+                        primaryColor={primary}
+                        items={items}
+                        renderItem={renderCard}
+                      />
+                    );
+                  })
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Vitrine horizontal contínua das marcas, mantida ao final da loja. */}
+          {visibleBrands.length > 0 && (
             <section
-              className="-mx-2 mt-10 w-[calc(100%+1rem)] overflow-hidden sm:-mx-6 sm:w-[calc(100%+3rem)]"
+              className="-mx-2 mt-10 w-[calc(100%+1rem)] overflow-hidden pb-2 sm:-mx-6 sm:w-[calc(100%+3rem)]"
               aria-labelledby="store-brands-title"
             >
               <h3
@@ -441,53 +488,6 @@ function StorePage() {
               </div>
             </section>
           )}
-
-          <div className="mt-10 w-full max-w-5xl">
-            {hasQuery ? (
-              loading ? (
-                <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
-                </p>
-              ) : results && results.length > 0 ? (
-                <>
-                  <p className="mb-3 text-xs text-muted-foreground">
-                    {results.length} {results.length === 1 ? "produto" : "produtos"}
-                    {brand !== "__all" && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                    {results.map((p) => renderCard(p))}
-                  </div>
-                </>
-              ) : (
-                <p className="text-center text-sm text-muted-foreground">
-                  Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
-                </p>
-              )
-            ) : (
-              <div className="space-y-10">
-                {sections.length === 0 ? (
-                  <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
-                ) : (
-                  sections.map((sec) => {
-                    const items = (sec.product_ids ?? [])
-                      .map((id) => productById.get(id))
-                      .filter((p): p is StoreProduct => !!p)
-                      .filter(matchesFilters);
-                    if (items.length === 0) return null;
-                    return (
-                      <ProductSection
-                        key={sec.id}
-                        title={sec.title}
-                        primaryColor={primary}
-                        items={items}
-                        renderItem={renderCard}
-                      />
-                    );
-                  })
-                )}
-              </div>
-            )}
-          </div>
         </div>
       </main>
       <SuggestProductFAB companyId={company.id} />

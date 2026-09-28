@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Tag,
-  Plus,
   Pencil,
   Trash2,
   Upload,
@@ -15,9 +14,8 @@ import {
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
+import { saveBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -43,7 +41,7 @@ type BrandLogo = {
   updated_at: string;
 };
 
-const MAX_SIZE = 5 * 1024 * 1024; // 5MB
+const MAX_SIZE = 5 * 1024 * 1024;
 
 type MergedBrand = {
   brandName: string;
@@ -74,7 +72,6 @@ function BrandsPage() {
     if (!currentCompanyId) return;
     setLoading(true);
 
-    // 1. Busca marcas distintas dos produtos
     const { data: productBrands } = await supabase
       .from("products")
       .select("brand, stock")
@@ -93,7 +90,6 @@ function BrandsPage() {
       }
     });
 
-    // 2. Busca logos já cadastradas
     const { data: logos } = await supabase
       .from("brand_logos")
       .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at")
@@ -105,7 +101,6 @@ function BrandsPage() {
       if (l.brand_name) logoMap.set(l.brand_name, l);
     });
 
-    // 3. Merge: todas as marcas dos produtos + logos existentes
     const allBrandNames = Array.from(brandNames).sort((a, b) => a.localeCompare(b));
     const merged: MergedBrand[] = allBrandNames.map((name) => ({
       brandName: name,
@@ -113,7 +108,6 @@ function BrandsPage() {
       hasStock: brandStockMap.get(name) ?? false,
     }));
 
-    // Adiciona marcas que têm logo mas não aparecem em produtos
     logos?.forEach((l) => {
       if (l.brand_name && !brandNames.has(l.brand_name)) {
         merged.push({ brandName: l.brand_name, logo: l, hasStock: false });
@@ -164,65 +158,29 @@ function BrandsPage() {
       toast.error("Informe o nome da marca.");
       return;
     }
+    if (!logoUrl) {
+      toast.error("Selecione uma imagem.");
+      return;
+    }
     if (!currentCompanyId) return;
     setBusy(true);
     try {
-      let finalLogoUrl = logoUrl;
+      // Converte blob URL para base64
+      const response = await fetch(logoUrl);
+      const blob = await response.blob();
+      const base64 = await blobToBase64(blob);
 
-      // Só faz upload se a imagem for local (blob URL) e o arquivo existir
-      if (logoUrl && logoUrl.startsWith("blob:")) {
-        const response = await fetch(logoUrl);
-        const blob = await response.blob();
-        const base64 = await blobToBase64(blob);
+      // Chama a server function que faz upload + upsert no banco
+      const result = await saveBrandLogo({
+        companyId: currentCompanyId,
+        brandName: brandName.trim(),
+        existingLogoId: editingBrand?.logo?.id,
+        dataBase64: base64,
+        filename: "logo.jpg",
+        contentType: "image/jpeg",
+      });
 
-        const result = await uploadBrandLogo({
-          companyId: currentCompanyId,
-          brandName: brandName.trim(),
-          existingLogoId: editingBrand?.logo?.id,
-          dataBase64: base64,
-          filename: "logo.jpg",
-          contentType: "image/jpeg",
-        });
-
-        finalLogoUrl = result.publicUrl;
-      }
-
-      // Usa a server function para criar/atualizar o logo
-      if (logoUrl && logoUrl.startsWith("blob:")) {
-        const result = await uploadBrandLogo({
-          companyId: currentCompanyId,
-          brandName: brandName.trim(),
-          existingLogoId: editingBrand?.logo?.id,
-          dataBase64: await blobToBase64(await (await fetch(logoUrl)).blob()),
-          filename: "logo.jpg",
-          contentType: "image/jpeg",
-        });
-        finalLogoUrl = result.publicUrl;
-      }
-
-      // Salva/atualiza o registro no banco
-      if (editingBrand?.logo) {
-        const { error } = await supabase
-          .from("brand_logos")
-          .update({
-            logo_url: finalLogoUrl,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", editingBrand.logo.id)
-          .eq("company_id", currentCompanyId);
-        if (error) throw error;
-        toast.success("Logo atualizada.");
-      } else {
-        const { error } = await supabase
-          .from("brand_logos")
-          .upsert({
-            company_id: currentCompanyId,
-            brand_name: brandName.trim(),
-            logo_url: finalLogoUrl,
-          }, { onConflict: "company_id,brand_name" });
-        if (error) throw error;
-        toast.success("Logo cadastrada.");
-      }
+      toast.success(editingBrand?.logo ? "Logo atualizada." : "Logo cadastrada.");
       setDialogOpen(false);
       loadBrands();
     } catch (err) {
@@ -397,7 +355,9 @@ function BrandsPage() {
 
             <div>
               <label className="mb-1 block text-sm font-medium">Marca</label>
-              <Input value={brandName} disabled className="bg-muted/50" />
+              <div className="rounded-md border bg-muted/50 px-3 py-2 text-sm">
+                {brandName}
+              </div>
             </div>
           </div>
           <DialogFooter>
@@ -421,13 +381,11 @@ function BrandsPage() {
   );
 }
 
-// Helper: Blob → base64 string
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onloadend = () => {
       const result = reader.result as string;
-      // Remove o prefixo "data:...;base64," se presente
       const base64 = result.includes(",") ? result.split(",")[1] : result;
       resolve(base64);
     };

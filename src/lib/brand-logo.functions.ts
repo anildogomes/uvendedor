@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const BUCKET = "brand-logos";
 const PUBLIC_MARK = `/storage/v2/object/public/${BUCKET}/`;
@@ -12,7 +13,7 @@ function extractStoragePath(url: string | null | undefined): string | null {
   return url.substring(i + PUBLIC_MARK.length);
 }
 
-const uploadLogoSchema = z.object({
+const saveLogoSchema = z.object({
   companyId: z.string().uuid(),
   brandName: z.string().min(1).max(200),
   existingLogoId: z.string().uuid().optional(),
@@ -21,13 +22,15 @@ const uploadLogoSchema = z.object({
   contentType: z.string().min(1),
 });
 
-export const uploadBrandLogo = createServerFn({ method: "POST" })
+/**
+ * Server function que faz upload E upsert no banco em uma única operação.
+ * Usa supabaseAdmin para bypass de RLS.
+ */
+export const saveBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => uploadLogoSchema.parse(d))
+  .inputValidator((d: unknown) => saveLogoSchema.parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // Verificar/criar bucket
+    // Garante que o bucket existe
     const { data: bucket } = await supabaseAdmin.storage.getBucket(BUCKET);
     if (!bucket) {
       const { error: createErr } = await supabaseAdmin.storage.createBucket(BUCKET, {
@@ -40,6 +43,20 @@ export const uploadBrandLogo = createServerFn({ method: "POST" })
       }
     }
 
+    // Remove arquivo anterior se existir
+    if (data.existingLogoId) {
+      const { data: old } = await supabaseAdmin
+        .from("brand_logos")
+        .select("logo_url")
+        .eq("id", data.existingLogoId)
+        .maybeSingle();
+      if (old?.logo_url) {
+        const oldPath = extractStoragePath(old.logo_url);
+        if (oldPath) await supabaseAdmin.storage.from(BUCKET).remove([oldPath]);
+      }
+    }
+
+    // Faz upload do arquivo
     const ext = (data.filename.split(".").pop() || "jpg").toLowerCase();
     const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
     const idPart = data.existingLogoId ?? "new";
@@ -55,6 +72,20 @@ export const uploadBrandLogo = createServerFn({ method: "POST" })
     const publicUrl = (pub?.publicUrl ?? pub?.publicURL) as string | null;
     if (!publicUrl) throw new Error("Não foi possível obter URL pública do arquivo.");
 
+    // Upsert no banco
+    const { error: upsertErr } = await supabaseAdmin
+      .from("brand_logos")
+      .upsert(
+        {
+          company_id: data.companyId,
+          brand_name: data.brandName,
+          logo_url: publicUrl,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "company_id,brand_name" },
+      );
+    if (upsertErr) throw new Error(upsertErr.message);
+
     return { publicUrl, path };
   });
 
@@ -67,20 +98,14 @@ export const deleteBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => deleteLogoSchema.parse(d))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
     if (data.logoUrl) {
       const path = extractStoragePath(data.logoUrl);
-      if (path) {
-        await supabaseAdmin.storage.from(BUCKET).remove([path]);
-      }
+      if (path) await supabaseAdmin.storage.from(BUCKET).remove([path]);
     }
-
     const { error } = await supabaseAdmin
       .from("brand_logos")
       .delete()
       .eq("id", data.logoId);
     if (error) throw new Error(error.message);
-
     return { ok: true };
   });

@@ -511,7 +511,7 @@ function SearchPage() {
 
                 {/* Exportação PDF */}
                 <CatalogExportButton
-                  products={sortedProducts}
+                  products={results ?? []}
                   companyId={currentCompanyId}
                   hidePrice={hidePrice}
                   priceListId={priceList}

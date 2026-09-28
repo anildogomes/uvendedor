@@ -393,7 +393,7 @@ function SearchPage() {
                 ? 1 - selectedList.adjustment_percent / 100
                 : 1 + selectedList.adjustment_percent / 100
               : 1;
-            const applySort = (list: typeof adjusted) => {
+            const applySort = (list: Product[]) => {
               const sorted = [...list];
               switch (sortBy) {
                 case "sku_asc": return sorted.sort((a, b) => (a.sku || "").localeCompare(b.sku || ""));
@@ -407,7 +407,8 @@ function SearchPage() {
                 default: return sorted;
               }
             };
-            const sorted = applySort(multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier })));
+            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+            const sorted = applySort(adjusted);
             return (
           <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -449,7 +450,7 @@ function SearchPage() {
                   <List className="h-4 w-4" />
                 </button>
               </div>
-              <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+              <CatalogExportButton products={sorted} companyId={currentCompanyId} />
             </div>
           </div>
           <div className={cn(

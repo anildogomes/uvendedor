@@ -34,7 +34,7 @@ export const Route = createFileRoute("/app/$slug/brands")({
 type BrandLogo = {
   id: string;
   company_id: string;
-  name: string;
+  brand_name: string;
   logo_url: string | null;
   created_by: string | null;
   created_at: string;
@@ -125,7 +125,7 @@ function BrandsPage() {
         .not("brand", "eq", ""),
       supabase
         .from("brand_logos")
-        .select("id, company_id, name, logo_url, created_by, created_at, updated_at")
+        .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at")
         .eq("company_id", currentCompanyId)
         .order("name"),
     ]);
@@ -164,8 +164,8 @@ function BrandsPage() {
 
     const logoByBrand = new Map<string, BrandLogo>();
     for (const logo of logos) {
-      if (typeof logo.name !== "string") continue;
-      const key = normalizeBrandName(logo.name);
+      if (typeof logo.brand_name !== "string") continue;
+      const key = normalizeBrandName(logo.brand_name);
       if (!key) continue;
       const current = logoByBrand.get(key);
       if (!current || current.updated_at < logo.updated_at) logoByBrand.set(key, logo);
@@ -174,7 +174,7 @@ function BrandsPage() {
     const allKeys = new Set([...productNames.keys(), ...logoByBrand.keys()]);
     const merged: MergedBrand[] = Array.from(allKeys)
       .map((key) => ({
-        brandName: productNames.get(key) ?? logoByBrand.get(key)!.name.trim(),
+        brandName: productNames.get(key) ?? logoByBrand.get(key)!.brand_name.trim(),
         logo: logoByBrand.get(key) ?? null,
         hasStock: stockByBrand.get(key) ?? false,
       }))

@@ -71,7 +71,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
         .from("brand_logos")
         .select("id, logo_url")
         .eq("company_id", input.companyId)
-        .eq("name", input.brandName)
+        .eq("brand_name", input.brandName)
         .maybeSingle();
       existingId = existing?.id ?? null;
       existingUrl = existing?.logo_url ?? null;
@@ -114,7 +114,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
     // Prepara dados para upsert — inclui id quando existente para fazer UPDATE, não INSERT
     const upsertData: Record<string, unknown> = {
       company_id: input.companyId,
-      name: input.brandName,
+      brand_name: input.brandName,
       logo_url: publicUrl,
       updated_at: new Date().toISOString(),
     };

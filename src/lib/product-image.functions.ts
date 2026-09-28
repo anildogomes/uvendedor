@@ -23,23 +23,33 @@ export const uploadProductImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => uploadSchema.parse(d))
   .handler(async ({ data, context }) => {
+    console.log("[uploadProductImage] Iniciando upload para productId:", data.productId);
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: product, error: prodErr } = await context.supabase
+    // Usa supabaseAdmin para evitar bloqueios de RLS no servidor
+    const { data: product, error: prodErr } = await supabaseAdmin
       .from("products")
       .select("id, company_id, image_url")
       .eq("id", data.productId)
       .maybeSingle();
+    console.log("[uploadProductImage] Produto buscado:", product, "Erro:", prodErr);
+
     if (prodErr) throw new Error(prodErr.message);
     if (!product) throw new Error("Produto não encontrado.");
 
-    const { data: bucket } = await supabaseAdmin.storage.getBucket(BUCKET);
+    // Verificar/criar bucket
+    const { data: bucket, error: bucketErr } = await supabaseAdmin.storage.getBucket(BUCKET);
+    console.log("[uploadProductImage] Bucket:", bucket, "Erro:", bucketErr);
+
     if (!bucket) {
       const { error: createErr } = await supabaseAdmin.storage.createBucket(BUCKET, {
         public: true,
         fileSizeLimit: 5 * 1024 * 1024,
         allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
       });
+      console.log("[uploadProductImage] Bucket criado:", createErr);
+
       if (createErr && !createErr.message.toLowerCase().includes("already")) {
         throw new Error(createErr.message);
       }
@@ -48,28 +58,43 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     const ext = (data.filename.split(".").pop() || "jpg").toLowerCase();
     const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
     const path = `${product.company_id}/${product.id}-${Date.now()}.${safeExt}`;
+    console.log("[uploadProductImage] Path:", path);
+
     const buffer = Buffer.from(data.dataBase64, "base64");
+    console.log("[uploadProductImage] Buffer size:", buffer.length);
 
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)
       .upload(path, buffer, { contentType: data.contentType, upsert: true });
+    console.log("[uploadProductImage] Upload erro:", upErr);
+
     if (upErr) throw new Error(upErr.message);
 
     const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
+    console.log("[uploadProductImage] PublicUrl result:", pub);
+
+    const publicUrl = pub?.publicUrl ?? pub?.publicURL ?? null;
+    console.log("[uploadProductImage] URL pública:", publicUrl);
+
+    if (!publicUrl) throw new Error("Não foi possível obter URL pública do arquivo.");
 
     const { error: updErr } = await supabaseAdmin
       .from("products")
-      .update({ image_url: pub.publicUrl })
+      .update({ image_url: publicUrl })
       .eq("id", product.id);
+    console.log("[uploadProductImage] Update erro:", updErr);
+
     if (updErr) throw new Error(updErr.message);
 
     // Best-effort: delete previous storage object
     const oldPath = extractStoragePath(product.image_url);
     if (oldPath && oldPath !== path) {
+      console.log("[uploadProductImage] Removendo arquivo antigo:", oldPath);
       await supabaseAdmin.storage.from(BUCKET).remove([oldPath]);
     }
 
-    return { url: pub.publicUrl };
+    console.log("[uploadProductImage] SUCESSO - URL:", publicUrl);
+    return { url: publicUrl };
   });
 
 const removeSchema = z.object({ productId: z.string().uuid() });

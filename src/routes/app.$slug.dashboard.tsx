@@ -448,7 +448,13 @@ function SearchPage() {
                 </div>
 
                 {/* Exportação PDF */}
-                <CatalogExportButton products={sortedProducts} companyId={currentCompanyId} />
+                <CatalogExportButton
+                  products={sortedProducts}
+                  companyId={currentCompanyId}
+                  hidePrice={hidePrice}
+                  priceListId={priceList}
+                  priceListOptions={priceListOptions}
+                />
 
                 {/* Contagem de Resultados */}
                 <span className="text-xs text-[#94A3B8]">
@@ -735,9 +741,9 @@ function ResultsSkeleton() {
   );
 }
 
-function CatalogExportButton({ products, companyId }: { products: Product[]; companyId: string | null }) {
+function CatalogExportButton({ products, companyId, hidePrice, priceListId, priceListOptions }: { products: Product[]; companyId: string | null; hidePrice: boolean; priceListId: string | null; priceListOptions: { id: string; name: string; adjustment_type: string; adjustment_percent: number }[] }) {
   const [busy, setBusy] = useState(false);
-  const handle = async (format: CatalogFormat) => {
+  const handle = async () => {
     setBusy(true);
     try {
       let company: { name?: string | null; logoUrl?: string | null } | undefined;
@@ -749,7 +755,10 @@ function CatalogExportButton({ products, companyId }: { products: Product[]; com
           .maybeSingle();
         if (data) company = { name: data.name, logoUrl: data.logo_url };
       }
-      await generateCatalogPdf(products, format, { company });
+      const selectedPriceList = priceListId ? priceListOptions.find((pl) => pl.id === priceListId) ?? null : null;
+      // Default to grid format (grid = with prices, grid-no-price = without prices)
+      const format: CatalogFormat = hidePrice ? "grid-no-price" : "grid";
+      await generateCatalogPdf(products, format, { company, hidePrices: hidePrice, priceList: selectedPriceList });
     } catch (e) {
       toast.error("Falha ao gerar catálogo");
     } finally {
@@ -757,22 +766,14 @@ function CatalogExportButton({ products, companyId }: { products: Product[]; com
     }
   };
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
-          disabled={busy}
-        >
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
-          Ver em PDF
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => handle("list")}>Formato Lista</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handle("grid")}>Grid com preços</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handle("grid-no-price")}>Grid sem preços</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <button
+      type="button"
+      onClick={handle}
+      className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+      disabled={busy}
+    >
+      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+      PDF
+    </button>
   );
 }

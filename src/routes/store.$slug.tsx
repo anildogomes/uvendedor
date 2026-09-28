@@ -529,8 +529,15 @@ function BrandShowcase({
                   className="max-h-full max-w-full object-contain"
                   loading="lazy"
                   onError={(event) => {
-                    event.currentTarget.style.display = "none";
-                    const parent = event.currentTarget.parentElement;
+                    const image = event.currentTarget;
+                    if (image.dataset.retry !== "true") {
+                      image.dataset.retry = "true";
+                      const separator = image.src.includes("?") ? "&" : "?";
+                      image.src = `${image.src}${separator}brand_logo_retry=${Date.now()}`;
+                      return;
+                    }
+                    image.style.display = "none";
+                    const parent = image.parentElement;
                     if (parent && !parent.querySelector("[data-brand-fallback]")) {
                       const fallback = document.createElement("span");
                       fallback.dataset.brandFallback = "true";

@@ -5,11 +5,13 @@ import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, Us
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
+import { Switch } from "@/components/ui/switch";
 
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
@@ -67,6 +69,7 @@ function SearchPage() {
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
+  const [hidePrice, setHidePrice] = useState(false);
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [sortBy, setSortBy] = useState<string>("sku_asc");
   const SORT_OPTIONS = [
@@ -319,11 +322,11 @@ function SearchPage() {
               onClick={() => setIsFilterOpen((v) => !v)}
               className={cn(
                 "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
-                (isFilterOpen || category || priceList) ? "text-primary" : "text-muted-foreground",
+                (isFilterOpen || category || priceList || hidePrice) ? "text-primary" : "text-muted-foreground",
               )}
             >
               <Eye className="h-[18px] w-[18px]" />
-              {(category || priceList) && (
+              {(category || priceList || hidePrice) && (
                 <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
               )}
             </button>
@@ -376,9 +379,19 @@ function SearchPage() {
 
         {isFilterOpen && (
           <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
+                <Label htmlFor="hide-price-toggle" className="cursor-pointer text-sm font-medium">
+                  Ocultar preço
+                </Label>
+                <Switch
+                  id="hide-price-toggle"
+                  checked={hidePrice}
+                  onCheckedChange={setHidePrice}
+                />
+              </div>
               <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
-                <SelectTrigger className="rounded-full bg-background">
+                <SelectTrigger className="rounded-lg border border-border bg-background">
                   <SelectValue placeholder="Lista de Preço" />
                 </SelectTrigger>
                 <SelectContent>
@@ -489,6 +502,7 @@ function SearchPage() {
                     product={p}
                     mode="quote"
                     layout={viewMode}
+                    showPrice={!hidePrice}
                     canEdit
                     customers={customers}
                     notifyCompanyId={currentCompanyId ?? undefined}

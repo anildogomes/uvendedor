@@ -17,7 +17,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SuggestProductFAB } from "@/components/suggest-product-fab";
 
-
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 type StoreProduct = {
@@ -74,7 +73,17 @@ export const Route = createFileRoute("/store/$slug")({
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
 
-    return { company, featured, sections, allBrands };
+    // Carrega logos das marcas do brand_logos
+    const { data: logoRows } = await supabase
+      .from("brand_logos")
+      .select("brand_name, logo_url")
+      .eq("company_id", company.id);
+    const brandLogos: Record<string, string> = {};
+    (logoRows ?? []).forEach((l: any) => {
+      if (l.brand_name && l.logo_url) brandLogos[l.brand_name] = l.logo_url;
+    });
+
+    return { company, featured, sections, allBrands, brandLogos };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -99,8 +108,9 @@ function StorePage() {
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
+    brandLogos: Record<string, string>;
   };
-  const { company, featured: initialFeatured, sections, allBrands } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands, brandLogos } = loaderData;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
@@ -180,6 +190,25 @@ function StorePage() {
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
+
+  // Monta lista de marcas com logo para a seção especial
+  const brandsWithLogo = useMemo(() => {
+    return allBrands
+      .filter((b) => brandLogos[b])
+      .map((b) => ({ name: b, logoUrl: brandLogos[b] }));
+  }, [allBrands, brandLogos]);
+
+  const handleBrandClick = (brandName: string) => {
+    setBrand(brandName);
+    setQuery("");
+    setDebounced("");
+    setResults(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleClearBrand = () => {
+    setBrand("__all");
+  };
 
   const renderCard = (p: StoreProduct) => (
     <ProductCard
@@ -268,15 +297,22 @@ function StorePage() {
 
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               {brandOptions.length > 0 && (
-                <Select value={brand} onValueChange={setBrand}>
-                  <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all">Todas as marcas</SelectItem>
-                    {brandOptions.map((b) => (
-                      <SelectItem key={b} value={b}>{b}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <div className="flex items-center gap-2">
+                  <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } }}>
+                    <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__all">Todas as marcas</SelectItem>
+                      {brandOptions.map((b) => (
+                        <SelectItem key={b} value={b}>{b}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {brand !== "__all" && (
+                    <Button variant="ghost" size="sm" onClick={handleClearBrand} className="h-8 rounded-full px-3 text-xs">
+                      Limpar
+                    </Button>
+                  )}
+                </div>
               )}
               <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
                 <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
@@ -288,6 +324,27 @@ function StorePage() {
             </div>
           </div>
 
+          {/* Seção: As melhores marcas estão aqui */}
+          {!hasQuery && brandsWithLogo.length > 0 && (
+            <div className="mt-10 w-full max-w-5xl">
+              <h3 className="mb-4 text-center text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
+                As melhores marcas estão aqui
+              </h3>
+              <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+                {brandsWithLogo.map((b) => (
+                  <button
+                    key={b.name}
+                    onClick={() => handleBrandClick(b.name)}
+                    title={`Ver produtos ${b.name}`}
+                    className="flex aspect-square items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2 transition-shadow hover:shadow-md"
+                  >
+                    <img src={b.logoUrl} alt={b.name} className="max-h-full max-w-full object-contain" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="mt-10 w-full max-w-5xl">
             {hasQuery ? (
               loading ? (
@@ -298,6 +355,7 @@ function StorePage() {
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
                     {results.length} {results.length === 1 ? "produto" : "produtos"}
+                    {brand !== "__all" && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
                   </p>
                   <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                     {results.map((p) => renderCard(p))}

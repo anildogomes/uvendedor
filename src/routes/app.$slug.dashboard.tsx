@@ -19,7 +19,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { generateCatalogPdf } from "@/lib/catalog-pdf";
-import { sharedProductSearch } from "@/lib/product-search.functions";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -75,6 +74,67 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
   return basePrice * (1 - pct / 100);
 }
 
+// Busca por tokens — cada palavra digitada é procurada independentemente em todos os campos
+async function searchProducts(
+  companyId: string,
+  query: string,
+  brandFilter: string | null,
+): Promise<any[]> {
+  const { data, error } = await supabase
+    .from("products")
+    .select("*, product_conversions")
+    .eq("company_id", companyId)
+    .eq("is_hidden", false)
+    .order("name");
+
+  if (error || !data) return [];
+
+  if (!query.trim()) return data;
+
+  const tokens = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+
+  const matchedProducts = data.filter((p: any) => {
+    // Se há filtro de marca, aplica primeiro
+    if (brandFilter && p.brand?.toLowerCase() !== brandFilter.toLowerCase()) {
+      return false;
+    }
+
+    // Todos os tokens devem ter match em pelo menos um campo
+    return tokens.every((t) => {
+      // Match em campos de texto diretos
+      const textFields = [
+        p.name,
+        p.brand,
+        p.category,
+        p.description,
+        p.sku,
+        p.reference,
+      ];
+      const textMatch = textFields.some(
+        (field) => field && String(field).toLowerCase().includes(t),
+      );
+
+      // Match em product_conversions (valores e chaves)
+      let conversionsMatch = false;
+      if (p.product_conversions && typeof p.product_conversions === "object") {
+        const conv = p.product_conversions as Record<string, any>;
+        conversionsMatch =
+          Object.keys(conv).some((key) => key.toLowerCase().includes(t)) ||
+          Object.values(conv).some(
+            (val) => val && String(val).toLowerCase().includes(t),
+          );
+      }
+
+      return textMatch || conversionsMatch;
+    });
+  });
+
+  return matchedProducts;
+}
+
 // Empty state
 function EmptyState({ hasFilters }: { hasFilters: boolean }) {
   return (
@@ -128,6 +188,7 @@ function DashboardPage() {
         .from("products")
         .select("brand")
         .eq("company_id", currentCompanyId)
+        .eq("is_hidden", false)
         .not("brand", "is", null)
         .then(({ data }) => {
           if (data) {
@@ -154,7 +215,7 @@ function DashboardPage() {
     ]);
   }, [currentCompanyId]);
 
-  // Busca produtos usando sharedProductSearch (mesma lógica da loja virtual)
+  // Busca produtos — mesma lógica da loja virtual
   useEffect(() => {
     if (!currentCompanyId) return;
 
@@ -169,14 +230,9 @@ function DashboardPage() {
     setLoading(true);
     setShowResults(true);
 
-    const query = searchQuery.trim();
     const brandFilter = selectedBrand !== "all" ? selectedBrand : null;
 
-    sharedProductSearch(currentCompanyId, query, {
-      hideHidden: true,
-      stockFilter: "all",
-      brandFilter,
-    }).then((rows) => {
+    searchProducts(currentCompanyId, searchQuery.trim(), brandFilter).then((rows) => {
       // Ordenação em memória
       const orderMap: Record<SortOrder, string> = {
         reference: "sku",
@@ -198,7 +254,7 @@ function DashboardPage() {
       setProducts(rows);
       setLoading(false);
 
-      if (query) {
+      if (searchQuery.trim()) {
         const brandsInResults = [
           ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
         ].sort();

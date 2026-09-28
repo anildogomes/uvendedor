@@ -165,6 +165,25 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
+  // load all brands on mount (independent of search)
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancelled = false;
+    supabase
+      .from("products")
+      .select("brand")
+      .eq("company_id", currentCompanyId)
+      .eq("hidden", false)
+      .not("brand", "is", null)
+      .not("brand", "eq", "")
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const brands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
+        setBrandOptions(brands);
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
   // load price list options
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -277,11 +296,11 @@ function SearchPage() {
           {/* Barra de Busca Principal - Novo Design */}
           <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
             {/* Seleção de Marca - Azul suave */}
-            {brandOptions.length > 0 && (
+            {brandOptions.length > 0 ? (
               <div className="flex items-center rounded-l-full bg-[#EFF6FF] px-4 py-2">
                 <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)}>
                   <SelectTrigger className="w-auto min-w-[120px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE]">
-                    <SelectValue placeholder="Todas" />
+                    <SelectValue placeholder={brand ?? "Marcas"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__all">Todas</SelectItem>
@@ -291,7 +310,7 @@ function SearchPage() {
                   </SelectContent>
                 </Select>
               </div>
-            )}
+            ) : null}
 
             {/* Campo de Texto */}
             <Search className="ml-3 h-5 w-5 shrink-0 text-[#94A3B8]" aria-hidden />

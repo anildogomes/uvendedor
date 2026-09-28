@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { Truck, Tag } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/suppliers")({

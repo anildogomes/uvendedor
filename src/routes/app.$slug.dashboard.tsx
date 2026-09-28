@@ -77,8 +77,8 @@ function SearchPage() {
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [sortBy, setSortBy] = useState<string>("sku_asc");
   const SORT_OPTIONS = [
-    { value: "sku_asc", label: "Referência" },
-    { value: "sku_desc", label: "Referência" },
+    { value: "sku_asc", label: "Referência ↑" },
+    { value: "sku_desc", label: "Referência ↓" },
     { value: "name_asc", label: "Descrição A-Z" },
     { value: "name_desc", label: "Descrição Z-A" },
     { value: "brand_asc", label: "Marca A-Z" },

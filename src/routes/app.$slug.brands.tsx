@@ -10,6 +10,7 @@ import {
   ChevronRight,
   ImageIcon,
   Loader2,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/app/$slug/brands")({
 type BrandLogo = {
   id: string;
   company_id: string;
-  name: string;
+  brand_name: string;
   logo_url: string | null;
   created_by: string | null;
   created_at: string;
@@ -44,16 +45,22 @@ type BrandLogo = {
 const BUCKET = "brand-logos";
 const MAX_SIZE = 5 * 1024 * 1024; // 5MB
 
+type MergedBrand = {
+  brandName: string;
+  logo: BrandLogo | null;
+  hasStock: boolean;
+};
+
 function BrandsPage() {
   const { slug } = Route.useParams();
   const { currentCompanyId } = useAuth();
 
-  const [brands, setBrands] = useState<BrandLogo[]>([]);
+  const [brands, setBrands] = useState<MergedBrand[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingBrand, setEditingBrand] = useState<BrandLogo | null>(null);
+  const [editingBrand, setEditingBrand] = useState<MergedBrand | null>(null);
   const [brandName, setBrandName] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -66,16 +73,55 @@ function BrandsPage() {
   const loadBrands = useCallback(async () => {
     if (!currentCompanyId) return;
     setLoading(true);
-    const { data, error } = await supabase
+
+    // 1. Busca marcas distintas dos produtos
+    const { data: productBrands } = await supabase
+      .from("products")
+      .select("brand, stock")
+      .eq("company_id", currentCompanyId)
+      .not("brand", "is", null)
+      .not("brand", "eq", "");
+
+    const brandNames = new Set<string>();
+    const brandStockMap = new Map<string, boolean>();
+    (productBrands ?? []).forEach((p: any) => {
+      if (p.brand) {
+        brandNames.add(p.brand);
+        if (!brandStockMap.has(p.brand) && (p.stock == null || Number(p.stock) > 0)) {
+          brandStockMap.set(p.brand, true);
+        }
+      }
+    });
+
+    // 2. Busca logos já cadastradas
+    const { data: logos } = await supabase
       .from("brand_logos")
       .select("*")
       .eq("company_id", currentCompanyId)
-      .order("name");
-    if (error) {
-      toast.error(error.message);
-    } else {
-      setBrands(data ?? []);
-    }
+      .order("brand_name");
+
+    const logoMap = new Map<string, BrandLogo>();
+    (logos ?? []).forEach((l: any) => {
+      if (l.brand_name) logoMap.set(l.brand_name, l);
+    });
+
+    // 3. Merge: todas as marcas dos produtos + logos existentes
+    const allBrandNames = Array.from(brandNames).sort((a, b) => a.localeCompare(b));
+    const merged: MergedBrand[] = allBrandNames.map((name) => ({
+      brandName: name,
+      logo: logoMap.get(name) ?? null,
+      hasStock: brandStockMap.get(name) ?? false,
+    }));
+
+    // Adiciona marcas que têm logo mas não aparecem em produtos
+    logos?.forEach((l) => {
+      if (l.brand_name && !brandNames.has(l.brand_name)) {
+        merged.push({ brandName: l.brand_name, logo: l, hasStock: false });
+      }
+    });
+
+    merged.sort((a, b) => a.brandName.localeCompare(b.brandName));
+    setBrands(merged);
     setLoading(false);
   }, [currentCompanyId]);
 
@@ -83,17 +129,10 @@ function BrandsPage() {
     loadBrands();
   }, [loadBrands]);
 
-  const openAdd = () => {
-    setEditingBrand(null);
-    setBrandName("");
-    setLogoUrl(null);
-    setDialogOpen(true);
-  };
-
-  const openEdit = (brand: BrandLogo) => {
+  const openEdit = (brand: MergedBrand) => {
     setEditingBrand(brand);
-    setBrandName(brand.name);
-    setLogoUrl(brand.logo_url);
+    setBrandName(brand.brandName);
+    setLogoUrl(brand.logo?.logo_url ?? null);
     setDialogOpen(true);
   };
 
@@ -155,29 +194,30 @@ function BrandsPage() {
       if (logoUrl && logoUrl.startsWith("blob:")) {
         const response = await fetch(logoUrl);
         const blob = await response.blob();
-        finalLogoUrl = await uploadLogo(blob);
+        finalLogoUrl = await uploadLogo(blob, editingBrand?.logo?.id);
       }
-      if (editingBrand) {
+      if (editingBrand?.logo) {
+        // Atualiza logo existente
         const { error } = await supabase
           .from("brand_logos")
           .update({
-            name: brandName.trim(),
             logo_url: finalLogoUrl,
             updated_at: new Date().toISOString(),
           })
-          .eq("id", editingBrand.id);
+          .eq("id", editingBrand.logo.id);
         if (error) throw error;
-        toast.success("Marca atualizada.");
+        toast.success("Logo atualizada.");
       } else {
+        // Cria novo registro de logo
         const { error } = await supabase
           .from("brand_logos")
           .insert({
             company_id: currentCompanyId,
-            name: brandName.trim(),
+            brand_name: brandName.trim(),
             logo_url: finalLogoUrl,
           });
         if (error) throw error;
-        toast.success("Marca cadastrada.");
+        toast.success("Logo cadastrada.");
       }
       setDialogOpen(false);
       loadBrands();
@@ -188,11 +228,12 @@ function BrandsPage() {
     }
   };
 
-  const handleDelete = async (brand: BrandLogo) => {
-    if (!confirm(`Excluir a marca "${brand.name}"?`)) return;
+  const handleDeleteLogo = async (brand: MergedBrand) => {
+    if (!brand.logo) return;
+    if (!confirm(`Remover o logo da marca "${brand.brandName}"?`)) return;
     try {
-      if (brand.logo_url) {
-        const pathMatch = brand.logo_url.match(/\/storage\/v1\/object\/public\/brand-logos\/(.+)/);
+      if (brand.logo.logo_url) {
+        const pathMatch = brand.logo.logo_url.match("/storage/v2/object/public/brand-logos/(.+)");
         if (pathMatch) {
           await supabase.storage.from(BUCKET).remove([pathMatch[1]]);
         }
@@ -200,12 +241,12 @@ function BrandsPage() {
       const { error } = await supabase
         .from("brand_logos")
         .delete()
-        .eq("id", brand.id);
+        .eq("id", brand.logo.id);
       if (error) throw error;
-      toast.success("Marca excluída.");
+      toast.success("Logo removida.");
       loadBrands();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro ao excluir.");
+      toast.error(err instanceof Error ? err.message : "Erro ao remover.");
     }
   };
 
@@ -227,13 +268,13 @@ function BrandsPage() {
           <div className="min-w-0">
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">Marcas</h1>
             <p className="hidden text-sm text-muted-foreground sm:block">
-              Cadastre e gerencie as logos das marcas dos seus produtos.
+              Logos das marcas extraídas dos seus produtos.
             </p>
           </div>
         </div>
-        <Button onClick={openAdd} size="sm">
-          <Plus className="mr-1 h-4 w-4" /> Nova marca
-        </Button>
+        <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+          {brands.length} {brands.length === 1 ? "marca" : "marcas"}
+        </span>
       </header>
 
       {loading ? (
@@ -243,144 +284,147 @@ function BrandsPage() {
       ) : brands.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border py-20 text-center">
           <ImageIcon className="mb-3 h-10 w-10 text-muted-foreground/50" />
-          <p className="mb-1 text-sm font-medium text-muted-foreground">Nenhuma marca cadastrada</p>
+          <p className="mb-1 text-sm font-medium text-muted-foreground">Nenhuma marca encontrada</p>
           <p className="mb-4 text-xs text-muted-foreground">
-            Cadastre logos das marcas para identificar seus produtos.
+            Cadastre produtos com marca para vê-las aqui.
           </p>
-          <Button variant="outline" size="sm" onClick={openAdd}>
-            <Plus className="mr-1 h-4 w-4" /> Cadastrar primeira marca
-          </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {brands.map((brand) => (
             <div
-              key={brand.id}
+              key={brand.brandName}
               className="group relative flex flex-col items-center rounded-xl border border-border bg-background p-4 text-center transition-shadow hover:shadow-md"
             >
+              {/* Indicador de estoque */}
+              {brand.hasStock && (
+                <div className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full bg-green-100 text-green-600">
+                  <Check className="h-3 w-3" />
+                </div>
+              )}
+
+              {/* Logo */}
               <div className="mb-3 flex h-24 w-full items-center justify-center overflow-hidden rounded-lg bg-muted/50">
-                {brand.logo_url ? (
+                {brand.logo?.logo_url ? (
                   <img
-                    src={brand.logo_url}
-                    alt={brand.name}
+                    src={brand.logo.logo_url}
+                    alt={brand.brandName}
                     className="max-h-full max-w-full object-contain"
                   />
                 ) : (
-                  <ImageIcon className="h-10 w-10 text-muted-foreground/40" />
+                  <ImageIcon className="h-10 w-10 text-muted-foreground/30" />
                 )}
               </div>
+
+              {/* Nome */}
               <p className="mb-3 line-clamp-2 min-h-[2.5rem] w-full text-sm font-medium">
-                {brand.name}
+                {brand.brandName}
               </p>
+
+              {/* Ações */}
               <div className="mt-auto flex w-full items-center justify-center gap-1">
                 <Button
                   size="sm"
                   variant="ghost"
                   onClick={() => openEdit(brand)}
                   className="h-8 w-8 p-0"
+                  title={brand.logo ? "Trocar logo" : "Adicionar logo"}
                 >
-                  <Pencil className="h-4 w-4" />
-                  <span className="sr-only">Editar {brand.name}</span>
+                  {brand.logo ? (
+                    <Pencil className="h-4 w-4" />
+                  ) : (
+                    <Upload className="h-4 w-4" />
+                  )}
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleDelete(brand)}
-                  className="h-8 w-8 p-0 text-destructive hover:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  <span className="sr-only">Excluir {brand.name}</span>
-                </Button>
+                {brand.logo && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleDeleteLogo(brand)}
+                    className="h-8 w-8 p-0 text-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
 
+      {/* Dialog para adicionar/trocar logo */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingBrand ? "Editar marca" : "Nova marca"}
+              {editingBrand?.logo ? "Trocar logo" : "Adicionar logo"}
             </DialogTitle>
             <DialogDescription>
-              {editingBrand
-                ? "Altere o nome e a logo da marca."
-                : "Informe o nome e o logo da marca."}
+              Adicione ou substitua a logo da marca.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <p className="mb-2 text-sm font-medium">Logo da marca</p>
-              <div className="flex items-center gap-3">
-                <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/50">
-                  {logoUrl ? (
-                    <img
-                      src={logoUrl}
-                      alt="Logo"
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  ) : (
-                    <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
-                  )}
-                  {logoUrl && (
-                    <button
-                      onClick={() => setLogoUrl(null)}
-                      className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={handleFileChange}
+            {/* Preview */}
+            <div className="flex items-center gap-3">
+              <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted/50">
+                {logoUrl ? (
+                  <img
+                    src={logoUrl}
+                    alt="Logo"
+                    className="max-h-full max-w-full object-contain"
                   />
-                  <Button
+                ) : (
+                  <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
+                )}
+                {logoUrl && (
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={busy}
+                    onClick={() => setLogoUrl(null)}
+                    className="absolute right-1 top-1 grid h-5 w-5 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80"
                   >
-                    <Upload className="mr-1 h-4 w-4" />
-                    {logoUrl ? "Trocar imagem" : "Upload"}
-                  </Button>
-                  <p className="mt-1 text-xs text-muted-foreground">JPG, PNG ou WebP · máx. 5MB</p>
-                </div>
+                    <X className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+              <div className="flex-1">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={busy}
+                >
+                  <Upload className="mr-1 h-4 w-4" />
+                  {logoUrl ? "Trocar imagem" : "Upload"}
+                </Button>
+                <p className="mt-1 text-xs text-muted-foreground">JPG, PNG ou WebP · máx. 5MB</p>
               </div>
             </div>
+
+            {/* Nome (só leitura) */}
             <div>
-              <label className="mb-1 block text-sm font-medium">Nome da marca</label>
-              <Input
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder="Ex: ELITTE"
-                disabled={busy}
-              />
+              <label className="mb-1 block text-sm font-medium">Marca</label>
+              <Input value={brandName} disabled className="bg-muted/50" />
             </div>
           </div>
           <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => setDialogOpen(false)}
-              disabled={busy}
-            >
+            <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={busy}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={busy}>
+            <Button onClick={handleSave} disabled={busy || !logoUrl}>
               {busy ? (
                 <>
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" /> Salvando...
                 </>
-              ) : editingBrand ? (
-                "Salvar"
               ) : (
-                "Cadastrar"
+                "Salvar"
               )}
             </Button>
           </DialogFooter>

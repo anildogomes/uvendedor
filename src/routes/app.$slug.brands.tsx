@@ -340,18 +340,33 @@ function BrandsPage() {
     setBusy(true);
     applyOptimisticLogo(normalizedName, logoUrl);
 
+    let uploadedPath: string | null = null;
+
     try {
-      const base64 = dataUrlToBase64(logoUrl);
       const contentType = dataUrlContentType(logoUrl);
       const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+      const file = dataUrlToBlob(logoUrl);
+      const fileId = editingBrand?.logo?.id ?? crypto.randomUUID();
+      uploadedPath = `${currentCompanyId}/${fileId}-${Date.now()}.${extension}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("brand-logos")
+        .upload(uploadedPath, file, {
+          contentType,
+          cacheControl: "31536000",
+          upsert: false,
+        });
+
+      if (uploadError) {
+        throw new Error(`Não foi possível enviar a imagem: ${uploadError.message}`);
+      }
 
       await saveBrandLogo({
         companyId: currentCompanyId,
         brandName: normalizedName,
         existingLogoId: editingBrand?.logo?.id,
-        dataBase64: base64,
-        filename: `logo.${extension}`,
-        contentType,
+        logoPath: uploadedPath,
+        previousLogoUrl: editingBrand?.logo?.logo_url ?? undefined,
       });
 
       closeDialog();
@@ -359,6 +374,12 @@ function BrandsPage() {
       await loadBrands();
     } catch (error) {
       console.error("[BrandsPage] Erro ao salvar logo:", error);
+
+      if (uploadedPath) {
+        const { error: cleanupError } = await supabase.storage.from("brand-logos").remove([uploadedPath]);
+        if (cleanupError) console.error("[BrandsPage] Erro ao remover upload órfão:", cleanupError);
+      }
+
       await loadBrands();
       toast.error(error instanceof Error ? error.message : "Não foi possível salvar a logo.");
     } finally {
@@ -649,10 +670,22 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   });
 }
 
-function dataUrlToBase64(dataUrl: string): string {
+function dataUrlToBlob(dataUrl: string): Blob {
   const comma = dataUrl.indexOf(",");
   if (comma === -1) throw new Error("Pré-visualização da imagem inválida.");
-  return dataUrl.slice(comma + 1);
+
+  const header = dataUrl.slice(0, comma);
+  const base64 = dataUrl.slice(comma + 1);
+  const contentType = dataUrlContentType(dataUrl);
+  const binary = window.atob(base64);
+  const bytes = new Uint8Array(binary.length);
+
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+
+  void header;
+  return new Blob([bytes], { type: contentType });
 }
 
 function dataUrlContentType(dataUrl: string): "image/jpeg" | "image/png" | "image/webp" {

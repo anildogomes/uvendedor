@@ -96,7 +96,7 @@ function BrandsPage() {
     // 2. Busca logos já cadastradas
     const { data: logos } = await supabase
       .from("brand_logos")
-      .select("*")
+      .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at")
       .eq("company_id", currentCompanyId)
       .order("brand_name");
 
@@ -187,26 +187,39 @@ function BrandsPage() {
         finalLogoUrl = result.publicUrl;
       }
 
+      // Usa a server function para criar/atualizar o logo
+      if (logoUrl && logoUrl.startsWith("blob:")) {
+        const result = await uploadBrandLogo({
+          companyId: currentCompanyId,
+          brandName: brandName.trim(),
+          existingLogoId: editingBrand?.logo?.id,
+          dataBase64: await blobToBase64(await (await fetch(logoUrl)).blob()),
+          filename: "logo.jpg",
+          contentType: "image/jpeg",
+        });
+        finalLogoUrl = result.publicUrl;
+      }
+
+      // Salva/atualiza o registro no banco
       if (editingBrand?.logo) {
-        // Atualiza logo existente
         const { error } = await supabase
           .from("brand_logos")
           .update({
             logo_url: finalLogoUrl,
             updated_at: new Date().toISOString(),
           })
-          .eq("id", editingBrand.logo.id);
+          .eq("id", editingBrand.logo.id)
+          .eq("company_id", currentCompanyId);
         if (error) throw error;
         toast.success("Logo atualizada.");
       } else {
-        // Cria novo registro de logo
         const { error } = await supabase
           .from("brand_logos")
-          .insert({
+          .upsert({
             company_id: currentCompanyId,
             brand_name: brandName.trim(),
             logo_url: finalLogoUrl,
-          });
+          }, { onConflict: "company_id,brand_name" });
         if (error) throw error;
         toast.success("Logo cadastrada.");
       }

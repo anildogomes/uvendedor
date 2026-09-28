@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -70,7 +70,6 @@ function SearchPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [brand, setBrand] = useState<string | null>(null);
   const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
@@ -78,22 +77,20 @@ function SearchPage() {
   const [availability, setAvailability] = useState<"available" | "all">("available");
   const [sortBy, setSortBy] = useState<string>("sku_asc");
   const SORT_OPTIONS = [
-    { value: "sku_asc", label: "Referência: menor para maior" },
-    { value: "sku_desc", label: "Referência: maior para menor" },
+    { value: "sku_asc", label: "Referência" },
+    { value: "sku_desc", label: "Referência" },
     { value: "name_asc", label: "Descrição A-Z" },
     { value: "name_desc", label: "Descrição Z-A" },
     { value: "brand_asc", label: "Marca A-Z" },
     { value: "brand_desc", label: "Marca Z-A" },
-    { value: "price_asc", label: "Preço: menor para maior" },
-    { value: "price_desc", label: "Preço: maior para menor" },
+    { value: "price_asc", label: "Menor preço" },
+    { value: "price_desc", label: "Maior preço" },
   ];
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
   const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
-  const filterWrapRef = useRef<HTMLDivElement>(null);
-  const filterPopoverRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
     if (typeof window === "undefined") return "grid";
     return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
@@ -162,25 +159,6 @@ function SearchPage() {
       localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
     } catch {}
   }, [brand, category, priceList]);
-
-  // close on click outside / ESC
-  useEffect(() => {
-    if (!isFilterOpen) return;
-    const onClick = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (target.closest("[data-radix-popper-content-wrapper]")) return;
-      if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
-        setIsFilterOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFilterOpen(false); };
-    document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [isFilterOpen]);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300);
@@ -295,146 +273,143 @@ function SearchPage() {
           </p>
         </div>
 
-      <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
-        <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
-        <div className="group relative flex items-center gap-2">
-          <div className="relative flex flex-1 items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-            <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
-              <SelectTrigger className="w-auto min-w-[160px] rounded-full border-0 bg-transparent shadow-none hover:bg-accent">
-                <SelectValue placeholder="Todas as marcas" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all">Todas as marcas</SelectItem>
-                {brandOptions.map((b) => (
-                  <SelectItem key={b} value={b}>{b}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="mt-8 w-full max-w-2xl space-y-3">
+          {/* Barra de Busca Principal - Novo Design */}
+          <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
+            {/* Seleção de Marca - Azul suave */}
+            {brandOptions.length > 0 && (
+              <div className="flex items-center rounded-l-full bg-[#EFF6FF] px-4 py-2">
+                <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)}>
+                  <SelectTrigger className="w-auto min-w-[120px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE]">
+                    <SelectValue placeholder="Todas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all">Todas</SelectItem>
+                    {brandOptions.map((b) => (
+                      <SelectItem key={b} value={b}>{b}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* Campo de Texto */}
+            <Search className="ml-3 h-5 w-5 shrink-0 text-[#94A3B8]" aria-hidden />
             <input
               id="product-search"
               autoFocus
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar produtos..."
+              placeholder="BUSCAR PRODUTOS..."
               aria-label="Buscar produtos"
-              className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+              className="h-14 w-full bg-transparent px-3 text-sm font-medium uppercase tracking-wide outline-none placeholder:text-[#94A3B8] placeholder:normal-case"
             />
-            <Popover open={isFilterOpen} onOpenChange={setIsFilterOpen}>
-              <PopoverTrigger asChild>
+
+            {/* Ícone Olho */}
+            <button
+              type="button"
+              aria-label="Visualização"
+              className="mr-3 flex h-10 w-10 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#3B82F6]"
+            >
+              <div className="relative">
+                <Eye className="h-5 w-5" />
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#3B82F6]" />
+              </div>
+            </button>
+          </div>
+
+          {/* Barra de Ações e Filtros - Horizontal */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+            {/* Alternador de Disponibilidade */}
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1">
                 <button
                   type="button"
-                  aria-label="Filtros"
+                  onClick={() => setAvailability("available")}
                   className={cn(
-                    "relative mr-2 flex h-10 w-10 items-center justify-center rounded-full transition ease-in-out hover:bg-accent",
-                    (isFilterOpen || category || priceList || hidePrice) ? "text-primary" : "text-muted-foreground",
+                    "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                    availability === "available"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]",
                   )}
                 >
-                  <SlidersHorizontal className="h-[18px] w-[18px]" />
-                  {(category || priceList || hidePrice) && (
-                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
-                  )}
+                  Disponíveis
                 </button>
-              </PopoverTrigger>
-              <PopoverContent ref={filterPopoverRef} className="w-80 p-0" align="end" sideOffset={8}>
-                <div className="flex flex-col">
-                  <div className="border-b border-border px-4 py-3">
-                    <p className="text-sm font-semibold text-foreground">Filtros de Visualização</p>
-                    <p className="text-xs text-muted-foreground">Configure como deseja visualizar os produtos</p>
-                  </div>
-                  <div className="p-4 space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg", hidePrice ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
-                          <EyeOff className="h-4 w-4" />
-                        </div>
-                        <div>
-                          <Label htmlFor="hide-price-toggle" className="cursor-pointer text-sm font-medium">
-                            Ocultar preço
-                          </Label>
-                          <p className="text-xs text-muted-foreground">Esconde valores na listagem</p>
-                        </div>
-                      </div>
-                      <Switch
-                        id="hide-price-toggle"
-                        checked={hidePrice}
-                        onCheckedChange={setHidePrice}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2">
-                        <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg", priceList ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
-                          <FileDown className="h-4 w-4" />
-                        </div>
-                        <Label className="text-sm font-medium">Lista de Preço</Label>
-                      </div>
-                      <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Selecione a lista" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__default">Padrão</SelectItem>
-                          {priceListOptions
-                            .filter((pl) => pl.name.toLowerCase() !== "padrão")
-                            .map((pl) => (
-                              <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-              </PopoverContent>
-            </Popover>
+                <button
+                  type="button"
+                  onClick={() => setAvailability("all")}
+                  className={cn(
+                    "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                    availability === "all"
+                      ? "bg-white text-[#1E293B] shadow-sm"
+                      : "text-[#64748B] hover:text-[#1E293B]",
+                  )}
+                >
+                  Todos
+                </button>
+              </div>
+
+              {/* Ordenação */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[#64748B]">Ordenar:</span>
+                <Select value={sortBy} onValueChange={setSortBy}>
+                  <SelectTrigger className="h-8 rounded-full border-[#E2E8F0] bg-white text-xs font-medium">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {SORT_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Controles da Direita */}
+            <div className="flex items-center gap-3">
+              {/* Alternador de Visualização */}
+              <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
+                <button
+                  type="button"
+                  aria-label="Visualizar em grade"
+                  onClick={() => setViewMode("grid")}
+                  className={cn(
+                    "grid h-7 w-7 place-items-center rounded-full transition-all",
+                    viewMode === "grid" 
+                      ? "bg-[#3B82F6] text-white shadow-sm" 
+                      : "text-[#64748B] hover:bg-[#F1F5F9]",
+                  )}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Visualizar em lista"
+                  onClick={() => setViewMode("list")}
+                  className={cn(
+                    "grid h-7 w-7 place-items-center rounded-full transition-all",
+                    viewMode === "list" 
+                      ? "bg-[#3B82F6] text-white shadow-sm" 
+                      : "text-[#64748B] hover:bg-[#F1F5F9]",
+                  )}
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              {/* Exportação PDF */}
+              <CatalogExportButton products={sortedProducts ?? []} companyId={currentCompanyId} />
+
+              {/* Contagem de Resultados */}
+              {sortedProducts && sortedProducts.length > 0 && (
+                <span className="text-xs text-[#94A3B8]">
+                  {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
+                </span>
+              )}
+            </div>
           </div>
         </div>
-
-        {debounced.length > 0 && (
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted-foreground">Exibir:</span>
-            <div className="inline-flex rounded-full border border-[#E5E7EB] bg-background">
-              <button
-                type="button"
-                onClick={() => setAvailability("available")}
-                className={cn(
-                  "rounded-l-full px-3 py-1 text-xs font-medium transition",
-                  availability === "available"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent",
-                )}
-              >
-                Disponíveis
-              </button>
-              <button
-                type="button"
-                onClick={() => setAvailability("all")}
-                className={cn(
-                  "rounded-r-full px-3 py-1 text-xs font-medium transition",
-                  availability === "all"
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent",
-                )}
-              >
-                Todos
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <Select value={sortBy} onValueChange={setSortBy}>
-                <SelectTrigger className="h-8 rounded-full border-[#E5E7EB] bg-background text-xs">
-                  <SelectValue placeholder="Ordenar por" />
-                </SelectTrigger>
-                <SelectContent>
-                  {SORT_OPTIONS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
-
-        
 
         {category && (
           <div className="mt-2 flex flex-wrap gap-2">
@@ -456,181 +431,111 @@ function SearchPage() {
           <ResultsSkeleton />
         ) : sortedProducts && sortedProducts.length > 0 ? (
           <>
-          {/* Barra de resultados futurista */}
-          <div className="relative mb-6 overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-slate-900/95 via-slate-800/95 to-slate-900/95 p-4 backdrop-blur-xl shadow-2xl shadow-black/20">
-            {/* Linhas decorativas */}
-            <div className="absolute inset-0 bg-gradient-to-r from-primary/5 via-transparent to-primary/5" />
-            <div className="absolute left-0 top-0 h-full w-1 bg-gradient-to-b from-primary via-primary/50 to-transparent" />
-            
-            <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              {/* Info esquerda */}
-              <div className="flex items-center gap-4">
-                {/* Contador futurista */}
-                <div className="flex items-center gap-3">
-                  <div className="relative">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
-                      <span className="text-xl font-bold text-primary">{sortedProducts.length}</span>
-                    </div>
-                    <div className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-primary/60 animate-pulse" />
-                  </div>
-                  <div>
-                    <p className="text-[10px] uppercase tracking-widest text-white/40">Encontrados</p>
-                    <p className="text-sm font-semibold text-white">{sortedProducts.length === 1 ? "produto" : "produtos"}</p>
-                  </div>
-                </div>
-                
-                {/* Tag de ordenação */}
-                <div className="hidden sm:block h-8 w-px bg-white/10" />
-                
-                {/* Ordenação atual */}
-                <div className="hidden md:flex items-center gap-2">
-                  <div className="flex h-7 items-center gap-1.5 rounded-full bg-white/5 px-3 border border-white/10">
-                    <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                    <span className="text-xs text-white/70">{SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "Ordenar por"}</span>
-                  </div>
-                </div>
-              </div>
-              
-              {/* Controles direita */}
-              <div className="flex flex-wrap items-center gap-2">
-                {canHideProducts && (
-                  <button
-                    type="button"
-                    onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
-                    className={cn(
-                      "inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-medium transition-all",
-                      selectMode 
-                        ? "border-primary/50 bg-primary/15 text-primary shadow-lg shadow-primary/10" 
-                        : "border-white/10 bg-white/5 text-white/70 hover:bg-white/10 hover:text-white",
-                    )}
-                  >
-                    <CheckSquare className="h-4 w-4" />
-                    <span className="hidden sm:inline">{selectMode ? "Cancelar" : "Selecionar"}</span>
-                  </button>
-                )}
-                
-                {/* View mode */}
-                <div className="flex items-center rounded-xl border border-white/10 bg-white/5 p-1">
-                  <button
-                    type="button"
-                    aria-label="Visualizar em grade"
-                    onClick={() => setViewMode("grid")}
-                    className={cn(
-                      "grid h-8 w-8 place-items-center rounded-lg transition-all",
-                      viewMode === "grid" 
-                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
-                        : "text-white/50 hover:text-white",
-                    )}
-                  >
-                    <LayoutGrid className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Visualizar em lista"
-                    onClick={() => setViewMode("list")}
-                    className={cn(
-                      "grid h-8 w-8 place-items-center rounded-lg transition-all",
-                      viewMode === "list" 
-                        ? "bg-primary text-primary-foreground shadow-lg shadow-primary/20" 
-                        : "text-white/50 hover:text-white",
-                    )}
-                  >
-                    <List className="h-4 w-4" />
-                  </button>
-                </div>
-                
-                <CatalogExportButton products={sortedProducts} companyId={currentCompanyId} />
-              </div>
-            </div>
-          </div>
-          
-          {/* Grid de produtos */}
-          <div className={cn(
-            viewMode === "list"
-              ? "flex flex-col gap-3"
-              : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
-          )}>
-            {sortedProducts.map((p) => (
-              <div key={p.id} className="relative group">
-                {/* Glow effect on hover */}
-                <div className="absolute -inset-0.5 rounded-2xl bg-gradient-to-r from-primary/0 via-primary/20 to-primary/0 opacity-0 group-hover:opacity-100 blur-sm transition duration-500" />
-                
-                {selectMode && (
-                  <button
-                    type="button"
-                    onClick={() => toggleSel(p.id)}
-                    aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
-                    className={cn(
-                      "absolute left-2 top-2 z-20 grid h-7 w-7 place-items-center rounded-xl border-2 bg-background/95 backdrop-blur transition-all",
-                      selected.has(p.id) 
-                        ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/30" 
-                        : "border-white/20 hover:border-primary/50",
-                    )}
-                  >
-                    {selected.has(p.id) && <CheckSquare className="h-4 w-4" />}
-                  </button>
-                )}
-                <div
-                  className={cn(
-                    "relative rounded-2xl border border-white/5 bg-gradient-to-b from-white/[0.07] to-white/[0.02] p-3 backdrop-blur-sm transition-all duration-300",
-                    selectMode ? "cursor-pointer hover:border-primary/30" : "hover:border-white/10 hover:shadow-xl hover:shadow-black/10",
-                  )}
-                  onClickCapture={(e) => {
-                    if (!selectMode) return;
-                    e.preventDefault();
-                    e.stopPropagation();
-                    toggleSel(p.id);
-                  }}
+            {canHideProducts && selectMode && (
+              <div className="mb-4 flex items-center gap-3">
+                <span className="text-sm font-medium text-muted-foreground">{selected.size} selecionado(s)</span>
+                <button
+                  type="button"
+                  onClick={hideSelected}
+                  disabled={hidingBulk}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
                 >
-                  <ProductCard
-                    product={p}
-                    mode="quote"
-                    layout={viewMode}
-                    showPrice={!hidePrice}
-                    canEdit
-                    customers={customers}
-                    notifyCompanyId={currentCompanyId ?? undefined}
-                    onEdit={() => setDetailId(p.id)}
-                    onAdd={(qty) => {
-                      if (!currentCompanyId) return;
-                      setPendingLine({
-                        product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-                      });
-                    }}
-                onNotify={async (qty, contact) => {
-                  if (!currentCompanyId) return;
-                  if (!contact?.customer_id) {
-                    toast.error("Selecione o cliente interessado.");
-                    return;
-                  }
-                  const { error } = await supabase.from("product_demands").insert({
-                    company_id: currentCompanyId,
-                    product_id: p.id,
-                    product_name: p.name,
-                    requested_qty: qty,
-                    source: "crm",
-                    requester_name: contact.name,
-                    requester_whatsapp: contact.whatsapp || null,
-                    requester_contact: contact.customer_id,
-                  });
-                  if (error) toast.error(error.message);
-                  else toast.success(`Demanda registrada para ${contact.name}.`);
-                }}
-              />
-                </div>
+                  <EyeOff className="h-3.5 w-3.5" />
+                  {hidingBulk ? "Ocultando…" : "Ocultar selecionados"}
+                </button>
+                <button
+                  type="button"
+                  onClick={clearSel}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Cancelar
+                </button>
               </div>
-            ))}
-          </div>
+            )}
+
+            <div className={cn(
+              viewMode === "list"
+                ? "flex flex-col gap-3"
+                : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
+            )}>
+              {sortedProducts.map((p) => (
+                <div key={p.id} className="relative group">
+                  {selectMode && (
+                    <button
+                      type="button"
+                      onClick={() => toggleSel(p.id)}
+                      aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
+                      className={cn(
+                        "absolute left-2 top-2 z-20 grid h-7 w-7 place-items-center rounded-xl border-2 bg-background/95 backdrop-blur transition-all",
+                        selected.has(p.id) 
+                          ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/30" 
+                          : "border-white/20 hover:border-primary/50",
+                      )}
+                    >
+                      {selected.has(p.id) && <CheckSquare className="h-4 w-4" />}
+                    </button>
+                  )}
+                  <div
+                    className={cn(
+                      "rounded-xl border border-[#E2E8F0] bg-white p-3 transition-all",
+                      selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20",
+                    )}
+                    onClickCapture={(e) => {
+                      if (!selectMode) return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      toggleSel(p.id);
+                    }}
+                  >
+                    <ProductCard
+                      product={p}
+                      mode="quote"
+                      layout={viewMode}
+                      showPrice={!hidePrice}
+                      canEdit
+                      customers={customers}
+                      notifyCompanyId={currentCompanyId ?? undefined}
+                      onEdit={() => setDetailId(p.id)}
+                      onAdd={(qty) => {
+                        if (!currentCompanyId) return;
+                        setPendingLine({
+                          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                        });
+                      }}
+                      onNotify={async (qty, contact) => {
+                        if (!currentCompanyId) return;
+                        if (!contact?.customer_id) {
+                          toast.error("Selecione o cliente interessado.");
+                          return;
+                        }
+                        const { error } = await supabase.from("product_demands").insert({
+                          company_id: currentCompanyId,
+                          product_id: p.id,
+                          product_name: p.name,
+                          requested_qty: qty,
+                          source: "crm",
+                          requester_name: contact.name,
+                          requester_whatsapp: contact.whatsapp || null,
+                          requester_contact: contact.customer_id,
+                        });
+                        if (error) toast.error(error.message);
+                        else toast.success(`Demanda registrada para ${contact.name}.`);
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </>
         ) : (
-          <div className="rounded-2xl border border-dashed border-white/10 bg-gradient-to-b from-white/[0.03] to-transparent p-12 text-center">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5">
-              <Search className="h-8 w-8 text-white/20" />
+          <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-12 text-center">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9]">
+              <Search className="h-8 w-8 text-[#94A3B8]" />
             </div>
-            <p className="text-sm text-white/50">
-              Nenhum produto encontrado{debounced ? <>( para "<span className="text-white/80">{debounced}</span>")</> : null}.
+            <p className="text-sm text-[#64748B]">
+              Nenhum produto encontrado{debounced ? <> (para "<span className="text-[#1E293B]">{debounced}</span>")</> : null}.
             </p>
-            <p className="mt-2 text-xs text-white/30">Tente buscar por outro termo ou remova os filtros</p>
+            <p className="mt-2 text-xs text-[#94A3B8]">Tente buscar por outro termo ou remova os filtros</p>
           </div>
         )}
       </div>
@@ -640,7 +545,7 @@ function SearchPage() {
           <ActivationChecklist slug={slug} companyId={currentCompanyId} />
         </div>
       )}
-      </div>
+
       <ProductDetailDialog
         productId={detailId}
         open={detailId !== null}
@@ -806,10 +711,14 @@ function CatalogExportButton({ products, companyId }: { products: Product[]; com
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={busy}>
-          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
-          Catálogo PDF
-        </Button>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+          disabled={busy}
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+          Ver em PDF
+        </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onClick={() => handle("list")}>Formato Lista</DropdownMenuItem>

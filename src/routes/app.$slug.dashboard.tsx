@@ -75,17 +75,24 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
 }
 
 /**
- * Constrói filtro OR para busca parcial em múltiplos campos.
- * A query é procurada como substring (case-insensitive) em todos os campos.
+ * Constrói filtro OR para busca parcial por tokens independentes.
+ * Cada palavra digitada é procurada como substring (case-insensitive) em todos os campos.
+ * Ex: "CALOTAS TOP MIX" gera busca onde cada token casar em QUALQUER campo.
  */
 function buildSearchOrFilter(query: string): string {
-  // Escapa caracteres especiais de PostgreSQL no termo de busca
-  const escaped = query.replace(/[%_\\]/g, "\\$&");
-  // Busca parcial (case-insensitive) em todos os campos relevantes de uma vez
-  // Funciona mesmo que o usuário digite "Produto X marca A" — busca cada token
-  // como substring em QUALQUER campo (nome, SKU, marca, descrição, referência)
-  const term = `%${escaped}%`;
-  return `name.ilike.${term},sku.ilike.${term},brand.ilike.${term},description.ilike.${term},reference.ilike.${term}`;
+  // Divide em tokens separados por espaço
+  const tokens = query.trim().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return "name.ilike.%";
+
+  // Para cada token, gera condições OR em todos os campos relevantes
+  const orGroups = tokens.map((token) => {
+    const escaped = token.replace(/[%_\\]/g, "\\$&");
+    const term = `%${escaped}%`;
+    return `name.ilike.${term},sku.ilike.${term},brand.ilike.${term},description.ilike.${term},reference.ilike.${term}`;
+  });
+
+  // Todos os tokens precisam casar em pelo menos um campo (AND entre tokens)
+  return orGroups.map((g) => `(${g})`).join(",");
 }
 
 /**

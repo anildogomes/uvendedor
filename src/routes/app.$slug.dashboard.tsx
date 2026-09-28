@@ -74,65 +74,45 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
   return basePrice * (1 - pct / 100);
 }
 
-// Busca por tokens — cada palavra digitada é procurada independentemente em todos os campos
+// Busca com filtros Supabase — aparece resultado desde a primeira letra
 async function searchProducts(
   companyId: string,
   query: string,
   brandFilter: string | null,
 ): Promise<any[]> {
-      const { data, error } = await supabase
+  let req = supabase
     .from("products")
     .select("*, product_conversions")
     .eq("company_id", companyId)
     .eq("hidden", false)
     .order("name");
 
-  if (error || !data) return [];
-
-  if (!query.trim()) return data;
+  if (brandFilter) {
+    req = req.ilike("brand", brandFilter);
+  }
 
   const tokens = query
     .toLowerCase()
     .split(/\s+/)
     .filter(Boolean);
 
-  const matchedProducts = data.filter((p: any) => {
-    // Se há filtro de marca, aplica primeiro
-    if (brandFilter && p.brand?.toLowerCase() !== brandFilter.toLowerCase()) {
-      return false;
-    }
-
-    // Todos os tokens devem ter match em pelo menos um campo
-    return tokens.every((t) => {
-      // Match em campos de texto diretos
-      const textFields = [
-        p.name,
-        p.brand,
-        p.category,
-        p.description,
-        p.sku,
-        p.reference,
+  if (tokens.length > 0) {
+    const orParts = tokens.flatMap((tok) => {
+      const safe = tok.replace(/[%_]/g, "");
+      return [
+        `name.ilike.%${safe}%`,
+        `sku.ilike.%${safe}%`,
+        `brand.ilike.%${safe}%`,
+        `category.ilike.%${safe}%`,
+        `description.ilike.%${safe}%`,
       ];
-      const textMatch = textFields.some(
-        (field) => field && String(field).toLowerCase().includes(t),
-      );
-
-      // Match em product_conversions (valores e chaves)
-      let conversionsMatch = false;
-      if (p.product_conversions && typeof p.product_conversions === "object") {
-        const conv = p.product_conversions as Record<string, any>;
-        conversionsMatch =
-          Object.keys(conv).some((key) => key.toLowerCase().includes(t)) ||
-          Object.values(conv).some(
-            (val) => val && String(val).toLowerCase().includes(t),
-          );
-      }
-
-      return textMatch || conversionsMatch;
     });
-  });
+    req = req.or(orParts.join(","));
+  }
 
-  return matchedProducts;
+  const { data, error } = await req;
+  if (error || !data) return [];
+  return data;
 }
 
 // Empty state

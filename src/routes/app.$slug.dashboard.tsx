@@ -80,11 +80,11 @@ async function searchProducts(
   query: string,
   brandFilter: string | null,
 ): Promise<any[]> {
-  const { data, error } = await supabase
+      const { data, error } = await supabase
     .from("products")
     .select("*, product_conversions")
     .eq("company_id", companyId)
-    .eq("is_hidden", false)
+    .eq("hidden", false)
     .order("name");
 
   if (error || !data) return [];

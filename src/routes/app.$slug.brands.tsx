@@ -149,8 +149,9 @@ function BrandsPage() {
   const handleCropConfirm = async (blob: Blob) => {
     setCropOpen(false);
     if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    setLogoUrl(url);
+    // Converte Blob para data URL (data:image/...;base64,...) para preview
+    const dataUrl = await blobToDataUrl(blob);
+    setLogoUrl(dataUrl);
   };
 
   const handleSave = async () => {
@@ -165,13 +166,11 @@ function BrandsPage() {
     if (!currentCompanyId) return;
     setBusy(true);
     try {
-      // Converte blob URL para base64
-      const response = await fetch(logoUrl);
-      const blob = await response.blob();
-      const base64 = await blobToBase64(blob);
+      // Converte data URL (data:image/...;base64,...) para base64 puro
+      const base64 = dataUrlToBase64(logoUrl);
 
       // Chama a server function que faz upload + upsert no banco
-      const result = await saveBrandLogo({
+      await saveBrandLogo({
         companyId: currentCompanyId,
         brandName: brandName.trim(),
         existingLogoId: editingBrand?.logo?.id,
@@ -381,15 +380,18 @@ function BrandsPage() {
   );
 }
 
-function blobToBase64(blob: Blob): Promise<string> {
+/** Converte File/Blob para data URL (data:image/...;base64,...). */
+function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onloadend = () => {
-      const result = reader.result as string;
-      const base64 = result.includes(",") ? result.split(",")[1] : result;
-      resolve(base64);
-    };
-    reader.onerror = reject;
+    reader.onloadend = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new Error("Falha ao ler arquivo."));
     reader.readAsDataURL(blob);
   });
+}
+
+/** Extrai a parte base64 de uma data URL. */
+function dataUrlToBase64(dataUrl: string): string {
+  const comma = dataUrl.indexOf(",");
+  return comma === -1 ? dataUrl : dataUrl.slice(comma + 1);
 }

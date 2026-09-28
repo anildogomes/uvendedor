@@ -331,48 +331,42 @@ function BrandsPage() {
         <span className="text-foreground">Marcas</span>
       </nav>
 
-      <header className="relative mb-6 overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-primary/[0.06] px-5 py-5 shadow-sm sm:px-6 sm:py-6">
-        <div className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-primary/10 blur-2xl" />
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 items-center gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
-              <Tag className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary">
-                Fornecedores
-              </p>
-              <h1 className="truncate text-2xl font-semibold tracking-tight sm:text-3xl">
-                Marcas
-              </h1>
-              <p className="mt-1 max-w-xl text-sm leading-5 text-muted-foreground">
-                Gerencie as marcas dos seus produtos e personalize a vitrine da sua loja virtual.
-              </p>
-            </div>
+      <header className="mb-7 flex flex-col gap-5 border-b border-border/70 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 items-start gap-4">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[20px] bg-foreground text-background shadow-sm">
+            <Tag className="h-5 w-5" />
           </div>
-          <div className="flex shrink-0 items-center gap-2 self-start rounded-xl border border-primary/15 bg-background/80 px-3 py-2 text-sm shadow-sm backdrop-blur sm:self-auto">
-            <span className="font-semibold text-primary">{brands.length}</span>
-            <span className="text-muted-foreground">
-              {brands.length === 1 ? "marca cadastrada" : "marcas cadastradas"}
-            </span>
+          <div className="min-w-0">
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+              Fornecedores
+            </p>
+            <h1 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
+              Marcas
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">
+              Centralize os logos das suas marcas e personalize a vitrine da loja virtual.
+            </p>
           </div>
+        </div>
+        <div className="flex w-fit items-center gap-2 rounded-full bg-secondary px-3.5 py-2 text-sm text-secondary-foreground">
+          <span className="text-base font-semibold tabular-nums text-foreground">{brands.length}</span>
+          <span>
+            {brands.length === 1 ? "marca" : "marcas"}
+          </span>
         </div>
       </header>
 
       {loading ? (
         <div
-          className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+          className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
           role="status"
           aria-label="Carregando marcas"
         >
-          {Array.from({ length: 6 }).map((_, index) => (
-            <div
-              key={index}
-              className="h-64 animate-pulse rounded-2xl border border-border/70 bg-card p-4"
-            >
-              <div className="mb-4 h-32 rounded-xl bg-muted" />
-              <div className="mx-auto h-4 w-2/3 rounded-full bg-muted" />
-              <div className="mx-auto mt-3 h-3 w-1/2 rounded-full bg-muted/70" />
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="rounded-[28px] border border-border/60 bg-card p-3">
+              <div className="aspect-[4/3] animate-pulse rounded-[20px] bg-muted" />
+              <div className="mx-auto mt-4 h-4 w-2/3 animate-pulse rounded-full bg-muted" />
+              <div className="mx-auto mt-2 h-3 w-1/2 animate-pulse rounded-full bg-muted/70" />
             </div>
           ))}
         </div>
@@ -390,17 +384,17 @@ function BrandsPage() {
           </Button>
         </div>
       ) : brands.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/60 px-5 py-20 text-center">
-          <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+        <div className="flex flex-col items-center justify-center rounded-[28px] border border-dashed border-border bg-card/60 px-6 py-20 text-center">
+          <div className="mb-5 grid h-14 w-14 place-items-center rounded-[20px] bg-secondary text-foreground">
             <Tag className="h-6 w-6" aria-hidden="true" />
           </div>
-          <p className="text-base font-semibold">Nenhuma marca encontrada</p>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Cadastre produtos com a marca preenchida para que elas apareçam automaticamente nesta página.
+          <p className="text-lg font-semibold tracking-[-0.01em]">Nenhuma marca encontrada</p>
+          <p className="mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
+            Cadastre produtos com o campo da marca preenchido para começar sua vitrine.
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {brands.map((brand) => {
             const imageUrl = logoSource(brand.logo);
             const brandKey = normalizeBrandName(brand.brandName);
@@ -408,10 +402,9 @@ function BrandsPage() {
             return (
               <article
                 key={brandKey}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/80 bg-card text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-lg focus-within:border-primary/30"
+                className="group flex min-w-0 flex-col overflow-hidden rounded-[28px] border border-border/60 bg-card text-center shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition duration-300 hover:-translate-y-1 hover:border-border hover:shadow-[0_18px_45px_rgba(15,23,42,0.10)] focus-within:border-foreground/20"
               >
-                <div className="relative flex h-32 items-center justify-center overflow-hidden border-b border-border/60 bg-gradient-to-br from-muted/35 to-background px-3">
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent" />
+                <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-[radial-gradient(circle_at_top,var(--color-secondary),var(--color-card)_72%)] px-5">
                   {brand.hasStock && (
                     <div
                       className="absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full bg-emerald-100 text-emerald-600 shadow-sm"
@@ -426,7 +419,7 @@ function BrandsPage() {
                     <img
                       src={imageUrl}
                       alt={`Logo da marca ${brand.brandName}`}
-                      className="max-h-20 max-w-full object-contain transition-transform duration-200 group-hover:scale-[1.04]"
+                      className="max-h-24 max-w-full object-contain transition duration-300 group-hover:scale-[1.035]"
                       loading="lazy"
                       onError={(event) => {
                         const image = event.currentTarget;
@@ -445,21 +438,21 @@ function BrandsPage() {
                   )}
                 </div>
 
-                <div className="flex min-h-20 flex-1 flex-col px-3 py-3">
-                  <p className="line-clamp-2 min-h-10 text-sm font-semibold leading-5 text-foreground">
+                <div className="flex min-h-20 flex-1 flex-col px-4 pb-4 pt-4">
+                  <p className="line-clamp-2 min-h-10 text-[15px] font-semibold leading-5 tracking-[-0.01em] text-foreground">
                     {brand.brandName}
                   </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     {brand.logo ? "Logo configurada" : "Aguardando logo"}
                   </p>
                 </div>
 
-                <div className="flex items-center justify-center gap-1 border-t border-border/60 bg-muted/20 px-2 py-2">
+                <div className="flex items-center justify-center gap-1 border-t border-border/50 bg-background/70 px-3 py-2.5">
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => openEdit(brand)}
-                    className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                    className="h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-secondary hover:text-foreground"
                     title={brand.logo ? "Trocar logo" : "Adicionar logo"}
                     aria-label={brand.logo ? `Trocar logo de ${brand.brandName}` : `Adicionar logo de ${brand.brandName}`}
                   >
@@ -470,7 +463,7 @@ function BrandsPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => void handleDeleteLogo(brand)}
-                      className="h-8 w-8 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                      className="h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                       title="Remover logo"
                       aria-label={`Remover logo de ${brand.brandName}`}
                       disabled={busy}
@@ -486,7 +479,7 @@ function BrandsPage() {
       )}
 
       <Dialog open={dialogOpen} onOpenChange={(open) => open ? setDialogOpen(true) : closeDialog()}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md rounded-[28px] border-border/70 p-6 shadow-[0_24px_80px_rgba(15,23,42,0.16)] sm:rounded-[28px]">
           <DialogHeader>
             <DialogTitle>{editingBrand?.logo ? "Trocar logo" : "Adicionar logo"}</DialogTitle>
             <DialogDescription>Adicione ou substitua a logo da marca.</DialogDescription>

@@ -32,14 +32,9 @@ const saveLogoSchema = z.object({
 
 export const saveBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => saveLogoSchema.parse(data))
   .handler(async ({ data, middlewares }) => {
-    const parsed = saveLogoSchema.safeParse(data);
-    if (!parsed.success) {
-      console.error("[saveBrandLogo] Entrada inválida:", parsed.error.flatten());
-      throw new Error("Os dados da marca estão incompletos ou inválidos.");
-    }
-
-    const input = parsed.data;
+    const input = data;
     if (!input.logoPath.startsWith(`${input.companyId}/`) || input.logoPath.includes("..")) {
       throw new Error("O caminho da logo é inválido.");
     }

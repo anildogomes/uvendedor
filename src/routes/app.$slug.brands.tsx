@@ -67,18 +67,16 @@ function logoSource(logo: BrandLogo | null): string | null {
   if (!logo?.logo_url) return null;
 
   const cacheVersion = logo.updated_at ?? logo.created_at;
-  const hashIndex = logo.logo_url.indexOf("#");
-  const urlWithoutHash = hashIndex === -1
-    ? logo.logo_url
-    : logo.logo_url.slice(0, hashIndex);
-  const hash = hashIndex === -1 ? "" : logo.logo_url.slice(hashIndex);
-  const queryIndex = urlWithoutHash.indexOf("?");
-  const baseUrl = queryIndex === -1
-    ? urlWithoutHash
-    : urlWithoutHash.slice(0, queryIndex);
+  if (!cacheVersion) return logo.logo_url;
 
-  if (!cacheVersion) return `${urlWithoutHash}${hash}`;
-  return `${baseUrl}?v=${encodeURIComponent(cacheVersion)}${hash}`;
+  try {
+    const url = new URL(logo.logo_url);
+    url.searchParams.set("v", cacheVersion);
+    return url.toString();
+  } catch {
+    const separator = logo.logo_url.includes("?") ? "&" : "?";
+    return `${logo.logo_url}${separator}v=${encodeURIComponent(cacheVersion)}`;
+  }
 }
 
 function BrandsPage() {

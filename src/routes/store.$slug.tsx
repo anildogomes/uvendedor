@@ -35,6 +35,17 @@ function normalizeBrandName(value: string): string {
     .toLocaleLowerCase("pt-BR");
 }
 
+function withImageCacheVersion(url: string, version?: string | null): string {
+  if (!version) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.set("v", version);
+    return parsed.toString();
+  } catch {
+    return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
+  }
+}
+
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params }) => {
     const { data: companyRow } = await supabase
@@ -83,19 +94,26 @@ export const Route = createFileRoute("/store/$slug")({
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
 
-    // Carrega logos das marcas do brand_logos
+    // Carrega as marcas administradas no CRM e as logosassociate
     const { data: logoRows } = await supabase
       .from("brand_logos")
-      .select("brand_name, logo_url")
-      .eq("company_id", company.id);
+      .select("brand_name, logo_url, updated_at, created_at")
+      .eq("company_id", company.id)
+      .order("brand_name");
     const brandLogos: Record<string, string> = {};
+    const brandNames: string[] = [];
     (logoRows ?? []).forEach((l: any) => {
-      if (l.brand_name && l.logo_url) {
-        brandLogos[normalizeBrandName(l.brand_name)] = l.logo_url;
+      if (typeof l.brand_name !== "string") return;
+      const displayName = l.brand_name.trim().replace(/\s+/g, " ");
+      const key = normalizeBrandName(displayName);
+      if (!key) return;
+      brandNames.push(displayName);
+      if (typeof l.logo_url === "string" && l.logo_url) {
+        brandLogos[key] = withImageCacheVersion(l.logo_url, l.updated_at ?? l.created_at);
       }
     });
 
-    return { company, featured, sections, allBrands, brandLogos };
+    return { company, featured, sections, allBrands, brandNames, brandLogos };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -120,9 +138,10 @@ function StorePage() {
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
+    brandNames: string[];
     brandLogos: Record<string, string>;
   };
-  const { company, featured: initialFeatured, sections, allBrands, brandLogos } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands, brandNames, brandLogos } = loaderData;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
@@ -133,6 +152,7 @@ function StorePage() {
   );
   const [brand, setBrand] = useState<string>("__all");
   const [liveBrandLogos, setLiveBrandLogos] = useState<Record<string, string>>(brandLogos);
+  const [liveBrandNames, setLiveBrandNames] = useState<string[]>(brandNames);
   const brandLogosRequestRef = useRef(0);
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -155,7 +175,8 @@ function StorePage() {
 
   useEffect(() => {
     setLiveBrandLogos(brandLogos);
-  }, [brandLogos]);
+    setLiveBrandNames(brandNames);
+  }, [brandLogos, brandNames]);
 
   useEffect(() => {
     const channel = supabase
@@ -172,8 +193,9 @@ function StorePage() {
           const requestId = ++brandLogosRequestRef.current;
           void supabase
             .from("brand_logos")
-            .select("brand_name, logo_url")
+            .select("brand_name, logo_url, updated_at, created_at")
             .eq("company_id", company.id)
+            .order("brand_name")
             .then(({ data, error }) => {
               if (requestId !== brandLogosRequestRef.current) return;
               if (error) {
@@ -182,11 +204,19 @@ function StorePage() {
               }
 
               const nextLogos: Record<string, string> = {};
+              const nextNames: string[] = [];
               for (const row of data ?? []) {
-                if (!row.brand_name || !row.logo_url) continue;
-                nextLogos[normalizeBrandName(row.brand_name)] = row.logo_url;
+                if (typeof row.brand_name !== "string") continue;
+                const displayName = row.brand_name.trim().replace(/\s+/g, " ");
+                const key = normalizeBrandName(displayName);
+                if (!key) continue;
+                nextNames.push(displayName);
+                if (row.logo_url) {
+                  nextLogos[key] = withImageCacheVersion(row.logo_url, row.updated_at ?? row.created_at);
+                }
               }
               setLiveBrandLogos(nextLogos);
+              setLiveBrandNames(nextNames);
             });
         },
       )
@@ -254,15 +284,16 @@ function StorePage() {
   // caso contrário, o próprio nome identifica a marca na vitrine.
   const visibleBrands = useMemo(() => {
     const names = new Map<string, string>();
-    for (const name of allBrands) {
-      const key = normalizeBrandName(name);
-      if (key && !names.has(key)) names.set(key, name);
+    for (const name of [...allBrands, ...liveBrandNames]) {
+      const displayName = name.trim().replace(/\s+/g, " ");
+      const key = normalizeBrandName(displayName);
+      if (key && !names.has(key)) names.set(key, displayName);
     }
     return Array.from(names, ([key, name]) => ({
       name,
       logoUrl: liveBrandLogos[key] ?? null,
     }));
-  }, [allBrands, liveBrandLogos]);
+  }, [allBrands, liveBrandLogos, liveBrandNames]);
 
   const handleBrandClick = (brandName: string) => {
     setBrand(brandName);

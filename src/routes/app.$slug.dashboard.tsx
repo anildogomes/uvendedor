@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -11,6 +11,11 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
@@ -88,6 +93,7 @@ function SearchPage() {
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const filterWrapRef = useRef<HTMLDivElement>(null);
+  const filterPopoverRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
     if (typeof window === "undefined") return "grid";
     return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
@@ -315,21 +321,72 @@ function SearchPage() {
               aria-label="Buscar produtos"
               className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
             />
-            <button
-              type="button"
-              aria-label="Filtros"
-              aria-expanded={isFilterOpen}
-              onClick={() => setIsFilterOpen((v) => !v)}
-              className={cn(
-                "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
-                (isFilterOpen || category || priceList || hidePrice) ? "text-primary" : "text-muted-foreground",
-              )}
-            >
-              <Eye className="h-[18px] w-[18px]" />
-              {(category || priceList || hidePrice) && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
-              )}
-            </button>
+            <Popover open={isFilterOpen} onOpenChange={setIsFilterOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Filtros"
+                  className={cn(
+                    "relative mr-2 flex h-10 w-10 items-center justify-center rounded-full transition ease-in-out hover:bg-accent",
+                    (isFilterOpen || category || priceList || hidePrice) ? "text-primary" : "text-muted-foreground",
+                  )}
+                >
+                  <SlidersHorizontal className="h-[18px] w-[18px]" />
+                  {(category || priceList || hidePrice) && (
+                    <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+                  )}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent ref={filterPopoverRef} className="w-80 p-0" align="end" sideOffset={8}>
+                <div className="flex flex-col">
+                  <div className="border-b border-border px-4 py-3">
+                    <p className="text-sm font-semibold text-foreground">Filtros de Visualização</p>
+                    <p className="text-xs text-muted-foreground">Configure como deseja visualizar os produtos</p>
+                  </div>
+                  <div className="p-4 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg", hidePrice ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
+                          <EyeOff className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <Label htmlFor="hide-price-toggle" className="cursor-pointer text-sm font-medium">
+                            Ocultar preço
+                          </Label>
+                          <p className="text-xs text-muted-foreground">Esconde valores na listagem</p>
+                        </div>
+                      </div>
+                      <Switch
+                        id="hide-price-toggle"
+                        checked={hidePrice}
+                        onCheckedChange={setHidePrice}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <div className={cn("flex h-8 w-8 items-center justify-center rounded-lg", priceList ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>
+                          <FileDown className="h-4 w-4" />
+                        </div>
+                        <Label className="text-sm font-medium">Lista de Preço</Label>
+                      </div>
+                      <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
+                        <SelectTrigger className="w-full">
+                          <SelectValue placeholder="Selecione a lista" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__default">Padrão</SelectItem>
+                          {priceListOptions
+                            .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                            .map((pl) => (
+                              <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
         </div>
 
@@ -377,35 +434,7 @@ function SearchPage() {
           </div>
         )}
 
-        {isFilterOpen && (
-          <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2">
-                <Label htmlFor="hide-price-toggle" className="cursor-pointer text-sm font-medium">
-                  Ocultar preço
-                </Label>
-                <Switch
-                  id="hide-price-toggle"
-                  checked={hidePrice}
-                  onCheckedChange={setHidePrice}
-                />
-              </div>
-              <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
-                <SelectTrigger className="rounded-lg border border-border bg-background">
-                  <SelectValue placeholder="Lista de Preço" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__default">Lista: Padrão</SelectItem>
-                  {priceListOptions
-                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
-                    .map((pl) => (
-                      <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-        )}
+        
 
         {category && (
           <div className="mt-2 flex flex-wrap gap-2">

@@ -28,8 +28,15 @@ const saveLogoSchema = z.object({
  */
 export const saveBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => saveLogoSchema.parse(d))
   .handler(async ({ data, middlewares }) => {
+    // Validação inline para evitar bugs de serialização do inputValidator
+    const parsed = saveLogoSchema.safeParse(data);
+    if (!parsed.success) {
+      console.error("[saveBrandLogo] input validation error:", parsed.error.format(), "received:", JSON.stringify(data));
+      return Response.json({ error: "Dados inválidos", details: parsed.error.format() }, { status: 400 });
+    }
+    const input = parsed.data;
+
     const auth = middlewares?.get("requireSupabaseAuth");
     const userId = (auth as any)?.user?.id ?? null;
 
@@ -42,19 +49,19 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
         allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
       });
       if (createErr && !createErr.message.toLowerCase().includes("already")) {
-        throw new Error(createErr.message);
+        return Response.json({ error: createErr.message }, { status: 500 });
       }
     }
 
     // Busca o logo existente para remover arquivo antigo
-    let existingId: string | null = data.existingLogoId ?? null;
+    let existingId: string | null = input.existingLogoId ?? null;
     let existingUrl: string | null = null;
     if (!existingId) {
       const { data: existing } = await supabaseAdmin
         .from("brand_logos")
         .select("id, logo_url")
-        .eq("company_id", data.companyId)
-        .eq("brand_name", data.brandName)
+        .eq("company_id", input.companyId)
+        .eq("brand_name", input.brandName)
         .maybeSingle();
       existingId = existing?.id ?? null;
       existingUrl = existing?.logo_url ?? null;
@@ -67,25 +74,37 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
     }
 
     // Faz upload do arquivo
-    const ext = (data.filename.split(".").pop() || "jpg").toLowerCase();
+    const ext = (input.filename.split(".").pop() || "jpg").toLowerCase();
     const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
     const idPart = existingId ?? "new";
-    const path = `${data.companyId}/${idPart}-${Date.now()}.${safeExt}`;
+    const path = `${input.companyId}/${idPart}-${Date.now()}.${safeExt}`;
 
-    const buffer = Buffer.from(data.dataBase64, "base64");
+    let buffer: Buffer;
+    try {
+      buffer = Buffer.from(input.dataBase64, "base64");
+    } catch {
+      return Response.json({ error: "Dados da imagem inválidos (base64 mal formatado)" }, { status: 400 });
+    }
+
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, buffer, { contentType: data.contentType, upsert: true });
-    if (upErr) throw new Error(upErr.message);
+      .upload(path, buffer, { contentType: input.contentType, upsert: true });
+    if (upErr) {
+      console.error("[saveBrandLogo] upload error:", upErr);
+      return Response.json({ error: upErr.message }, { status: 500 });
+    }
 
     const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
     const publicUrl = (pub?.publicUrl ?? (pub as any)?.publicURL) as string | null;
-    if (!publicUrl) throw new Error("Não foi possível obter URL pública do arquivo.");
+    if (!publicUrl) {
+      console.error("[saveBrandLogo] getPublicUrl returned null for path:", path);
+      return Response.json({ error: "Não foi possível obter URL pública do arquivo." }, { status: 500 });
+    }
 
     // Prepara dados para upsert — inclui id quando existente para fazer UPDATE, não INSERT
     const upsertData: Record<string, unknown> = {
-      company_id: data.companyId,
-      brand_name: data.brandName,
+      company_id: input.companyId,
+      brand_name: input.brandName,
       logo_url: publicUrl,
       updated_at: new Date().toISOString(),
     };
@@ -101,9 +120,12 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
     const { error: upsertErr } = await supabaseAdmin
       .from("brand_logos")
       .upsert(upsertData, { onConflict: "id" });
-    if (upsertErr) throw new Error(upsertErr.message);
+    if (upsertErr) {
+      console.error("[saveBrandLogo] upsert error:", upsertErr);
+      return Response.json({ error: upsertErr.message }, { status: 500 });
+    }
 
-    return { publicUrl, path };
+    return Response.json({ publicUrl, path });
   });
 
 const deleteLogoSchema = z.object({

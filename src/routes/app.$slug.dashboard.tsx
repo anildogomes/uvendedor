@@ -19,6 +19,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { generateCatalogPdf } from "@/lib/catalog-pdf";
+import { sharedProductSearch } from "@/lib/product-search.functions";
 import { toast } from "sonner";
 import {
   DropdownMenu,
@@ -72,44 +73,6 @@ function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): n
   const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
   if (isIncrease) return basePrice * (1 + pct / 100);
   return basePrice * (1 - pct / 100);
-}
-
-/**
- * Constrói filtro OR para busca parcial por tokens independentes.
- * Cada palavra digitada é procurada como substring (case-insensitive) em todos os campos.
- * Ex: "CALOTAS TOP MIX" gera busca onde cada token casar em QUALQUER campo.
- */
-function buildSearchOrFilter(query: string): string {
-  // Divide em tokens separados por espaço
-  const tokens = query.trim().split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return "name.ilike.%";
-
-  // Para cada token, gera condições OR em todos os campos relevantes
-  const orGroups = tokens.map((token) => {
-    const escaped = token.replace(/[%_\\]/g, "\\$&");
-    const term = `%${escaped}%`;
-    return `name.ilike.${term},sku.ilike.${term},brand.ilike.${term},description.ilike.${term},reference.ilike.${term}`;
-  });
-
-  // Todos os tokens precisam casar em pelo menos um campo (AND entre tokens)
-  return orGroups.map((g) => `(${g})`).join(",");
-}
-
-/**
- * Aplica busca por conversões via join RPC.
- * Retorna array de product_ids que correspondem à busca em conversões.
- */
-async function fetchProductIdsWithConversions(
-  companyId: string,
-  searchQuery: string,
-): Promise<string[]> {
-  const escaped = searchQuery.replace(/[%_\\]/g, "\\$&");
-  const { data, error } = await supabase.rpc("search_conversions", {
-    p_company_id: companyId,
-    p_search_term: `%${escaped}%`,
-  });
-  if (error || !data) return [];
-  return data.map((r: any) => r.product_id);
 }
 
 // Empty state
@@ -191,7 +154,7 @@ function DashboardPage() {
     ]);
   }, [currentCompanyId]);
 
-  // Busca produtos com suporte a conversões
+  // Busca produtos usando sharedProductSearch (mesma lógica da loja virtual)
   useEffect(() => {
     if (!currentCompanyId) return;
 
@@ -207,96 +170,43 @@ function DashboardPage() {
     setShowResults(true);
 
     const query = searchQuery.trim();
+    const brandFilter = selectedBrand !== "all" ? selectedBrand : null;
 
-    if (!query) {
-      // Sem busca, apenas filtro de marca
-      supabase
-        .from("products")
-        .select("id, name, brand, sku, stock, price, image_url")
-        .eq("company_id", currentCompanyId)
-        .eq("hidden", false)
-        .gt("stock", 0)
-        .then(({ data }) => {
-          setProducts(data ?? []);
-          setLoading(false);
-          setFilteredBrandOptions(allBrands);
-        });
-      return;
-    }
-
-    // Usa RPC para buscar por conversões
-    fetchProductIdsWithConversions(currentCompanyId, query).then(
-      async (conversionIds) => {
-        // Filtro principal por campos de texto
-        let q = supabase
-          .from("products")
-          .select("id, name, brand, sku, stock, price, image_url")
-          .eq("company_id", currentCompanyId)
-          .eq("hidden", false)
-          .gt("stock", 0);
-
-        if (selectedBrand !== "all") {
-          q = q.eq("brand", selectedBrand);
+    sharedProductSearch(currentCompanyId, query, {
+      hideHidden: true,
+      stockFilter: "all",
+      brandFilter,
+    }).then((rows) => {
+      // Ordenação em memória
+      const orderMap: Record<SortOrder, string> = {
+        reference: "sku",
+        name: "name",
+        brand: "brand",
+      };
+      const sortKey = orderMap[sortOrder];
+      rows.sort((a: any, b: any) => {
+        const aVal = (a[sortKey] || "").toString().toLowerCase();
+        const bVal = (b[sortKey] || "").toString().toLowerCase();
+        if (sortKey === "sku") {
+          const aNum = parseInt(aVal.replace(/\D/g, ""), 10) || 0;
+          const bNum = parseInt(bVal.replace(/\D/g, ""), 10) || 0;
+          return aNum - bNum;
         }
+        return aVal.localeCompare(bVal);
+      });
 
-        q = q.or(buildSearchOrFilter(query));
+      setProducts(rows);
+      setLoading(false);
 
-        const { data, error } = await q;
-
-        let rows = data ?? [];
-
-        // Se encontrou conversões, junta resultados (evita duplicatas)
-        if (conversionIds.length > 0) {
-          const mainIds = new Set(rows.map((r: any) => r.id));
-          const missingIds = conversionIds.filter((id) => !mainIds.has(id));
-
-          if (missingIds.length > 0) {
-            const { data: extraRows } = await supabase
-              .from("products")
-              .select("id, name, brand, sku, stock, price, image_url")
-              .in("id", missingIds)
-              .eq("hidden", false)
-              .gt("stock", 0);
-
-            if (extraRows && extraRows.length > 0) {
-              rows = [...rows, ...extraRows];
-            }
-          }
-        }
-
-        // Aplica ordenação (sorting em memória após busca)
-        const orderMap: Record<SortOrder, string> = {
-          reference: "sku",
-          name: "name",
-          brand: "brand",
-        };
-
-        const sortKey = orderMap[sortOrder];
-        rows.sort((a: any, b: any) => {
-          const aVal = (a[sortKey] || "").toString().toLowerCase();
-          const bVal = (b[sortKey] || "").toString().toLowerCase();
-          // Ordenação de referência/SKU: tenta extrair números para ordenação numérica
-          if (sortKey === "sku") {
-            const aNum = parseInt(aVal.replace(/\D/g, ""), 10) || 0;
-            const bNum = parseInt(bVal.replace(/\D/g, ""), 10) || 0;
-            return aNum - bNum;
-          }
-          return aVal.localeCompare(bVal);
-        });
-
-        setProducts(rows);
-        setLoading(false);
-
-        if (query) {
-          const brandsInResults = [
-            ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
-          ].sort();
-          setFilteredBrandOptions(brandsInResults);
-        } else {
-          setFilteredBrandOptions(allBrands);
-        }
-      },
-    );
+      if (query) {
+        const brandsInResults = [
+          ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
+        ].sort();
+        setFilteredBrandOptions(brandsInResults.length > 0 ? brandsInResults : allBrands);
+      } else {
+        setFilteredBrandOptions(allBrands);
+      }
+    });
   }, [currentCompanyId, searchQuery, selectedBrand, sortOrder, allBrands]);
 
   const handleQueryChange = (value: string) => {

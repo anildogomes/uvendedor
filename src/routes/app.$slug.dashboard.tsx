@@ -1,808 +1,658 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import {
-  Package,
-  Plus,
-  Eye,
-  ShoppingCart,
-  PackageSearch,
-  LayoutGrid,
-  List,
-  FileText,
-  Check,
-  Search,
-  ChevronDown,
-  EyeIcon,
-} from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { generateCatalogPdf } from "@/lib/catalog-pdf";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Search, SlidersHorizontal, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
+
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { ProductCard } from "@/components/product-card";
+import { ProductDetailDialog } from "@/components/product-detail-dialog";
+import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
+import type { CartLine } from "@/lib/cart-storage";
+import { useProductsRealtime } from "@/hooks/use-products-realtime";
+import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
+
+const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
-  head: () => ({ meta: [{ title: "Dashboard — Uvendedor" }] }),
-  component: DashboardPage,
+  head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),
+  component: SearchPage,
 });
 
-type SortOrder = "reference" | "name" | "brand";
-type ViewMode = "grid" | "list";
-
-type PriceList = {
+type Product = {
   id: string;
   name: string;
-  adjustment_type: string | null;
-  adjustment_percent: number | null;
+  sku: string;
+  brand: string | null;
+  category: string | null;
+  price: number;
+  stock: number | null;
+  image_url: string | null;
 };
 
-type FilterOptions = {
-  hidePrices: boolean;
-  priceListId: string | null;
-};
+function SearchPage() {
+  const { slug } = useParams({ from: "/app/$slug/dashboard" });
+  
+  const { currentCompanyId, profile, isOwner } = useAuth();
+  const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
-const fmtBRL = (n: number) =>
-  new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [results, setResults] = useState<Product[] | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [brand, setBrand] = useState<string | null>(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [priceList, setPriceList] = useState<string | null>(null);
+  const [availability, setAvailability] = useState<"available" | "all">("available");
+  const [brandOptions, setBrandOptions] = useState<string[]>([]);
 
-function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
-  if (!priceList || !priceList.adjustment_percent) return basePrice;
-  const pct = Math.abs(Number(priceList.adjustment_percent));
-  const adjType = (priceList.adjustment_type || "").toUpperCase();
-  const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
-  if (isIncrease) return basePrice * (1 + pct / 100);
-  return basePrice * (1 - pct / 100);
-}
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
+  const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
+  const filterWrapRef = useRef<HTMLDivElement>(null);
+  const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
+    if (typeof window === "undefined") return "grid";
+    return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
+  });
+  useEffect(() => {
+    try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
+  }, [viewMode]);
 
-// Busca com filtros Supabase — aparece resultado desde a primeira letra
-async function searchProducts(
-  companyId: string,
-  query: string,
-  brandFilter: string | null,
-): Promise<any[]> {
-  let req = supabase
-    .from("products")
-    .select("*, product_conversions")
-    .eq("company_id", companyId)
-    .eq("hidden", false)
-    .order("name");
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [hidingBulk, setHidingBulk] = useState(false);
+  const toggleSel = (id: string) =>
+    setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
 
-  if (brandFilter) {
-    req = req.ilike("brand", brandFilter);
-  }
+  const hideSelected = async () => {
+    if (!currentCompanyId || selected.size === 0) return;
+    const ids = Array.from(selected);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    setHidingBulk(true);
+    const { error } = await supabase
+      .from("products")
+      .update({ hidden: true } as any)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) { setHidingBulk(false); return toast.error(error.message); }
+    const skuRows = rows.filter((r) => r.sku).map((r) => ({ company_id: currentCompanyId, sku: r.sku }));
+    if (skuRows.length) {
+      await (supabase.from("hidden_skus" as any) as any)
+        .upsert(skuRows, { onConflict: "company_id,sku" });
+    }
+    setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
+    toast.success(`${ids.length} produto(s) ocultado(s) das buscas.`);
+    setHidingBulk(false);
+    clearSel();
+  };
 
-  const tokens = query
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean);
-
-  if (tokens.length > 0) {
-    const orParts = tokens.flatMap((tok) => {
-      const safe = tok.replace(/[%_]/g, "");
-      return [
-        `name.ilike.%${safe}%`,
-        `sku.ilike.%${safe}%`,
-        `brand.ilike.%${safe}%`,
-        `category.ilike.%${safe}%`,
-        `description.ilike.%${safe}%`,
-      ];
+  const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
+    setResults((prev) => {
+      if (!prev?.some((p) => p.id === row.id)) return prev;
+      return prev.map((p) => (p.id === row.id ? { ...p, ...row } : p));
     });
-    req = req.or(orParts.join(","));
-  }
+  };
 
-  const { data, error } = await req;
-  if (error || !data) return [];
-  return data;
+  useProductsRealtime(currentCompanyId, (payload) => {
+    if (payload.eventType === "DELETE") return;
+    patchLoadedProduct(payload.new as Partial<Product> & { id: string });
+  });
+
+  // hydrate filters from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p.brand) setBrand(p.brand);
+        if (p.category) setCategory(p.category);
+        if (p.priceList) setPriceList(p.priceList);
+      }
+    } catch {}
+  }, []);
+
+  // persist filters
+  useEffect(() => {
+    try {
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
+    } catch {}
+  }, [brand, category, priceList]);
+
+  // close on click outside / ESC
+  useEffect(() => {
+    if (!isFilterOpen) return;
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.closest("[data-radix-popper-content-wrapper]")) return;
+      if (filterWrapRef.current && !filterWrapRef.current.contains(target)) {
+        setIsFilterOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsFilterOpen(false); };
+    document.addEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [isFilterOpen]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  // load price list options
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancelled = false;
+    supabase
+      .from("price_lists")
+      .select("id, name, is_default, adjustment_type, adjustment_percent")
+      .eq("company_id", currentCompanyId)
+      .order("is_default", { ascending: false })
+      .order("name")
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name, adjustment_type: d.adjustment_type, adjustment_percent: Number(d.adjustment_percent) })));
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
+  // load customers
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    let cancelled = false;
+    supabase
+      .from("customers")
+      .select("id, name, phone")
+      .eq("company_id", currentCompanyId)
+      .order("name")
+      .limit(1000)
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        setCustomers(data.map((d) => ({ id: d.id, name: d.name, phone: d.phone })));
+      });
+    return () => { cancelled = true; };
+  }, [currentCompanyId]);
+
+
+  // Fallback: se a lista selecionada não existir mais, volta para Padrão
+  useEffect(() => {
+    if (priceList && priceListOptions.length > 0 && !priceListOptions.find((pl) => pl.id === priceList)) {
+      setPriceList(null);
+    }
+  }, [priceList, priceListOptions]);
+
+
+  // Busca server-side ilimitada
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    if (debounced.length === 0 && !brand && !category) {
+      setResults(null);
+      setBrandOptions([]);
+      setCategoryOptions([]);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    (async () => {
+      let req = supabase
+        .from("products")
+        .select("id, name, sku, brand, category, price, stock, image_url")
+        .eq("company_id", currentCompanyId)
+        .eq("hidden" as any, false);
+      if (debounced.length > 0) {
+        const tokens = debounced.split(/\s+/).filter(Boolean);
+        for (const t of tokens) {
+          const safe = t.replace(/[,()]/g, " ");
+          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+        }
+      }
+      if (category) req = req.eq("category", category);
+      if (brand) req = req.eq("brand", brand);
+      if (availability === "available") req = req.gt("stock", 0);
+      const { data, error } = await req.order("name").limit(200);
+      if (cancelled) return;
+      if (error || !data) { setResults([]); setLoading(false); return; }
+      const rows = data as Product[];
+      setResults(rows);
+      setBrandOptions(Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v))).sort());
+      setCategoryOptions(Array.from(new Set(rows.map((p) => p.category).filter((v): v is string => !!v))).sort());
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+
+  }, [debounced, brand, category, availability, currentCompanyId]);
+
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
+      <div className="flex flex-col items-center">
+        <div className="w-full text-center">
+          <h1 className="text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
+            O que você procura?
+          </h1>
+          <p className="mt-3 text-base text-[#64748B]">
+            Busque por código, descrição, marca ou referência
+          </p>
+        </div>
+
+      <div ref={filterWrapRef} className="mt-8 w-full max-w-2xl">
+        <label htmlFor="product-search" className="sr-only">Buscar produtos</label>
+        <div className="group relative flex items-center gap-2">
+          <div className="relative flex flex-1 items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
+            <Select value={brand ?? "__all"} onValueChange={(v) => setBrand(v === "__all" ? null : v)} disabled={brandOptions.length === 0}>
+              <SelectTrigger className="w-auto min-w-[160px] rounded-full border-0 bg-transparent shadow-none hover:bg-accent">
+                <SelectValue placeholder="Todas as marcas" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all">Todas as marcas</SelectItem>
+                {brandOptions.map((b) => (
+                  <SelectItem key={b} value={b}>{b}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+            <input
+              id="product-search"
+              autoFocus
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar produtos..."
+              aria-label="Buscar produtos"
+              className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+            />
+            <button
+              type="button"
+              aria-label="Filtros"
+              aria-expanded={isFilterOpen}
+              onClick={() => setIsFilterOpen((v) => !v)}
+              className={cn(
+                "relative mr-2 grid h-10 w-10 place-items-center rounded-full transition ease-in-out hover:bg-accent",
+                (isFilterOpen || category || availability !== "available") ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              <SlidersHorizontal className="h-[18px] w-[18px]" />
+              {(category || availability !== "available") && (
+                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-primary" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {isFilterOpen && (
+          <div className="mt-2 rounded-xl bg-[#F9FAFB] p-3 animate-in fade-in slide-in-from-top-1 duration-200">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              <Select value={availability} onValueChange={(v) => setAvailability(v as "available" | "all")}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="available">Disponíveis</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                </SelectContent>
+              </Select>
+              <Select value={priceList ?? "__default"} onValueChange={(v) => setPriceList(v === "__default" ? null : v)}>
+                <SelectTrigger className="rounded-full bg-background">
+                  <SelectValue placeholder="Lista de Preço" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__default">Lista: Padrão</SelectItem>
+                  {priceListOptions
+                    .filter((pl) => pl.name.toLowerCase() !== "padrão")
+                    .map((pl) => (
+                      <SelectItem key={pl.id} value={pl.id}>Lista: {pl.name}</SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        )}
+
+        {category && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button
+              onClick={() => setCategory(null)}
+              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
+            >
+              {category}
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-10 w-full max-w-3xl">
+        {debounced.length === 0 && !brand && !category ? (
+          null
+        ) : loading ? (
+          <ResultsSkeleton />
+        ) : results && results.length > 0 ? (
+          (() => {
+            const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
+            const multiplier = selectedList
+              ? selectedList.adjustment_type === "DECREASE"
+                ? 1 - selectedList.adjustment_percent / 100
+                : 1 + selectedList.adjustment_percent / 100
+              : 1;
+            const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+            return (
+          <>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs text-muted-foreground">{adjusted.length} {adjusted.length === 1 ? "produto" : "produtos"}</p>
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                Lista: {selectedList?.name ?? "Padrão"}
+                {selectedList && selectedList.adjustment_percent > 0 && (
+                  <> · {selectedList.adjustment_type === "DECREASE" ? "−" : "+"}{selectedList.adjustment_percent}%</>
+                )}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              {canHideProducts && (
+                <button
+                  type="button"
+                  onClick={() => { if (selectMode) clearSel(); else setSelectMode(true); }}
+                  className={cn(
+                    "inline-flex h-8 items-center gap-1 rounded-md border px-2 text-xs font-medium",
+                    selectMode ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:bg-accent",
+                  )}
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  {selectMode ? "Cancelar" : "Selecionar"}
+                </button>
+              )}
+              <div className="flex items-center rounded-md border border-border p-0.5">
+                <button
+                  type="button"
+                  aria-label="Visualizar em grade"
+                  onClick={() => setViewMode("grid")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "grid" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <LayoutGrid className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Visualizar em lista"
+                  onClick={() => setViewMode("list")}
+                  className={cn("grid h-7 w-7 place-items-center rounded", viewMode === "list" ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent")}
+                >
+                  <List className="h-4 w-4" />
+                </button>
+              </div>
+              <CatalogExportButton products={adjusted} companyId={currentCompanyId} />
+            </div>
+          </div>
+          <div className={cn(
+            viewMode === "list"
+              ? "flex flex-col gap-2"
+              : "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4",
+          )}>
+            {adjusted.map((p) => (
+              <div key={p.id} className="relative">
+                {selectMode && (
+                  <button
+                    type="button"
+                    onClick={() => toggleSel(p.id)}
+                    aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
+                    className={cn(
+                      "absolute left-2 top-2 z-10 grid h-6 w-6 place-items-center rounded border-2 bg-background/90 backdrop-blur transition",
+                      selected.has(p.id) ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                    )}
+                  >
+                    {selected.has(p.id) ? "✓" : ""}
+                  </button>
+                )}
+                <div
+                  className={cn(selectMode && "cursor-pointer")}
+                  onClickCapture={(e) => {
+                    if (!selectMode) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleSel(p.id);
+                  }}
+                >
+                  <ProductCard
+                    product={p}
+                    mode="quote"
+                    layout={viewMode}
+                    canEdit
+                    customers={customers}
+                    notifyCompanyId={currentCompanyId ?? undefined}
+                    onEdit={() => setDetailId(p.id)}
+                    onAdd={(qty) => {
+                      if (!currentCompanyId) return;
+                      setPendingLine({
+                        product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
+                      });
+                    }}
+                onNotify={async (qty, contact) => {
+                  if (!currentCompanyId) return;
+                  if (!contact?.customer_id) {
+                    toast.error("Selecione o cliente interessado.");
+                    return;
+                  }
+                  const { error } = await supabase.from("product_demands").insert({
+                    company_id: currentCompanyId,
+                    product_id: p.id,
+                    product_name: p.name,
+                    requested_qty: qty,
+                    source: "crm",
+                    requester_name: contact.name,
+                    requester_whatsapp: contact.whatsapp || null,
+                    requester_contact: contact.customer_id,
+                  });
+                  if (error) toast.error(error.message);
+                  else toast.success(`Demanda registrada para ${contact.name}.`);
+                }}
+              />
+                </div>
+              </div>
+            ))}
+          </div>
+          </>
+            );
+          })()
+        ) : (
+          <p className="text-center text-sm text-muted-foreground">
+            Nenhum produto encontrado{debounced ? <>( para "<span className="text-foreground">{debounced}</span>")</> : null}.
+          </p>
+        )}
+      </div>
+
+      {isOwner && debounced.length === 0 && (
+        <div className="mt-12">
+          <ActivationChecklist slug={slug} companyId={currentCompanyId} />
+        </div>
+      )}
+      </div>
+      <ProductDetailDialog
+        productId={detailId}
+        open={detailId !== null}
+        onOpenChange={(o) => { if (!o) setDetailId(null); }}
+        onChanged={(changed) => {
+          if (changed?.id) patchLoadedProduct(changed as Partial<Product> & { id: string });
+        }}
+      />
+      <AddToQuoteDialog
+        open={pendingLine !== null}
+        onOpenChange={(o) => { if (!o) setPendingLine(null); }}
+        companyId={currentCompanyId}
+        slug={slug}
+        line={pendingLine}
+      />
+      {selectMode && selected.size > 0 && (
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
+          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
+          <button
+            type="button"
+            onClick={hideSelected}
+            disabled={hidingBulk}
+            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            {hidingBulk ? "Ocultando…" : "Ocultar das buscas"}
+          </button>
+          <button
+            type="button"
+            onClick={clearSel}
+            className="text-xs text-muted-foreground hover:text-foreground"
+          >
+            Cancelar
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }
 
-// Empty state
-function EmptyState({ hasFilters }: { hasFilters: boolean }) {
+function ActivationChecklist({ slug, companyId }: { slug: string; companyId: string | null }) {
+  const [data, setData] = useState<{ whatsapp: boolean; products: boolean; logo: boolean; team: boolean } | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  
+
+  useEffect(() => {
+    if (!companyId) return;
+    let cancelled = false;
+    (async () => {
+      const [{ data: c }, { count: pCount }, { count: mCount }, { count: iCount }] = await Promise.all([
+        supabase.from("companies").select("whatsapp_number, logo_url").eq("id", companyId).maybeSingle(),
+        supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+        supabase.from("memberships").select("id", { count: "exact", head: true }).eq("company_id", companyId).eq("status", "ACTIVE"),
+        supabase.from("invites").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      ]);
+      if (cancelled) return;
+      setData({
+        whatsapp: !!c?.whatsapp_number,
+        products: (pCount ?? 0) > 0,
+        logo: !!c?.logo_url,
+        team: (mCount ?? 0) > 1 || (iCount ?? 0) > 0,
+      });
+    })();
+    return () => { cancelled = true; };
+  }, [companyId]);
+
+  if (!data || dismissed) return null;
+  const items = [
+    { key: "whatsapp", label: "Adicionar WhatsApp", icon: MessageCircle, done: data.whatsapp, to: "/app/$slug/settings" as const },
+    { key: "products", label: "Cadastrar Produtos", icon: Upload, done: data.products, to: "/app/$slug/produtos" as const },
+    { key: "logo", label: "Configurar loja pública", icon: Store, done: data.logo, to: "/app/$slug/settings" as const },
+    { key: "team", label: "Convidar vendedor", icon: UserPlus, done: data.team, to: "/app/$slug/team" as const },
+  ];
+  const done = items.filter((i) => i.done).length;
+  if (done === items.length) return null;
+  const current = items.find((i) => !i.done)!;
+  const stepNumber = done + 1;
+  const Icon = current.icon;
+
   return (
-    <div className="flex flex-col items-center justify-center py-16 text-center">
-      <div className="mb-4 rounded-full bg-slate-100 p-5">
-        <PackageSearch className="h-10 w-10 text-slate-300" />
+    <section
+      aria-label="Configuração inicial"
+      className="mx-auto w-full max-w-md"
+    >
+      <Link
+        to={current.to}
+        params={{ slug }}
+        className="group flex items-center gap-3 rounded-xl border border-border/70 bg-background/60 px-4 py-3 transition hover:border-primary/40 hover:bg-muted/40"
+      >
+        <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+          <Icon className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-3 w-3 text-muted-foreground" />
+            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Turbine sua loja · {stepNumber}/{items.length}</span>
+          </div>
+          <p className="mt-0.5 truncate text-sm font-medium text-foreground">{current.label}</p>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:text-primary" />
+      </Link>
+      <div className="mt-2 flex justify-end">
+        <button onClick={() => setDismissed(true)} className="text-[11px] text-muted-foreground hover:text-foreground">
+          Não mostrar
+        </button>
       </div>
-      <h3 className="text-base font-semibold text-slate-700">
-        {hasFilters ? "Nenhum produto encontrado" : "Comece a buscar"}
-      </h3>
-      <p className="mt-1.5 text-sm text-slate-400 max-w-sm">
-        {hasFilters
-          ? "Tente ajustar os filtros ou buscar por outro termo."
-          : "Digite no campo acima ou escolha uma marca para começar."}
+    </section>
+  );
+}
+
+
+function EmptyHint() {
+  return (
+    <div className="rounded-2xl border border-dashed border-border bg-background/60 px-6 py-8 text-center">
+      <p className="text-sm text-muted-foreground">
+        Comece digitando para buscar no catálogo da sua empresa.
       </p>
     </div>
   );
 }
 
-function DashboardPage() {
-  const { slug } = useParams({ from: "/app/$slug/dashboard" });
-  const { currentCompanyId } = useAuth();
+function ResultsSkeleton() {
+  return (
+    <div className="space-y-2">
+      {Array.from({ length: 4 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-4 rounded-xl border border-border bg-background px-5 py-4">
+          <Skeleton className="h-10 w-10 rounded-lg" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-2/3" />
+            <Skeleton className="h-3 w-1/3" />
+          </div>
+          <Skeleton className="h-4 w-16" />
+        </div>
+      ))}
+      <p className="flex items-center justify-center gap-2 pt-2 text-xs text-muted-foreground">
+        <Loader2 className="h-3 w-3 animate-spin" /> Buscando...
+      </p>
+    </div>
+  );
+}
 
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [companyData, setCompanyData] = useState<{
-    name: string;
-    logo_url: string | null;
-  } | null>(null);
-  const [selectedBrand, setSelectedBrand] = useState("all");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("reference");
-  const [viewMode, setViewMode] = useState<ViewMode>("grid");
-  const [products, setProducts] = useState<any[]>([]);
-  const [allBrands, setAllBrands] = useState<string[]>([]);
-  const [filteredBrandOptions, setFilteredBrandOptions] = useState<string[]>([]);
-  const [showResults, setShowResults] = useState(false);
-  const [exportingPdf, setExportingPdf] = useState(false);
-  const [filterOptions, setFilterOptions] = useState<FilterOptions>({
-    hidePrices: false,
-    priceListId: null,
-  });
-  const [priceLists, setPriceLists] = useState<PriceList[]>([]);
-
-  const selectedPriceList =
-    priceLists.find((p) => p.id === filterOptions.priceListId) ?? null;
-
-  useEffect(() => {
-    if (!currentCompanyId) return;
-    Promise.all([
-      supabase
-        .from("products")
-        .select("brand")
-        .eq("company_id", currentCompanyId)
-        .eq("is_hidden", false)
-        .not("brand", "is", null)
-        .then(({ data }) => {
-          if (data) {
-            const unique = [...new Set(data.map((p: any) => p.brand).filter(Boolean))].sort();
-            setAllBrands(unique);
-            setFilteredBrandOptions(unique);
-          }
-        }),
-      supabase
-        .from("price_lists")
-        .select("id, name, adjustment_type, adjustment_percent")
-        .eq("company_id", currentCompanyId)
-        .then(({ data }) => {
-          if (data) setPriceLists(data as PriceList[]);
-        }),
-      supabase
-        .from("companies")
-        .select("name, logo_url")
-        .eq("id", currentCompanyId)
-        .single()
-        .then(({ data }) => {
-          if (data) setCompanyData({ name: data.name, logo_url: data.logo_url });
-        }),
-    ]);
-  }, [currentCompanyId]);
-
-  // Busca produtos — mesma lógica da loja virtual
-  useEffect(() => {
-    if (!currentCompanyId) return;
-
-    if (!searchQuery.trim() && selectedBrand === "all") {
-      setProducts([]);
-      setShowResults(false);
-      setFilteredBrandOptions(allBrands);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
-    setShowResults(true);
-
-    const brandFilter = selectedBrand !== "all" ? selectedBrand : null;
-
-    searchProducts(currentCompanyId, searchQuery.trim(), brandFilter).then((rows) => {
-      // Ordenação em memória
-      const orderMap: Record<SortOrder, string> = {
-        reference: "sku",
-        name: "name",
-        brand: "brand",
-      };
-      const sortKey = orderMap[sortOrder];
-      rows.sort((a: any, b: any) => {
-        const aVal = (a[sortKey] || "").toString().toLowerCase();
-        const bVal = (b[sortKey] || "").toString().toLowerCase();
-        if (sortKey === "sku") {
-          const aNum = parseInt(aVal.replace(/\D/g, ""), 10) || 0;
-          const bNum = parseInt(bVal.replace(/\D/g, ""), 10) || 0;
-          return aNum - bNum;
-        }
-        return aVal.localeCompare(bVal);
-      });
-
-      setProducts(rows);
-      setLoading(false);
-
-      if (searchQuery.trim()) {
-        const brandsInResults = [
-          ...new Set(rows.map((p: any) => p.brand).filter(Boolean)),
-        ].sort();
-        setFilteredBrandOptions(brandsInResults.length > 0 ? brandsInResults : allBrands);
-      } else {
-        setFilteredBrandOptions(allBrands);
-      }
-    });
-  }, [currentCompanyId, searchQuery, selectedBrand, sortOrder, allBrands]);
-
-  const handleQueryChange = (value: string) => {
-    setSearchQuery(value);
-  };
-
-  const handleBrandChange = (value: string) => {
-    setSelectedBrand(value);
-    if (value === "all" && !searchQuery.trim()) {
-      setShowResults(false);
-      setProducts([]);
-    }
-  };
-
-  const handleExportPdf = async () => {
-    if (products.length === 0) {
-      toast.error("Nenhum produto para exportar.");
-      return;
-    }
-    setExportingPdf(true);
+function CatalogExportButton({ products, companyId }: { products: Product[]; companyId: string | null }) {
+  const [busy, setBusy] = useState(false);
+  const handle = async (format: CatalogFormat) => {
+    setBusy(true);
     try {
-      await generateCatalogPdf(products, "grid", {
-        title: companyData?.name || "Catálogo",
-        company: {
-          name: companyData?.name || "",
-          logoUrl: companyData?.logo_url || "",
-        },
-        hidePrices: filterOptions.hidePrices,
-        priceList: selectedPriceList,
-      });
-      toast.success("PDF gerado com sucesso!");
-    } catch (err) {
-      toast.error("Falha ao gerar o PDF.");
-      console.error(err);
+      let company: { name?: string | null; logoUrl?: string | null } | undefined;
+      if (companyId) {
+        const { data } = await supabase
+          .from("companies")
+          .select("name, logo_url")
+          .eq("id", companyId)
+          .maybeSingle();
+        if (data) company = { name: data.name, logoUrl: data.logo_url };
+      }
+      await generateCatalogPdf(products, format, { company });
+    } catch (e) {
+      toast.error("Falha ao gerar catálogo");
     } finally {
-      setExportingPdf(false);
+      setBusy(false);
     }
   };
-
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 sm:px-6 pt-16 pb-10">
-      {/* Title */}
-      <div className="bg-[#f4f6fa] rounded-2xl px-6 sm:px-8 py-8 sm:py-10 mb-5 text-center">
-        <h1
-          className="text-2xl sm:text-3xl font-bold tracking-tight"
-          style={{ fontFamily: "Georgia, 'Times New Roman', serif", color: "#1b2a4a" }}
-        >
-          O que você procura?
-        </h1>
-      </div>
-
-      {/* Search bar - main element */}
-      <div className="relative rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden focus-within:ring-2 focus-within:ring-slate-200 transition mb-3">
-        {/* Search row */}
-        <div className="flex items-center w-full">
-          {/* Brand dropdown */}
-          <div className="flex items-center bg-[#eef0f4] px-3 border-r border-slate-200 h-12 sm:h-14">
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="flex items-center gap-1 text-xs sm:text-sm font-bold text-slate-700 hover:text-slate-900 transition-colors whitespace-nowrap"
-                >
-                  <span className="truncate max-w-[70px] sm:max-w-[100px]">
-                    {selectedBrand === "all" ? "Todas" : selectedBrand}
-                  </span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-64 p-0" align="start">
-                <Command>
-                  <CommandInput placeholder="Buscar marca..." className="h-9" />
-                  <CommandList>
-                    <CommandEmpty>Nenhuma marca encontrada.</CommandEmpty>
-                    <CommandGroup>
-                      <CommandItem
-                        value="all"
-                        onSelect={() => handleBrandChange("all")}
-                        className="flex items-center justify-between"
-                      >
-                        <span>Todas as marcas</span>
-                        {selectedBrand === "all" && (
-                          <Check className="h-4 w-4 text-primary" />
-                        )}
-                      </CommandItem>
-                      {filteredBrandOptions.map((brand) => (
-                        <CommandItem
-                          key={brand}
-                          value={brand}
-                          onSelect={() => handleBrandChange(brand)}
-                          className="flex items-center justify-between"
-                        >
-                          <span>{brand}</span>
-                          {selectedBrand === brand && (
-                            <Check className="h-4 w-4 text-primary" />
-                          )}
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          </div>
-
-          {/* Search input */}
-          <div className="flex-1 flex items-center px-3">
-            <Search className="h-4 w-4 shrink-0 text-slate-400 mr-2" />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => handleQueryChange(e.target.value)}
-              placeholder="Código, descrição, marca, referência..."
-              className="flex-1 h-12 sm:h-14 bg-transparent text-sm sm:text-base text-slate-700 placeholder:text-slate-400 outline-none"
-            />
-          </div>
-
-          {/* Visualização button (olho) */}
-          <div className="flex items-center gap-1 px-3 border-l border-slate-100">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="relative flex items-center justify-center w-10 h-10 rounded-lg hover:bg-slate-100 transition-colors"
-                >
-                  <EyeIcon className="h-4 w-4 text-slate-500" />
-                  {(filterOptions.hidePrices || filterOptions.priceListId) && (
-                    <span className="absolute -top-0.5 -right-0.5 flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full rounded-full bg-blue-500 opacity-75 animate-ping" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-blue-500" />
-                    </span>
-                  )}
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72">
-                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                  Opções de visualização
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-
-                {/* Exibição */}
-                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
-                  Exibição
-                </DropdownMenuLabel>
-                <DropdownMenuItem
-                  className="flex items-center justify-between cursor-pointer"
-                  onSelect={(e) => e.preventDefault()}
-                  onClick={() => setViewMode("grid")}
-                >
-                  <div className="flex items-center gap-2">
-                    <LayoutGrid className="h-4 w-4 text-slate-500" />
-                    <span className="text-sm">Grade</span>
-                  </div>
-                  {viewMode === "grid" && (
-                    <Check className="h-4 w-4 text-blue-500" />
-                  )}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="flex items-center justify-between cursor-pointer"
-                  onSelect={(e) => e.preventDefault()}
-                  onClick={() => setViewMode("list")}
-                >
-                  <div className="flex items-center gap-2">
-                    <List className="h-4 w-4 text-slate-500" />
-                    <span className="text-sm">Lista</span>
-                  </div>
-                  {viewMode === "list" && (
-                    <Check className="h-4 w-4 text-blue-500" />
-                  )}
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
-
-                {/* Ocultar preços */}
-                <DropdownMenuItem
-                  className="flex items-center justify-between cursor-pointer"
-                  onSelect={(e) => e.preventDefault()}
-                >
-                  <div className="flex flex-col gap-0.5">
-                    <span className="text-sm font-medium">Ocultar preços</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFilterOptions({
-                        ...filterOptions,
-                        hidePrices: !filterOptions.hidePrices,
-                      });
-                    }}
-                    className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 ${
-                      filterOptions.hidePrices ? "bg-blue-500" : "bg-slate-200"
-                    }`}
-                  >
-                    <span
-                      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
-                        filterOptions.hidePrices ? "translate-x-5" : "translate-x-1"
-                      }`}
-                    />
-                  </button>
-                </DropdownMenuItem>
-
-                {/* Lista de preços */}
-                {priceLists.length > 0 && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide">
-                      Lista de preços
-                    </DropdownMenuLabel>
-                    <DropdownMenuItem
-                      className="flex items-center justify-between cursor-pointer"
-                      onSelect={(e) => {
-                        e.preventDefault();
-                        setFilterOptions({ ...filterOptions, priceListId: null });
-                      }}
-                    >
-                      <div className="flex flex-col">
-                        <span className="text-sm">Padrão</span>
-                        <span className="text-[10px] text-muted-foreground">
-                          Preços sem ajuste
-                        </span>
-                      </div>
-                      {!filterOptions.priceListId && (
-                        <Check className="h-4 w-4 text-blue-500" />
-                      )}
-                    </DropdownMenuItem>
-                    {priceLists.map((pl) => {
-                      const pctVal = Math.abs(Number(pl.adjustment_percent) || 0);
-                      const isIncrease =
-                        pl.adjustment_type?.toLowerCase() === "increase" ||
-                        pl.adjustment_type?.toLowerCase() === "increment";
-                      const pct =
-                        pctVal > 0 ? `${isIncrease ? "+" : "-"}${pctVal}%` : "";
-                      return (
-                        <DropdownMenuItem
-                          key={pl.id}
-                          className="flex items-center justify-between cursor-pointer"
-                          onSelect={(e) => {
-                            e.preventDefault();
-                            setFilterOptions({ ...filterOptions, priceListId: pl.id });
-                          }}
-                        >
-                          <div className="flex flex-col">
-                            <span className="text-sm">{pl.name}</span>
-                            {pct && (
-                              <span className="text-[10px] text-muted-foreground">{pct}</span>
-                            )}
-                          </div>
-                          {filterOptions.priceListId === pl.id && (
-                            <Check className="h-4 w-4 text-blue-500" />
-                          )}
-                        </DropdownMenuItem>
-                      );
-                    })}
-                  </>
-                )}
-
-                <DropdownMenuSeparator />
-
-                {/* Ordenar por */}
-                <DropdownMenuLabel className="text-xs font-semibold text-slate-400 uppercase tracking-wide py-1">
-                  Ordenar por
-                </DropdownMenuLabel>
-                {([
-                  { value: "reference" as SortOrder, label: "Referência" },
-                  { value: "name" as SortOrder, label: "Descrição" },
-                  { value: "brand" as SortOrder, label: "Marca" },
-                ]).map((opt) => (
-                  <DropdownMenuItem
-                    key={opt.value}
-                    className="flex items-center justify-between cursor-pointer"
-                    onSelect={(e) => e.preventDefault()}
-                    onClick={() => setSortOrder(opt.value)}
-                  >
-                    <span className="text-sm">{opt.label}</span>
-                    {sortOrder === opt.value && (
-                      <Check className="h-4 w-4 text-blue-500" />
-                    )}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </div>
-
-      {/* Results header */}
-      {showResults && (
-        <div className="flex items-center justify-between gap-2 mb-4">
-          <div className="flex items-center gap-2">
-            {products.length > 0 && (
-              <span className="text-xs text-slate-400">
-                {products.length} resultado{products.length !== 1 ? "s" : ""}
-              </span>
-            )}
-          </div>
-
-          {/* Botão Ver em PDF */}
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            disabled={exportingPdf || products.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200 hover:text-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <FileText className="h-3.5 w-3.5" />
-            {exportingPdf ? "Gerando..." : "Ver em PDF"}
-          </button>
-        </div>
-      )}
-
-      {/* Products section */}
-      <div>
-        {!showResults ? (
-          <EmptyState hasFilters={false} />
-        ) : (
-          <div className="rounded-xl sm:rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
-            <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-slate-100">
-              <h2 className="text-xs sm:text-sm font-semibold text-slate-800">Produtos Disponíveis</h2>
-              <Button
-                asChild
-                size="sm"
-                className="rounded-full h-8 px-4 text-xs font-medium bg-slate-900 hover:bg-slate-800"
-              >
-                <Link to="/app/$slug/produtos/cadastrar" params={{ slug }}>
-                  <Plus className="mr-1 h-3.5 w-3.5" /> Cadastrar
-                </Link>
-              </Button>
-            </div>
-
-            {loading ? (
-              <div className="px-6 py-10 text-center text-sm text-slate-400">
-                Carregando...
-              </div>
-            ) : products.length === 0 ? (
-              <EmptyState hasFilters={true} />
-            ) : viewMode === "grid" ? (
-              <div className="p-2 sm:p-4">
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                  {products.map((p) => (
-                    <ProductCardGrid
-                      key={p.id}
-                      product={p}
-                      slug={slug}
-                      hidePrices={filterOptions.hidePrices}
-                      priceList={selectedPriceList}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div>
-                {products.map((p) => (
-                  <ProductRow
-                    key={p.id}
-                    product={p}
-                    slug={slug}
-                    hidePrices={filterOptions.hidePrices}
-                    priceList={selectedPriceList}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// Product row in list view
-function ProductRow({
-  product,
-  slug,
-  hidePrices,
-  priceList,
-}: {
-  product: any;
-  slug: string;
-  hidePrices: boolean;
-  priceList: PriceList | null;
-}) {
-  const stock = product.stock ?? 0;
-  const stockColor =
-    stock <= 0
-      ? "bg-red-50 text-red-600"
-      : stock <= 5
-        ? "bg-amber-50 text-amber-600"
-        : "bg-emerald-50 text-emerald-600";
-
-  const displayPrice =
-    product.price != null
-      ? applyPriceAdjustment(Number(product.price), priceList)
-      : null;
-
-  return (
-    <div className="group flex items-center gap-2 sm:gap-4 px-3 sm:px-6 py-3 hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-b-0">
-      <div className="relative shrink-0">
-        {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="h-10 w-10 sm:h-11 sm:w-11 rounded-lg object-cover ring-1 ring-slate-200/80"
-          />
-        ) : (
-          <div className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg bg-slate-100">
-            <Package className="h-4 w-4 sm:h-5 sm:w-5 text-slate-300" />
-          </div>
-        )}
-      </div>
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-1 sm:gap-2">
-          {product.sku && (
-            <span className="font-mono text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate max-w-[60px] sm:max-w-none">
-              {product.sku}
-            </span>
-          )}
-          {product.brand && (
-            <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 hidden sm:inline">• {product.brand}</span>
-          )}
-        </div>
-        <p className="text-xs sm:text-sm font-medium text-slate-800 truncate leading-snug">{product.name}</p>
-        {product.brand && (
-          <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 sm:hidden">{product.brand}</span>
-        )}
-      </div>
-
-      <div className="shrink-0 hidden xs:flex">
-        <span
-          className={cn(
-            "inline-flex items-center rounded-full px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10px] sm:text-xs font-semibold tabular-nums",
-            stockColor,
-          )}
-        >
-          {stock <= 0 ? "0" : `${stock}`}
-        </span>
-      </div>
-
-      <div className="shrink-0 text-right min-w-[70px] sm:min-w-[88px]">
-        {hidePrices ? (
-          <span className="text-[10px] sm:text-xs text-slate-400 italic">oculto</span>
-        ) : (
-          <p className="text-xs sm:text-sm font-semibold text-slate-800">
-            {displayPrice != null ? fmtBRL(displayPrice) : "—"}
-          </p>
-        )}
-      </div>
-
-      <div className="shrink-0 flex items-center gap-0.5 sm:gap-1">
-        <Button
-          asChild
-          size="sm"
-          variant="ghost"
-          className="h-7 w-7 sm:h-8 sm:w-8 p-0 rounded-lg hover:bg-slate-200"
-        >
-          <Link
-            to="/app/$slug/produtos/$productId"
-            params={{ slug, productId: String(product.id) }}
-          >
-            <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
-          </Link>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" disabled={busy}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileDown className="h-3.5 w-3.5" />}
+          Catálogo PDF
         </Button>
-        <Button
-          asChild
-          size="sm"
-          variant="ghost"
-          className="h-7 w-7 sm:h-8 sm:w-8 p-0 rounded-lg hover:bg-slate-200"
-        >
-          <Link to="/app/$slug/orders/new" params={{ slug }}>
-            <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-slate-500" />
-          </Link>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-// Product card in grid view
-function ProductCardGrid({
-  product,
-  slug,
-  hidePrices,
-  priceList,
-}: {
-  product: any;
-  slug: string;
-  hidePrices: boolean;
-  priceList: PriceList | null;
-}) {
-  const stock = product.stock ?? 0;
-  const stockColor =
-    stock <= 0 ? "text-red-600" : stock <= 5 ? "text-amber-600" : "text-emerald-600";
-  const out = stock <= 0;
-
-  const displayPrice =
-    product.price != null
-      ? applyPriceAdjustment(Number(product.price), priceList)
-      : null;
-
-  return (
-    <div className="group flex flex-col overflow-hidden rounded-lg sm:rounded-xl border border-slate-200 bg-white hover:shadow-md transition-shadow">
-      <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
-        {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="h-full w-full object-cover transition group-hover:scale-105"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center">
-            <Package className="h-10 w-10 sm:h-12 sm:w-12 text-slate-200" />
-          </div>
-        )}
-        {out && (
-          <span className="absolute left-1.5 top-1.5 sm:left-2 sm:top-2 rounded-full bg-slate-900/80 px-1.5 py-0.5 text-[9px] sm:text-[10px] font-medium text-white">
-            Esgotado
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col gap-0.5 sm:gap-1 p-2 sm:p-3">
-        {product.sku && (
-          <span className="font-mono text-[9px] sm:text-[10px] font-semibold text-slate-400 uppercase tracking-wide truncate">
-            {product.sku}
-          </span>
-        )}
-        <p className="text-xs sm:text-sm font-medium text-slate-800 line-clamp-2 sm:line-clamp-3 leading-tight">
-          {product.name}
-        </p>
-        {product.brand && <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">{product.brand}</p>}
-        <div className="mt-auto flex items-center justify-between pt-1 sm:pt-2">
-          {hidePrices ? (
-            <span className="text-[10px] sm:text-xs text-slate-400 italic truncate">preço oculto</span>
-          ) : (
-            <p className="text-xs sm:text-sm font-semibold text-slate-900 truncate">
-              {displayPrice != null ? fmtBRL(displayPrice) : "—"}
-            </p>
-          )}
-          <span className={cn("text-[10px] sm:text-[11px] font-medium shrink-0 ml-1", stockColor)}>{stock} un.</span>
-        </div>
-        <div className="flex items-center gap-1 pt-1">
-          <Button
-            asChild
-            size="sm"
-            variant="outline"
-            className="h-6 sm:h-7 flex-1 text-[9px] sm:text-[10px] px-1"
-          >
-            <Link
-              to="/app/$slug/produtos/$productId"
-              params={{ slug, productId: String(product.id) }}
-            >
-              <Eye className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" /> Ver
-            </Link>
-          </Button>
-          <Button asChild size="sm" className="h-6 sm:h-7 flex-1 text-[9px] sm:text-[10px] px-1">
-            <Link to="/app/$slug/orders/new" params={{ slug }}>
-              <ShoppingCart className="h-2.5 w-2.5 sm:h-3 sm:w-3 mr-0.5 sm:mr-1" /> Add
-            </Link>
-          </Button>
-        </div>
-      </div>
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => handle("list")}>Formato Lista</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handle("grid")}>Grid com preços</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => handle("grid-no-price")}>Grid sem preços</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

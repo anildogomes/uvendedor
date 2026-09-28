@@ -367,96 +367,96 @@ function SearchPage() {
             </Popover>
           </div>
 
-          {/* Barra de Ações e Filtros - Horizontal */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-            {/* Alternador de Disponibilidade */}
-            <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1">
-                <button
-                  type="button"
-                  onClick={() => setAvailability("available")}
-                  className={cn(
-                    "rounded-full px-4 py-1.5 text-xs font-medium transition",
-                    availability === "available"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]",
-                  )}
-                >
-                  Disponíveis
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setAvailability("all")}
-                  className={cn(
-                    "rounded-full px-4 py-1.5 text-xs font-medium transition",
-                    availability === "all"
-                      ? "bg-white text-[#1E293B] shadow-sm"
-                      : "text-[#64748B] hover:text-[#1E293B]",
-                  )}
-                >
-                  Todos
-                </button>
-              </div>
-
-              {/* Ordenação */}
+          {/* Barra de Ações e Filtros - só aparece após resultado */}
+          {sortedProducts && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+              {/* Alternador de Disponibilidade */}
               <div className="flex items-center gap-2">
-                <span className="text-xs text-[#64748B]">Ordenar:</span>
-                <Select value={sortBy} onValueChange={setSortBy}>
-                  <SelectTrigger className="h-8 rounded-full border-[#E2E8F0] bg-white text-xs font-medium">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {SORT_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1">
+                  <button
+                    type="button"
+                    onClick={() => setAvailability("available")}
+                    className={cn(
+                      "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                      availability === "available"
+                        ? "bg-white text-[#1E293B] shadow-sm"
+                        : "text-[#64748B] hover:text-[#1E293B]",
+                    )}
+                  >
+                    Disponíveis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAvailability("all")}
+                    className={cn(
+                      "rounded-full px-4 py-1.5 text-xs font-medium transition",
+                      availability === "all"
+                        ? "bg-white text-[#1E293B] shadow-sm"
+                        : "text-[#64748B] hover:text-[#1E293B]",
+                    )}
+                  >
+                    Todos
+                  </button>
+                </div>
 
-            {/* Controles da Direita */}
-            <div className="flex items-center gap-3">
-              {/* Alternador de Visualização */}
-              <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
-                <button
-                  type="button"
-                  aria-label="Visualizar em grade"
-                  onClick={() => setViewMode("grid")}
-                  className={cn(
-                    "grid h-7 w-7 place-items-center rounded-full transition-all",
-                    viewMode === "grid" 
-                      ? "bg-[#3B82F6] text-white shadow-sm" 
-                      : "text-[#64748B] hover:bg-[#F1F5F9]",
-                  )}
-                >
-                  <LayoutGrid className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Visualizar em lista"
-                  onClick={() => setViewMode("list")}
-                  className={cn(
-                    "grid h-7 w-7 place-items-center rounded-full transition-all",
-                    viewMode === "list" 
-                      ? "bg-[#3B82F6] text-white shadow-sm" 
-                      : "text-[#64748B] hover:bg-[#F1F5F9]",
-                  )}
-                >
-                  <List className="h-3.5 w-3.5" />
-                </button>
+                {/* Ordenação */}
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-[#64748B]">Ordenar:</span>
+                  <Select value={sortBy} onValueChange={setSortBy}>
+                    <SelectTrigger className="h-8 rounded-full border-[#E2E8F0] bg-white text-xs font-medium">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SORT_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
 
-              {/* Exportação PDF */}
-              <CatalogExportButton products={sortedProducts ?? []} companyId={currentCompanyId} />
+              {/* Controles da Direita */}
+              <div className="flex items-center gap-3">
+                {/* Alternador de Visualização */}
+                <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
+                  <button
+                    type="button"
+                    aria-label="Visualizar em grade"
+                    onClick={() => setViewMode("grid")}
+                    className={cn(
+                      "grid h-7 w-7 place-items-center rounded-full transition-all",
+                      viewMode === "grid"
+                        ? "bg-[#3B82F6] text-white shadow-sm"
+                        : "text-[#64748B] hover:bg-[#F1F5F9]",
+                    )}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Visualizar em lista"
+                    onClick={() => setViewMode("list")}
+                    className={cn(
+                      "grid h-7 w-7 place-items-center rounded-full transition-all",
+                      viewMode === "list"
+                        ? "bg-[#3B82F6] text-white shadow-sm"
+                        : "text-[#64748B] hover:bg-[#F1F5F9]",
+                    )}
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                </div>
 
-              {/* Contagem de Resultados */}
-              {sortedProducts && sortedProducts.length > 0 && (
+                {/* Exportação PDF */}
+                <CatalogExportButton products={sortedProducts} companyId={currentCompanyId} />
+
+                {/* Contagem de Resultados */}
                 <span className="text-xs text-[#94A3B8]">
                   {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
                 </span>
-              )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {category && (

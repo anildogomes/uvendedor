@@ -1177,10 +1177,7 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
     name: String(get("name") ?? "").trim(),
     sku: String(get("sku") ?? "").trim(),
     brand: get("brand") != null ? String(get("brand")).trim() : null,
-    category: get("category") != null ? String(get("category")).trim() : null,
-    description: get("description") != null ? String(get("description")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
   };
-
 }

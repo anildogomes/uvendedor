@@ -72,12 +72,17 @@ function BrandsPage() {
     if (!currentCompanyId) return;
     setLoading(true);
 
-    const { data: productBrands } = await supabase
+    const { data: productBrands, error: productsError } = await supabase
       .from("products")
       .select("brand, stock")
       .eq("company_id", currentCompanyId)
       .not("brand", "is", null)
       .not("brand", "eq", "");
+
+    if (productsError) {
+      console.error("[BrandsPage] Erro ao carregar produtos:", productsError);
+      toast.error("Não foi possível carregar as marcas dos produtos.");
+    }
 
     const brandNames = new Set<string>();
     const brandStockMap = new Map<string, boolean>();
@@ -90,15 +95,34 @@ function BrandsPage() {
       }
     });
 
-    const { data: logos } = await supabase
+    const { data: logos, error: logosError } = await supabase
       .from("brand_logos")
       .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at")
       .eq("company_id", currentCompanyId)
       .order("brand_name");
 
+    if (logosError) {
+      console.error("[BrandsPage] Erro ao carregar logos:", logosError);
+      toast.error("Não foi possível carregar as logos das marcas.");
+    }
+
     const logoMap = new Map<string, BrandLogo>();
-    (logos ?? []).forEach((l: any) => {
-      if (l.brand_name) logoMap.set(l.brand_name, l);
+    (logos ?? []).forEach((raw: any) => {
+      if (!raw?.brand_name) return;
+
+      // O banco usa snake_case; a normalização também aceita registros antigos
+      // retornados por integrações que ainda utilizavam camelCase.
+      const logo: BrandLogo = {
+        id: String(raw.id),
+        company_id: String(raw.company_id ?? raw.companyId ?? currentCompanyId),
+        brand_name: String(raw.brand_name ?? raw.brandName),
+        logo_url: raw.logo_url ?? raw.logoUrl ?? null,
+        created_by: raw.created_by ?? raw.createdBy ?? null,
+        created_at: raw.created_at ?? raw.createdAt ?? new Date().toISOString(),
+        updated_at: raw.updated_at ?? raw.updatedAt ?? new Date().toISOString(),
+      };
+
+      logoMap.set(logo.brand_name, logo);
     });
 
     const allBrandNames = Array.from(brandNames).sort((a, b) => a.localeCompare(b));

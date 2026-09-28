@@ -97,14 +97,14 @@ export const Route = createFileRoute("/store/$slug")({
     // Carrega as marcas administradas no CRM e as logos associate.
     const { data: logoRows } = await supabase
       .from("brand_logos")
-      .select("name, logo_url, updated_at, created_at")
+      .select("brand_name, logo_url, updated_at, created_at")
       .eq("company_id", company.id)
-      .order("name");
+      .order("brand_name");
     const brandLogos: Record<string, string> = {};
     const brandNames: string[] = [];
     (logoRows ?? []).forEach((l: any) => {
-      if (typeof l.name !== "string") return;
-      const displayName = l.name.trim().replace(/\s+/g, " ");
+      if (typeof l.brand_name !== "string") return;
+      const displayName = l.brand_name.trim().replace(/\s+/g, " ");
       const key = normalizeBrandName(displayName);
       if (!key) return;
       brandNames.push(displayName);
@@ -193,9 +193,9 @@ function StorePage() {
           const requestId = ++brandLogosRequestRef.current;
           void supabase
             .from("brand_logos")
-            .select("name, logo_url, updated_at, created_at")
+            .select("brand_name, logo_url, updated_at, created_at")
             .eq("company_id", company.id)
-            .order("name")
+            .order("brand_name")
             .then(({ data, error }) => {
               if (requestId !== brandLogosRequestRef.current) return;
               if (error) {
@@ -206,8 +206,8 @@ function StorePage() {
               const nextLogos: Record<string, string> = {};
               const nextNames: string[] = [];
               for (const row of data ?? []) {
-                if (typeof row.name !== "string") continue;
-                const displayName = row.name.trim().replace(/\s+/g, " ");
+                if (typeof row.brand_name !== "string") continue;
+                const displayName = row.brand_name.trim().replace(/\s+/g, " ");
                 const key = normalizeBrandName(displayName);
                 if (!key) continue;
                 nextNames.push(displayName);

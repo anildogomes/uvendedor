@@ -573,7 +573,6 @@ function BrandShowcase({
       </h3>
       <div className="store-brand-marquee group relative w-full overflow-hidden py-1" data-row={rowAriaId(brands)}>
         <div data-brand-row="forward">{renderBrands(0)}</div>
-        <div data-brand-row="backward" className="mt-1">{renderBrands(1)}</div>
       </div>
     </section>
   );

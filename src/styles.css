@@ -149,7 +149,7 @@
 }
 
 .store-brand-marquee__track {
-  animation: store-brand-marquee-scroll 80s linear infinite;
+  animation: store-brand-marquee-scroll 120s linear infinite;
   will-change: transform;
 }
 

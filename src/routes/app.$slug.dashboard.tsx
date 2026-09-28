@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -325,17 +325,46 @@ function SearchPage() {
               className="h-14 w-full bg-transparent px-3 text-sm font-medium uppercase tracking-wide outline-none placeholder:text-[#94A3B8] placeholder:normal-case"
             />
 
-            {/* Ícone Olho */}
-            <button
-              type="button"
-              aria-label="Visualização"
-              className="mr-3 flex h-10 w-10 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#3B82F6]"
-            >
-              <div className="relative">
-                <Eye className="h-5 w-5" />
-                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#3B82F6]" />
-              </div>
-            </button>
+            {/* Ícone Olho com Popover */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Visualização"
+                  className="mr-3 flex h-10 w-10 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#3B82F6]"
+                >
+                  <div className="relative">
+                    <Eye className="h-5 w-5" />
+                    {(hidePrice || priceList) && (
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#3B82F6]" />
+                    )}
+                  </div>
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 p-3">
+                <div className="space-y-3">
+                  <p className="text-xs font-semibold text-[#64748B]">Visualização</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-[#1E293B]">Ocultar preços</span>
+                    <Switch checked={hidePrice} onCheckedChange={setHidePrice} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-medium text-[#64748B]">Lista de preços</p>
+                    <Select value={priceList ?? "__none"} onValueChange={(v) => setPriceList(v === "__none" ? null : v)}>
+                      <SelectTrigger className="h-8 w-full rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-xs">
+                        <SelectValue placeholder="Padrão" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none">Padrão</SelectItem>
+                        {priceListOptions.map((pl) => (
+                          <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Barra de Ações e Filtros - Horizontal */}

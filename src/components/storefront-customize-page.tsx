@@ -974,13 +974,13 @@ function PricesTab({ store }: { store: Record<string, string> }) {
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-type TabId = "vitrine" | "identity" | "colors" | "prices";
+type TabId = "identity" | "colors" | "prices" | "vitrine";
 
 const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: "vitrine", label: "Vitrine", icon: Layers },
   { id: "identity", label: "Identidade", icon: Globe },
   { id: "colors", label: "Cores", icon: Palette },
   { id: "prices", label: "Preços", icon: BarChart3 },
+  { id: "vitrine", label: "Seções", icon: Layers },
 ];
 
 export function StorefrontCustomizePage() {

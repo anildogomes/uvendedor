@@ -521,7 +521,7 @@ function StorefrontSectionsTab({
                 </div>
               </div>
 
-              {/* Preview expandido com imagens dos produtos */}
+              {/* Preview expandido com imagens e detalhes dos produtos */}
               {isExpanded && (
                 <div className="border-t border-gray-100 p-4">
                   {items.length === 0 ? (
@@ -534,18 +534,8 @@ function StorefrontSectionsTab({
                     </button>
                   ) : (
                     <>
-                      <div className="mb-3 flex items-center justify-between">
-                        <span className="text-xs font-medium text-gray-400">Produtos na seção</span>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
-                          className="text-xs text-primary hover:underline underline-offset-2"
-                        >
-                          + Adicionar mais
-                        </button>
-                      </div>
-                      {/* Grid de imagens dos produtos */}
-                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
+                      {/* Grid de imagens compactas */}
+                      <div className="mb-4 grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
                         {items.map((p) => (
                           <div key={p.id} className="group/image relative">
                             <div className="aspect-square overflow-hidden rounded-xl bg-gray-50">
@@ -553,25 +543,19 @@ function StorefrontSectionsTab({
                                 <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
                               ) : (
                                 <div className="grid h-full w-full place-items-center">
-                                  <Package className="h-7 w-7 text-gray-200" />
+                                  <Package className="h-6 w-6 text-gray-200" />
                                 </div>
                               )}
                             </div>
-                            {/* Tooltip com nome */}
-                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-1.5 opacity-0 transition-opacity group-hover/image:opacity-100">
-                              <p className="truncate text-[8px] font-medium text-white">{p.name}</p>
-                            </div>
-                            {/* Botão remover */}
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleRemoveProduct(section, p.id); }}
-                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-red-500 group-hover/image:opacity-100"
+                              className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-red-500 group-hover/image:opacity-100"
                             >
                               <X className="h-2.5 w-2.5" />
                             </button>
                           </div>
                         ))}
-                        {/* Botão adicionar */}
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
@@ -579,6 +563,65 @@ function StorefrontSectionsTab({
                         >
                           <Plus className="h-5 w-5" />
                         </button>
+                      </div>
+
+                      {/* Lista de detalhes dos produtos */}
+                      <div className="space-y-1.5">
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-xs font-medium text-gray-400">
+                            {items.length} produto{items.length !== 1 ? "s" : ""} na seção
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
+                            className="text-xs text-primary hover:underline underline-offset-2"
+                          >
+                            + Adicionar mais
+                          </button>
+                        </div>
+                        {items.map((p) => (
+                          <div
+                            key={p.id}
+                            className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/50 p-2.5 transition hover:bg-gray-50"
+                          >
+                            <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-white">
+                              {p.image_url ? (
+                                <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="grid h-full w-full place-items-center">
+                                  <Package className="h-4 w-4 text-gray-300" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-gray-900">{p.name}</p>
+                              <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-gray-400">
+                                {p.sku && <span className="font-mono">{p.sku}</span>}
+                                {p.price !== undefined && (
+                                  <span className="font-semibold text-gray-700">
+                                    R$ {Number(p.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                                  </span>
+                                )}
+                                {p.stock != null && (
+                                  <span className={cn(
+                                    "rounded-full px-1.5 py-0.5 text-[10px] font-medium",
+                                    p.stock > 0 ? "bg-emerald-50 text-emerald-600" : "bg-red-50 text-red-500"
+                                  )}>
+                                    {p.stock > 0 ? `${p.stock} un.` : "Esgotado"}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleRemoveProduct(section, p.id); }}
+                              className="shrink-0 rounded-full p-1.5 text-gray-300 transition hover:bg-red-50 hover:text-red-400"
+                              title="Remover da seção"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
                     </>
                   )}

@@ -324,11 +324,11 @@ function SectionCard({
   const items = section.product_ids.map((id) => products[id]).filter(Boolean);
 
   return (
-    <div className="rounded-xl border border-border bg-background">
-      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+    <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
+      <div className="flex items-center justify-between px-5 py-4">
         <div>
-          <h3 className="font-medium">{section.title}</h3>
-          <p className="text-xs text-muted-foreground">
+          <h3 className="font-semibold text-[15px]">{section.title}</h3>
+          <p className="text-xs text-gray-400 mt-0.5">
             {items.length} produto{items.length !== 1 ? "s" : ""}
           </p>
         </div>
@@ -337,7 +337,7 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={onAddProducts}
-            className="h-8 gap-1 text-xs"
+            className="h-8 gap-1 text-xs rounded-full px-3"
           >
             <Plus className="h-3.5 w-3.5" />
             Produtos
@@ -346,7 +346,7 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={onEdit}
-            className="h-8 gap-1 text-xs"
+            className="h-8 gap-1 text-xs rounded-full px-3"
           >
             <Pencil className="h-3.5 w-3.5" />
             Editar
@@ -355,27 +355,24 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={onDelete}
-            className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+            className="h-8 w-8 p-0 text-red-400 hover:text-red-500 hover:bg-red-50 rounded-full"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
       </div>
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 p-6 text-center">
-          <div className="grid h-10 w-10 place-items-center rounded-full bg-muted">
-            <ShoppingBag className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <p className="text-sm text-muted-foreground">Nenhum produto nesta seção</p>
-          <Button size="sm" variant="outline" onClick={onAddProducts}>
-            <Plus className="mr-1.5 h-4 w-4" /> Adicionar produtos
+        <div className="flex flex-col items-center gap-3 px-5 pb-6 pt-2 text-center">
+          <p className="text-sm text-gray-400">Nenhum produto nesta seção</p>
+          <Button size="sm" variant="outline" onClick={onAddProducts} className="rounded-full">
+            <Plus className="mr-1.5 h-4 w-4" /> Adicionar
           </Button>
         </div>
       ) : (
-        <div className="flex gap-3 overflow-x-auto p-4 scrollbar-hide">
+        <div className="flex gap-3 overflow-x-auto px-5 pb-4 pt-1 scrollbar-hide">
           {items.slice(0, 8).map((p) => (
-            <div key={p.id} className="w-28 shrink-0">
-              <div className="aspect-square w-full overflow-hidden rounded-lg bg-muted">
+            <div key={p.id} className="w-24 shrink-0">
+              <div className="aspect-square w-full overflow-hidden rounded-2xl bg-gray-50">
                 {p.image_url ? (
                   <img
                     src={p.image_url}
@@ -384,18 +381,18 @@ function SectionCard({
                   />
                 ) : (
                   <div className="grid h-full w-full place-items-center">
-                    <ShoppingBag className="h-6 w-6 text-muted-foreground" />
+                    <ShoppingBag className="h-6 w-6 text-gray-300" />
                   </div>
                 )}
               </div>
-              <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug">
+              <p className="mt-2 line-clamp-2 text-[11px] font-medium leading-snug text-gray-700">
                 {p.name}
               </p>
             </div>
           ))}
           {items.length > 8 && (
-            <div className="flex w-28 shrink-0 items-center justify-center">
-              <span className="text-xs text-muted-foreground">+{items.length - 8}</span>
+            <div className="flex w-24 shrink-0 items-center justify-center">
+              <span className="text-xs text-gray-400">+{items.length - 8}</span>
             </div>
           )}
         </div>
@@ -443,43 +440,43 @@ function SectionEditor({
   };
 
   return (
-    <div className="space-y-4 rounded-xl border border-border bg-background p-4">
-      <div>
-        <Label className="mb-1.5 block text-sm font-medium">Nome da seção</Label>
+    <div className="rounded-2xl border border-gray-200 bg-white p-5">
+      <div className="mb-5">
+        <Label className="mb-2 block text-sm font-medium text-gray-700">Nome da seção</Label>
         <Input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Ex: Mais Vendidos, Novidades..."
-          className="bg-background"
+          className="rounded-xl bg-gray-50 border-gray-200"
         />
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between">
-          <Label className="text-sm font-medium">
+        <div className="mb-3 flex items-center justify-between">
+          <Label className="text-sm font-medium text-gray-700">
             Produtos ({selected.length})
           </Label>
           <Button
             variant="outline"
             size="sm"
             onClick={onOpenSearch}
-            className="h-7 gap-1 text-xs"
+            className="h-8 gap-1 text-xs rounded-full px-3 border-gray-200"
           >
-            <Search className="h-3 w-3" /> Adicionar
+            <Search className="h-3 w-3" /> Buscar
           </Button>
         </div>
         {selected.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border bg-muted/20 p-4 text-center text-xs text-muted-foreground">
-            Nenhum produto. Clique em <strong>Adicionar</strong> para buscar.
+          <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-5 text-center text-xs text-gray-400">
+            Nenhum produto. Clique em <strong>Buscar</strong> para adicionar.
           </p>
         ) : (
           <div className="space-y-2">
             {selected.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center gap-2 rounded-lg border border-border p-2"
+                className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/50 p-3"
               >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100">
                   {p.image_url ? (
                     <img
                       src={p.image_url}
@@ -487,13 +484,13 @@ function SectionEditor({
                       className="h-full w-full object-cover"
                     />
                   ) : (
-                    <ShoppingBag className="h-4 w-4 text-muted-foreground" />
+                    <ShoppingBag className="h-4 w-4 text-gray-300" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium">{p.name}</p>
+                  <p className="truncate text-xs font-medium text-gray-700">{p.name}</p>
                   {p.sku && (
-                    <p className="truncate text-[10px] text-muted-foreground">
+                    <p className="truncate text-[10px] text-gray-400">
                       Ref: {p.sku}
                     </p>
                   )}
@@ -501,7 +498,7 @@ function SectionEditor({
                 <button
                   type="button"
                   onClick={() => remove(p.id)}
-                  className="shrink-0 rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  className="shrink-0 rounded-full p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-400"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>
@@ -511,7 +508,7 @@ function SectionEditor({
         )}
       </div>
 
-      <div className="flex gap-2">
+      <div className="mt-6 flex gap-2">
         <Button
           onClick={() => {
             if (!title.trim()) {
@@ -520,11 +517,11 @@ function SectionEditor({
             }
             onSave({ title: title.trim(), product_ids: Array.from(selectedIds) });
           }}
-          className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+          className="flex-1 rounded-full bg-black hover:bg-gray-800 text-white"
         >
           <Check className="mr-1.5 h-4 w-4" /> Salvar
         </Button>
-        <Button variant="outline" onClick={onCancel}>
+        <Button variant="outline" onClick={onCancel} className="rounded-full border-gray-200">
           Cancelar
         </Button>
       </div>
@@ -566,7 +563,6 @@ function StorefrontVitrineTab({
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [addingProductsTo, setAddingProductsTo] = useState<string | null>(null);
 
-  // Carrega todos os produtos para o preview
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -606,7 +602,6 @@ function StorefrontVitrineTab({
 
   const handleSearchConfirm = (ids: string[]) => {
     if (addingProductsTo) {
-      // Adicionando produtos a uma seção existente
       const section = sections.find((s) => s.id === addingProductsTo);
       if (section) {
         const existing = new Set(section.product_ids);
@@ -615,7 +610,6 @@ function StorefrontVitrineTab({
       }
       setAddingProductsTo(null);
     } else {
-      // Adicionando em uma seção nova
       setEditing((prev) => {
         if (!prev) return { title: "", product_ids: ids, position: sections.length };
         const existing = new Set(prev.product_ids ?? []);
@@ -627,19 +621,22 @@ function StorefrontVitrineTab({
 
   return (
     <>
-      <div className="space-y-4">
+      <div className="space-y-3">
         {sections.length === 0 && !editing ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center">
-            <div className="grid h-12 w-12 place-items-center rounded-full bg-muted">
-              <ShoppingBag className="h-6 w-6 text-muted-foreground" />
+          <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
+            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gray-50">
+              <ShoppingBag className="h-7 w-7 text-gray-300" />
             </div>
             <div>
-              <p className="font-medium">Nenhuma seção de vitrine</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Crie seções para organizar sua loja virtual.
+              <p className="font-semibold text-gray-700">Nenhuma seção criada</p>
+              <p className="mt-1 text-sm text-gray-400">
+                Seções organizam sua vitrine em categorias visuais.
               </p>
             </div>
-            <Button onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}>
+            <Button
+              onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}
+              className="rounded-full bg-black hover:bg-gray-800 text-white"
+            >
               <Plus className="mr-1.5 h-4 w-4" /> Nova seção
             </Button>
           </div>
@@ -658,7 +655,7 @@ function StorefrontVitrineTab({
             <Button
               variant="outline"
               onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}
-              className="w-full border-dashed"
+              className="w-full rounded-2xl border-2 border-dashed border-gray-200 bg-transparent text-gray-500 hover:bg-gray-50"
             >
               <Plus className="mr-1.5 h-4 w-4" /> Nova seção
             </Button>
@@ -666,18 +663,17 @@ function StorefrontVitrineTab({
         )}
       </div>
 
-      {/* Editor inline */}
       {editing && (
         <div className="mt-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-700">
               {editing.id ? "Editar seção" : "Nova seção"}
             </h3>
             <Button
               size="sm"
               variant="ghost"
               onClick={() => setEditing(null)}
-              className="h-7 text-xs"
+              className="h-7 text-xs rounded-full"
             >
               <X className="mr-1 h-3 w-3" /> Fechar
             </Button>
@@ -692,7 +688,6 @@ function StorefrontVitrineTab({
         </div>
       )}
 
-      {/* Diálogo de busca de produtos */}
       <ProductSearchDialog
         open={searchOpen || !!addingProductsTo}
         onOpenChange={(o) => {
@@ -703,18 +698,18 @@ function StorefrontVitrineTab({
       />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir seção?</AlertDialogTitle>
             <AlertDialogDescription>
-              Essa ação não pode ser desfeita.
+              Os produtos não serão removidos, apenas a organização da vitrine.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-full">Cancelar</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDelete}
-              className="bg-destructive hover:bg-destructive/90"
+              className="rounded-full bg-red-500 hover:bg-red-600"
             >
               Excluir
             </AlertDialogAction>
@@ -752,66 +747,64 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="space-y-1.5">
-          <Label className="text-sm font-medium">Nome da loja</Label>
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <Label className="text-sm font-medium text-gray-700">Nome da loja</Label>
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Sua Loja"
-            className="bg-background"
+            className="rounded-xl bg-gray-50 border-gray-200 h-11"
           />
-          <p className="text-xs text-muted-foreground">
-            Nome que aparece no topo da sua loja virtual.
-          </p>
+          <p className="text-xs text-gray-400">Exibido no topo da sua loja virtual.</p>
         </div>
 
-        <div className="space-y-1.5">
-          <Label className="text-sm font-medium">Logo (URL)</Label>
+        <div className="space-y-2">
+          <Label className="text-sm font-medium text-gray-700">Logo (URL da imagem)</Label>
           <Input
             value={logoUrl}
             onChange={(e) => setLogoUrl(e.target.value)}
             placeholder="https://..."
-            className="bg-background"
+            className="rounded-xl bg-gray-50 border-gray-200 h-11"
           />
-          <p className="text-xs text-muted-foreground">
-            Cole a URL de uma imagem hospedada.
-          </p>
+          <p className="text-xs text-gray-400">Cole a URL de uma imagem hospedada.</p>
           {logoUrl && (
-            <div className="mt-2 flex items-center gap-3">
-              <div className="h-16 w-16 overflow-hidden rounded-lg border border-border">
+            <div className="mt-3 flex items-center gap-3">
+              <div className="h-16 w-16 overflow-hidden rounded-2xl border border-gray-100 bg-gray-50">
                 <img
                   src={logoUrl}
                   alt="Logo preview"
                   className="h-full w-full object-contain"
                 />
               </div>
-              <span className="text-xs text-muted-foreground">Preview</span>
+              <span className="text-xs text-gray-400">Prévia</span>
             </div>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <Label className="text-sm font-medium">Descrição</Label>
+        <div className="space-y-2">
+          <Label className="text-sm font-medium text-gray-700">Descrição</Label>
           <Input
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Breve descrição da sua loja..."
-            className="bg-background"
+            placeholder="Uma frase de apresentação..."
+            className="rounded-xl bg-gray-50 border-gray-200 h-11"
           />
-          <p className="text-xs text-muted-foreground">
-            Uma frase de apresentação para seus clientes.
-          </p>
+          <p className="text-xs text-gray-400">Curta frase de boas-vindas para seus clientes.</p>
         </div>
       </div>
 
-      <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
+      <Button
+        onClick={save}
+        disabled={saving}
+        className="rounded-full bg-black hover:bg-gray-800 text-white px-8"
+      >
         {saving ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         ) : (
           <Check className="mr-2 h-4 w-4" />
         )}
-        Salvar alterações
+        Salvar
       </Button>
     </div>
   );
@@ -842,57 +835,57 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 sm:grid-cols-2">
+      <div className="grid gap-8 sm:grid-cols-2">
         <div className="space-y-3">
-          <Label className="text-sm font-medium">Cor primária</Label>
+          <Label className="text-sm font-medium text-gray-700">Cor primária</Label>
+          <p className="text-xs text-gray-400">Botões, links e destaques principais.</p>
           <div className="flex items-center gap-3">
             <input
               type="color"
               value={primary}
               onChange={(e) => setPrimary(e.target.value)}
-              className="h-12 w-16 shrink-0 cursor-pointer rounded-lg border border-input"
+              className="h-14 w-20 shrink-0 cursor-pointer rounded-2xl border border-gray-200"
             />
             <Input
               value={primary}
               onChange={(e) => setPrimary(e.target.value)}
-              className="font-mono bg-background"
+              className="font-mono rounded-xl bg-gray-50 border-gray-200"
             />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Cor principal da sua loja (botões, destaques).
-          </p>
           <div
-            className="h-12 w-full rounded-lg"
+            className="h-16 w-full rounded-2xl shadow-sm"
             style={{ backgroundColor: primary }}
           />
         </div>
 
         <div className="space-y-3">
-          <Label className="text-sm font-medium">Cor de destaque</Label>
+          <Label className="text-sm font-medium text-gray-700">Cor de destaque</Label>
+          <p className="text-xs text-gray-400">Elementos secundários e accents.</p>
           <div className="flex items-center gap-3">
             <input
               type="color"
               value={accent}
               onChange={(e) => setAccent(e.target.value)}
-              className="h-12 w-16 shrink-0 cursor-pointer rounded-lg border border-input"
+              className="h-14 w-20 shrink-0 cursor-pointer rounded-2xl border border-gray-200"
             />
             <Input
               value={accent}
               onChange={(e) => setAccent(e.target.value)}
-              className="font-mono bg-background"
+              className="font-mono rounded-xl bg-gray-50 border-gray-200"
             />
           </div>
-          <p className="text-xs text-muted-foreground">
-            Cor secundária para elementos complementares.
-          </p>
           <div
-            className="h-12 w-full rounded-lg"
+            className="h-16 w-full rounded-2xl shadow-sm"
             style={{ backgroundColor: accent }}
           />
         </div>
       </div>
 
-      <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
+      <Button
+        onClick={save}
+        disabled={saving}
+        className="rounded-full bg-black hover:bg-gray-800 text-white px-8"
+      >
         {saving ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         ) : (
@@ -933,15 +926,15 @@ function PricesTab({ store }: { store: Record<string, string> }) {
 
   return (
     <div className="space-y-6">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between rounded-xl border border-border bg-background p-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted">
-              <BarChart3 className="h-5 w-5 text-muted-foreground" />
+      <div className="space-y-3">
+        <div className="flex items-center justify-between rounded-2xl border border-gray-100 bg-gray-50/50 p-5">
+          <div className="flex items-center gap-4">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white border border-gray-100">
+              <BarChart3 className="h-5 w-5 text-gray-500" />
             </div>
             <div>
-              <Label className="text-sm font-medium">Exibir preços</Label>
-              <p className="text-xs text-muted-foreground">
+              <Label className="text-sm font-medium text-gray-700 cursor-pointer">Exibir preços</Label>
+              <p className="text-xs text-gray-400 mt-0.5">
                 Mostrar valores dos produtos na loja virtual.
               </p>
             </div>
@@ -949,52 +942,50 @@ function PricesTab({ store }: { store: Record<string, string> }) {
           <Switch checked={showPrices} onCheckedChange={setShowPrices} />
         </div>
 
-        <div className="space-y-2">
-          <Label className="text-sm font-medium">Produtos exibidos</Label>
+        <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50/50 p-5">
+          <Label className="text-sm font-medium text-gray-700">Produtos exibidos</Label>
+          <p className="text-xs text-gray-400 mb-3">Produtos que aparecem na vitrine.</p>
           <Select value={stockFilter} onValueChange={setStockFilter}>
-            <SelectTrigger className="bg-background">
+            <SelectTrigger className="rounded-xl bg-white border-gray-200">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="available">Apenas disponíveis em estoque</SelectItem>
+              <SelectItem value="available">Apenas disponíveis</SelectItem>
               <SelectItem value="all">Todos os produtos</SelectItem>
             </SelectContent>
           </Select>
-          <p className="text-xs text-muted-foreground">
-            Define quais produtos aparecem na loja virtual.
-          </p>
         </div>
       </div>
 
-      <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
+      <Button
+        onClick={save}
+        disabled={saving}
+        className="rounded-full bg-black hover:bg-gray-800 text-white px-8"
+      >
         {saving ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         ) : (
           <Check className="mr-2 h-4 w-4" />
         )}
-        Salvar configurações
+        Salvar
       </Button>
     </div>
   );
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-type Tab = {
-  id: string;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-};
+type TabId = "vitrine" | "identity" | "colors" | "prices";
 
-const TABS: Tab[] = [
+const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "vitrine", label: "Vitrine", icon: Layers },
   { id: "identity", label: "Identidade", icon: Globe },
   { id: "colors", label: "Cores", icon: Palette },
-  { id: "prices", label: "Preços", icon: Star },
+  { id: "prices", label: "Preços", icon: BarChart3 },
 ];
 
 export function StorefrontCustomizePage() {
   const { currentCompanyId } = useAuth();
-  const [activeTab, setActiveTab] = useState("vitrine");
+  const [activeTab, setActiveTab] = useState<TabId>("vitrine");
   const [store, setStore] = useState<Record<string, string>>({});
   const [sections, setSections] = useState<Section[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1083,107 +1074,103 @@ export function StorefrontCustomizePage() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        <Loader2 className="h-6 w-6 animate-spin text-gray-300" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="border-b border-border bg-background">
-        <div className="mx-auto max-w-5xl px-4 py-6">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10">
-              <Store className="h-5 w-5 text-primary" />
+      <div className="bg-white border-b border-gray-100">
+        <div className="mx-auto max-w-4xl px-4 pt-8 pb-6">
+          <div className="flex items-center gap-4">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black">
+              <Store className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold">Personalização</h1>
-              <p className="text-sm text-muted-foreground">
+              <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Personalização</h1>
+              <p className="text-sm text-gray-400 mt-0.5">
                 Configure sua loja virtual
               </p>
             </div>
           </div>
         </div>
+
+        {/* Tab bar */}
+        <div className="mx-auto max-w-4xl px-4">
+          <div className="flex gap-1 overflow-x-auto">
+            {TABS.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex items-center gap-2 px-4 py-3 text-sm font-medium transition-all rounded-t-xl",
+                  activeTab === tab.id
+                    ? "text-gray-900 border-b-2 border-black -mb-px bg-gray-50"
+                    : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+                )}
+              >
+                <tab.icon className="h-4 w-4 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-6">
-        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
-          {/* Navegação lateral */}
-          <nav className="shrink-0 lg:w-48">
-            <div className="flex flex-row gap-1 overflow-x-auto lg:flex-col lg:gap-1">
-              {TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:w-full lg:flex-nowrap",
-                    activeTab === tab.id
-                      ? "bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  )}
-                >
-                  <tab.icon className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{tab.label}</span>
-                </button>
-              ))}
+      {/* Content */}
+      <div className="mx-auto max-w-4xl px-4 py-8">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+          {activeTab === "vitrine" && (
+            <div className="space-y-4">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900">Vitrine</h2>
+                <p className="mt-1 text-sm text-gray-400">
+                  Organize os produtos exibidos na sua loja virtual.
+                </p>
+              </div>
+              <StorefrontVitrineTab
+                sections={sections}
+                onAdd={addSection}
+                onUpdate={saveSection}
+                onDelete={deleteSection}
+              />
             </div>
-          </nav>
-
-          {/* Conteúdo */}
-          <div className="min-w-0 flex-1">
-            <div className="rounded-xl border border-border bg-background p-5">
-              {activeTab === "vitrine" && (
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-semibold">Vitrine</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Organize os produtos exibidos na sua loja virtual.
-                    </p>
-                  </div>
-                  <StorefrontVitrineTab
-                    sections={sections}
-                    onAdd={addSection}
-                    onUpdate={saveSection}
-                    onDelete={deleteSection}
-                  />
-                </div>
-              )}
-              {activeTab === "identity" && (
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-semibold">Identidade</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Nome, logo e descrição da sua loja.
-                    </p>
-                  </div>
-                  <IdentityTab store={store} />
-                </div>
-              )}
-              {activeTab === "colors" && (
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-semibold">Cores</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Personalize as cores da sua loja.
-                    </p>
-                  </div>
-                  <ColorsTab store={store} />
-                </div>
-              )}
-              {activeTab === "prices" && (
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-lg font-semibold">Preços e estoque</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Controle a exibição de preços e produtos.
-                    </p>
-                  </div>
-                  <PricesTab store={store} />
-                </div>
-              )}
+          )}
+          {activeTab === "identity" && (
+            <div className="space-y-4">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900">Identidade</h2>
+                <p className="mt-1 text-sm text-gray-400">
+                  Nome, logo e descrição da sua loja.
+                </p>
+              </div>
+              <IdentityTab store={store} />
             </div>
-          </div>
+          )}
+          {activeTab === "colors" && (
+            <div className="space-y-4">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900">Cores</h2>
+                <p className="mt-1 text-sm text-gray-400">
+                  Personalize as cores da sua loja.
+                </p>
+              </div>
+              <ColorsTab store={store} />
+            </div>
+          )}
+          {activeTab === "prices" && (
+            <div className="space-y-4">
+              <div className="mb-6">
+                <h2 className="text-lg font-semibold text-gray-900">Preços e estoque</h2>
+                <p className="mt-1 text-sm text-gray-400">
+                  Controle a exibição de preços e produtos.
+                </p>
+              </div>
+              <PricesTab store={store} />
+            </div>
+          )}
         </div>
       </div>
     </div>

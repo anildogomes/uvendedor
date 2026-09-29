@@ -125,7 +125,7 @@ function ProductSearchModal({
       setSearching(false);
     }, 250);
     return () => clearTimeout(t);
-  }, [query, currentCompanyId, showOutOfStock, productsTick, priceMultiplier]);
+  }, [query, currentCompanyId, showOutOfStock, productsTick]);
 
   const toggle = (id: string) => {
     setSelected((prev) => {

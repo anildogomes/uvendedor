@@ -67,13 +67,14 @@ function ProductSearchDialog({
   onOpenChange,
   onConfirm,
   currentSectionId,
+  slug,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: (productIds: string[]) => void;
   currentSectionId: string | null;
+  slug: string;
 }) {
-  const { slug } = Route.useParams();
   const { currentCompanyId } = useAuth();
   const productsTick = useProductsRealtime(currentCompanyId);
 
@@ -369,13 +370,14 @@ function StorefrontVitrineTab({
   onAdd,
   onUpdate,
   onDelete,
+  slug,
 }: {
   sections: Section[];
   onAdd: (s: Partial<Section>) => void;
   onUpdate: (s: Section) => void;
   onDelete: (id: string) => void;
+  slug: string;
 }) {
-  const { slug } = Route.useParams();
   const { currentCompanyId } = useAuth();
   const productsTick = useProductsRealtime(currentCompanyId);
 
@@ -401,7 +403,6 @@ function StorefrontVitrineTab({
   }, [currentCompanyId]);
 
   const handleSave = async (data: { title: string; product_ids: string[] }) => {
-    if (!currentCompanyId) return;
     if (editing?.id) {
       const updated = { ...(sections.find((s) => s.id === editing.id) ?? editing), ...data };
       onUpdate(updated as Section);
@@ -512,6 +513,7 @@ function StorefrontVitrineTab({
         open={searchOpen}
         onOpenChange={setSearchOpen}
         currentSectionId={editing?.id ?? null}
+        slug={slug}
         onConfirm={(ids) => {
           setEditing((prev) => prev ? { ...prev, product_ids: [...(prev.product_ids ?? []), ...ids.filter((id) => !(prev.product_ids ?? []).includes(id))] } : { title: "", product_ids: ids, position: sections.length });
         }}
@@ -536,12 +538,11 @@ function StorefrontVitrineTab({
 }
 
 // ─── Aba: Identidade ──────────────────────────────────────────────────────────
-function IdentityTab({ store }: { store: Record<string, string> }) {
+function IdentityTab({ store, slug }: { store: Record<string, string>; slug: string }) {
   const [name, setName] = useState(store.store_display_name ?? "");
   const [description, setDescription] = useState(store.description ?? "");
   const [logoUrl, setLogoUrl] = useState(store.logo_url ?? "");
   const [saving, setSaving] = useState(false);
-  const { slug } = Route.useParams();
   const { currentCompanyId } = useAuth();
 
   const save = async (fields: Record<string, string>) => {
@@ -769,9 +770,9 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
 
       <div className="rounded-xl border border-border bg-background p-5">
         {activeTab === "vitrine" && (
-          <StorefrontVitrineTab sections={sections} onAdd={addSection} onUpdate={saveSection} onDelete={deleteSection} />
+          <StorefrontVitrineTab sections={sections} onAdd={addSection} onUpdate={saveSection} onDelete={deleteSection} slug={slug} />
         )}
-        {activeTab === "identity" && <IdentityTab store={store} />}
+        {activeTab === "identity" && <IdentityTab store={store} slug={slug} />}
         {activeTab === "colors" && <ColorsTab store={store} />}
         {activeTab === "prices" && <PricesTab store={store} />}
       </div>

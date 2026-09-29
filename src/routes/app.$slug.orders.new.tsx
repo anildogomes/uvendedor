@@ -79,6 +79,7 @@ function NewQuotePage() {
 
   // Etapa 3
   const [discount, setDiscount] = useState(0);
+  const [discountType, setDiscountType] = useState<"percent" | "currency">("currency");
   const [installments, setInstallments] = useState(1);
   const [intervalDays, setIntervalDays] = useState(30);
   
@@ -213,7 +214,9 @@ function NewQuotePage() {
   const itemNet = (i: CartItem) => i.quantity * i.price * (1 - (i.discount_pct || 0) / 100);
   const subtotal = useMemo(() => cart.reduce((s, i) => s + itemNet(i), 0), [cart]);
   const hasItemDiscount = useMemo(() => cart.some((i) => (i.discount_pct || 0) > 0), [cart]);
-  const total = Math.max(0, subtotal - discount);
+  const orderDiscount = Math.min(Math.max(0, discount), subtotal);
+  const orderDiscountPercent = subtotal > 0 ? (orderDiscount / subtotal) * 100 : 0;
+  const total = Math.max(0, subtotal - orderDiscount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
   // Regras de pagamento — limites
@@ -290,10 +293,22 @@ function NewQuotePage() {
     if (clamped > 0) setDiscount(0);
   };
 
-  const setOrderDiscount = (v: number) => {
-    const safe = Math.max(0, v);
-    setDiscount(safe);
-    if (safe > 0) {
+  const changeDiscountType = (type: "percent" | "currency") => {
+    if (type === discountType) return;
+    const converted = type === "percent"
+      ? subtotal > 0 ? (Math.min(discount, subtotal) / subtotal) * 100 : 0
+      : subtotal > 0 ? (Math.min(discount, subtotal) / 100) * subtotal : 0;
+    setDiscount(converted);
+    setDiscountType(type);
+  };
+
+  const setOrderDiscount = (value: number) => {
+    const safe = Math.max(0, value);
+    const monetaryDiscount = discountType === "percent"
+      ? subtotal > 0 ? (Math.min(safe, 100) / 100) * subtotal : 0
+      : Math.min(safe, subtotal);
+    setDiscount(monetaryDiscount);
+    if (monetaryDiscount > 0) {
       setCart((prev) => prev.map((x) => x.discount_pct ? { ...x, discount_pct: 0 } : x));
     }
   };
@@ -345,7 +360,7 @@ function NewQuotePage() {
           customer_id: customer.id,
           customer_name: customer.name,
           price_list_id: priceListId || null,
-          discount,
+          discount: orderDiscount,
           installments,
           interval_days: intervalDays,
           
@@ -380,7 +395,7 @@ function NewQuotePage() {
       ...cart.map((i) => `• ${i.quantity}x ${i.product_name} — ${brl.format(i.quantity * i.price)}`),
       "",
       `Subtotal: ${brl.format(subtotal)}`,
-      `Desconto: ${brl.format(discount)}`,
+      `Desconto${discountType === "percent" ? ` (${orderDiscountPercent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)` : ""}: ${brl.format(orderDiscount)}`,
       `*Total: ${brl.format(total)}*`,
       `${installments}x de ${brl.format(perInstallment)} a cada ${intervalDays} dias`,
       "",
@@ -807,15 +822,50 @@ function NewQuotePage() {
             <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
-                  <NumberInput min={0} emptyValue={0} value={discount} className="bg-background"
+                  <Label className="mb-1.5 block text-sm">Desconto no orçamento</Label>
+                  <div className="mb-2 grid grid-cols-2 rounded-lg bg-muted p-1">
+                    <button
+                      type="button"
+                      onClick={() => changeDiscountType("percent")}
+                      disabled={!allowOrderDiscount}
+                      className={cn(
+                        "rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                        discountType === "percent" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Percentual (%)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => changeDiscountType("currency")}
+                      disabled={!allowOrderDiscount}
+                      className={cn(
+                        "rounded-md px-3 py-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                        discountType === "currency" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Valor (R$)
+                    </button>
+                  </div>
+                  <NumberInput
+                    min={0}
+                    max={discountType === "percent" ? 100 : subtotal}
+                    emptyValue={0}
+                    value={discountType === "percent" ? orderDiscountPercent : orderDiscount}
+                    className="bg-background"
                     disabled={!allowOrderDiscount}
                     title={allowOrderDiscount ? "" : "Lista com redução não permite desconto no pedido."}
-                    onValueChange={(v) => setOrderDiscount(v)} />
+                    onValueChange={setOrderDiscount}
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {discountType === "percent"
+                      ? `Equivale a ${brl.format(orderDiscount)}.`
+                      : subtotal > 0 ? `Equivale a ${orderDiscountPercent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%.` : "Informe o subtotal para calcular o percentual."}
+                  </p>
                   {!allowOrderDiscount && (
                     <p className="mt-1 text-xs text-muted-foreground">Lista com redução: descontos bloqueados.</p>
                   )}
-                  {allowOrderDiscount && hasItemDiscount && discount === 0 && (
+                  {allowOrderDiscount && hasItemDiscount && orderDiscount === 0 && (
                     <p className="mt-1 text-xs text-muted-foreground">Há descontos por item. Ao preencher aqui, eles serão anulados.</p>
                   )}
                 </div>
@@ -861,7 +911,7 @@ function NewQuotePage() {
                 <div className="flex flex-col rounded-lg border border-border bg-background p-4 text-sm">
                   <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Resumo</p>
                   <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Subtotal</span><span className="font-medium">{brl.format(subtotal)}</span></div>
-                  <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Desconto</span><span className="font-medium">− {brl.format(discount)}</span></div>
+                  <div className="flex justify-between py-0.5"><span className="text-muted-foreground">Desconto{discountType === "percent" ? ` (${orderDiscountPercent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)` : ""}</span><span className="font-medium">− {brl.format(orderDiscount)}</span></div>
                   <div className="mt-2 flex items-baseline justify-between border-t border-border pt-2">
                     <span className="text-sm font-semibold">Total</span>
                     <span className="text-lg font-bold text-emerald-700">{brl.format(total)}</span>

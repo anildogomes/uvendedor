@@ -16,6 +16,7 @@ import { updateQuote } from "@/lib/quotes-update.functions";
 import { validatePayment } from "@/lib/payment-rules";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { sharedProductSearch } from "@/lib/product-search.functions";
+import { cn } from "@/lib/utils";
 
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
@@ -42,6 +43,7 @@ function EditQuotePage() {
 
   const [cart, setCart] = useState<CartItem[]>([]);
   const [discount, setDiscount] = useState(0);
+  const [discountType, setDiscountType] = useState<"percent" | "currency">("currency");
   const [installments, setInstallments] = useState(1);
   const [intervalDays, setIntervalDays] = useState(30);
   
@@ -148,7 +150,9 @@ function EditQuotePage() {
 
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
-  const total = Math.max(0, subtotal - discount);
+  const orderDiscount = Math.min(Math.max(0, discount), subtotal);
+  const orderDiscountPercent = subtotal > 0 ? (orderDiscount / subtotal) * 100 : 0;
+  const total = Math.max(0, subtotal - orderDiscount);
   const perInstallment = installments > 0 ? total / installments : 0;
 
   const maxInstallments = useMemo(() => {
@@ -187,6 +191,22 @@ function EditQuotePage() {
 
 
 
+  const changeDiscountType = (type: "percent" | "currency") => {
+    if (type === discountType) return;
+    const converted = type === "percent"
+      ? subtotal > 0 ? (Math.min(discount, subtotal) / subtotal) * 100 : 0
+      : subtotal > 0 ? (Math.min(discount, subtotal) / 100) * subtotal : 0;
+    setDiscount(converted);
+    setDiscountType(type);
+  };
+
+  const setOrderDiscount = (value: number) => {
+    const safe = Math.max(0, value);
+    setDiscount(discountType === "percent"
+      ? subtotal > 0 ? (Math.min(safe, 100) / 100) * subtotal : 0
+      : Math.min(safe, subtotal));
+  };
+
   const addProduct = (p: Product, qty = 1) => {
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
@@ -208,7 +228,7 @@ function EditQuotePage() {
       await update({
         data: {
           id: orderId,
-          discount,
+          discount: orderDiscount,
           installments,
           interval_days: intervalDays,
           
@@ -472,9 +492,42 @@ function EditQuotePage() {
               <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <Label className="mb-1.5 block text-sm">Desconto (R$)</Label>
-                    <NumberInput min={0} emptyValue={0} value={discount} className="bg-background"
-                      onValueChange={(v) => setDiscount(Math.max(0, v))} />
+                    <Label className="mb-1.5 block text-sm">Desconto no orçamento</Label>
+                    <div className="mb-2 grid grid-cols-2 rounded-lg bg-muted p-1">
+                      <button
+                        type="button"
+                        onClick={() => changeDiscountType("percent")}
+                        className={cn(
+                          "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                          discountType === "percent" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        Percentual (%)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => changeDiscountType("currency")}
+                        className={cn(
+                          "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                          discountType === "currency" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        Valor (R$)
+                      </button>
+                    </div>
+                    <NumberInput
+                      min={0}
+                      max={discountType === "percent" ? 100 : subtotal}
+                      emptyValue={0}
+                      value={discountType === "percent" ? orderDiscountPercent : orderDiscount}
+                      className="bg-background"
+                      onValueChange={setOrderDiscount}
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {discountType === "percent"
+                        ? `Equivale a ${brl.format(orderDiscount)}.`
+                        : subtotal > 0 ? `Equivale a ${orderDiscountPercent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%.` : "Informe o subtotal para calcular o percentual."}
+                    </p>
                   </div>
                   <div>
                     <Label className="mb-1.5 block text-sm">
@@ -504,7 +557,7 @@ function EditQuotePage() {
 
                 <div className="rounded-lg border border-border bg-background p-3 text-sm">
                   <div className="flex justify-between"><span>Subtotal</span><span>{brl.format(subtotal)}</span></div>
-                  <div className="flex justify-between"><span>Desconto</span><span>− {brl.format(discount)}</span></div>
+                  <div className="flex justify-between"><span>Desconto{discountType === "percent" ? ` (${orderDiscountPercent.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%)` : ""}</span><span>− {brl.format(orderDiscount)}</span></div>
                   <div className="mt-1 flex justify-between border-t border-border pt-1 text-base font-bold">
                     <span>Total</span><span>{brl.format(total)}</span>
                   </div>

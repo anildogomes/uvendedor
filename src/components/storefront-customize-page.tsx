@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
-import { sharedProductSearch } from "/lib/product-search.functions";
+import { sharedProductSearch } from "@/lib/product-search.functions";
 import {
   AlertDialog,
   AlertDialogAction,

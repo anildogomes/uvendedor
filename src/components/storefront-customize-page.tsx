@@ -13,6 +13,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  Save,
   Search,
   ShoppingBag,
   Star,
@@ -101,18 +102,15 @@ function ProductSearchModal({
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync initial selections when modal opens
   useEffect(() => {
     if (open) {
       setSelected(new Set(initialSelected));
       setQuery("");
       setResults([]);
-      // Focus input after mount
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [open]);
 
-  // Debounced search
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = query.trim();
@@ -170,7 +168,6 @@ function ProductSearchModal({
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="flex flex-col overflow-hidden p-0" style={{ maxHeight: "85vh", maxWidth: "560px" }}>
-        {/* Header fixo */}
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-5 pt-5 pb-4">
           <div className="flex items-center justify-between">
             <div>
@@ -185,7 +182,6 @@ function ProductSearchModal({
             </button>
           </div>
 
-          {/* Campo de busca */}
           <div className="relative mt-3">
             {searching ? (
               <Loader2 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -211,7 +207,6 @@ function ProductSearchModal({
             )}
           </div>
 
-          {/* Toggle esgotados */}
           <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
             <input
               type="checkbox"
@@ -223,7 +218,6 @@ function ProductSearchModal({
           </label>
         </DialogHeader>
 
-        {/* Área de resultados */}
         <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
           {query.trim().length < 2 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
@@ -265,7 +259,6 @@ function ProductSearchModal({
                         : "border-transparent bg-muted/30 hover:bg-muted/60"
                     )}
                   >
-                    {/* Imagem */}
                     <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
                       {p.image_url ? (
                         <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
@@ -276,7 +269,6 @@ function ProductSearchModal({
                       )}
                     </div>
 
-                    {/* Info */}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">{p.name}</p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -294,7 +286,6 @@ function ProductSearchModal({
                       </div>
                     </div>
 
-                    {/* Botão */}
                     <div className="shrink-0">
                       {isSelected ? (
                         <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white">
@@ -313,7 +304,6 @@ function ProductSearchModal({
           )}
         </div>
 
-        {/* Barra inferior — só aparece quando há seleção */}
         {selected.size > 0 && (
           <div className="shrink-0 border-t border-border bg-muted/30 px-5 py-4">
             <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
@@ -341,11 +331,15 @@ function StorefrontSectionsTab({
   onAdd,
   onUpdate,
   onDelete,
+  onSaveAll,
+  isDirty,
 }: {
   sections: Section[];
   onAdd: (s: Partial<Section>) => void;
   onUpdate: (s: Section) => void;
   onDelete: (id: string) => void;
+  onSaveAll: () => void;
+  isDirty: boolean;
 }) {
   const { currentCompanyId } = useAuth();
   const [allProducts, setAllProducts] = useState<Record<string, ProductSearchResult>>({});
@@ -356,7 +350,6 @@ function StorefrontSectionsTab({
   const [newTitle, setNewTitle] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  // Load product map
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -388,12 +381,14 @@ function StorefrontSectionsTab({
     if (!editingSection) return;
     const existing = new Set(editingSection.product_ids);
     ids.forEach((id) => existing.add(id));
+    // Não salva imediatamente — marca como dirty via onUpdate
     onUpdate({ ...editingSection, product_ids: Array.from(existing) });
     setSearchOpen(false);
     setEditingSection(null);
   };
 
   const handleRemoveProduct = (section: Section, productId: string) => {
+    // Não salva imediatamente
     onUpdate({
       ...section,
       product_ids: section.product_ids.filter((id) => id !== productId),
@@ -526,7 +521,7 @@ function StorefrontSectionsTab({
                 </div>
               </div>
 
-              {/* Preview expandido */}
+              {/* Preview expandido com imagens dos produtos */}
               {isExpanded && (
                 <div className="border-t border-gray-100 p-4">
                   {items.length === 0 ? (
@@ -549,9 +544,10 @@ function StorefrontSectionsTab({
                           + Adicionar mais
                         </button>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                      {/* Grid de imagens dos produtos */}
+                      <div className="grid grid-cols-4 gap-2 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8">
                         {items.map((p) => (
-                          <div key={p.id} className="group relative">
+                          <div key={p.id} className="group/image relative">
                             <div className="aspect-square overflow-hidden rounded-xl bg-gray-50">
                               {p.image_url ? (
                                 <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
@@ -561,15 +557,15 @@ function StorefrontSectionsTab({
                                 </div>
                               )}
                             </div>
-                            {/* Nome no hover */}
-                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
-                              <p className="truncate text-[9px] font-medium text-white">{p.name}</p>
+                            {/* Tooltip com nome */}
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-1.5 opacity-0 transition-opacity group-hover/image:opacity-100">
+                              <p className="truncate text-[8px] font-medium text-white">{p.name}</p>
                             </div>
                             {/* Botão remover */}
                             <button
                               type="button"
                               onClick={(e) => { e.stopPropagation(); handleRemoveProduct(section, p.id); }}
-                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-red-500 group-hover:opacity-100"
+                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity hover:bg-red-500 group-hover/image:opacity-100"
                             >
                               <X className="h-2.5 w-2.5" />
                             </button>
@@ -581,7 +577,7 @@ function StorefrontSectionsTab({
                           onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
                           className="flex aspect-square items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-300 transition hover:border-emerald-400 hover:text-emerald-500"
                         >
-                          <Plus className="h-6 w-6" />
+                          <Plus className="h-5 w-5" />
                         </button>
                       </div>
                     </>
@@ -592,6 +588,19 @@ function StorefrontSectionsTab({
           );
         })}
       </div>
+
+      {/* Botão flutuante de salvar */}
+      {isDirty && (
+        <div className="fixed bottom-6 right-6 z-50">
+          <Button
+            onClick={onSaveAll}
+            className="gap-2 rounded-2xl bg-black px-6 text-white shadow-xl hover:bg-gray-800"
+          >
+            <Save className="h-4 w-4" />
+            Salvar alterações
+          </Button>
+        </div>
+      )}
 
       {/* Modal */}
       <ProductSearchModal
@@ -784,6 +793,8 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   const [activeTab, setActiveTab] = useState<TabId>("vitrine");
   const [store, setStore] = useState<Record<string, string>>({});
   const [sections, setSections] = useState<Section[]>([]);
+  const [pendingSections, setPendingSections] = useState<Section[]>([]);
+  const [isDirty, setIsDirty] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -792,26 +803,36 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
       supabase.from("companies").select("store_display_name, description, logo_url, primary_color, accent_color, show_prices, store_default_stock_filter").eq("id", currentCompanyId).maybeSingle(),
       supabase.from("storefront_sections").select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
     ]).then(([{ data: companyData }, { data: sectionsData }]) => {
+      const sections = (sectionsData as Section[]) ?? [];
       setStore((companyData as Record<string, string>) ?? {});
-      setSections((sectionsData as Section[]) ?? []);
+      setSections(sections);
+      setPendingSections(sections);
+      setIsDirty(false);
       setLoading(false);
     });
   }, [currentCompanyId]);
 
+  const displaySections = isDirty ? pendingSections : sections;
+
   const saveSection = async (s: Section) => {
     if (!currentCompanyId) return;
-    const { error } = await supabase.from("storefront_sections").upsert({ id: s.id, company_id: currentCompanyId, title: s.title, product_ids: s.product_ids, position: s.position, updated_at: new Date().toISOString() }, { onConflict: "id" });
+    const { error } = await supabase.from("storefront_sections").upsert(
+      { id: s.id, company_id: currentCompanyId, title: s.title, product_ids: s.product_ids, position: s.position, updated_at: new Date().toISOString() },
+      { onConflict: "id" }
+    );
     if (error) { toast.error(error.message); return; }
     setSections((prev) => prev.map((x) => (x.id === s.id ? s : x)));
-    toast.success("Seção salva.");
   };
 
   const addSection = async (partial: Partial<Section>) => {
     if (!currentCompanyId) return;
-    const newSection: Section = { id: crypto.randomUUID(), title: partial.title ?? "", product_ids: partial.product_ids ?? [], position: sections.length };
-    const { error } = await supabase.from("storefront_sections").insert({ id: newSection.id, company_id: currentCompanyId, title: newSection.title, product_ids: newSection.product_ids, position: newSection.position });
+    const newSection: Section = { id: crypto.randomUUID(), title: partial.title ?? "", product_ids: partial.product_ids ?? [], position: pendingSections.length };
+    const { error } = await supabase.from("storefront_sections").insert(
+      { id: newSection.id, company_id: currentCompanyId, title: newSection.title, product_ids: newSection.product_ids, position: newSection.position }
+    );
     if (error) { toast.error(error.message); return; }
     setSections((prev) => [...prev, newSection]);
+    setPendingSections((prev) => [...prev, newSection]);
     toast.success("Seção criada.");
   };
 
@@ -819,10 +840,31 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
     if (!currentCompanyId) return;
     await supabase.from("storefront_sections").delete().eq("id", id).eq("company_id", currentCompanyId);
     setSections((prev) => prev.filter((s) => s.id !== id));
+    setPendingSections((prev) => prev.filter((s) => s.id !== id));
     toast.success("Seção removida.");
   };
 
-  if (loading) {
+  const handleUpdateSection = (updated: Section) => {
+    setPendingSections((prev) => prev.map((s) => s.id === updated.id ? updated : s));
+    setIsDirty(true);
+  };
+
+  const handleSaveAll = async () => {
+    if (!currentCompanyId) return;
+    setLoading(true);
+    for (const section of pendingSections) {
+      await supabase.from("storefront_sections").upsert(
+        { id: section.id, company_id: currentCompanyId, title: section.title, product_ids: section.product_ids, position: section.position, updated_at: new Date().toISOString() },
+        { onConflict: "id" }
+      );
+    }
+    setSections(pendingSections);
+    setIsDirty(false);
+    setLoading(false);
+    toast.success("Alterações salvas com sucesso!");
+  };
+
+  if (loading && sections.length === 0) {
     return (
       <div className="flex h-64 items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-gray-300" />
@@ -831,7 +873,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gray-50 pb-20">
       <div className="border-b border-gray-100 bg-white">
         <div className="mx-auto max-w-4xl px-4 pt-8 pb-6">
           <div className="flex items-center gap-4">
@@ -868,7 +910,14 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
       <div className="mx-auto max-w-4xl px-4 py-8">
         <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
           {activeTab === "vitrine" && (
-            <StorefrontSectionsTab sections={sections} onAdd={addSection} onUpdate={saveSection} onDelete={deleteSection} />
+            <StorefrontSectionsTab
+              sections={displaySections}
+              onAdd={addSection}
+              onUpdate={handleUpdateSection}
+              onDelete={deleteSection}
+              onSaveAll={handleSaveAll}
+              isDirty={isDirty}
+            />
           )}
           {activeTab === "identity" && (
             <div className="space-y-4">

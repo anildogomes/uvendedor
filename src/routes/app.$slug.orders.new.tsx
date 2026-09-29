@@ -73,6 +73,7 @@ function NewQuotePage() {
   // Etapa 2
   const [productQuery, setProductQuery] = useState("");
   const [productResults, setProductResults] = useState<Product[]>([]);
+  const [searching, setSearching] = useState(false);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
 

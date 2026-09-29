@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
-  Check, ChevronDown, Globe, Image, Loader2, Palette, Plus, Search,
-  Settings2, ShoppingBag, Star, Trash2, X,
+  Check, Globe, Loader2, Palette, Plus, Search, Settings2, ShoppingBag, Star,
+  Trash2, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -11,13 +9,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { sharedProductSearch } from "@/lib/product-search.functions";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -66,13 +57,11 @@ function ProductSearchDialog({
   open,
   onOpenChange,
   onConfirm,
-  currentSectionId,
   slug,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: (productIds: string[]) => void;
-  currentSectionId: string | null;
   slug: string;
 }) {
   const { currentCompanyId } = useAuth();
@@ -84,7 +73,6 @@ function ProductSearchDialog({
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Lista de preço
   const [priceListId, setPriceListId] = useState<string>("");
   const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number }[]>([]);
 
@@ -237,7 +225,7 @@ function ProductSearchDialog({
                   product={p}
                   mode="quote"
                   notifyCompanyId={currentCompanyId ?? undefined}
-                  onAdd={(qty) => { toggle(p.id); }}
+                  onAdd={() => { toggle(p.id); }}
                 />
               ))}
             </div>
@@ -266,15 +254,16 @@ function SectionEditor({
   onSave,
   onDelete,
   onCancel,
+  onOpenSearch,
 }: {
   section: Partial<Section>;
   products: { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }[];
   onSave: (data: { title: string; product_ids: string[] }) => void;
   onDelete: () => void;
   onCancel: () => void;
+  onOpenSearch: () => void;
 }) {
   const [title, setTitle] = useState(section.title ?? "");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(section.product_ids ?? []));
 
   const selected = products.filter((p) => selectedIds.has(p.id));
@@ -301,7 +290,7 @@ function SectionEditor({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setSearchOpen(true)}
+            onClick={onOpenSearch}
             className="h-7 gap-1 text-xs"
           >
             <Search className="h-3 w-3" /> Adicionar
@@ -379,7 +368,6 @@ function StorefrontVitrineTab({
   slug: string;
 }) {
   const { currentCompanyId } = useAuth();
-  const productsTick = useProductsRealtime(currentCompanyId);
 
   const [allProducts, setAllProducts] = useState<Record<string, { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }>>({});
   const [searchOpen, setSearchOpen] = useState(false);
@@ -416,6 +404,15 @@ function StorefrontVitrineTab({
     if (!deleteTarget) return;
     onDelete(deleteTarget);
     setDeleteTarget(null);
+  };
+
+  const handleSearchConfirm = (ids: string[]) => {
+    setEditing((prev) => {
+      if (!prev) return { title: "", product_ids: ids, position: sections.length };
+      const existing = new Set(prev.product_ids ?? []);
+      ids.forEach((id) => existing.add(id));
+      return { ...prev, product_ids: Array.from(existing) };
+    });
   };
 
   return (
@@ -504,6 +501,7 @@ function StorefrontVitrineTab({
             onSave={handleSave}
             onDelete={() => { if (editing.id) setDeleteTarget(editing.id); }}
             onCancel={() => setEditing(null)}
+            onOpenSearch={() => setSearchOpen(true)}
           />
         </div>
       )}
@@ -512,11 +510,8 @@ function StorefrontVitrineTab({
       <ProductSearchDialog
         open={searchOpen}
         onOpenChange={setSearchOpen}
-        currentSectionId={editing?.id ?? null}
         slug={slug}
-        onConfirm={(ids) => {
-          setEditing((prev) => prev ? { ...prev, product_ids: [...(prev.product_ids ?? []), ...ids.filter((id) => !(prev.product_ids ?? []).includes(id))] } : { title: "", product_ids: ids, position: sections.length });
-        }}
+        onConfirm={handleSearchConfirm}
       />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
@@ -538,7 +533,7 @@ function StorefrontVitrineTab({
 }
 
 // ─── Aba: Identidade ──────────────────────────────────────────────────────────
-function IdentityTab({ store, slug }: { store: Record<string, string>; slug: string }) {
+function IdentityTab({ store }: { store: Record<string, string> }) {
   const [name, setName] = useState(store.store_display_name ?? "");
   const [description, setDescription] = useState(store.description ?? "");
   const [logoUrl, setLogoUrl] = useState(store.logo_url ?? "");
@@ -772,20 +767,10 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         {activeTab === "vitrine" && (
           <StorefrontVitrineTab sections={sections} onAdd={addSection} onUpdate={saveSection} onDelete={deleteSection} slug={slug} />
         )}
-        {activeTab === "identity" && <IdentityTab store={store} slug={slug} />}
+        {activeTab === "identity" && <IdentityTab store={store} />}
         {activeTab === "colors" && <ColorsTab store={store} />}
         {activeTab === "prices" && <PricesTab store={store} />}
       </div>
     </div>
   );
-}
-
-export const Route = createFileRoute("/app/$slug/storefront/customize")({
-  head: () => ({ meta: [{ title: "Personalização da loja" }] }),
-  component: StorefrontCustomizeRoute,
-});
-
-function StorefrontCustomizeRoute() {
-  const { slug } = Route.useParams();
-  return <StorefrontCustomizePage slug={slug} />;
 }

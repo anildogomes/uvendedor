@@ -1,14 +1,29 @@
 import { useEffect, useState } from "react";
 import {
-  Check, Globe, Loader2, Palette, Plus, Search, Settings2, ShoppingBag, Star,
-  Trash2, X,
+  AlertTriangle,
+  BarChart3,
+  Check,
+  ChevronLeft,
+  Globe,
+  Layers,
+  Loader2,
+  MoreHorizontal,
+  Palette,
+  Pencil,
+  Plus,
+  Search,
+  ShoppingBag,
+  Star,
+  Store,
+  Trash2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn } from "/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
-import { sharedProductSearch } from "@/lib/product-search.functions";
+import { sharedProductSearch } from "/lib/product-search.functions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,6 +47,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product-card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 // ─── Tipos ────────────────────────────────────────────────────────────────────
 type Section = {
@@ -52,17 +74,15 @@ type ProductSearchResult = {
   image_url?: string | null;
 };
 
-// ─── Busca de produtos (mesmo mecanismo dos orçamentos) ────────────────────────
+// ─── Busca de produtos ────────────────────────────────────────────────────────
 function ProductSearchDialog({
   open,
   onOpenChange,
   onConfirm,
-  slug,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: (productIds: string[]) => void;
-  slug: string;
 }) {
   const { currentCompanyId } = useAuth();
   const productsTick = useProductsRealtime(currentCompanyId);
@@ -74,7 +94,13 @@ function ProductSearchDialog({
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const [priceListId, setPriceListId] = useState<string>("");
-  const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number }[]>([]);
+  const [priceLists, setPriceLists] = useState<{
+    id: string;
+    name: string;
+    is_default: boolean;
+    adjustment_type: string;
+    adjustment_percent: number;
+  }[]>([]);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -84,7 +110,10 @@ function ProductSearchDialog({
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .then(({ data }) => {
-        const list = ((data as typeof priceLists) ?? []).map((p) => ({ ...p, adjustment_percent: Number(p.adjustment_percent) }));
+        const list = ((data as typeof priceLists) ?? []).map((p) => ({
+          ...p,
+          adjustment_percent: Number(p.adjustment_percent),
+        }));
         setPriceLists(list);
         const def = list.find((p) => p.is_default) ?? list[0];
         if (def) setPriceListId(def.id);
@@ -93,32 +122,38 @@ function ProductSearchDialog({
 
   const selectedList = priceLists.find((p) => p.id === priceListId) ?? null;
   const priceMultiplier = selectedList?.adjustment_percent
-    ? (selectedList.adjustment_type === "DECREASE"
-        ? 1 - Number(selectedList.adjustment_percent) / 100
-        : 1 + Number(selectedList.adjustment_percent) / 100)
+    ? selectedList.adjustment_type === "DECREASE"
+      ? 1 - Number(selectedList.adjustment_percent) / 100
+      : 1 + Number(selectedList.adjustment_percent) / 100
     : 1;
   const priceFor = (base: number) => Math.max(0, base * priceMultiplier);
 
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = query.trim();
-    if (q.length < 2) { setResults([]); setSearching(false); return; }
+    if (q.length < 2) {
+      setResults([]);
+      setSearching(false);
+      return;
+    }
     setSearching(true);
     const t = setTimeout(async () => {
       const found = await sharedProductSearch(currentCompanyId, q, {
         hideHidden: true,
         stockFilter: showOutOfStock ? "all" : "available",
       });
-      setResults(found.map((p) => ({
-        id: p.id,
-        name: p.name,
-        sku: p.sku,
-        price: priceFor(Number(p.price)),
-        brand: p.brand,
-        category: p.category,
-        stock: p.stock,
-        image_url: p.image_url,
-      })));
+      setResults(
+        found.map((p) => ({
+          id: p.id,
+          name: p.name,
+          sku: p.sku,
+          price: priceFor(Number(p.price)),
+          brand: p.brand,
+          category: p.category,
+          stock: p.stock,
+          image_url: p.image_url,
+        }))
+      );
       setSearching(false);
     }, 250);
     return () => clearTimeout(t);
@@ -142,7 +177,11 @@ function ProductSearchDialog({
   };
 
   const handleClose = (o: boolean) => {
-    if (!o) { setSelected(new Set()); setQuery(""); setResults([]); }
+    if (!o) {
+      setSelected(new Set());
+      setQuery("");
+      setResults([]);
+    }
     onOpenChange(o);
   };
 
@@ -199,8 +238,11 @@ function ProductSearchDialog({
             >
               {priceLists.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}{p.is_default ? " (padrão)" : ""}
-                  {p.adjustment_percent ? ` · ${p.adjustment_type === "DECREASE" ? "−" : "+"}${p.adjustment_percent}%` : ""}
+                  {p.name}
+                  {p.is_default ? " (padrão)" : ""}
+                  {p.adjustment_percent
+                    ? ` · ${p.adjustment_type === "DECREASE" ? "−" : "+"}${p.adjustment_percent}%`
+                    : ""}
                 </option>
               ))}
             </select>
@@ -225,7 +267,9 @@ function ProductSearchDialog({
                   product={p}
                   mode="quote"
                   notifyCompanyId={currentCompanyId ?? undefined}
-                  onAdd={() => { toggle(p.id); }}
+                  onAdd={() => {
+                    toggle(p.id);
+                  }}
                 />
               ))}
             </div>
@@ -235,9 +279,13 @@ function ProductSearchDialog({
         {selected.size > 0 && (
           <div className="shrink-0 border-t border-border bg-muted/40 px-4 py-3">
             <div className="mb-2 text-xs text-muted-foreground">
-              <strong className="text-foreground">{selected.size}</strong> produto{selected.size > 1 ? "s" : ""} selecionado{selected.size > 1 ? "s" : ""}
+              <strong className="text-foreground">{selected.size}</strong> produto
+              {selected.size > 1 ? "s" : ""} selecionado{selected.size > 1 ? "s" : ""}
             </div>
-            <Button onClick={handleConfirm} className="w-full bg-emerald-600 hover:bg-emerald-700">
+            <Button
+              onClick={handleConfirm}
+              className="w-full bg-emerald-600 hover:bg-emerald-700"
+            >
               <Check className="mr-1.5 h-4 w-4" /> Confirmar seleção
             </Button>
           </div>
@@ -247,29 +295,151 @@ function ProductSearchDialog({
   );
 }
 
-// ─── Editor de seção ─────────────────────────────────────────────────────────
+// ─── Card de seção ────────────────────────────────────────────────────────────
+function SectionCard({
+  section,
+  products,
+  onEdit,
+  onDelete,
+  onAddProducts,
+}: {
+  section: Section;
+  products: Record<
+    string,
+    {
+      id: string;
+      name: string;
+      sku: string | null;
+      price: number | string;
+      brand?: string | null;
+      category?: string | null;
+      stock?: number | null;
+      image_url?: string | null;
+    }
+  >;
+  onEdit: () => void;
+  onDelete: () => void;
+  onAddProducts: () => void;
+}) {
+  const items = section.product_ids.map((id) => products[id]).filter(Boolean);
+
+  return (
+    <div className="rounded-xl border border-border bg-background">
+      <div className="flex items-center justify-between border-b border-border px-4 py-3">
+        <div>
+          <h3 className="font-medium">{section.title}</h3>
+          <p className="text-xs text-muted-foreground">
+            {items.length} produto{items.length !== 1 ? "s" : ""}
+          </p>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onAddProducts}
+            className="h-8 gap-1 text-xs"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Produtos
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onEdit}
+            className="h-8 gap-1 text-xs"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            Editar
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onDelete}
+            className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <div className="flex flex-col items-center gap-2 p-6 text-center">
+          <div className="grid h-10 w-10 place-items-center rounded-full bg-muted">
+            <ShoppingBag className="h-5 w-5 text-muted-foreground" />
+          </div>
+          <p className="text-sm text-muted-foreground">Nenhum produto nesta seção</p>
+          <Button size="sm" variant="outline" onClick={onAddProducts}>
+            <Plus className="mr-1.5 h-4 w-4" /> Adicionar produtos
+          </Button>
+        </div>
+      ) : (
+        <div className="flex gap-3 overflow-x-auto p-4 scrollbar-hide">
+          {items.slice(0, 8).map((p) => (
+            <div key={p.id} className="w-28 shrink-0">
+              <div className="aspect-square w-full overflow-hidden rounded-lg bg-muted">
+                {p.image_url ? (
+                  <img
+                    src={p.image_url}
+                    alt={p.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="grid h-full w-full place-items-center">
+                    <ShoppingBag className="h-6 w-6 text-muted-foreground" />
+                  </div>
+                )}
+              </div>
+              <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug">
+                {p.name}
+              </p>
+            </div>
+          ))}
+          {items.length > 8 && (
+            <div className="flex w-28 shrink-0 items-center justify-center">
+              <span className="text-xs text-muted-foreground">+{items.length - 8}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Editor de seção ──────────────────────────────────────────────────────────
 function SectionEditor({
   section,
   products,
   onSave,
-  onDelete,
   onCancel,
   onOpenSearch,
 }: {
   section: Partial<Section>;
-  products: { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }[];
+  products: {
+    id: string;
+    name: string;
+    sku: string | null;
+    price: number | string;
+    brand?: string | null;
+    category?: string | null;
+    stock?: number | null;
+    image_url?: string | null;
+  }[];
   onSave: (data: { title: string; product_ids: string[] }) => void;
-  onDelete: () => void;
   onCancel: () => void;
   onOpenSearch: () => void;
 }) {
   const [title, setTitle] = useState(section.title ?? "");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(section.product_ids ?? []));
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(
+    new Set(section.product_ids ?? [])
+  );
 
   const selected = products.filter((p) => selectedIds.has(p.id));
 
   const remove = (id: string) => {
-    setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
+    setSelectedIds((prev) => {
+      const n = new Set(prev);
+      n.delete(id);
+      return n;
+    });
   };
 
   return (
@@ -286,7 +456,9 @@ function SectionEditor({
 
       <div>
         <div className="mb-2 flex items-center justify-between">
-          <Label className="text-sm font-medium">Produtos ({selected.length})</Label>
+          <Label className="text-sm font-medium">
+            Produtos ({selected.length})
+          </Label>
           <Button
             variant="outline"
             size="sm"
@@ -303,17 +475,28 @@ function SectionEditor({
         ) : (
           <div className="space-y-2">
             {selected.map((p) => (
-              <div key={p.id} className="flex items-center gap-2 rounded-lg border border-border p-2">
+              <div
+                key={p.id}
+                className="flex items-center gap-2 rounded-lg border border-border p-2"
+              >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
                   {p.image_url ? (
-                    <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                    <img
+                      src={p.image_url}
+                      alt={p.name}
+                      className="h-full w-full object-cover"
+                    />
                   ) : (
                     <ShoppingBag className="h-4 w-4 text-muted-foreground" />
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium">{p.name}</p>
-                  {p.sku && <p className="truncate text-[10px] text-muted-foreground">Ref: {p.sku}</p>}
+                  {p.sku && (
+                    <p className="truncate text-[10px] text-muted-foreground">
+                      Ref: {p.sku}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -331,23 +514,19 @@ function SectionEditor({
       <div className="flex gap-2">
         <Button
           onClick={() => {
-            if (!title.trim()) { toast.error("Informe o nome da seção."); return; }
+            if (!title.trim()) {
+              toast.error("Informe o nome da seção.");
+              return;
+            }
             onSave({ title: title.trim(), product_ids: Array.from(selectedIds) });
           }}
           className="flex-1 bg-emerald-600 hover:bg-emerald-700"
         >
           <Check className="mr-1.5 h-4 w-4" /> Salvar
         </Button>
-        {section.id && (
-          <Button
-            variant="destructive"
-            onClick={onDelete}
-            className="px-3"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        )}
-        <Button variant="outline" onClick={onCancel}>Cancelar</Button>
+        <Button variant="outline" onClick={onCancel}>
+          Cancelar
+        </Button>
       </div>
     </div>
   );
@@ -359,20 +538,33 @@ function StorefrontVitrineTab({
   onAdd,
   onUpdate,
   onDelete,
-  slug,
 }: {
   sections: Section[];
   onAdd: (s: Partial<Section>) => void;
   onUpdate: (s: Section) => void;
   onDelete: (id: string) => void;
-  slug: string;
 }) {
   const { currentCompanyId } = useAuth();
 
-  const [allProducts, setAllProducts] = useState<Record<string, { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }>>({});
+  const [allProducts, setAllProducts] = useState<
+    Record<
+      string,
+      {
+        id: string;
+        name: string;
+        sku: string | null;
+        price: number | string;
+        brand?: string | null;
+        category?: string | null;
+        stock?: number | null;
+        image_url?: string | null;
+      }
+    >
+  >({});
   const [searchOpen, setSearchOpen] = useState(false);
   const [editing, setEditing] = useState<Partial<Section> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [addingProductsTo, setAddingProductsTo] = useState<string | null>(null);
 
   // Carrega todos os produtos para o preview
   useEffect(() => {
@@ -384,19 +576,25 @@ function StorefrontVitrineTab({
       .eq("hidden", false)
       .order("name")
       .then(({ data }) => {
-        const map: Record<string, typeof allProducts[string]> = {};
-        (data ?? []).forEach((p) => { map[p.id] = p; });
+        const map: Record<string, (typeof allProducts)[string]> = {};
+        (data ?? []).forEach((p) => {
+          map[p.id] = p;
+        });
         setAllProducts(map);
       });
   }, [currentCompanyId]);
 
   const handleSave = async (data: { title: string; product_ids: string[] }) => {
     if (editing?.id) {
-      const updated = { ...(sections.find((s) => s.id === editing.id) ?? editing), ...data };
+      const updated = {
+        ...(sections.find((s) => s.id === editing.id) ?? editing),
+        ...data,
+      };
       onUpdate(updated as Section);
       setEditing(null);
     } else {
       onAdd({ title: data.title, product_ids: data.product_ids });
+      setEditing(null);
     }
   };
 
@@ -407,74 +605,56 @@ function StorefrontVitrineTab({
   };
 
   const handleSearchConfirm = (ids: string[]) => {
-    setEditing((prev) => {
-      if (!prev) return { title: "", product_ids: ids, position: sections.length };
-      const existing = new Set(prev.product_ids ?? []);
-      ids.forEach((id) => existing.add(id));
-      return { ...prev, product_ids: Array.from(existing) };
-    });
+    if (addingProductsTo) {
+      // Adicionando produtos a uma seção existente
+      const section = sections.find((s) => s.id === addingProductsTo);
+      if (section) {
+        const existing = new Set(section.product_ids);
+        ids.forEach((id) => existing.add(id));
+        onUpdate({ ...section, product_ids: Array.from(existing) });
+      }
+      setAddingProductsTo(null);
+    } else {
+      // Adicionando em uma seção nova
+      setEditing((prev) => {
+        if (!prev) return { title: "", product_ids: ids, position: sections.length };
+        const existing = new Set(prev.product_ids ?? []);
+        ids.forEach((id) => existing.add(id));
+        return { ...prev, product_ids: Array.from(existing) };
+      });
+    }
   };
 
   return (
     <>
       <div className="space-y-4">
-        {sections.length === 0 ? (
+        {sections.length === 0 && !editing ? (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center">
             <div className="grid h-12 w-12 place-items-center rounded-full bg-muted">
               <ShoppingBag className="h-6 w-6 text-muted-foreground" />
             </div>
             <div>
               <p className="font-medium">Nenhuma seção de vitrine</p>
-              <p className="mt-1 text-sm text-muted-foreground">Crie seções para organizar sua loja virtual.</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Crie seções para organizar sua loja virtual.
+              </p>
             </div>
             <Button onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}>
               <Plus className="mr-1.5 h-4 w-4" /> Nova seção
             </Button>
           </div>
         ) : (
-          <div className="space-y-4">
-            {sections.map((s) => {
-              const products = s.product_ids.map((id) => allProducts[id]).filter(Boolean);
-              return (
-                <div key={s.id} className="rounded-xl border border-border bg-background">
-                  <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                    <div>
-                      <h3 className="font-semibold">{s.title}</h3>
-                      <p className="text-xs text-muted-foreground">{products.length} produto{products.length !== 1 ? "s" : ""}</p>
-                    </div>
-                    <div className="flex gap-1">
-                      <Button size="sm" variant="outline" onClick={() => setEditing(s)} className="h-8 text-xs">
-                        <Settings2 className="mr-1 h-3.5 w-3.5" /> Editar
-                      </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setDeleteTarget(s.id)} className="h-8 px-2 text-destructive hover:bg-destructive/10">
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                  {products.length === 0 ? (
-                    <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhum produto nesta seção.</p>
-                  ) : (
-                    <div className="flex gap-3 overflow-x-auto p-4 scrollbar-hide">
-                      {products.map((p) => (
-                        <div key={p.id} className="w-36 shrink-0">
-                          <div className="aspect-square w-full overflow-hidden rounded-lg bg-muted">
-                            {p.image_url ? (
-                              <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                            ) : (
-                              <div className="grid h-full w-full place-items-center">
-                                <ShoppingBag className="h-6 w-6 text-muted-foreground" />
-                              </div>
-                            )}
-                          </div>
-                          <p className="mt-1.5 line-clamp-2 text-xs font-medium leading-snug">{p.name}</p>
-                          {p.sku && <p className="mt-0.5 truncate text-[10px] text-muted-foreground">Ref: {p.sku}</p>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+          <>
+            {sections.map((s) => (
+              <SectionCard
+                key={s.id}
+                section={s}
+                products={allProducts}
+                onEdit={() => setEditing(s)}
+                onDelete={() => setDeleteTarget(s.id)}
+                onAddProducts={() => setAddingProductsTo(s.id)}
+              />
+            ))}
             <Button
               variant="outline"
               onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}
@@ -482,7 +662,7 @@ function StorefrontVitrineTab({
             >
               <Plus className="mr-1.5 h-4 w-4" /> Nova seção
             </Button>
-          </div>
+          </>
         )}
       </div>
 
@@ -490,8 +670,15 @@ function StorefrontVitrineTab({
       {editing && (
         <div className="mt-4">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold">{editing.id ? "Editar seção" : "Nova seção"}</h3>
-            <Button size="sm" variant="ghost" onClick={() => setEditing(null)} className="h-7 text-xs">
+            <h3 className="text-sm font-semibold">
+              {editing.id ? "Editar seção" : "Nova seção"}
+            </h3>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setEditing(null)}
+              className="h-7 text-xs"
+            >
               <X className="mr-1 h-3 w-3" /> Fechar
             </Button>
           </div>
@@ -499,7 +686,6 @@ function StorefrontVitrineTab({
             section={editing}
             products={Object.values(allProducts)}
             onSave={handleSave}
-            onDelete={() => { if (editing.id) setDeleteTarget(editing.id); }}
             onCancel={() => setEditing(null)}
             onOpenSearch={() => setSearchOpen(true)}
           />
@@ -508,9 +694,11 @@ function StorefrontVitrineTab({
 
       {/* Diálogo de busca de produtos */}
       <ProductSearchDialog
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        slug={slug}
+        open={searchOpen || !!addingProductsTo}
+        onOpenChange={(o) => {
+          setSearchOpen(o);
+          if (!o) setAddingProductsTo(null);
+        }}
         onConfirm={handleSearchConfirm}
       />
 
@@ -518,11 +706,16 @@ function StorefrontVitrineTab({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir seção?</AlertDialogTitle>
-            <AlertDialogDescription>Essa ação não pode ser desfeita.</AlertDialogDescription>
+            <AlertDialogDescription>
+              Essa ação não pode ser desfeita.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive hover:bg-destructive/90">
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive hover:bg-destructive/90"
+            >
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -540,12 +733,17 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
   const [saving, setSaving] = useState(false);
   const { currentCompanyId } = useAuth();
 
-  const save = async (fields: Record<string, string>) => {
+  const save = async () => {
     if (!currentCompanyId) return;
     setSaving(true);
     const { error } = await supabase
       .from("companies")
-      .update({ ...fields, updated_at: new Date().toISOString() })
+      .update({
+        store_display_name: name,
+        logo_url: logoUrl,
+        description,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", currentCompanyId);
     setSaving(false);
     if (error) toast.error(error.message);
@@ -554,28 +752,66 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="space-y-4">
         <div className="space-y-1.5">
           <Label className="text-sm font-medium">Nome da loja</Label>
-          <Input value={name} onChange={(e) => setName(e.target.value)} className="bg-background" />
+          <Input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Sua Loja"
+            className="bg-background"
+          />
+          <p className="text-xs text-muted-foreground">
+            Nome que aparece no topo da sua loja virtual.
+          </p>
         </div>
+
         <div className="space-y-1.5">
           <Label className="text-sm font-medium">Logo (URL)</Label>
-          <Input value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://..." className="bg-background" />
+          <Input
+            value={logoUrl}
+            onChange={(e) => setLogoUrl(e.target.value)}
+            placeholder="https://..."
+            className="bg-background"
+          />
+          <p className="text-xs text-muted-foreground">
+            Cole a URL de uma imagem hospedada.
+          </p>
           {logoUrl && (
-            <div className="mt-2 h-12 w-12 overflow-hidden rounded-md border border-border">
-              <img src={logoUrl} alt="Logo" className="h-full w-full object-contain" />
+            <div className="mt-2 flex items-center gap-3">
+              <div className="h-16 w-16 overflow-hidden rounded-lg border border-border">
+                <img
+                  src={logoUrl}
+                  alt="Logo preview"
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <span className="text-xs text-muted-foreground">Preview</span>
             </div>
           )}
         </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-sm font-medium">Descrição</Label>
+          <Input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Breve descrição da sua loja..."
+            className="bg-background"
+          />
+          <p className="text-xs text-muted-foreground">
+            Uma frase de apresentação para seus clientes.
+          </p>
+        </div>
       </div>
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">Descrição</Label>
-        <Input value={description} onChange={(e) => setDescription(e.target.value)} className="bg-background" />
-      </div>
-      <Button onClick={() => save({ store_display_name: name, logo_url: logoUrl, description })} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-        Salvar identidade
+
+      <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
+        {saving ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <Check className="mr-2 h-4 w-4" />
+        )}
+        Salvar alterações
       </Button>
     </div>
   );
@@ -593,7 +829,11 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
     setSaving(true);
     const { error } = await supabase
       .from("companies")
-      .update({ primary_color: primary, accent_color: accent, updated_at: new Date().toISOString() })
+      .update({
+        primary_color: primary,
+        accent_color: accent,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", currentCompanyId);
     setSaving(false);
     if (error) toast.error(error.message);
@@ -601,37 +841,77 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-1.5">
+    <div className="space-y-6">
+      <div className="grid gap-6 sm:grid-cols-2">
+        <div className="space-y-3">
           <Label className="text-sm font-medium">Cor primária</Label>
           <div className="flex items-center gap-3">
-            <input type="color" value={primary} onChange={(e) => setPrimary(e.target.value)} className="h-10 w-16 shrink-0 cursor-pointer rounded-md border border-input" />
-            <Input value={primary} onChange={(e) => setPrimary(e.target.value)} className="font-mono bg-background" />
+            <input
+              type="color"
+              value={primary}
+              onChange={(e) => setPrimary(e.target.value)}
+              className="h-12 w-16 shrink-0 cursor-pointer rounded-lg border border-input"
+            />
+            <Input
+              value={primary}
+              onChange={(e) => setPrimary(e.target.value)}
+              className="font-mono bg-background"
+            />
           </div>
-          <div className="h-10 w-full rounded-lg" style={{ backgroundColor: primary }} />
+          <p className="text-xs text-muted-foreground">
+            Cor principal da sua loja (botões, destaques).
+          </p>
+          <div
+            className="h-12 w-full rounded-lg"
+            style={{ backgroundColor: primary }}
+          />
         </div>
-        <div className="space-y-1.5">
+
+        <div className="space-y-3">
           <Label className="text-sm font-medium">Cor de destaque</Label>
           <div className="flex items-center gap-3">
-            <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} className="h-10 w-16 shrink-0 cursor-pointer rounded-md border border-input" />
-            <Input value={accent} onChange={(e) => setAccent(e.target.value)} className="font-mono bg-background" />
+            <input
+              type="color"
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+              className="h-12 w-16 shrink-0 cursor-pointer rounded-lg border border-input"
+            />
+            <Input
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+              className="font-mono bg-background"
+            />
           </div>
-          <div className="h-10 w-full rounded-lg" style={{ backgroundColor: accent }} />
+          <p className="text-xs text-muted-foreground">
+            Cor secundária para elementos complementares.
+          </p>
+          <div
+            className="h-12 w-full rounded-lg"
+            style={{ backgroundColor: accent }}
+          />
         </div>
       </div>
-      <Button onClick={save} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
+
+      <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
+        {saving ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <Check className="mr-2 h-4 w-4" />
+        )}
         Salvar cores
       </Button>
     </div>
   );
 }
 
-// ─── Aba: Preços e estoque ────────────────────────────────────────────────────
+// ─── Aba: Preços ─────────────────────────────────────────────────────────────
 function PricesTab({ store }: { store: Record<string, string> }) {
-  const [showPrices, setShowPrices] = useState(store.show_prices !== "false");
-  const [stockFilter, setStockFilter] = useState(store.store_default_stock_filter ?? "available");
+  const [showPrices, setShowPrices] = useState(
+    store.show_prices !== "false"
+  );
+  const [stockFilter, setStockFilter] = useState(
+    store.store_default_stock_filter ?? "available"
+  );
   const [saving, setSaving] = useState(false);
   const { currentCompanyId } = useAuth();
 
@@ -640,7 +920,11 @@ function PricesTab({ store }: { store: Record<string, string> }) {
     setSaving(true);
     const { error } = await supabase
       .from("companies")
-      .update({ show_prices: showPrices ? "true" : "false", store_default_stock_filter: stockFilter, updated_at: new Date().toISOString() })
+      .update({
+        show_prices: showPrices ? "true" : "false",
+        store_default_stock_filter: stockFilter,
+        updated_at: new Date().toISOString(),
+      })
       .eq("id", currentCompanyId);
     setSaving(false);
     if (error) toast.error(error.message);
@@ -648,42 +932,67 @@ function PricesTab({ store }: { store: Record<string, string> }) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between rounded-lg border border-border bg-background p-4">
-        <div>
-          <Label className="text-sm font-medium">Exibir preços</Label>
-          <p className="mt-0.5 text-xs text-muted-foreground">Mostrar valores dos produtos na loja virtual.</p>
+    <div className="space-y-6">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between rounded-xl border border-border bg-background p-4">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-muted">
+              <BarChart3 className="h-5 w-5 text-muted-foreground" />
+            </div>
+            <div>
+              <Label className="text-sm font-medium">Exibir preços</Label>
+              <p className="text-xs text-muted-foreground">
+                Mostrar valores dos produtos na loja virtual.
+              </p>
+            </div>
+          </div>
+          <Switch checked={showPrices} onCheckedChange={setShowPrices} />
         </div>
-        <Switch checked={showPrices} onCheckedChange={setShowPrices} />
+
+        <div className="space-y-2">
+          <Label className="text-sm font-medium">Produtos exibidos</Label>
+          <Select value={stockFilter} onValueChange={setStockFilter}>
+            <SelectTrigger className="bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="available">Apenas disponíveis em estoque</SelectItem>
+              <SelectItem value="all">Todos os produtos</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Define quais produtos aparecem na loja virtual.
+          </p>
+        </div>
       </div>
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">Filtro de estoque padrão</Label>
-        <select
-          value={stockFilter}
-          onChange={(e) => setStockFilter(e.target.value)}
-          className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-        >
-          <option value="available">Apenas disponíveis</option>
-          <option value="all">Todos os produtos</option>
-        </select>
-      </div>
-      <Button onClick={save} disabled={saving}>
-        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
-        Salvar
+
+      <Button onClick={save} disabled={saving} className="w-full sm:w-auto">
+        {saving ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <Check className="mr-2 h-4 w-4" />
+        )}
+        Salvar configurações
       </Button>
     </div>
   );
 }
 
 // ─── Componente principal ─────────────────────────────────────────────────────
-const TABS = [
-  { id: "vitrine", label: "Vitrine", icon: ShoppingBag },
+type Tab = {
+  id: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+};
+
+const TABS: Tab[] = [
+  { id: "vitrine", label: "Vitrine", icon: Layers },
   { id: "identity", label: "Identidade", icon: Globe },
   { id: "colors", label: "Cores", icon: Palette },
   { id: "prices", label: "Preços", icon: Star },
 ];
 
-export function StorefrontCustomizePage({ slug }: { slug: string }) {
+export function StorefrontCustomizePage() {
   const { currentCompanyId } = useAuth();
   const [activeTab, setActiveTab] = useState("vitrine");
   const [store, setStore] = useState<Record<string, string>>({});
@@ -695,7 +1004,9 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
     Promise.all([
       supabase
         .from("companies")
-        .select("store_display_name, description, logo_url, primary_color, accent_color, show_prices, store_default_stock_filter")
+        .select(
+          "store_display_name, description, logo_url, primary_color, accent_color, show_prices, store_default_stock_filter"
+        )
         .eq("id", currentCompanyId)
         .maybeSingle(),
       supabase
@@ -714,62 +1025,166 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
     if (!currentCompanyId) return;
     const { error } = await supabase
       .from("storefront_sections")
-      .upsert({ id: s.id, company_id: currentCompanyId, title: s.title, product_ids: s.product_ids, position: s.position, updated_at: new Date().toISOString() }, { onConflict: "id" });
-    if (error) { toast.error(error.message); return; }
+      .upsert(
+        {
+          id: s.id,
+          company_id: currentCompanyId,
+          title: s.title,
+          product_ids: s.product_ids,
+          position: s.position,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" }
+      );
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     setSections((prev) => prev.map((x) => (x.id === s.id ? s : x)));
     toast.success("Seção salva.");
   };
 
   const addSection = async (partial: Partial<Section>) => {
     if (!currentCompanyId) return;
-    const newSection: Section = { id: crypto.randomUUID(), title: partial.title ?? "", product_ids: partial.product_ids ?? [], position: sections.length };
-    const { error } = await supabase.from("storefront_sections").insert({ id: newSection.id, company_id: currentCompanyId, title: newSection.title, product_ids: newSection.product_ids, position: newSection.position });
-    if (error) { toast.error(error.message); return; }
+    const newSection: Section = {
+      id: crypto.randomUUID(),
+      title: partial.title ?? "",
+      product_ids: partial.product_ids ?? [],
+      position: sections.length,
+    };
+    const { error } = await supabase
+      .from("storefront_sections")
+      .insert({
+        id: newSection.id,
+        company_id: currentCompanyId,
+        title: newSection.title,
+        product_ids: newSection.product_ids,
+        position: newSection.position,
+      });
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     setSections((prev) => [...prev, newSection]);
     toast.success("Seção criada.");
   };
 
   const deleteSection = async (id: string) => {
     if (!currentCompanyId) return;
-    await supabase.from("storefront_sections").delete().eq("id", id).eq("company_id", currentCompanyId);
+    await supabase
+      .from("storefront_sections")
+      .delete()
+      .eq("id", id)
+      .eq("company_id", currentCompanyId);
     setSections((prev) => prev.filter((s) => s.id !== id));
     toast.success("Seção removida.");
   };
 
   if (loading) {
-    return <div className="flex h-64 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6">
-      <div>
-        <h1 className="text-xl font-semibold sm:text-2xl">Personalização da loja</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Configure a aparência e o conteúdo da sua loja virtual.</p>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="border-b border-border bg-background">
+        <div className="mx-auto max-w-5xl px-4 py-6">
+          <div className="flex items-center gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10">
+              <Store className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold">Personalização</h1>
+              <p className="text-sm text-muted-foreground">
+                Configure sua loja virtual
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-1 overflow-x-auto rounded-lg border border-border bg-muted/50 p-1">
-        {TABS.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-              activeTab === tab.id ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <tab.icon className="h-4 w-4" />
-            <span className="hidden sm:inline">{tab.label}</span>
-          </button>
-        ))}
-      </div>
+      <div className="mx-auto max-w-5xl px-4 py-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+          {/* Navegação lateral */}
+          <nav className="shrink-0 lg:w-48">
+            <div className="flex flex-row gap-1 overflow-x-auto lg:flex-col lg:gap-1">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors lg:w-full lg:flex-nowrap",
+                    activeTab === tab.id
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <tab.icon className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+          </nav>
 
-      <div className="rounded-xl border border-border bg-background p-5">
-        {activeTab === "vitrine" && (
-          <StorefrontVitrineTab sections={sections} onAdd={addSection} onUpdate={saveSection} onDelete={deleteSection} slug={slug} />
-        )}
-        {activeTab === "identity" && <IdentityTab store={store} />}
-        {activeTab === "colors" && <ColorsTab store={store} />}
-        {activeTab === "prices" && <PricesTab store={store} />}
+          {/* Conteúdo */}
+          <div className="min-w-0 flex-1">
+            <div className="rounded-xl border border-border bg-background p-5">
+              {activeTab === "vitrine" && (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">Vitrine</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Organize os produtos exibidos na sua loja virtual.
+                    </p>
+                  </div>
+                  <StorefrontVitrineTab
+                    sections={sections}
+                    onAdd={addSection}
+                    onUpdate={saveSection}
+                    onDelete={deleteSection}
+                  />
+                </div>
+              )}
+              {activeTab === "identity" && (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">Identidade</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Nome, logo e descrição da sua loja.
+                    </p>
+                  </div>
+                  <IdentityTab store={store} />
+                </div>
+              )}
+              {activeTab === "colors" && (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">Cores</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Personalize as cores da sua loja.
+                    </p>
+                  </div>
+                  <ColorsTab store={store} />
+                </div>
+              )}
+              {activeTab === "prices" && (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">Preços e estoque</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Controle a exibição de preços e produtos.
+                    </p>
+                  </div>
+                  <PricesTab store={store} />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

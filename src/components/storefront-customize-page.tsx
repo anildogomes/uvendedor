@@ -1,13 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   AlertTriangle,
   BarChart3,
   Check,
   ChevronLeft,
   Globe,
+  Image as ImageIcon,
   Layers,
   Loader2,
   MoreHorizontal,
+  Package,
   Palette,
   Pencil,
   Plus,
@@ -73,13 +75,13 @@ type ProductSearchResult = {
   image_url?: string | null;
 };
 
-// ─── Modal de busca de produtos (reutilizável) ────────────────────────────────
+// ─── Modal de busca minimalista Apple ───────────────────────────────────────
 function ProductSearchModal({
   open,
   onOpenChange,
   onConfirm,
-  title = "Buscar produtos",
-  description = "Selecione os produtos para adicionar.",
+  title = "Adicionar produtos",
+  description,
   initialSelected = [],
 }: {
   open: boolean;
@@ -95,16 +97,22 @@ function ProductSearchModal({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ProductSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
-  const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [showPreview, setShowPreview] = useState(false);
+  const [showOutOfStock, setShowOutOfStock] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
+  // Sync initial selections when modal opens
   useEffect(() => {
-    if (open && initialSelected.length > 0) {
+    if (open) {
       setSelected(new Set(initialSelected));
+      setQuery("");
+      setResults([]);
+      // Focus input after mount
+      setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [open]);
 
+  // Debounced search
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = query.trim();
@@ -147,9 +155,6 @@ function ProductSearchModal({
 
   const handleConfirm = () => {
     onConfirm(Array.from(selected));
-    setSelected(new Set());
-    setQuery("");
-    setResults([]);
     onOpenChange(false);
   };
 
@@ -158,251 +163,170 @@ function ProductSearchModal({
       setSelected(new Set());
       setQuery("");
       setResults([]);
-      setShowPreview(false);
     }
     onOpenChange(o);
   };
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-4 pb-3 pt-4">
+      <DialogContent className="flex flex-col overflow-hidden p-0" style={{ maxHeight: "85vh", maxWidth: "560px" }}>
+        {/* Header fixo */}
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-5 pt-5 pb-4">
           <div className="flex items-center justify-between">
             <div>
-              <DialogTitle className="text-base">{title}</DialogTitle>
-              <DialogDescription className="text-xs">{description}</DialogDescription>
+              <DialogTitle className="text-base font-semibold">{title}</DialogTitle>
+              {description && <DialogDescription className="text-xs mt-0.5">{description}</DialogDescription>}
             </div>
-            {selected.size > 0 && (
+            <button
+              onClick={() => handleClose(false)}
+              className="rounded-full p-1.5 text-muted-foreground hover:bg-muted transition"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Campo de busca */}
+          <div className="relative mt-3">
+            {searching ? (
+              <Loader2 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+            ) : (
+              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            )}
+            <Input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar por nome, SKU, marca..."
+              className="h-11 rounded-xl border-border bg-muted/50 pl-10 pr-10 text-sm"
+              autoComplete="off"
+            />
+            {query && (
               <button
                 type="button"
-                onClick={() => setShowPreview((p) => !p)}
-                className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 lg:hidden"
+                onClick={() => setQuery("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:bg-muted"
               >
-                <Check className="h-3 w-3" />
-                {selected.size}
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          <div className="mt-3 flex items-center gap-2">
-            <div className="relative flex-1">
-              {searching ? (
-                <Loader2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
-              ) : (
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              )}
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Nome, SKU, marca, categoria..."
-                className="h-9 bg-background pl-9 pr-9 text-sm"
-                autoComplete="off"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-            <label className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={showOutOfStock}
-                onChange={(e) => setShowOutOfStock(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-border"
-              />
-              Esgotados
-            </label>
-          </div>
+          {/* Toggle esgotados */}
+          <label className="mt-2 flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showOutOfStock}
+              onChange={(e) => setShowOutOfStock(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-border"
+            />
+            Mostrar esgotados
+          </label>
         </DialogHeader>
 
-        <div className="flex flex-1 overflow-hidden">
-          <div
-            className={cn(
-              "flex flex-col border-r border-border bg-muted/20",
-              "w-56 shrink-0",
-              "hidden lg:flex"
-            )}
-          >
-            <div className="shrink-0 border-b border-border px-3 py-2">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Selecionados ({selected.size})
+        {/* Área de resultados */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+          {query.trim().length < 2 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="mb-3 rounded-2xl bg-muted/60 p-4">
+                <Search className="h-7 w-7 text-muted-foreground/40" />
+              </div>
+              <p className="text-sm font-medium text-muted-foreground">Comece a digitar</p>
+              <p className="mt-1 text-xs text-muted-foreground/60">
+                Mínimo 2 caracteres para buscar
               </p>
             </div>
-            <div className="flex-1 overflow-y-auto overscroll-contain p-2">
-              {selected.size === 0 ? (
-                <p className="p-2 text-xs text-muted-foreground">Nenhum produto selecionado.</p>
-              ) : (
-                <div className="space-y-1.5">
-                  {Array.from(selected).map((id) => {
-                    const p = results.find((r) => r.id === id);
-                    if (!p) return null;
-                    return (
-                      <div key={id} className="flex items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
-                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-gray-100">
-                          {p.image_url ? (
-                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="grid h-full w-full place-items-center">
-                              <ShoppingBag className="h-4 w-4 text-gray-200" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[11px] font-medium text-gray-700">{p.name}</p>
-                          {p.sku && <p className="truncate text-[10px] text-gray-400">{p.sku}</p>}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggle(id)}
-                          className="shrink-0 rounded-full p-1 text-gray-400 hover:bg-red-50 hover:text-red-400"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto overscroll-contain">
-            {showPreview && (
-              <div className="border-b border-border bg-muted/40 p-3 lg:hidden">
-                <div className="mb-2 flex items-center justify-between">
-                  <p className="text-xs font-semibold text-muted-foreground">
-                    Selecionados ({selected.size})
-                  </p>
-                  <button onClick={() => setShowPreview(false)} className="text-muted-foreground hover:text-foreground">
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="flex gap-2 overflow-x-auto pb-1">
-                  {Array.from(selected).map((id) => {
-                    const p = results.find((r) => r.id === id);
-                    if (!p) return null;
-                    return (
-                      <div key={id} className="shrink-0">
-                        <div className="relative h-14 w-14 overflow-hidden rounded-xl bg-gray-100">
-                          {p.image_url ? (
-                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="grid h-full w-full place-items-center">
-                              <ShoppingBag className="h-5 w-5 text-gray-200" />
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => toggle(id)}
-                            className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white shadow"
-                          >
-                            <X className="h-2.5 w-2.5" />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+          ) : results.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="mb-3 rounded-2xl bg-muted/60 p-4">
+                <Package className="h-7 w-7 text-muted-foreground/40" />
               </div>
-            )}
-
-            <div className="p-3">
-              {query.trim().length < 2 ? (
-                <p className="py-12 text-center text-sm text-muted-foreground">
-                  Digite ao menos 2 caracteres para buscar.
+              <p className="text-sm font-medium text-muted-foreground">
+                {searching ? "Buscando..." : "Nenhum produto encontrado"}
+              </p>
+              {!showOutOfStock && !searching && (
+                <p className="mt-1 text-xs text-muted-foreground/60">
+                  Tente outro termo ou ative "mostrar esgotados"
                 </p>
-              ) : results.length === 0 ? (
-                <p className="py-12 text-center text-sm text-muted-foreground">
-                  {searching ? "Buscando..." : "Nenhum produto encontrado"}
-                  {!showOutOfStock && !searching ? " em estoque." : "."}
-                </p>
-              ) : (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {results.map((p) => {
-                    const isSelected = selected.has(p.id);
-                    return (
-                      <div
-                        key={p.id}
-                        className={cn(
-                          "flex flex-col gap-2 rounded-xl border p-3 transition-all sm:flex-row sm:items-center",
-                          isSelected
-                            ? "border-emerald-400 bg-emerald-50/60"
-                            : "border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm"
-                        )}
-                        onClick={() => toggle(p.id)}
-                      >
-                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gray-100">
-                          {p.image_url ? (
-                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                          ) : (
-                            <div className="grid h-full w-full place-items-center">
-                              <ShoppingBag className="h-6 w-6 text-gray-200" />
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-medium text-gray-800 sm:text-sm">{p.name}</p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                            {p.sku && (
-                              <span className="text-[10px] font-mono text-gray-400">{p.sku}</span>
-                            )}
-                            {p.price !== undefined && (
-                              <span className="text-xs font-semibold text-gray-700">
-                                R$ {Number(p.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                              </span>
-                            )}
-                            {p.stock != null && (
-                              <span className={cn(
-                                "text-[10px]",
-                                p.stock > 0 ? "text-green-600" : "text-red-500"
-                              )}>
-                                {p.stock > 0 ? `${p.stock} un.` : "Esgotado"}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <Button
-                          size="sm"
-                          variant={isSelected ? "default" : "outline"}
-                          className={cn(
-                            "shrink-0 h-8 rounded-full text-xs px-3 transition-all w-full sm:w-auto",
-                            isSelected
-                              ? "bg-emerald-500 hover:bg-emerald-600 text-white"
-                              : "border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-600"
-                          )}
-                          onClick={(e) => { e.stopPropagation(); toggle(p.id); }}
-                        >
-                          <Plus className="h-3.5 w-3.5 sm:mr-1" />
-                          <span className={cn("hidden", !isSelected ? "sm:inline" : "")}>Adicionar</span>
-                          <span className={cn("hidden", isSelected ? "sm:inline" : "")}>Adicionado</span>
-                        </Button>
-                      </div>
-                    );
-                  })}
-                </div>
               )}
             </div>
-          </div>
+          ) : (
+            <div className="space-y-1.5">
+              {results.map((p) => {
+                const isSelected = selected.has(p.id);
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => toggle(p.id)}
+                    className={cn(
+                      "flex w-full items-center gap-3 rounded-xl border p-2.5 transition-all text-left",
+                      isSelected
+                        ? "border-primary/40 bg-primary/5"
+                        : "border-transparent bg-muted/30 hover:bg-muted/60"
+                    )}
+                  >
+                    {/* Imagem */}
+                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="grid h-full w-full place-items-center">
+                          <Package className="h-5 w-5 text-muted-foreground/30" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Info */}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{p.name}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        {p.sku && <span className="font-mono">{p.sku}</span>}
+                        {p.price !== undefined && (
+                          <span className="font-semibold text-foreground">
+                            R$ {Number(p.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                          </span>
+                        )}
+                        {p.stock != null && (
+                          <span className={cn(p.stock > 0 ? "text-emerald-600" : "text-red-500")}>
+                            {p.stock > 0 ? `${p.stock} un.` : "Esgotado"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Botão */}
+                    <div className="shrink-0">
+                      {isSelected ? (
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500 text-white">
+                          <Check className="h-4 w-4" />
+                        </div>
+                      ) : (
+                        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary transition">
+                          <Plus className="h-4 w-4" />
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
+        {/* Barra inferior — só aparece quando há seleção */}
         {selected.size > 0 && (
-          <div className="shrink-0 border-t border-border bg-muted/40 px-4 py-3">
+          <div className="shrink-0 border-t border-border bg-muted/30 px-5 py-4">
             <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-              <span><strong className="text-foreground">{selected.size}</strong> produto{selected.size > 1 ? "s" : ""} selecionado{selected.size > 1 ? "s" : ""}</span>
-              <button onClick={() => setSelected(new Set())} className="hover:text-foreground">Limpar tudo</button>
+              <span>
+                <strong className="text-foreground">{selected.size}</strong> selecionado{selected.size > 1 ? "s" : ""}
+              </span>
+              <button onClick={() => setSelected(new Set())} className="hover:text-foreground underline underline-offset-2">
+                Limpar
+              </button>
             </div>
-            <Button
-              onClick={handleConfirm}
-              className="w-full bg-emerald-600 hover:bg-emerald-700"
-            >
-              <Check className="mr-1.5 h-4 w-4" /> Confirmar ({selected.size})
+            <Button onClick={handleConfirm} className="w-full rounded-xl">
+              <Check className="mr-1.5 h-4 w-4" />
+              Adicionar {selected.size} produto{selected.size > 1 ? "s" : ""}
             </Button>
           </div>
         )}
@@ -411,7 +335,7 @@ function ProductSearchModal({
   );
 }
 
-// ─── Aba: Seções (refatorada Apple style) ───────────────────────────────────
+// ─── Aba: Seções ─────────────────────────────────────────────────────────────
 function StorefrontSectionsTab({
   sections,
   onAdd,
@@ -432,7 +356,7 @@ function StorefrontSectionsTab({
   const [newTitle, setNewTitle] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
-  // Carrega mapa de produtos
+  // Load product map
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -443,18 +367,13 @@ function StorefrontSectionsTab({
       .order("name")
       .then(({ data }) => {
         const map: Record<string, ProductSearchResult> = {};
-        (data ?? []).forEach((p) => {
-          map[p.id] = p as ProductSearchResult;
-        });
+        (data ?? []).forEach((p) => { map[p.id] = p as ProductSearchResult; });
         setAllProducts(map);
       });
   }, [currentCompanyId]);
 
   const handleCreate = () => {
-    if (!newTitle.trim()) {
-      toast.error("Informe o nome da seção.");
-      return;
-    }
+    if (!newTitle.trim()) { toast.error("Informe o nome da seção."); return; }
     onAdd({ title: newTitle.trim(), product_ids: [] });
     setNewTitle("");
     setIsCreating(false);
@@ -474,6 +393,13 @@ function StorefrontSectionsTab({
     setEditingSection(null);
   };
 
+  const handleRemoveProduct = (section: Section, productId: string) => {
+    onUpdate({
+      ...section,
+      product_ids: section.product_ids.filter((id) => id !== productId),
+    });
+  };
+
   const handleDelete = () => {
     if (deleteTarget) {
       onDelete(deleteTarget);
@@ -489,7 +415,7 @@ function StorefrontSectionsTab({
         <div>
           <h2 className="text-lg font-semibold text-gray-900">Seções da vitrine</h2>
           <p className="mt-0.5 text-sm text-gray-400">
-            Organize os produtos da sua loja em seções visuais.
+            Agrupe produtos para expor na sua loja.
           </p>
         </div>
         {!isCreating ? (
@@ -521,140 +447,153 @@ function StorefrontSectionsTab({
 
       {/* Campo de criação inline */}
       {isCreating && (
-        <div className="mb-6 rounded-2xl border border-dashed border-gray-200 bg-gray-50/50 p-5">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white">
-              <Layers className="h-5 w-5 text-gray-400" />
-            </div>
-            <Input
-              value={newTitle}
-              onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Nome da seção (ex: Mais Vendidos, Novidades, Ofertas)"
-              className="h-10 flex-1 rounded-xl border-gray-200 bg-white"
-              autoFocus
-              onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
-            />
+        <div className="mb-6 flex items-center gap-3 rounded-2xl border border-dashed border-gray-200 bg-gray-50/50 p-4">
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white">
+            <Layers className="h-5 w-5 text-gray-400" />
           </div>
+          <Input
+            value={newTitle}
+            onChange={(e) => setNewTitle(e.target.value)}
+            placeholder="Nome da seção (ex: Mais Vendidos, Novidades, Ofertas)"
+            className="h-10 flex-1 rounded-xl border-gray-200 bg-white"
+            autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter") handleCreate(); }}
+          />
         </div>
       )}
 
-      {/* Lista de seções */}
-      {sections.length === 0 && !isCreating ? (
+      {/* Empty state */}
+      {sections.length === 0 && !isCreating && (
         <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-gray-200 p-14 text-center">
           <div className="grid h-16 w-16 place-items-center rounded-full bg-gray-50">
             <Layers className="h-8 w-8 text-gray-300" />
           </div>
           <div>
             <p className="font-semibold text-gray-700">Nenhuma seção criada</p>
-            <p className="mt-1 text-sm text-gray-400">
-              Crie seções para organizar sua vitrine.
-            </p>
+            <p className="mt-1 text-sm text-gray-400">Crie seções para organizar sua vitrine.</p>
           </div>
-          <Button
-            onClick={() => setIsCreating(true)}
-            className="mt-1 rounded-full bg-black text-white hover:bg-gray-800"
-          >
+          <Button onClick={() => setIsCreating(true)} className="mt-1 rounded-full bg-black text-white hover:bg-gray-800">
             <Plus className="mr-1.5 h-4 w-4" /> Criar primeira seção
           </Button>
         </div>
-      ) : (
-        <div className="space-y-3">
-          {sections.map((section) => {
-            const items = (section.product_ids ?? [])
-              .map((id) => allProducts[id])
-              .filter(Boolean) as ProductSearchResult[];
-            const isExpanded = expandedId === section.id;
+      )}
 
-            return (
+      {/* Lista de seções */}
+      <div className="space-y-3">
+        {sections.map((section) => {
+          const items = (section.product_ids ?? [])
+            .map((id) => allProducts[id])
+            .filter(Boolean) as ProductSearchResult[];
+          const isExpanded = expandedId === section.id;
+
+          return (
+            <div key={section.id} className="rounded-2xl border border-gray-200 bg-white transition hover:shadow-sm">
+              {/* Cabeçalho */}
               <div
-                key={section.id}
-                className="rounded-2xl border border-gray-200 bg-white transition hover:shadow-sm"
+                className="flex cursor-pointer items-center justify-between p-4"
+                onClick={() => setExpandedId(isExpanded ? null : section.id)}
               >
-                {/* Cabeçalho da seção */}
-                <div
-                  className="flex items-center justify-between p-5 cursor-pointer"
-                  onClick={() => setExpandedId(isExpanded ? null : section.id)}
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-100 bg-gray-50">
-                      <Layers className="h-5 w-5 text-gray-400" />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate font-semibold text-[15px] text-gray-900">{section.title}</h3>
-                      <p className="text-xs text-gray-400">
-                        {items.length} produto{items.length !== 1 ? "s" : ""}
-                      </p>
-                    </div>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-100 bg-gray-50">
+                    <Layers className="h-5 w-5 text-gray-400" />
                   </div>
-
-                  <div className="flex items-center gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
-                      className="h-8 gap-1 rounded-full px-3 text-xs text-gray-500 hover:bg-gray-100"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Produtos
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={(e) => { e.stopPropagation(); onDelete(section.id); }}
-                      className="h-8 w-8 rounded-full p-0 text-red-400 hover:bg-red-50 hover:text-red-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                  <div className="min-w-0">
+                    <h3 className="truncate font-semibold text-[15px] text-gray-900">{section.title}</h3>
+                    <p className="text-xs text-gray-400">
+                      {items.length} produto{items.length !== 1 ? "s" : ""}
+                    </p>
                   </div>
                 </div>
 
-                {/* Preview de produtos (sempre visível se tiver) */}
-                {items.length > 0 && (
-                  <div className="border-t border-gray-100 px-5 py-4">
-                    <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-                      {items.map((p) => (
-                        <div key={p.id} className="w-20 shrink-0">
-                          <div className="aspect-square w-20 overflow-hidden rounded-xl bg-gray-50">
-                            {p.image_url ? (
-                              <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                            ) : (
-                              <div className="grid h-full w-full place-items-center">
-                                <ShoppingBag className="h-6 w-6 text-gray-200" />
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
-                        className="flex w-20 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-300 transition hover:border-emerald-400 hover:text-emerald-500"
-                      >
-                        <Plus className="h-5 w-5" />
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
+                    className="h-8 gap-1 rounded-full px-3 text-xs text-gray-500 hover:bg-gray-100"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Produtos
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={(e) => { e.stopPropagation(); setDeleteTarget(section.id); }}
+                    className="h-8 w-8 rounded-full p-0 text-red-400 hover:bg-red-50 hover:text-red-500"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
 
-                {/* Empty state inline */}
-                {items.length === 0 && (
-                  <div className="border-t border-gray-100 px-5 py-4">
+              {/* Preview expandido */}
+              {isExpanded && (
+                <div className="border-t border-gray-100 p-4">
+                  {items.length === 0 ? (
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-100 py-3 text-sm text-gray-400 transition hover:border-emerald-300 hover:text-emerald-600"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-100 py-6 text-sm text-gray-400 transition hover:border-emerald-300 hover:text-emerald-600"
                     >
                       <Plus className="h-4 w-4" /> Adicionar produtos
                     </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                  ) : (
+                    <>
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="text-xs font-medium text-gray-400">Produtos na seção</span>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
+                          className="text-xs text-primary hover:underline underline-offset-2"
+                        >
+                          + Adicionar mais
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-5">
+                        {items.map((p) => (
+                          <div key={p.id} className="group relative">
+                            <div className="aspect-square overflow-hidden rounded-xl bg-gray-50">
+                              {p.image_url ? (
+                                <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="grid h-full w-full place-items-center">
+                                  <Package className="h-7 w-7 text-gray-200" />
+                                </div>
+                              )}
+                            </div>
+                            {/* Nome no hover */}
+                            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100">
+                              <p className="truncate text-[9px] font-medium text-white">{p.name}</p>
+                            </div>
+                            {/* Botão remover */}
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleRemoveProduct(section, p.id); }}
+                              className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition-opacity hover:bg-red-500 group-hover:opacity-100"
+                            >
+                              <X className="h-2.5 w-2.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {/* Botão adicionar */}
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleOpenEdit(section); }}
+                          className="flex aspect-square items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-300 transition hover:border-emerald-400 hover:text-emerald-500"
+                        >
+                          <Plus className="h-6 w-6" />
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
-      {/* Modal de busca de produtos */}
+      {/* Modal */}
       <ProductSearchModal
         open={searchOpen}
         onOpenChange={(o) => {
@@ -663,25 +602,20 @@ function StorefrontSectionsTab({
         }}
         onConfirm={handleSearchConfirm}
         title={editingSection ? `Adicionar em: ${editingSection.title}` : "Buscar produtos"}
-        description="Selecione produtos para adicionar à seção."
+        description="Toque em um produto para selecionar. Toque novamente para desmarcar."
         initialSelected={editingSection?.product_ids ?? []}
       />
 
-      {/* Dialog de exclusão */}
+      {/* Dialog exclusão */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir seção?</AlertDialogTitle>
-            <AlertDialogDescription>
-              A seção será removida. Os produtos não são afetados.
-            </AlertDialogDescription>
+            <AlertDialogDescription>A seção será removida. Os produtos não são afetados.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="rounded-full">Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="rounded-full bg-red-500 hover:bg-red-600"
-            >
+            <AlertDialogAction onClick={handleDelete} className="rounded-full bg-red-500 hover:bg-red-600">
               Excluir
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -691,7 +625,7 @@ function StorefrontSectionsTab({
   );
 }
 
-// ─── Aba: Identidade ──────────────────────────────────────────────────────────
+// ─── Aba: Identidade ─────────────────────────────────────────────────────────
 function IdentityTab({ store }: { store: Record<string, string> }) {
   const [name, setName] = useState(store.store_display_name ?? "");
   const [description, setDescription] = useState(store.description ?? "");
@@ -704,12 +638,7 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
     setSaving(true);
     const { error } = await supabase
       .from("companies")
-      .update({
-        store_display_name: name,
-        logo_url: logoUrl,
-        description,
-        updated_at: new Date().toISOString(),
-      })
+      .update({ store_display_name: name, logo_url: logoUrl, description, updated_at: new Date().toISOString() })
       .eq("id", currentCompanyId);
     setSaving(false);
     if (error) toast.error(error.message);
@@ -721,24 +650,12 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
       <div className="space-y-5">
         <div className="space-y-2">
           <Label className="text-sm font-medium text-gray-700">Nome da loja</Label>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Sua Loja"
-            className="h-11 rounded-xl border-gray-200 bg-gray-50"
-          />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Sua Loja" className="h-11 rounded-xl border-gray-200 bg-gray-50" />
           <p className="text-xs text-gray-400">Exibido no topo da sua loja virtual.</p>
         </div>
-
         <div className="space-y-2">
           <Label className="text-sm font-medium text-gray-700">Logo (URL da imagem)</Label>
-          <Input
-            value={logoUrl}
-            onChange={(e) => setLogoUrl(e.target.value)}
-            placeholder="https://..."
-            className="h-11 rounded-xl border-gray-200 bg-gray-50"
-          />
-          <p className="text-xs text-gray-400">Cole a URL de uma imagem hospedada.</p>
+          <Input value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://..." className="h-11 rounded-xl border-gray-200 bg-gray-50" />
           {logoUrl && (
             <div className="mt-3 flex items-center gap-3">
               <div className="h-16 w-16 overflow-hidden rounded-2xl border border-gray-100 bg-gray-50">
@@ -748,36 +665,21 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
             </div>
           )}
         </div>
-
         <div className="space-y-2">
           <Label className="text-sm font-medium text-gray-700">Descrição</Label>
-          <Input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Uma frase de apresentação..."
-            className="h-11 rounded-xl border-gray-200 bg-gray-50"
-          />
+          <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Uma frase de apresentação..." className="h-11 rounded-xl border-gray-200 bg-gray-50" />
           <p className="text-xs text-gray-400">Curta frase de boas-vindas para seus clientes.</p>
         </div>
       </div>
-
-      <Button
-        onClick={save}
-        disabled={saving}
-        className="rounded-full bg-black px-8 text-white hover:bg-gray-800"
-      >
-        {saving ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : (
-          <Check className="mr-2 h-4 w-4" />
-        )}
+      <Button onClick={save} disabled={saving} className="rounded-full bg-black px-8 text-white hover:bg-gray-800">
+        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
         Salvar
       </Button>
     </div>
   );
 }
 
-// ─── Aba: Cores ──────────────────────────────────────────────────────────────
+// ─── Aba: Cores ─────────────────────────────────────────────────────────────
 function ColorsTab({ store }: { store: Record<string, string> }) {
   const [primary, setPrimary] = useState(store.primary_color ?? "#111111");
   const [accent, setAccent] = useState(store.accent_color ?? "#555555");
@@ -787,14 +689,7 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
   const save = async () => {
     if (!currentCompanyId) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("companies")
-      .update({
-        primary_color: primary,
-        accent_color: accent,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", currentCompanyId);
+    const { error } = await supabase.from("companies").update({ primary_color: primary, accent_color: accent, updated_at: new Date().toISOString() }).eq("id", currentCompanyId);
     setSaving(false);
     if (error) toast.error(error.message);
     else toast.success("Cores atualizadas.");
@@ -803,62 +698,27 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
   return (
     <div className="space-y-6">
       <div className="grid gap-8 sm:grid-cols-2">
-        <div className="space-y-3">
-          <Label className="text-sm font-medium text-gray-700">Cor primária</Label>
-          <p className="text-xs text-gray-400">Botões, links e destaques principais.</p>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              value={primary}
-              onChange={(e) => setPrimary(e.target.value)}
-              className="h-14 w-20 shrink-0 cursor-pointer rounded-2xl border border-gray-200"
-            />
-            <Input
-              value={primary}
-              onChange={(e) => setPrimary(e.target.value)}
-              className="font-mono rounded-xl border-gray-200 bg-gray-50"
-            />
+        {[{ label: "Cor primária", sub: "Botões, links e destaques.", value: primary, set: setPrimary }, { label: "Cor de destaque", sub: "Elementos secundários.", value: accent, set: setAccent }].map(({ label, sub, value, set }) => (
+          <div key={label} className="space-y-3">
+            <Label className="text-sm font-medium text-gray-700">{label}</Label>
+            <p className="text-xs text-gray-400">{sub}</p>
+            <div className="flex items-center gap-3">
+              <input type="color" value={value} onChange={(e) => set(e.target.value)} className="h-14 w-20 shrink-0 cursor-pointer rounded-2xl border border-gray-200" />
+              <Input value={value} onChange={(e) => set(e.target.value)} className="font-mono rounded-xl border-gray-200 bg-gray-50" />
+            </div>
+            <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: value }} />
           </div>
-          <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: primary }} />
-        </div>
-
-        <div className="space-y-3">
-          <Label className="text-sm font-medium text-gray-700">Cor de destaque</Label>
-          <p className="text-xs text-gray-400">Elementos secundários e accents.</p>
-          <div className="flex items-center gap-3">
-            <input
-              type="color"
-              value={accent}
-              onChange={(e) => setAccent(e.target.value)}
-              className="h-14 w-20 shrink-0 cursor-pointer rounded-2xl border border-gray-200"
-            />
-            <Input
-              value={accent}
-              onChange={(e) => setAccent(e.target.value)}
-              className="font-mono rounded-xl border-gray-200 bg-gray-50"
-            />
-          </div>
-          <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: accent }} />
-        </div>
+        ))}
       </div>
-
-      <Button
-        onClick={save}
-        disabled={saving}
-        className="rounded-full bg-black px-8 text-white hover:bg-gray-800"
-      >
-        {saving ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : (
-          <Check className="mr-2 h-4 w-4" />
-        )}
+      <Button onClick={save} disabled={saving} className="rounded-full bg-black px-8 text-white hover:bg-gray-800">
+        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
         Salvar cores
       </Button>
     </div>
   );
 }
 
-// ─── Aba: Preços ─────────────────────────────────────────────────────────────
+// ─── Aba: Preços ───────────────────────────────────────────────────────────
 function PricesTab({ store }: { store: Record<string, string> }) {
   const [showPrices, setShowPrices] = useState(store.show_prices !== "false");
   const [stockFilter, setStockFilter] = useState(store.store_default_stock_filter ?? "available");
@@ -868,14 +728,7 @@ function PricesTab({ store }: { store: Record<string, string> }) {
   const save = async () => {
     if (!currentCompanyId) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("companies")
-      .update({
-        show_prices: showPrices ? "true" : "false",
-        store_default_stock_filter: stockFilter,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", currentCompanyId);
+    const { error } = await supabase.from("companies").update({ show_prices: showPrices ? "true" : "false", store_default_stock_filter: stockFilter, updated_at: new Date().toISOString() }).eq("id", currentCompanyId);
     setSaving(false);
     if (error) toast.error(error.message);
     else toast.success("Configurações salvas.");
@@ -891,21 +744,16 @@ function PricesTab({ store }: { store: Record<string, string> }) {
             </div>
             <div>
               <Label className="cursor-pointer text-sm font-medium text-gray-700">Exibir preços</Label>
-              <p className="mt-0.5 text-xs text-gray-400">
-                Mostrar valores dos produtos na loja virtual.
-              </p>
+              <p className="mt-0.5 text-xs text-gray-400">Mostrar valores dos produtos na loja virtual.</p>
             </div>
           </div>
           <Switch checked={showPrices} onCheckedChange={setShowPrices} />
         </div>
-
         <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50/50 p-5">
           <Label className="text-sm font-medium text-gray-700">Produtos exibidos</Label>
           <p className="mb-3 text-xs text-gray-400">Produtos que aparecem na vitrine.</p>
           <Select value={stockFilter} onValueChange={setStockFilter}>
-            <SelectTrigger className="rounded-xl border-gray-200 bg-white">
-              <SelectValue />
-            </SelectTrigger>
+            <SelectTrigger className="rounded-xl border-gray-200 bg-white"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="available">Apenas disponíveis</SelectItem>
               <SelectItem value="all">Todos os produtos</SelectItem>
@@ -913,24 +761,15 @@ function PricesTab({ store }: { store: Record<string, string> }) {
           </Select>
         </div>
       </div>
-
-      <Button
-        onClick={save}
-        disabled={saving}
-        className="rounded-full bg-black px-8 text-white hover:bg-gray-800"
-      >
-        {saving ? (
-          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        ) : (
-          <Check className="mr-2 h-4 w-4" />
-        )}
+      <Button onClick={save} disabled={saving} className="rounded-full bg-black px-8 text-white hover:bg-gray-800">
+        {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Check className="mr-2 h-4 w-4" />}
         Salvar
       </Button>
     </div>
   );
 }
 
-// ─── Componente principal ─────────────────────────────────────────────────────
+// ─── Componente principal ─────────────────────────────────────────────────
 type TabId = "identity" | "colors" | "prices" | "vitrine";
 
 const TABS: { id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -950,18 +789,8 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   useEffect(() => {
     if (!currentCompanyId) return;
     Promise.all([
-      supabase
-        .from("companies")
-        .select(
-          "store_display_name, description, logo_url, primary_color, accent_color, show_prices, store_default_stock_filter"
-        )
-        .eq("id", currentCompanyId)
-        .maybeSingle(),
-      supabase
-        .from("storefront_sections")
-        .select("id, title, product_ids, position")
-        .eq("company_id", currentCompanyId)
-        .order("position"),
+      supabase.from("companies").select("store_display_name, description, logo_url, primary_color, accent_color, show_prices, store_default_stock_filter").eq("id", currentCompanyId).maybeSingle(),
+      supabase.from("storefront_sections").select("id, title, product_ids, position").eq("company_id", currentCompanyId).order("position"),
     ]).then(([{ data: companyData }, { data: sectionsData }]) => {
       setStore((companyData as Record<string, string>) ?? {});
       setSections((sectionsData as Section[]) ?? []);
@@ -971,59 +800,24 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
 
   const saveSection = async (s: Section) => {
     if (!currentCompanyId) return;
-    const { error } = await supabase
-      .from("storefront_sections")
-      .upsert(
-        {
-          id: s.id,
-          company_id: currentCompanyId,
-          title: s.title,
-          product_ids: s.product_ids,
-          position: s.position,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" }
-      );
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
+    const { error } = await supabase.from("storefront_sections").upsert({ id: s.id, company_id: currentCompanyId, title: s.title, product_ids: s.product_ids, position: s.position, updated_at: new Date().toISOString() }, { onConflict: "id" });
+    if (error) { toast.error(error.message); return; }
     setSections((prev) => prev.map((x) => (x.id === s.id ? s : x)));
     toast.success("Seção salva.");
   };
 
   const addSection = async (partial: Partial<Section>) => {
     if (!currentCompanyId) return;
-    const newSection: Section = {
-      id: crypto.randomUUID(),
-      title: partial.title ?? "",
-      product_ids: partial.product_ids ?? [],
-      position: sections.length,
-    };
-    const { error } = await supabase
-      .from("storefront_sections")
-      .insert({
-        id: newSection.id,
-        company_id: currentCompanyId,
-        title: newSection.title,
-        product_ids: newSection.product_ids,
-        position: newSection.position,
-      });
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
+    const newSection: Section = { id: crypto.randomUUID(), title: partial.title ?? "", product_ids: partial.product_ids ?? [], position: sections.length };
+    const { error } = await supabase.from("storefront_sections").insert({ id: newSection.id, company_id: currentCompanyId, title: newSection.title, product_ids: newSection.product_ids, position: newSection.position });
+    if (error) { toast.error(error.message); return; }
     setSections((prev) => [...prev, newSection]);
     toast.success("Seção criada.");
   };
 
   const deleteSection = async (id: string) => {
     if (!currentCompanyId) return;
-    await supabase
-      .from("storefront_sections")
-      .delete()
-      .eq("id", id)
-      .eq("company_id", currentCompanyId);
+    await supabase.from("storefront_sections").delete().eq("id", id).eq("company_id", currentCompanyId);
     setSections((prev) => prev.filter((s) => s.id !== id));
     toast.success("Seção removida.");
   };
@@ -1038,7 +832,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
       <div className="border-b border-gray-100 bg-white">
         <div className="mx-auto max-w-4xl px-4 pt-8 pb-6">
           <div className="flex items-center gap-4">
@@ -1051,8 +844,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
             </div>
           </div>
         </div>
-
-        {/* Tab bar */}
         <div className="mx-auto max-w-4xl px-4">
           <div className="flex gap-1 overflow-x-auto">
             {TABS.map((tab) => (
@@ -1060,7 +851,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "flex items-center gap-2 px-4 py-3 text-sm font-medium transition-all rounded-t-xl",
+                  "flex items-center gap-2 rounded-t-xl px-4 py-3 text-sm font-medium transition-all",
                   activeTab === tab.id
                     ? "border-b-2 border-black -mb-px bg-gray-50 text-gray-900"
                     : "text-gray-400 hover:bg-gray-50 hover:text-gray-600"
@@ -1074,43 +865,26 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {/* Content */}
       <div className="mx-auto max-w-4xl px-4 py-8">
         <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
           {activeTab === "vitrine" && (
-            <div className="space-y-4">
-              <StorefrontSectionsTab
-                sections={sections}
-                onAdd={addSection}
-                onUpdate={saveSection}
-                onDelete={deleteSection}
-              />
-            </div>
+            <StorefrontSectionsTab sections={sections} onAdd={addSection} onUpdate={saveSection} onDelete={deleteSection} />
           )}
           {activeTab === "identity" && (
             <div className="space-y-4">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900">Identidade</h2>
-                <p className="mt-1 text-sm text-gray-400">Nome, logo e descrição da sua loja.</p>
-              </div>
+              <div className="mb-6"><h2 className="text-lg font-semibold text-gray-900">Identidade</h2><p className="mt-1 text-sm text-gray-400">Nome, logo e descrição da sua loja.</p></div>
               <IdentityTab store={store} />
             </div>
           )}
           {activeTab === "colors" && (
             <div className="space-y-4">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900">Cores</h2>
-                <p className="mt-1 text-sm text-gray-400">Personalize as cores da sua loja.</p>
-              </div>
+              <div className="mb-6"><h2 className="text-lg font-semibold text-gray-900">Cores</h2><p className="mt-1 text-sm text-gray-400">Personalize as cores da sua loja.</p></div>
               <ColorsTab store={store} />
             </div>
           )}
           {activeTab === "prices" && (
             <div className="space-y-4">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900">Preços e estoque</h2>
-                <p className="mt-1 text-sm text-gray-400">Controle a exibição de preços e produtos.</p>
-              </div>
+              <div className="mb-6"><h2 className="text-lg font-semibold text-gray-900">Preços e estoque</h2><p className="mt-1 text-sm text-gray-400">Controle a exibição de preços e produtos.</p></div>
               <PricesTab store={store} />
             </div>
           )}

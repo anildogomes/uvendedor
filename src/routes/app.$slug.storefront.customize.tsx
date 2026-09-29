@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StorefrontCustomizePage } from "@/components/storefront-customize-page";
+import { StorefrontCustomizePage } from "@/components/storefront-customize-section";
 
 export const Route = createFileRoute("/app/$slug/storefront/customize")({
   head: () => ({ meta: [{ title: "Personalização da loja" }] }),

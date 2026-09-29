@@ -80,12 +80,14 @@ function ProductSearchModal({
   onConfirm,
   title = "Buscar produtos",
   description = "Selecione os produtos para adicionar.",
+  initialSelected = [],
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: (productIds: string[]) => void;
   title?: string;
   description?: string;
+  initialSelected?: string[];
 }) {
   const { currentCompanyId } = useAuth();
   const productsTick = useProductsRealtime(currentCompanyId);
@@ -95,6 +97,14 @@ function ProductSearchModal({
   const [searching, setSearching] = useState(false);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [showPreview, setShowPreview] = useState(false);
+
+  // Restore selection when modal opens with initialSelected
+  useEffect(() => {
+    if (open && initialSelected.length > 0) {
+      setSelected(new Set(initialSelected));
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -149,20 +159,40 @@ function ProductSearchModal({
       setSelected(new Set());
       setQuery("");
       setResults([]);
+      setShowPreview(false);
     }
     onOpenChange(o);
   };
 
+  const hasResults = results.length > 0 || (query.trim().length >= 2 && !searching);
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0">
+        {/* Header */}
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-4 pb-3 pt-4">
-          <DialogTitle className="text-base">{title}</DialogTitle>
-          <DialogDescription className="text-xs">{description}</DialogDescription>
-        </DialogHeader>
+          <div className="flex items-center justify-between">
+            <div>
+              <DialogTitle className="text-base">{title}</DialogTitle>
+              <DialogDescription className="text-xs">{description}</DialogDescription>
+            </div>
+            {/* Badge de selecionados + toggle preview no mobile */}
+            <div className="flex items-center gap-2">
+              {selected.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowPreview((p) => !p)}
+                  className="flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 lg:hidden"
+                >
+                  <Check className="h-3 w-3" />
+                  {selected.size}
+                </button>
+              )}
+            </div>
+          </div>
 
-        <div className="shrink-0 space-y-2 border-b border-border bg-muted/30 px-4 py-3">
-          <div className="flex items-center gap-2">
+          {/* Campo de busca */}
+          <div className="mt-3 flex items-center gap-2">
             <div className="relative flex-1">
               {searching ? (
                 <Loader2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
@@ -196,109 +226,200 @@ function ProductSearchModal({
               Esgotados
             </label>
           </div>
-        </div>
+        </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-          {query.trim().length < 2 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Digite ao menos 2 caracteres para buscar.
-            </p>
-          ) : results.length === 0 ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              {searching ? "Buscando..." : "Nenhum produto encontrado"}
-              {!showOutOfStock && !searching ? " em estoque." : "."}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {results.map((p) => {
-                const isSelected = selected.has(p.id);
-                return (
-                  <div
-                    key={p.id}
-                    className={cn(
-                      "flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-all",
-                      isSelected
-                        ? "border-emerald-400 bg-emerald-50/60"
-                        : "border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm"
-                    )}
-                    onClick={() => toggle(p.id)}
-                  >
-                    {/* Checkbox */}
-                    <div
-                      className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
-                        isSelected
-                          ? "border-emerald-500 bg-emerald-500 text-white"
-                          : "border-gray-200 bg-white"
-                      )}
-                    >
-                      {isSelected && <Check className="h-3 w-3" />}
-                    </div>
-
-                    {/* Image */}
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-                      {p.image_url ? (
-                        <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="grid h-full w-full place-items-center">
-                          <ShoppingBag className="h-5 w-5 text-gray-200" />
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Info */}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-gray-800">{p.name}</p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        {p.sku && (
-                          <span className="text-[10px] font-mono text-gray-400">{p.sku}</span>
-                        )}
-                        {p.price !== undefined && (
-                          <span className="text-xs font-semibold text-gray-700">
-                            R$ {Number(p.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                          </span>
-                        )}
-                        {p.stock != null && (
-                          <span className={cn("text-[10px]", p.stock > 0 ? "text-green-600" : "text-red-500")}>
-                            {p.stock > 0 ? `${p.stock} un.` : "Esgotado"}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Add button */}
-                    <Button
-                      size="sm"
-                      variant={isSelected ? "default" : "outline"}
-                      className={cn(
-                        "shrink-0 h-8 rounded-full text-xs px-3 transition-all",
-                        isSelected
-                          ? "bg-emerald-500 hover:bg-emerald-600 text-white"
-                          : "border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-600"
-                      )}
-                      onClick={(e) => { e.stopPropagation(); toggle(p.id); }}
-                    >
-                      <Plus className="h-3.5 w-3.5 mr-1" />
-                      {isSelected ? "Adicionado" : "Adicionar"}
-                    </Button>
-                  </div>
-                );
-              })}
+        {/* Corpo: preview à esquerda (desktop) + resultados à direita */}
+        <div className="flex flex-1 overflow-hidden">
+          {/* Sidebar de prévia – desktop: sempre visível | mobile: toggle */}
+          <div
+            className={cn(
+              "flex flex-col border-r border-border bg-muted/20",
+              "w-56 shrink-0",
+              // Mobile: hide by default, show when toggled
+              "hidden lg:flex"
+            )}
+          >
+            <div className="shrink-0 border-b border-border px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Selecionados ({selected.size})
+              </p>
             </div>
-          )}
+            <div className="flex-1 overflow-y-auto overscroll-contain p-2">
+              {selected.size === 0 ? (
+                <p className="p-2 text-xs text-muted-foreground">Nenhum produto selecionado.</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {Array.from(selected).map((id) => {
+                    const p = results.find((r) => r.id === id);
+                    if (!p) return null;
+                    return (
+                      <div key={id} className="flex items-center gap-2 rounded-lg bg-white p-2 shadow-sm">
+                        <div className="h-9 w-9 shrink-0 overflow-hidden rounded-md bg-gray-100">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="grid h-full w-full place-items-center">
+                              <ShoppingBag className="h-4 w-4 text-gray-200" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[11px] font-medium text-gray-700">{p.name}</p>
+                          {p.sku && <p className="truncate text-[10px] text-gray-400">{p.sku}</p>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => toggle(id)}
+                          className="shrink-0 rounded-full p-1 text-gray-400 hover:bg-red-50 hover:text-red-400"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Resultados da busca */}
+          <div className="flex-1 overflow-y-auto overscroll-contain">
+            {/* Mobile preview toggle overlay */}
+            {showPreview && (
+              <div className="border-b border-border bg-muted/40 p-3 lg:hidden">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    Selecionados ({selected.size})
+                  </p>
+                  <button onClick={() => setShowPreview(false)} className="text-muted-foreground hover:text-foreground">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {Array.from(selected).map((id) => {
+                    const p = results.find((r) => r.id === id);
+                    if (!p) return null;
+                    return (
+                      <div key={id} className="shrink-0">
+                        <div className="relative h-14 w-14 overflow-hidden rounded-xl bg-gray-100">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="grid h-full w-full place-items-center">
+                              <ShoppingBag className="h-5 w-5 text-gray-200" />
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => toggle(id)}
+                            className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-white shadow"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="p-3">
+              {query.trim().length < 2 ? (
+                <p className="py-12 text-center text-sm text-muted-foreground">
+                  Digite ao menos 2 caracteres para buscar.
+                </p>
+              ) : results.length === 0 ? (
+                <p className="py-12 text-center text-sm text-muted-foreground">
+                  {searching ? "Buscando..." : "Nenhum produto encontrado"}
+                  {!showOutOfStock && !searching ? " em estoque." : "."}
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {results.map((p) => {
+                    const isSelected = selected.has(p.id);
+                    return (
+                      <div
+                        key={p.id}
+                        className={cn(
+                          "flex flex-col gap-2 rounded-xl border p-3 transition-all sm:flex-row sm:items-center",
+                          isSelected
+                            ? "border-emerald-400 bg-emerald-50/60"
+                            : "border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm"
+                        )}
+                        onClick={() => toggle(p.id)}
+                      >
+                        {/* Image */}
+                        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gray-100">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="grid h-full w-full place-items-center">
+                              <ShoppingBag className="h-6 w-6 text-gray-200" />
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Info */}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-medium text-gray-800 sm:text-sm">{p.name}</p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                            {p.sku && (
+                              <span className="text-[10px] font-mono text-gray-400">{p.sku}</span>
+                            )}
+                            {p.price !== undefined && (
+                              <span className="text-xs font-semibold text-gray-700">
+                                R$ {Number(p.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                              </span>
+                            )}
+                            {p.stock != null && (
+                              <span className={cn(
+                                "text-[10px]",
+                                p.stock > 0 ? "text-green-600" : "text-red-500"
+                              )}>
+                                {p.stock > 0 ? `${p.stock} un.` : "Esgotado"}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Add button */}
+                        <Button
+                          size="sm"
+                          variant={isSelected ? "default" : "outline"}
+                          className={cn(
+                            "shrink-0 h-8 rounded-full text-xs px-3 transition-all w-full sm:w-auto",
+                            isSelected
+                              ? "bg-emerald-500 hover:bg-emerald-600 text-white"
+                              : "border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-600"
+                          )}
+                          onClick={(e) => { e.stopPropagation(); toggle(p.id); }}
+                        >
+                          <Plus className="h-3.5 w-3.5 sm:mr-1" />
+                          <span className={cn("hidden", !isSelected ? "sm:inline" : "")}>Adicionar</span>
+                          <span className={cn("hidden", isSelected ? "sm:inline" : "")}>Adicionado</span>
+                        </Button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
+        {/* Footer com ação */}
         {selected.size > 0 && (
           <div className="shrink-0 border-t border-border bg-muted/40 px-4 py-3">
-            <div className="mb-2 text-xs text-muted-foreground">
-              <strong className="text-foreground">{selected.size}</strong> produto
-              {selected.size > 1 ? "s" : ""} selecionado{selected.size > 1 ? "s" : ""}
+            <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
+              <span><strong className="text-foreground">{selected.size}</strong> produto{selected.size > 1 ? "s" : ""} selecionado{selected.size > 1 ? "s" : ""}</span>
+              <button onClick={() => setSelected(new Set())} className="hover:text-foreground">Limpar tudo</button>
             </div>
             <Button
               onClick={handleConfirm}
               className="w-full bg-emerald-600 hover:bg-emerald-700"
             >
-              <Check className="mr-1.5 h-4 w-4" /> Confirmar seleção
+              <Check className="mr-1.5 h-4 w-4" /> Confirmar ({selected.size})
             </Button>
           </div>
         )}
@@ -327,8 +448,8 @@ function SectionCard({
     <div className="group rounded-2xl border border-gray-200 bg-white p-5 transition hover:shadow-md">
       <div className="mb-4 flex items-start justify-between">
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-[15px] text-gray-900 truncate">{section.title}</h3>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <h3 className="truncate font-semibold text-[15px] text-gray-900">{section.title}</h3>
+          <p className="mt-0.5 text-xs text-gray-400">
             {items.length} produto{items.length !== 1 ? "s" : ""}
           </p>
         </div>
@@ -337,7 +458,7 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={onAddProducts}
-            className="h-8 gap-1 text-xs rounded-full px-3 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+            className="h-8 gap-1 rounded-full px-3 text-xs text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
           >
             <Plus className="h-3.5 w-3.5" />
             Adicionar
@@ -346,7 +467,7 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={onEdit}
-            className="h-8 gap-1 text-xs rounded-full px-3 text-gray-500 hover:bg-gray-100"
+            className="h-8 gap-1 rounded-full px-3 text-xs text-gray-500 hover:bg-gray-100"
           >
             <Pencil className="h-3.5 w-3.5" />
             Editar
@@ -355,7 +476,7 @@ function SectionCard({
             size="sm"
             variant="ghost"
             onClick={onDelete}
-            className="h-8 w-8 p-0 text-red-400 hover:text-red-500 hover:bg-red-50 rounded-full"
+            className="h-8 w-8 rounded-full p-0 text-red-400 hover:bg-red-50 hover:text-red-500"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -366,14 +487,14 @@ function SectionCard({
         <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-gray-100 p-6 text-center">
           <ShoppingBag className="h-6 w-6 text-gray-300" />
           <p className="text-sm text-gray-400">Nenhum produto</p>
-          <Button size="sm" variant="outline" onClick={onAddProducts} className="rounded-full text-xs h-8">
+          <Button size="sm" variant="outline" onClick={onAddProducts} className="h-8 rounded-full text-xs">
             <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar produtos
           </Button>
         </div>
       ) : (
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+        <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
           {items.slice(0, 10).map((p) => (
-            <div key={p.id} className="shrink-0 w-16">
+            <div key={p.id} className="w-16 shrink-0">
               <div className="aspect-square w-16 overflow-hidden rounded-xl bg-gray-50">
                 {p.image_url ? (
                   <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
@@ -474,7 +595,7 @@ function SectionFormModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex: Mais Vendidos, Novidades, Ofertas..."
-              className="rounded-xl bg-gray-50 border-gray-200 h-10"
+              className="h-10 rounded-xl border-gray-200 bg-gray-50"
               autoFocus
             />
           </div>
@@ -489,7 +610,7 @@ function SectionFormModal({
                 variant="outline"
                 size="sm"
                 onClick={onOpenSearch}
-                className="h-7 gap-1 text-xs rounded-full px-3 border-gray-200"
+                className="h-7 gap-1 rounded-full border-gray-200 px-3 text-xs"
               >
                 <Search className="h-3 w-3" /> Buscar produtos
               </Button>
@@ -505,13 +626,13 @@ function SectionFormModal({
                   size="sm"
                   variant="outline"
                   onClick={onOpenSearch}
-                  className="mt-3 rounded-full text-xs h-8"
+                  className="mt-3 h-8 rounded-full text-xs"
                 >
                   <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar produtos
                 </Button>
               </div>
             ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto">
+              <div className="max-h-64 space-y-2 overflow-y-auto">
                 {selected.map((p) => (
                   <div
                     key={p.id}
@@ -644,6 +765,11 @@ function StorefrontSectionsTab({
     }
   };
 
+  // Current product IDs for the section being edited
+  const currentSectionIds = editingSection?.id
+    ? (sections.find((s) => s.id === editingSection.id)?.product_ids ?? [])
+    : [];
+
   return (
     <>
       {/* Header da aba */}
@@ -655,7 +781,7 @@ function StorefrontSectionsTab({
         </div>
         <Button
           onClick={handleOpenCreate}
-          className="rounded-full bg-black hover:bg-gray-800 text-white gap-1.5 h-9 px-4"
+          className="h-9 gap-1.5 rounded-full bg-black px-4 text-white hover:bg-gray-800"
         >
           <Plus className="h-4 w-4" /> Nova seção
         </Button>
@@ -673,7 +799,7 @@ function StorefrontSectionsTab({
               Crie seções para organizar sua vitrine em categorias.
             </p>
           </div>
-          <Button onClick={handleOpenCreate} className="rounded-full bg-black hover:bg-gray-800 text-white mt-1">
+          <Button onClick={handleOpenCreate} className="mt-1 rounded-full bg-black text-white hover:bg-gray-800">
             <Plus className="mr-1.5 h-4 w-4" /> Criar primeira seção
           </Button>
         </div>
@@ -693,7 +819,7 @@ function StorefrontSectionsTab({
           <button
             type="button"
             onClick={handleOpenCreate}
-            className="flex min-h-[140px] items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-gray-300 hover:text-gray-500 hover:bg-gray-50"
+            className="flex min-h-[140px] items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-gray-300 hover:bg-gray-50 hover:text-gray-500"
           >
             <div className="flex flex-col items-center gap-2">
               <Plus className="h-6 w-6" />
@@ -727,6 +853,7 @@ function StorefrontSectionsTab({
             ? "Selecione produtos para adicionar à seção."
             : "Selecione os produtos para adicionar."
         }
+        initialSelected={currentSectionIds}
       />
 
       {/* Dialog de confirmação de exclusão */}
@@ -787,7 +914,7 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Sua Loja"
-            className="rounded-xl bg-gray-50 border-gray-200 h-11"
+            className="h-11 rounded-xl border-gray-200 bg-gray-50"
           />
           <p className="text-xs text-gray-400">Exibido no topo da sua loja virtual.</p>
         </div>
@@ -798,7 +925,7 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
             value={logoUrl}
             onChange={(e) => setLogoUrl(e.target.value)}
             placeholder="https://..."
-            className="rounded-xl bg-gray-50 border-gray-200 h-11"
+            className="h-11 rounded-xl border-gray-200 bg-gray-50"
           />
           <p className="text-xs text-gray-400">Cole a URL de uma imagem hospedada.</p>
           {logoUrl && (
@@ -817,7 +944,7 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Uma frase de apresentação..."
-            className="rounded-xl bg-gray-50 border-gray-200 h-11"
+            className="h-11 rounded-xl border-gray-200 bg-gray-50"
           />
           <p className="text-xs text-gray-400">Curta frase de boas-vindas para seus clientes.</p>
         </div>
@@ -826,7 +953,7 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
       <Button
         onClick={save}
         disabled={saving}
-        className="rounded-full bg-black hover:bg-gray-800 text-white px-8"
+        className="rounded-full bg-black px-8 text-white hover:bg-gray-800"
       >
         {saving ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -878,7 +1005,7 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
             <Input
               value={primary}
               onChange={(e) => setPrimary(e.target.value)}
-              className="font-mono rounded-xl bg-gray-50 border-gray-200"
+              className="font-mono rounded-xl border-gray-200 bg-gray-50"
             />
           </div>
           <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: primary }} />
@@ -897,7 +1024,7 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
             <Input
               value={accent}
               onChange={(e) => setAccent(e.target.value)}
-              className="font-mono rounded-xl bg-gray-50 border-gray-200"
+              className="font-mono rounded-xl border-gray-200 bg-gray-50"
             />
           </div>
           <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: accent }} />
@@ -907,7 +1034,7 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
       <Button
         onClick={save}
         disabled={saving}
-        className="rounded-full bg-black hover:bg-gray-800 text-white px-8"
+        className="rounded-full bg-black px-8 text-white hover:bg-gray-800"
       >
         {saving ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -948,12 +1075,12 @@ function PricesTab({ store }: { store: Record<string, string> }) {
       <div className="space-y-3">
         <div className="flex items-center justify-between rounded-2xl border border-gray-100 bg-gray-50/50 p-5">
           <div className="flex items-center gap-4">
-            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-white border border-gray-100">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-gray-100 bg-white">
               <BarChart3 className="h-5 w-5 text-gray-500" />
             </div>
             <div>
-              <Label className="text-sm font-medium text-gray-700 cursor-pointer">Exibir preços</Label>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <Label className="cursor-pointer text-sm font-medium text-gray-700">Exibir preços</Label>
+              <p className="mt-0.5 text-xs text-gray-400">
                 Mostrar valores dos produtos na loja virtual.
               </p>
             </div>
@@ -963,9 +1090,9 @@ function PricesTab({ store }: { store: Record<string, string> }) {
 
         <div className="space-y-2 rounded-2xl border border-gray-100 bg-gray-50/50 p-5">
           <Label className="text-sm font-medium text-gray-700">Produtos exibidos</Label>
-          <p className="text-xs text-gray-400 mb-3">Produtos que aparecem na vitrine.</p>
+          <p className="mb-3 text-xs text-gray-400">Produtos que aparecem na vitrine.</p>
           <Select value={stockFilter} onValueChange={setStockFilter}>
-            <SelectTrigger className="rounded-xl bg-white border-gray-200">
+            <SelectTrigger className="rounded-xl border-gray-200 bg-white">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -979,7 +1106,7 @@ function PricesTab({ store }: { store: Record<string, string> }) {
       <Button
         onClick={save}
         disabled={saving}
-        className="rounded-full bg-black hover:bg-gray-800 text-white px-8"
+        className="rounded-full bg-black px-8 text-white hover:bg-gray-800"
       >
         {saving ? (
           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1101,15 +1228,15 @@ export function StorefrontCustomizePage() {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Header */}
-      <div className="bg-white border-b border-gray-100">
+      <div className="border-b border-gray-100 bg-white">
         <div className="mx-auto max-w-4xl px-4 pt-8 pb-6">
           <div className="flex items-center gap-4">
             <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-black">
               <Store className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Personalização</h1>
-              <p className="text-sm text-gray-400 mt-0.5">Configure sua loja virtual</p>
+              <h1 className="text-2xl font-semibold tracking-tight text-gray-900">Personalização</h1>
+              <p className="mt-0.5 text-sm text-gray-400">Configure sua loja virtual</p>
             </div>
           </div>
         </div>
@@ -1124,8 +1251,8 @@ export function StorefrontCustomizePage() {
                 className={cn(
                   "flex items-center gap-2 px-4 py-3 text-sm font-medium transition-all rounded-t-xl",
                   activeTab === tab.id
-                    ? "text-gray-900 border-b-2 border-black -mb-px bg-gray-50"
-                    : "text-gray-400 hover:text-gray-600 hover:bg-gray-50"
+                    ? "border-b-2 border-black -mb-px bg-gray-50 text-gray-900"
+                    : "text-gray-400 hover:bg-gray-50 hover:text-gray-600"
                 )}
               >
                 <tab.icon className="h-4 w-4 shrink-0" />
@@ -1138,7 +1265,7 @@ export function StorefrontCustomizePage() {
 
       {/* Content */}
       <div className="mx-auto max-w-4xl px-4 py-8">
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8">
+        <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
           {activeTab === "vitrine" && (
             <div className="space-y-4">
               <div className="mb-6">

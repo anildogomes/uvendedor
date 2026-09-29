@@ -46,7 +46,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ProductCard } from "@/components/product-card";
 import {
   Select,
   SelectContent,
@@ -97,41 +96,6 @@ function ProductSearchModal({
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const [priceListId, setPriceListId] = useState<string>("");
-  const [priceLists, setPriceLists] = useState<{
-    id: string;
-    name: string;
-    is_default: boolean;
-    adjustment_type: string;
-    adjustment_percent: number;
-  }[]>([]);
-
-  useEffect(() => {
-    if (!currentCompanyId) return;
-    supabase
-      .from("price_lists")
-      .select("id, name, is_default, adjustment_type, adjustment_percent")
-      .eq("company_id", currentCompanyId)
-      .order("is_default", { ascending: false })
-      .then(({ data }) => {
-        const list = ((data as typeof priceLists) ?? []).map((p) => ({
-          ...p,
-          adjustment_percent: Number(p.adjustment_percent),
-        }));
-        setPriceLists(list);
-        const def = list.find((p) => p.is_default) ?? list[0];
-        if (def) setPriceListId(def.id);
-      });
-  }, [currentCompanyId]);
-
-  const selectedList = priceLists.find((p) => p.id === priceListId) ?? null;
-  const priceMultiplier = selectedList?.adjustment_percent
-    ? selectedList.adjustment_type === "DECREASE"
-      ? 1 - Number(selectedList.adjustment_percent) / 100
-      : 1 + Number(selectedList.adjustment_percent) / 100
-    : 1;
-  const priceFor = (base: number) => Math.max(0, base * priceMultiplier);
-
   useEffect(() => {
     if (!currentCompanyId) return;
     const q = query.trim();
@@ -151,7 +115,7 @@ function ProductSearchModal({
           id: p.id,
           name: p.name,
           sku: p.sku,
-          price: priceFor(Number(p.price)),
+          price: Number(p.price),
           brand: p.brand,
           category: p.category,
           stock: p.stock,
@@ -232,23 +196,6 @@ function ProductSearchModal({
               Esgotados
             </label>
           </div>
-          {priceLists.length > 1 && (
-            <select
-              value={priceListId}
-              onChange={(e) => setPriceListId(e.target.value)}
-              className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-            >
-              {priceLists.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {p.is_default ? " (padrão)" : ""}
-                  {p.adjustment_percent
-                    ? ` · ${p.adjustment_type === "DECREASE" ? "−" : "+"}${p.adjustment_percent}%`
-                    : ""}
-                </option>
-              ))}
-            </select>
-          )}
         </div>
 
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3">
@@ -262,18 +209,81 @@ function ProductSearchModal({
               {!showOutOfStock && !searching ? " em estoque." : "."}
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-              {results.map((p) => (
-                <ProductCard
-                  key={p.id}
-                  product={p}
-                  mode="quote"
-                  notifyCompanyId={currentCompanyId ?? undefined}
-                  onAdd={() => {
-                    toggle(p.id);
-                  }}
-                />
-              ))}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {results.map((p) => {
+                const isSelected = selected.has(p.id);
+                return (
+                  <div
+                    key={p.id}
+                    className={cn(
+                      "flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-all",
+                      isSelected
+                        ? "border-emerald-400 bg-emerald-50/60"
+                        : "border-gray-100 bg-white hover:border-gray-200 hover:shadow-sm"
+                    )}
+                    onClick={() => toggle(p.id)}
+                  >
+                    {/* Checkbox */}
+                    <div
+                      className={cn(
+                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors",
+                        isSelected
+                          ? "border-emerald-500 bg-emerald-500 text-white"
+                          : "border-gray-200 bg-white"
+                      )}
+                    >
+                      {isSelected && <Check className="h-3 w-3" />}
+                    </div>
+
+                    {/* Image */}
+                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="grid h-full w-full place-items-center">
+                          <ShoppingBag className="h-5 w-5 text-gray-200" />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Info */}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-gray-800">{p.name}</p>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        {p.sku && (
+                          <span className="text-[10px] font-mono text-gray-400">{p.sku}</span>
+                        )}
+                        {p.price !== undefined && (
+                          <span className="text-xs font-semibold text-gray-700">
+                            R$ {Number(p.price).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                          </span>
+                        )}
+                        {p.stock != null && (
+                          <span className={cn("text-[10px]", p.stock > 0 ? "text-green-600" : "text-red-500")}>
+                            {p.stock > 0 ? `${p.stock} un.` : "Esgotado"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Add button */}
+                    <Button
+                      size="sm"
+                      variant={isSelected ? "default" : "outline"}
+                      className={cn(
+                        "shrink-0 h-8 rounded-full text-xs px-3 transition-all",
+                        isSelected
+                          ? "bg-emerald-500 hover:bg-emerald-600 text-white"
+                          : "border-gray-200 text-gray-600 hover:border-emerald-300 hover:text-emerald-600"
+                      )}
+                      onClick={(e) => { e.stopPropagation(); toggle(p.id); }}
+                    >
+                      <Plus className="h-3.5 w-3.5 mr-1" />
+                      {isSelected ? "Adicionado" : "Adicionar"}
+                    </Button>
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>

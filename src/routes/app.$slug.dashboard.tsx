@@ -230,19 +230,20 @@ function SearchPage() {
   // Clear brand filter, keep query text and re-search
   const clearBrand = () => {
     setBrand(null);
-    if (debounced) {
+    if (query) {
       setLoading(true);
       (async () => {
+        const searchQ = query.trim();
         const { data: funcData, error: funcError } = await supabase.rpc("fuzzy_product_search", {
           _company: currentCompanyId,
-          _query: debounced,
+          _query: searchQ,
           _limit_count: 200,
           _show_all: availability === "all",
           _order_by: "sku",
           _order_dir: "asc",
         });
         if (funcError || !funcData || funcData.length === 0) {
-          const tokens = debounced.split(/\s+/).filter(Boolean);
+          const tokens = searchQ.split(/\s+/).filter(Boolean);
           let req = supabase
             .from("products")
             .select("id, name, sku, brand, category, price, stock, image_url")
@@ -263,11 +264,14 @@ function SearchPage() {
         }
         setLoading(false);
       })();
+    } else {
+      setResults(null);
+      setBrandOptions([]);
     }
   };
 
-  // Determina o que buscar: texto digitado OU marca selecionada
-  const searchTerm = brand ? brand : debounced;
+  // Determina o que buscar: texto digitado E marca selecionada (se houver)
+  const searchTerm = debounced;
 
   // Busca server-side ilimitada usando fuzzy_product_search
   useEffect(() => {
@@ -352,19 +356,16 @@ function SearchPage() {
         <div className="mt-8 w-full max-w-2xl space-y-3">
           {/* Barra de Busca Principal - Novo Design */}
           <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
-            {/* Seleção de Marca - sempre visível */}
-            {brandOptions.length > 0 && (
+            {/* Seleção de Marca - visível quando há marcas ou marca selecionada */}
+            {(brandOptions.length > 0 || brand) && (
               <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-3 py-2">
                 <Select
                   value={brand ?? "__all"}
                   onValueChange={(v) => {
                     if (v === "__all") {
                       setBrand(null);
-                      setResults(null);
                     } else {
                       setBrand(v);
-                      setQuery("");
-                      setDebounced("");
                     }
                   }}
                 >
@@ -403,10 +404,26 @@ function SearchPage() {
                 setQuery(e.target.value);
                 if (e.target.value) setBrand(null);
               }}
-              placeholder="BUSCAR PRODUTOS..."
+              placeholder={brand ? `Buscar em "${brand}"...` : "BUSCAR PRODUTOS..."}
               aria-label="Buscar produtos"
               className="h-14 w-full bg-transparent px-3 text-sm font-medium uppercase tracking-wide outline-none placeholder:text-[#94A3B8] placeholder:normal-case"
             />
+            {/* Botão limpar texto de busca */}
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setDebounced("");
+                  setBrand(null);
+                  setResults(null);
+                }}
+                className="mr-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-[#1E293B]"
+                aria-label="Limpar busca"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
 
             {/* Ícone Olho com Popover */}
             <Popover>

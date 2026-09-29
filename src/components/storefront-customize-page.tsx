@@ -74,15 +74,19 @@ type ProductSearchResult = {
   image_url?: string | null;
 };
 
-// ─── Busca de produtos ────────────────────────────────────────────────────────
-function ProductSearchDialog({
+// ─── Modal de busca de produtos (reutilizável) ────────────────────────────────
+function ProductSearchModal({
   open,
   onOpenChange,
   onConfirm,
+  title = "Buscar produtos",
+  description = "Selecione os produtos para adicionar.",
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   onConfirm: (productIds: string[]) => void;
+  title?: string;
+  description?: string;
 }) {
   const { currentCompanyId } = useAuth();
   const productsTick = useProductsRealtime(currentCompanyId);
@@ -189,10 +193,8 @@ function ProductSearchDialog({
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0">
         <DialogHeader className="shrink-0 space-y-0 border-b border-border px-4 pb-3 pt-4">
-          <DialogTitle className="text-base">Buscar produtos</DialogTitle>
-          <DialogDescription className="text-xs">
-            Selecione os produtos para adicionar à seção.
-          </DialogDescription>
+          <DialogTitle className="text-base">{title}</DialogTitle>
+          <DialogDescription className="text-xs">{description}</DialogDescription>
         </DialogHeader>
 
         <div className="shrink-0 space-y-2 border-b border-border bg-muted/30 px-4 py-3">
@@ -304,19 +306,7 @@ function SectionCard({
   onAddProducts,
 }: {
   section: Section;
-  products: Record<
-    string,
-    {
-      id: string;
-      name: string;
-      sku: string | null;
-      price: number | string;
-      brand?: string | null;
-      category?: string | null;
-      stock?: number | null;
-      image_url?: string | null;
-    }
-  >;
+  products: Record<string, ProductSearchResult>;
   onEdit: () => void;
   onDelete: () => void;
   onAddProducts: () => void;
@@ -324,29 +314,29 @@ function SectionCard({
   const items = section.product_ids.map((id) => products[id]).filter(Boolean);
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white overflow-hidden">
-      <div className="flex items-center justify-between px-5 py-4">
-        <div>
-          <h3 className="font-semibold text-[15px]">{section.title}</h3>
+    <div className="group rounded-2xl border border-gray-200 bg-white p-5 transition hover:shadow-md">
+      <div className="mb-4 flex items-start justify-between">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-[15px] text-gray-900 truncate">{section.title}</h3>
           <p className="text-xs text-gray-400 mt-0.5">
             {items.length} produto{items.length !== 1 ? "s" : ""}
           </p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <Button
             size="sm"
             variant="ghost"
             onClick={onAddProducts}
-            className="h-8 gap-1 text-xs rounded-full px-3"
+            className="h-8 gap-1 text-xs rounded-full px-3 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
           >
             <Plus className="h-3.5 w-3.5" />
-            Produtos
+            Adicionar
           </Button>
           <Button
             size="sm"
             variant="ghost"
             onClick={onEdit}
-            className="h-8 gap-1 text-xs rounded-full px-3"
+            className="h-8 gap-1 text-xs rounded-full px-3 text-gray-500 hover:bg-gray-100"
           >
             <Pencil className="h-3.5 w-3.5" />
             Editar
@@ -361,75 +351,73 @@ function SectionCard({
           </Button>
         </div>
       </div>
+
       {items.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 px-5 pb-6 pt-2 text-center">
-          <p className="text-sm text-gray-400">Nenhum produto nesta seção</p>
-          <Button size="sm" variant="outline" onClick={onAddProducts} className="rounded-full">
-            <Plus className="mr-1.5 h-4 w-4" /> Adicionar
+        <div className="flex flex-col items-center gap-3 rounded-xl border-2 border-dashed border-gray-100 p-6 text-center">
+          <ShoppingBag className="h-6 w-6 text-gray-300" />
+          <p className="text-sm text-gray-400">Nenhum produto</p>
+          <Button size="sm" variant="outline" onClick={onAddProducts} className="rounded-full text-xs h-8">
+            <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar produtos
           </Button>
         </div>
       ) : (
-        <div className="flex gap-3 overflow-x-auto px-5 pb-4 pt-1 scrollbar-hide">
-          {items.slice(0, 8).map((p) => (
-            <div key={p.id} className="w-24 shrink-0">
-              <div className="aspect-square w-full overflow-hidden rounded-2xl bg-gray-50">
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+          {items.slice(0, 10).map((p) => (
+            <div key={p.id} className="shrink-0 w-16">
+              <div className="aspect-square w-16 overflow-hidden rounded-xl bg-gray-50">
                 {p.image_url ? (
-                  <img
-                    src={p.image_url}
-                    alt={p.name}
-                    className="h-full w-full object-cover"
-                  />
+                  <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
                 ) : (
                   <div className="grid h-full w-full place-items-center">
-                    <ShoppingBag className="h-6 w-6 text-gray-300" />
+                    <ShoppingBag className="h-5 w-5 text-gray-200" />
                   </div>
                 )}
               </div>
-              <p className="mt-2 line-clamp-2 text-[11px] font-medium leading-snug text-gray-700">
-                {p.name}
-              </p>
             </div>
           ))}
-          {items.length > 8 && (
-            <div className="flex w-24 shrink-0 items-center justify-center">
-              <span className="text-xs text-gray-400">+{items.length - 8}</span>
+          {items.length > 10 && (
+            <div className="flex w-16 shrink-0 items-center justify-center">
+              <span className="text-xs font-medium text-gray-400">+{items.length - 10}</span>
             </div>
           )}
+          <button
+            type="button"
+            onClick={onAddProducts}
+            className="flex w-16 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-300 transition hover:border-emerald-400 hover:text-emerald-500"
+          >
+            <Plus className="h-5 w-5" />
+          </button>
         </div>
       )}
     </div>
   );
 }
 
-// ─── Editor de seção ──────────────────────────────────────────────────────────
-function SectionEditor({
+// ─── Modal de criar/editar seção ──────────────────────────────────────────────
+function SectionFormModal({
+  open,
+  onOpenChange,
+  onSave,
   section,
   products,
-  onSave,
-  onCancel,
   onOpenSearch,
 }: {
-  section: Partial<Section>;
-  products: {
-    id: string;
-    name: string;
-    sku: string | null;
-    price: number | string;
-    brand?: string | null;
-    category?: string | null;
-    stock?: number | null;
-    image_url?: string | null;
-  }[];
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
   onSave: (data: { title: string; product_ids: string[] }) => void;
-  onCancel: () => void;
+  section: Partial<Section> | null;
+  products: Record<string, ProductSearchResult>;
   onOpenSearch: () => void;
 }) {
-  const [title, setTitle] = useState(section.title ?? "");
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(
-    new Set(section.product_ids ?? [])
-  );
+  const [title, setTitle] = useState(section?.title ?? "");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set(section?.product_ids ?? []));
 
-  const selected = products.filter((p) => selectedIds.has(p.id));
+  useEffect(() => {
+    setTitle(section?.title ?? "");
+    setSelectedIds(new Set(section?.product_ids ?? []));
+  }, [section]);
+
+  const selected = Array.from(selectedIds).map((id) => products[id]).filter(Boolean);
 
   const remove = (id: string) => {
     setSelectedIds((prev) => {
@@ -439,98 +427,128 @@ function SectionEditor({
     });
   };
 
+  const handleSave = () => {
+    if (!title.trim()) {
+      toast.error("Informe o nome da seção.");
+      return;
+    }
+    onSave({ title: title.trim(), product_ids: Array.from(selectedIds) });
+    onOpenChange(false);
+  };
+
+  const handleClose = (o: boolean) => {
+    if (!o) {
+      setTitle(section?.title ?? "");
+      setSelectedIds(new Set(section?.product_ids ?? []));
+    }
+    onOpenChange(o);
+  };
+
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5">
-      <div className="mb-5">
-        <Label className="mb-2 block text-sm font-medium text-gray-700">Nome da seção</Label>
-        <Input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Ex: Mais Vendidos, Novidades..."
-          className="rounded-xl bg-gray-50 border-gray-200"
-        />
-      </div>
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="flex max-h-[85vh] flex-col gap-0 p-0">
+        <DialogHeader className="shrink-0 space-y-0 border-b border-border px-5 pb-4 pt-5">
+          <DialogTitle className="text-base">
+            {section?.id ? "Editar seção" : "Nova seção"}
+          </DialogTitle>
+          <DialogDescription className="text-xs">
+            Dê um nome à seção e escolha os produtos que serão exibidos.
+          </DialogDescription>
+        </DialogHeader>
 
-      <div>
-        <div className="mb-3 flex items-center justify-between">
-          <Label className="text-sm font-medium text-gray-700">
-            Produtos ({selected.length})
-          </Label>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={onOpenSearch}
-            className="h-8 gap-1 text-xs rounded-full px-3 border-gray-200"
-          >
-            <Search className="h-3 w-3" /> Buscar
-          </Button>
-        </div>
-        {selected.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-5 text-center text-xs text-gray-400">
-            Nenhum produto. Clique em <strong>Buscar</strong> para adicionar.
-          </p>
-        ) : (
-          <div className="space-y-2">
-            {selected.map((p) => (
-              <div
-                key={p.id}
-                className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/50 p-3"
-              >
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-100">
-                  {p.image_url ? (
-                    <img
-                      src={p.image_url}
-                      alt={p.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <ShoppingBag className="h-4 w-4 text-gray-300" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-gray-700">{p.name}</p>
-                  {p.sku && (
-                    <p className="truncate text-[10px] text-gray-400">
-                      Ref: {p.sku}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => remove(p.id)}
-                  className="shrink-0 rounded-full p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-400"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
+          {/* Nome */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium text-gray-500">Nome da seção</Label>
+            <Input
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Ex: Mais Vendidos, Novidades, Ofertas..."
+              className="rounded-xl bg-gray-50 border-gray-200 h-10"
+              autoFocus
+            />
           </div>
-        )}
-      </div>
 
-      <div className="mt-6 flex gap-2">
-        <Button
-          onClick={() => {
-            if (!title.trim()) {
-              toast.error("Informe o nome da seção.");
-              return;
-            }
-            onSave({ title: title.trim(), product_ids: Array.from(selectedIds) });
-          }}
-          className="flex-1 rounded-full bg-black hover:bg-gray-800 text-white"
-        >
-          <Check className="mr-1.5 h-4 w-4" /> Salvar
-        </Button>
-        <Button variant="outline" onClick={onCancel} className="rounded-full border-gray-200">
-          Cancelar
-        </Button>
-      </div>
-    </div>
+          {/* Produtos selecionados */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="text-xs font-medium text-gray-500">
+                Produtos ({selected.length})
+              </Label>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={onOpenSearch}
+                className="h-7 gap-1 text-xs rounded-full px-3 border-gray-200"
+              >
+                <Search className="h-3 w-3" /> Buscar produtos
+              </Button>
+            </div>
+
+            {selected.length === 0 ? (
+              <div className="rounded-xl border-2 border-dashed border-gray-100 bg-gray-50 p-6 text-center">
+                <ShoppingBag className="mx-auto h-6 w-6 text-gray-300" />
+                <p className="mt-2 text-xs text-gray-400">
+                  Nenhum produto selecionado
+                </p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={onOpenSearch}
+                  className="mt-3 rounded-full text-xs h-8"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar produtos
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-64 overflow-y-auto">
+                {selected.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center gap-3 rounded-xl border border-gray-100 bg-gray-50/60 p-3"
+                  >
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+                      {p.image_url ? (
+                        <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="grid h-full w-full place-items-center">
+                          <ShoppingBag className="h-4 w-4 text-gray-300" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium text-gray-700">{p.name}</p>
+                      {p.sku && <p className="truncate text-[10px] text-gray-400">Ref: {p.sku}</p>}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => remove(p.id)}
+                      className="shrink-0 rounded-full p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-400"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter className="shrink-0 border-t border-border px-5 py-4">
+          <Button variant="outline" onClick={() => handleClose(false)} className="rounded-full border-gray-200">
+            Cancelar
+          </Button>
+          <Button onClick={handleSave} className="rounded-full bg-black hover:bg-gray-800 text-white">
+            <Check className="mr-1.5 h-4 w-4" /> Salvar seção
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-// ─── Aba: Vitrine ─────────────────────────────────────────────────────────────
-function StorefrontVitrineTab({
+// ─── Aba: Seções ──────────────────────────────────────────────────────────────
+function StorefrontSectionsTab({
   sections,
   onAdd,
   onUpdate,
@@ -543,26 +561,13 @@ function StorefrontVitrineTab({
 }) {
   const { currentCompanyId } = useAuth();
 
-  const [allProducts, setAllProducts] = useState<
-    Record<
-      string,
-      {
-        id: string;
-        name: string;
-        sku: string | null;
-        price: number | string;
-        brand?: string | null;
-        category?: string | null;
-        stock?: number | null;
-        image_url?: string | null;
-      }
-    >
-  >({});
+  const [allProducts, setAllProducts] = useState<Record<string, ProductSearchResult>>({});
   const [searchOpen, setSearchOpen] = useState(false);
-  const [editing, setEditing] = useState<Partial<Section> | null>(null);
+  const [sectionFormOpen, setSectionFormOpen] = useState(false);
+  const [editingSection, setEditingSection] = useState<Partial<Section> | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-  const [addingProductsTo, setAddingProductsTo] = useState<string | null>(null);
 
+  // Carrega mapa de todos os produtos para preview
   useEffect(() => {
     if (!currentCompanyId) return;
     supabase
@@ -572,137 +577,155 @@ function StorefrontVitrineTab({
       .eq("hidden", false)
       .order("name")
       .then(({ data }) => {
-        const map: Record<string, (typeof allProducts)[string]> = {};
+        const map: Record<string, ProductSearchResult> = {};
         (data ?? []).forEach((p) => {
-          map[p.id] = p;
+          map[p.id] = p as ProductSearchResult;
         });
         setAllProducts(map);
       });
   }, [currentCompanyId]);
 
-  const handleSave = async (data: { title: string; product_ids: string[] }) => {
-    if (editing?.id) {
-      const updated = {
-        ...(sections.find((s) => s.id === editing.id) ?? editing),
+  const handleOpenCreate = () => {
+    setEditingSection(null);
+    setSectionFormOpen(true);
+  };
+
+  const handleOpenEdit = (section: Section) => {
+    setEditingSection(section);
+    setSectionFormOpen(true);
+  };
+
+  const handleAddProductsToSection = (sectionId: string) => {
+    setEditingSection(sections.find((s) => s.id === sectionId) ?? null);
+    setSearchOpen(true);
+  };
+
+  const handleSaveSection = (data: { title: string; product_ids: string[] }) => {
+    if (editingSection?.id) {
+      const updated: Section = {
+        ...(sections.find((s) => s.id === editingSection.id) ?? editingSection as Section),
         ...data,
       };
-      onUpdate(updated as Section);
-      setEditing(null);
+      onUpdate(updated);
     } else {
       onAdd({ title: data.title, product_ids: data.product_ids });
-      setEditing(null);
     }
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    onDelete(deleteTarget);
-    setDeleteTarget(null);
-  };
-
   const handleSearchConfirm = (ids: string[]) => {
-    if (addingProductsTo) {
-      const section = sections.find((s) => s.id === addingProductsTo);
+    if (editingSection?.id) {
+      const section = sections.find((s) => s.id === editingSection.id);
       if (section) {
         const existing = new Set(section.product_ids);
         ids.forEach((id) => existing.add(id));
         onUpdate({ ...section, product_ids: Array.from(existing) });
       }
-      setAddingProductsTo(null);
     } else {
-      setEditing((prev) => {
-        if (!prev) return { title: "", product_ids: ids, position: sections.length };
-        const existing = new Set(prev.product_ids ?? []);
-        ids.forEach((id) => existing.add(id));
-        return { ...prev, product_ids: Array.from(existing) };
-      });
+      onAdd({ title: "", product_ids: ids });
+    }
+    setSearchOpen(false);
+    setEditingSection(null);
+  };
+
+  const handleDelete = () => {
+    if (deleteTarget) {
+      onDelete(deleteTarget);
+      setDeleteTarget(null);
     }
   };
 
   return (
     <>
-      <div className="space-y-3">
-        {sections.length === 0 && !editing ? (
-          <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-gray-50">
-              <ShoppingBag className="h-7 w-7 text-gray-300" />
-            </div>
-            <div>
-              <p className="font-semibold text-gray-700">Nenhuma seção criada</p>
-              <p className="mt-1 text-sm text-gray-400">
-                Seções organizam sua vitrine em categorias visuais.
-              </p>
-            </div>
-            <Button
-              onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}
-              className="rounded-full bg-black hover:bg-gray-800 text-white"
-            >
-              <Plus className="mr-1.5 h-4 w-4" /> Nova seção
-            </Button>
-          </div>
-        ) : (
-          <>
-            {sections.map((s) => (
-              <SectionCard
-                key={s.id}
-                section={s}
-                products={allProducts}
-                onEdit={() => setEditing(s)}
-                onDelete={() => setDeleteTarget(s.id)}
-                onAddProducts={() => setAddingProductsTo(s.id)}
-              />
-            ))}
-            <Button
-              variant="outline"
-              onClick={() => setEditing({ title: "", product_ids: [], position: sections.length })}
-              className="w-full rounded-2xl border-2 border-dashed border-gray-200 bg-transparent text-gray-500 hover:bg-gray-50"
-            >
-              <Plus className="mr-1.5 h-4 w-4" /> Nova seção
-            </Button>
-          </>
-        )}
+      {/* Header da aba */}
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <p className="text-sm text-gray-500">
+            Organize os produtos da sua vitrine em seções visuais.
+          </p>
+        </div>
+        <Button
+          onClick={handleOpenCreate}
+          className="rounded-full bg-black hover:bg-gray-800 text-white gap-1.5 h-9 px-4"
+        >
+          <Plus className="h-4 w-4" /> Nova seção
+        </Button>
       </div>
 
-      {editing && (
-        <div className="mt-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-700">
-              {editing.id ? "Editar seção" : "Nova seção"}
-            </h3>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setEditing(null)}
-              className="h-7 text-xs rounded-full"
-            >
-              <X className="mr-1 h-3 w-3" /> Fechar
-            </Button>
+      {/* Grid de seções */}
+      {sections.length === 0 ? (
+        <div className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-gray-200 p-14 text-center">
+          <div className="grid h-16 w-16 place-items-center rounded-full bg-gray-50">
+            <Layers className="h-8 w-8 text-gray-300" />
           </div>
-          <SectionEditor
-            section={editing}
-            products={Object.values(allProducts)}
-            onSave={handleSave}
-            onCancel={() => setEditing(null)}
-            onOpenSearch={() => setSearchOpen(true)}
-          />
+          <div>
+            <p className="font-semibold text-gray-700">Nenhuma seção criada</p>
+            <p className="mt-1 text-sm text-gray-400">
+              Crie seções para organizar sua vitrine em categorias.
+            </p>
+          </div>
+          <Button onClick={handleOpenCreate} className="rounded-full bg-black hover:bg-gray-800 text-white mt-1">
+            <Plus className="mr-1.5 h-4 w-4" /> Criar primeira seção
+          </Button>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {sections.map((s) => (
+            <SectionCard
+              key={s.id}
+              section={s}
+              products={allProducts}
+              onEdit={() => handleOpenEdit(s)}
+              onDelete={() => setDeleteTarget(s.id)}
+              onAddProducts={() => handleAddProductsToSection(s.id)}
+            />
+          ))}
+          {/* Card para criar nova seção */}
+          <button
+            type="button"
+            onClick={handleOpenCreate}
+            className="flex min-h-[140px] items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-gray-300 hover:text-gray-500 hover:bg-gray-50"
+          >
+            <div className="flex flex-col items-center gap-2">
+              <Plus className="h-6 w-6" />
+              <span className="text-sm font-medium">Nova seção</span>
+            </div>
+          </button>
         </div>
       )}
 
-      <ProductSearchDialog
-        open={searchOpen || !!addingProductsTo}
-        onOpenChange={(o) => {
-          setSearchOpen(o);
-          if (!o) setAddingProductsTo(null);
-        }}
-        onConfirm={handleSearchConfirm}
+      {/* Modal de criar/editar seção */}
+      <SectionFormModal
+        open={sectionFormOpen}
+        onOpenChange={setSectionFormOpen}
+        onSave={handleSaveSection}
+        section={editingSection}
+        products={allProducts}
+        onOpenSearch={() => setSearchOpen(true)}
       />
 
+      {/* Modal de busca de produtos */}
+      <ProductSearchModal
+        open={searchOpen}
+        onOpenChange={(o) => {
+          setSearchOpen(o);
+          if (!o) setEditingSection(null);
+        }}
+        onConfirm={handleSearchConfirm}
+        title={editingSection?.id ? "Adicionar produtos" : "Buscar produtos"}
+        description={
+          editingSection?.id
+            ? "Selecione produtos para adicionar à seção."
+            : "Selecione os produtos para adicionar."
+        }
+      />
+
+      {/* Dialog de confirmação de exclusão */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent className="rounded-2xl">
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir seção?</AlertDialogTitle>
             <AlertDialogDescription>
-              Os produtos não serão removidos, apenas a organização da vitrine.
+              A seção será removida da vitrine. Os produtos não são afetados.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -771,11 +794,7 @@ function IdentityTab({ store }: { store: Record<string, string> }) {
           {logoUrl && (
             <div className="mt-3 flex items-center gap-3">
               <div className="h-16 w-16 overflow-hidden rounded-2xl border border-gray-100 bg-gray-50">
-                <img
-                  src={logoUrl}
-                  alt="Logo preview"
-                  className="h-full w-full object-contain"
-                />
+                <img src={logoUrl} alt="Logo preview" className="h-full w-full object-contain" />
               </div>
               <span className="text-xs text-gray-400">Prévia</span>
             </div>
@@ -852,10 +871,7 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
               className="font-mono rounded-xl bg-gray-50 border-gray-200"
             />
           </div>
-          <div
-            className="h-16 w-full rounded-2xl shadow-sm"
-            style={{ backgroundColor: primary }}
-          />
+          <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: primary }} />
         </div>
 
         <div className="space-y-3">
@@ -874,10 +890,7 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
               className="font-mono rounded-xl bg-gray-50 border-gray-200"
             />
           </div>
-          <div
-            className="h-16 w-full rounded-2xl shadow-sm"
-            style={{ backgroundColor: accent }}
-          />
+          <div className="h-16 w-full rounded-2xl shadow-sm" style={{ backgroundColor: accent }} />
         </div>
       </div>
 
@@ -899,12 +912,8 @@ function ColorsTab({ store }: { store: Record<string, string> }) {
 
 // ─── Aba: Preços ─────────────────────────────────────────────────────────────
 function PricesTab({ store }: { store: Record<string, string> }) {
-  const [showPrices, setShowPrices] = useState(
-    store.show_prices !== "false"
-  );
-  const [stockFilter, setStockFilter] = useState(
-    store.store_default_stock_filter ?? "available"
-  );
+  const [showPrices, setShowPrices] = useState(store.show_prices !== "false");
+  const [stockFilter, setStockFilter] = useState(store.store_default_stock_filter ?? "available");
   const [saving, setSaving] = useState(false);
   const { currentCompanyId } = useAuth();
 
@@ -1090,9 +1099,7 @@ export function StorefrontCustomizePage() {
             </div>
             <div>
               <h1 className="text-2xl font-semibold text-gray-900 tracking-tight">Personalização</h1>
-              <p className="text-sm text-gray-400 mt-0.5">
-                Configure sua loja virtual
-              </p>
+              <p className="text-sm text-gray-400 mt-0.5">Configure sua loja virtual</p>
             </div>
           </div>
         </div>
@@ -1125,12 +1132,12 @@ export function StorefrontCustomizePage() {
           {activeTab === "vitrine" && (
             <div className="space-y-4">
               <div className="mb-6">
-                <h2 className="text-lg font-semibold text-gray-900">Vitrine</h2>
+                <h2 className="text-lg font-semibold text-gray-900">Seções da vitrine</h2>
                 <p className="mt-1 text-sm text-gray-400">
                   Organize os produtos exibidos na sua loja virtual.
                 </p>
               </div>
-              <StorefrontVitrineTab
+              <StorefrontSectionsTab
                 sections={sections}
                 onAdd={addSection}
                 onUpdate={saveSection}
@@ -1142,9 +1149,7 @@ export function StorefrontCustomizePage() {
             <div className="space-y-4">
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-gray-900">Identidade</h2>
-                <p className="mt-1 text-sm text-gray-400">
-                  Nome, logo e descrição da sua loja.
-                </p>
+                <p className="mt-1 text-sm text-gray-400">Nome, logo e descrição da sua loja.</p>
               </div>
               <IdentityTab store={store} />
             </div>
@@ -1153,9 +1158,7 @@ export function StorefrontCustomizePage() {
             <div className="space-y-4">
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-gray-900">Cores</h2>
-                <p className="mt-1 text-sm text-gray-400">
-                  Personalize as cores da sua loja.
-                </p>
+                <p className="mt-1 text-sm text-gray-400">Personalize as cores da sua loja.</p>
               </div>
               <ColorsTab store={store} />
             </div>
@@ -1164,9 +1167,7 @@ export function StorefrontCustomizePage() {
             <div className="space-y-4">
               <div className="mb-6">
                 <h2 className="text-lg font-semibold text-gray-900">Preços e estoque</h2>
-                <p className="mt-1 text-sm text-gray-400">
-                  Controle a exibição de preços e produtos.
-                </p>
+                <p className="mt-1 text-sm text-gray-400">Controle a exibição de preços e produtos.</p>
               </div>
               <PricesTab store={store} />
             </div>

@@ -500,7 +500,36 @@ function StorefrontSectionsTab({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-3">
+                  {/* Preview de thumbnails dos produtos */}
+                  {items.length > 0 && (
+                    <div className="flex items-center">
+                      {items.slice(0, 5).map((p) => (
+                        <div
+                          key={p.id}
+                          className="relative h-8 w-8 overflow-hidden rounded-full border-2 border-white bg-gray-100 shadow-sm"
+                          style={{ marginLeft: items.indexOf(p) > 0 ? '-8px' : '0' }}
+                        >
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                          ) : (
+                            <div className="grid h-full w-full place-items-center">
+                              <Package className="h-4 w-4 text-gray-300" />
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                      {items.length > 5 && (
+                        <div
+                          className="relative flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-gray-100 text-[10px] font-medium text-gray-500 shadow-sm"
+                          style={{ marginLeft: '-8px' }}
+                        >
+                          +{items.length - 5}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <Button
                     size="sm"
                     variant="ghost"

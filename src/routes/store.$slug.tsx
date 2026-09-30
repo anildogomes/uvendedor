@@ -272,7 +272,7 @@ function StorePage() {
 
   // Busca por marca (quando selecionada via dropdown ou clique em card de marca)
   useEffect(() => {
-    if (!hasBrandFilter) { setResults(null); return; }
+    if (brand === "__all") { setResults(null); return; }
     if (hasQuery) return; // já tem busca por texto, não sobrescreve
     let cancelled = false;
     setLoading(true);
@@ -291,7 +291,7 @@ function StorePage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [hasBrandFilter, hasQuery, stockFilter, brand, company.id, productsTick]);
+  }, [hasQuery, stockFilter, brand, company.id, productsTick]);
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;

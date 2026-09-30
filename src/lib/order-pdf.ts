@@ -94,7 +94,7 @@ function drawTableHeader(
   doc.text("Nº", cols.colNum, headerY, { align: "center" });
   doc.text("REF.", cols.colSku, headerY, { align: "center" });
   doc.text("PRODUTO / DESCRIÇÃO", cols.colDesc, headerY);
-  doc.text("PREÇO UNIT.", cols.colPrice + (cols.colQty - cols.colPrice) / 2, headerY, { align: "right" });
+  doc.text("PREÇO UNIT.", cols.colQty - 2, headerY, { align: "right" });
   doc.text("QTD.", cols.colQty + (cols.colSub - cols.colQty) / 2, headerY, { align: "center" });
   doc.text("SUBTOTAL", cols.colSub, headerY, { align: "right" });
 

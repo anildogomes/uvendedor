@@ -552,7 +552,7 @@ function OrdersPage() {
                                 <th className="py-1 pr-3 text-left font-medium w-12">Nº</th>
                                 <th className="py-1 pr-3 text-left font-medium">Ref</th>
                                 <th className="py-1 pr-3 text-left font-medium">Produto</th>
-                                <th className="py-1 pr-3 text-right font-medium">Preço Unit.</th>
+                                <th className="py-1 pr-3 text-right font-medium w-[104px]">Preço Unit.</th>
                                 <th className="py-1 pr-3 text-center font-medium w-12">Qtd</th>
                                 <th className="py-1 text-right font-medium">Subtotal</th>
                               </tr>

@@ -174,56 +174,63 @@ export function ProductCard({
       <>
         <div
           className={cn(
-            "group relative flex flex-row items-center gap-0 bg-background transition hover:bg-slate-50/70",
+            "group relative flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 bg-background px-3 py-3 sm:px-4 transition hover:bg-slate-50/60",
             className,
           )}
           onClick={() => onEdit?.()}
         >
           {/* Imagem do produto */}
-          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-20">
             {product.image_url ? (
               <ProductImage src={product.image_url} alt={product.name} />
             ) : (
               <div className="flex h-full w-full items-center justify-center">
-                <Package className="h-5 w-5 text-muted-foreground" />
+                <Package className="h-6 w-6 text-muted-foreground sm:h-8 sm:w-8" />
               </div>
             )}
             {out && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50">
-                <span className="text-[9px] font-semibold uppercase tracking-wide text-white">ESG</span>
+              <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/50">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white">ESG</span>
               </div>
             )}
           </div>
 
           {/* Grid de colunas: referência | nome + marca | estoque | preço | ações */}
-          <div className="ml-3 flex flex-1 grid-cols-[80px_1fr_auto_96px_120px] items-center gap-2">
+          <div className="ml-0 flex flex-1 grid-cols-1 items-start gap-2 sm:grid sm:grid-cols-[100px_1fr_auto_120px_140px] sm:items-center sm:gap-4">
 
             {/* Coluna: Referência */}
-            <div className="min-w-0">
+            <div className="hidden min-w-0 sm:block">
               {product.sku ? (
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                <span className="font-mono text-xs font-semibold uppercase tracking-wide text-slate-500">
                   {product.sku}
                 </span>
               ) : (
-                <span className="text-[10px] text-slate-300">—</span>
+                <span className="text-xs text-slate-300">—</span>
               )}
             </div>
 
             {/* Coluna: Nome + Marca */}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium leading-tight text-slate-900">
+              <p className="truncate text-base font-medium leading-tight text-slate-900">
                 {product.name}
               </p>
-              {product.brand && (
-                <p className="truncate text-[11px] text-slate-400">{product.brand}</p>
-              )}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                {product.sku && (
+                  <span className="font-mono text-xs font-semibold uppercase tracking-wide text-slate-400 sm:hidden">
+                    {product.sku}
+                  </span>
+                )}
+                {product.brand && (
+                  <p className="truncate text-sm text-slate-400">{product.brand}</p>
+                )}
+              </div>
             </div>
 
             {/* Coluna: Estoque */}
-            <div className="w-16 text-center">
+            <div className="hidden text-center sm:block">
               {showStock && product.stock != null && (
                 <span className={cn(
-                  "inline-block rounded-full px-2 py-0.5 text-[10px] font-medium",
+                  "inline-block rounded-full px-3 py-1 text-xs font-semibold",
                   out
                     ? "bg-red-50 text-red-500"
                     : "bg-emerald-50 text-emerald-600"
@@ -235,47 +242,61 @@ export function ProductCard({
 
             {/* Coluna: Preço */}
             {showPrice && (
-              <div className="w-24 text-right">
-                <span className="text-sm font-semibold text-slate-900">
+              <div className="hidden text-right sm:block">
+                <span className="text-base font-bold text-slate-900">
                   {brl.format(Number(product.price))}
                 </span>
               </div>
             )}
 
             {/* Coluna: Ações */}
-            <div className="flex w-28 items-center justify-end gap-2" onClick={stop}>
-              {mode !== "manage" ? (
-                out ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-8 gap-1.5 rounded-lg border-slate-200 text-[11px] font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                    onClick={() => setNotifyOpen(true)}
-                  >
-                    <BellRing className="h-3 w-3" />
-                    Avise-me
-                  </Button>
-                ) : (
-                  <>
-                    <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+            <div className="flex items-center justify-between gap-3 sm:justify-end" onClick={stop}>
+              {/* Estoque visível só no mobile */}
+              {showStock && product.stock != null && (
+                <span className="text-xs font-medium text-muted-foreground sm:hidden">
+                  {out ? "Esgotado" : `${product.stock} un`}
+                </span>
+              )}
+              {/* Preço visível só no mobile */}
+              {showPrice && (
+                <span className="text-sm font-bold text-slate-900 sm:hidden">
+                  {brl.format(Number(product.price))}
+                </span>
+              )}
+              <div className="flex items-center gap-2">
+                {mode !== "manage" ? (
+                  out ? (
                     <Button
                       size="sm"
-                      className="h-8 rounded-lg bg-slate-900 px-3 text-[11px] font-semibold text-white hover:bg-slate-700 active:scale-95"
-                      onClick={() => onAdd?.(qty)}
+                      variant="outline"
+                      className="h-9 gap-1.5 rounded-xl border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50 sm:h-10"
+                      onClick={() => setNotifyOpen(true)}
                     >
-                      Adicionar
+                      <BellRing className="h-3.5 w-3.5" />
+                      Avise-me
                     </Button>
-                  </>
-                )
-              ) : onDelete ? (
-                <button
-                  onClick={onDelete}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"
-                  aria-label="Excluir"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              ) : null}
+                  ) : (
+                    <>
+                      <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                      <Button
+                        size="sm"
+                        className="h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-700 active:scale-95"
+                        onClick={() => onAdd?.(qty)}
+                      >
+                        Adicionar
+                      </Button>
+                    </>
+                  )
+                ) : onDelete ? (
+                  <button
+                    onClick={onDelete}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-500"
+                    aria-label="Excluir"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                ) : null}
+              </div>
             </div>
           </div>
         </div>

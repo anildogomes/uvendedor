@@ -582,22 +582,6 @@ function SearchPage() {
             {canHideProducts && selectMode && (
               <div className="mb-4 flex items-center gap-3">
                 <span className="text-sm font-medium text-muted-foreground">{selected.size} selecionado(s)</span>
-                <button
-                  type="button"
-                  onClick={hideSelected}
-                  disabled={hidingBulk}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
-                >
-                  <EyeOff className="h-3.5 w-3.5" />
-                  {hidingBulk ? "Ocultando…" : "Ocultar selecionados"}
-                </button>
-                <button
-                  type="button"
-                  onClick={clearSel}
-                  className="text-xs text-muted-foreground hover:text-foreground"
-                >
-                  Cancelar
-                </button>
               </div>
             )}
 

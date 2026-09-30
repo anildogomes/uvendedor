@@ -847,16 +847,16 @@ function NewQuotePage() {
                       Valor (R$)
                     </button>
                   </div>
-                  <NumberInput
-                    min={0}
-                    max={discountType === "percent" ? 100 : subtotal}
-                    emptyValue={0}
-                    value={discountType === "percent" ? orderDiscountPercent : orderDiscount}
-                    className="bg-background"
-                    disabled={!allowOrderDiscount}
-                    title={allowOrderDiscount ? "" : "Lista com redução não permite desconto no pedido."}
-                    onValueChange={setOrderDiscount}
-                  />
+                                      <NumberInput
+                      min={0}
+                      max={discountType === "percent" ? 100 : subtotal}
+                      emptyValue={0}
+                      value={discountType === "percent" ? orderDiscountPercent : orderDiscount}
+                      className="bg-background text-right"
+                      disabled={!allowOrderDiscount}
+                      title={allowOrderDiscount ? "" : "Lista com redução não permite desconto no pedido."}
+                      onValueChange={setOrderDiscount}
+                    />
                   <p className="mt-1 text-xs text-muted-foreground">
                     {discountType === "percent"
                       ? `Equivale a ${brl.format(orderDiscount)}.`

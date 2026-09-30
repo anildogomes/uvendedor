@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Package, Plus, EyeOff } from "lucide-react";
+import { Package, Plus, EyeOff, FolderTree } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),
@@ -32,6 +32,20 @@ function ProdutosPage() {
           <div>
             <p className="font-medium">Novo Produto</p>
             <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
+          </div>
+        </Link>
+
+        <Link
+          to="/app/$slug/produtos/categorias"
+          params={{ slug }}
+          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+        >
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <FolderTree className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-medium">Categorias</p>
+            <p className="text-xs text-muted-foreground">Organize seus produtos em categorias e subcategorias.</p>
           </div>
         </Link>
 

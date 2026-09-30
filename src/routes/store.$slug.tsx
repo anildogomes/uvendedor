@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -151,6 +151,7 @@ function StorePage() {
     company.store_default_stock_filter === "available" ? "available" : "all",
   );
   const [brand, setBrand] = useState<string>("__all");
+  const [hidePrice, setHidePrice] = useState(false);
   const [liveBrandLogos, setLiveBrandLogos] = useState<Record<string, string>>(brandLogos);
   const [liveBrandNames, setLiveBrandNames] = useState<string[]>(brandNames);
   const brandLogosRequestRef = useRef(0);
@@ -274,6 +275,8 @@ function StorePage() {
     return true;
   };
 
+  const effectiveShowPrice = showPrice && !hidePrice;
+
   const productById = useMemo(() => new Map(featured.map((p) => [p.id, p])), [featured]);
 
   const displayName = company.store_display_name || company.name;
@@ -313,7 +316,7 @@ function StorePage() {
       product={p}
       mode="cart"
       showStock={false}
-      showPrice={showPrice}
+      showPrice={effectiveShowPrice}
       onAdd={(qty) => {
         storeCart.add(company.slug, {
           product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
@@ -415,7 +418,7 @@ function StorePage() {
                 aria-label="Buscar produtos"
                 className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
               />
-              <div className="mr-2">
+              <div className="mr-2 flex items-center gap-1">
                 <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
                   <SelectTrigger className="w-auto min-w-[130px] rounded-full bg-background text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -423,6 +426,15 @@ function StorePage() {
                     <SelectItem value="all">Todos os produtos</SelectItem>
                   </SelectContent>
                 </Select>
+                <button
+                  type="button"
+                  onClick={() => setHidePrice((v) => !v)}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-background text-xs transition hover:bg-accent"
+                  aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
+                  title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
+                >
+                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                </button>
               </div>
             </div>
           </div>

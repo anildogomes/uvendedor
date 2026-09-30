@@ -348,8 +348,6 @@ function SettingsPage() {
 
       {isOwner ? <CatalogSnapshots companyId={currentCompanyId} /> : null}
 
-      <AuditLogSection companyId={currentCompanyId} />
-
       <DangerZone />
     </div>
   );

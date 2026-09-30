@@ -549,11 +549,11 @@ function OrdersPage() {
                           <table className="w-full text-sm">
                             <thead className="text-xs text-muted-foreground">
                               <tr className="border-b border-border">
-                                <th className="py-1 text-left font-medium w-8">Nº</th>
-                                <th className="py-1 text-left font-medium">Ref</th>
-                                <th className="py-1 text-left font-medium">Produto</th>
-                                <th className="py-1 text-right font-medium">Preço</th>
-                                <th className="py-1 text-right font-medium">Qtd</th>
+                                <th className="py-1 pr-3 text-center font-medium w-8">Nº</th>
+                                <th className="py-1 pr-3 text-left font-medium">Ref</th>
+                                <th className="py-1 pr-3 text-left font-medium">Produto</th>
+                                <th className="py-1 pr-3 text-right font-medium">Preço Unit.</th>
+                                <th className="py-1 pr-3 text-center font-medium w-12">Qtd</th>
                                 <th className="py-1 text-right font-medium">Subtotal</th>
                               </tr>
                             </thead>
@@ -563,12 +563,12 @@ function OrdersPage() {
                                 const p = Number(i.price ?? 0);
                                 return (
                                   <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
-                                    <td className="py-1.5 text-muted-foreground tabular-nums">{idx + 1}</td>
-                                    <td className="py-1.5 text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
-                                    <td className="py-1.5">{i.product_name ?? "—"}</td>
-                                    <td className="py-1.5 text-right tabular-nums">{brl.format(p)}</td>
-                                    <td className="py-1.5 text-right tabular-nums">{q}</td>
-                                    <td className="py-1.5 text-right font-medium tabular-nums">
+                                    <td className="py-2 pr-3 text-center tabular-nums">{idx + 1}</td>
+                                    <td className="py-2 pr-3 text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
+                                    <td className="py-2 pr-3">{i.product_name ?? "—"}</td>
+                                    <td className="py-2 pr-3 text-right tabular-nums">{brl.format(p)}</td>
+                                    <td className="py-2 pr-3 text-center tabular-nums">{q}</td>
+                                    <td className="py-2 text-right font-medium tabular-nums">
                                       {brl.format(q * p)}
                                     </td>
                                   </tr>
@@ -579,7 +579,7 @@ function OrdersPage() {
                         </div>
                       </div>
 
-                      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
+                      <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
                         <div>
                           <p className="text-xs text-muted-foreground">Pagamento</p>
                           <p className="font-medium">

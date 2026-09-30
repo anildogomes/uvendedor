@@ -235,6 +235,7 @@ function StorePage() {
   }, [query]);
 
   const hasQuery = debounced.length > 0;
+  const hasBrandFilter = brand !== "__all";
 
   // Busca por nome, SKU, marca, categoria e descrição — sem limite de resultados
   useEffect(() => {
@@ -269,9 +270,31 @@ function StorePage() {
     return () => { cancelled = true; };
   }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick]);
 
+  // Busca por marca (quando selecionada via dropdown ou clique em card de marca)
+  useEffect(() => {
+    if (!hasBrandFilter) { setResults(null); return; }
+    if (hasQuery) return; // já tem busca por texto, não sobrescreve
+    let cancelled = false;
+    setLoading(true);
+    (async () => {
+      let req = supabase
+        .from("products")
+        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .eq("company_id", company.id)
+        .eq("hidden" as any, false)
+        .eq("brand", brand);
+      if (stockFilter === "available") req = req.gt("stock", 0);
+      const { data } = await req.order("name");
+      if (cancelled) return;
+      const rows = (data as StoreProduct[]) ?? [];
+      setResults(rows);
+      setLoading(false);
+    })();
+    return () => { cancelled = true; };
+  }, [hasBrandFilter, hasQuery, stockFilter, brand, company.id, productsTick]);
+
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
-    if (brand !== "__all" && p.brand !== brand) return false;
     return true;
   };
 
@@ -384,7 +407,7 @@ function StorePage() {
             <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
               {brandOptions.length > 0 && (
                 <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-3 py-2">
-                  <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } }}>
+                  <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } else { setQuery(""); setDebounced(""); } }}>
                     <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-primary shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0">
                       <SelectValue placeholder="Todas as marcas" />
                     </SelectTrigger>
@@ -458,6 +481,11 @@ function StorePage() {
                 </button>
               </div>
             </div>
+            {brand !== "__all" && (
+              <p className="mt-2 text-center text-sm text-muted-foreground">
+                Mostrando produtos da marca: <span className="font-medium text-foreground">{brand}</span>
+              </p>
+            )}
           </div>
 
           {!hasQuery && (
@@ -469,7 +497,7 @@ function StorePage() {
           )}
 
           <div className="mt-10 w-full max-w-5xl">
-            {hasQuery ? (
+            {(hasQuery || hasBrandFilter) ? (
               loading ? (
                 <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
@@ -477,8 +505,7 @@ function StorePage() {
               ) : results && results.length > 0 ? (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    {results.length} {results.length === 1 ? "produto" : "produtos"}
-                    {brand !== "__all" && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
+                    {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
                   </p>
                   <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                     {results.map((p) => renderCard(p))}
@@ -515,7 +542,7 @@ function StorePage() {
             )}
           </div>
 
-          {hasQuery && (
+          {(hasQuery || hasBrandFilter) && (
             <BrandShowcase
               primaryColor={primary}
               brands={visibleBrands}

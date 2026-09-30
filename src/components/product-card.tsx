@@ -181,7 +181,7 @@ export function ProductCard({
         <div
           className={cn(
             "relative shrink-0 overflow-hidden bg-muted",
-            "h-16 w-16",
+            "h-14 w-14",
             onEdit && "cursor-pointer",
           )}
           onClick={() => onEdit?.()}
@@ -190,11 +190,11 @@ export function ProductCard({
             <ProductImage src={product.image_url} alt={product.name} />
           ) : (
             <div className="grid h-full w-full place-items-center text-muted-foreground">
-              <Package className="h-5 w-5" />
+              <Package className="h-4 w-4" />
             </div>
           )}
           {out && (
-            <span className="absolute left-0.5 top-0.5 rounded-sm bg-foreground/80 px-1 py-0.5 text-[8px] font-medium text-background">
+            <span className="absolute left-0.5 top-0.5 rounded-sm bg-foreground/80 px-1 py-px text-[7px] font-medium text-background">
               Esgotado
             </span>
           )}
@@ -203,62 +203,62 @@ export function ProductCard({
         {/* Info + actions compactas */}
         <div
           className={cn(
-            "flex min-w-0 flex-1 items-center justify-between gap-2 p-1.5",
+            "flex min-w-0 flex-1 items-center justify-between gap-1.5 p-1",
             onEdit && "cursor-pointer",
           )}
           onClick={() => onEdit?.()}
         >
           {/* Info block */}
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <div className="flex flex-wrap items-center gap-1">
+          <div className="flex min-w-0 flex-1 flex-col gap-px">
+            <div className="flex flex-wrap items-center gap-0.5">
               {product.sku && (
                 <span
                   title={`Ref: ${product.sku}`}
-                  className="inline-flex items-center rounded-sm bg-primary/10 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wide text-primary"
+                  className="inline-flex items-center rounded-sm bg-primary/10 px-0.5 py-px font-mono text-[7px] font-semibold uppercase tracking-wide text-primary"
                 >
                   <span className="truncate">{product.sku}</span>
                 </span>
               )}
               {product.brand && (
-                <span className="truncate text-[9px] text-muted-foreground">{product.brand}</span>
+                <span className="truncate text-[8px] text-muted-foreground">{product.brand}</span>
               )}
               {showStock && product.stock != null && (
                 <span
                   className={cn(
-                    "whitespace-nowrap text-[9px]",
+                    "whitespace-nowrap text-[8px]",
                     out ? "text-destructive" : "text-muted-foreground",
                   )}
                 >
-                  {out ? "Sem estoque" : `${product.stock} un.`}
+                  {out ? "Sem estoque" : `${product.stock}un`}
                 </span>
               )}
             </div>
-            <p className="line-clamp-1 break-words text-[11px] font-medium leading-snug text-foreground">
+            <p className="line-clamp-1 break-words text-[10px] font-medium leading-snug text-foreground">
               {product.name}
             </p>
             {showPrice && (
-              <p className="text-[11px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+              <p className="text-[10px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
             )}
           </div>
 
           {/* Actions compactas */}
           {mode !== "manage" ? (
-            <div className="flex shrink-0 items-center gap-1" onClick={stop}>
+            <div className="flex shrink-0 items-center gap-0.5" onClick={stop}>
               {out ? (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-6 gap-1 px-1.5 text-[9px] sm:h-7 sm:px-2 sm:text-[10px]"
+                  className="h-5 gap-1 px-1 text-[8px] sm:h-6 sm:px-1.5 sm:text-[9px]"
                   onClick={() => setNotifyOpen(true)}
                 >
-                  <BellRing className="h-2.5 w-2.5" /> AVISE
+                  <BellRing className="h-2 w-2" /> AVISE
                 </Button>
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                   <Button
                     size="sm"
-                    className="h-6 min-w-0 px-1.5 text-[9px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-7 sm:w-16 sm:px-2"
+                    className="h-5 min-w-0 px-1 text-[8px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-6 sm:w-14 sm:px-1.5"
                     onClick={() => onAdd?.(qty)}
                   >
                     Add

@@ -234,7 +234,6 @@ function SearchPage() {
     setDebounced("");
     setBrand(null);
     setResults(null);
-    setBrandOptions(allBrands);
   };
 
   // Ao digitar: mantém marca selecionada se houver, atualiza marcas filtradas pelo termo

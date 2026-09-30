@@ -449,6 +449,31 @@ function SearchPage() {
             </Popover>
           </div>
 
+          {/* Toggle Selecionar */}
+          {sortedProducts && (
+            <div className="flex items-center justify-end">
+              {!selectMode ? (
+                <button
+                  type="button"
+                  onClick={() => { setSelectMode(true); }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+                >
+                  <CheckSquare className="h-3.5 w-3.5" />
+                  Selecionar
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={clearSel}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Cancelar seleção
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Barra de Ações e Filtros */}
           {sortedProducts && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
@@ -686,24 +711,32 @@ function SearchPage() {
         slug={slug}
         line={pendingLine}
       />
+      {/* Barra flutuante de ações em seleção */}
       {selectMode && selected.size > 0 && (
-        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-3 rounded-full border border-border bg-background px-4 py-2 shadow-lg">
-          <span className="text-sm font-medium">{selected.size} selecionado(s)</span>
-          <button
-            type="button"
-            onClick={hideSelected}
-            disabled={hidingBulk}
-            className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60"
-          >
-            <EyeOff className="h-3.5 w-3.5" />
-            {hidingBulk ? "Ocultando…" : "Ocultar das buscas"}
-          </button>
+        <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-2 rounded-full border border-border bg-background px-3 py-2 shadow-lg sm:px-4">
+          <span className="text-xs font-medium text-muted-foreground sm:text-sm">
+            {selected.size} selecionado{selected.size !== 1 ? "s" : ""}
+          </span>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-[#1E293B]"
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center">
+              {/* Ações futuras adicionadas aqui */}
+            </DropdownMenuContent>
+          </DropdownMenu>
           <button
             type="button"
             onClick={clearSel}
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-destructive"
+            aria-label="Cancelar seleção"
           >
-            Cancelar
+            <X className="h-4 w-4" />
           </button>
         </div>
       )}

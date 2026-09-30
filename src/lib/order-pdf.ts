@@ -84,26 +84,25 @@ export async function buildOrderPdf(
   doc.setFontSize(10);
 
   // Column layout (left to right):
-  // Nº | Ref | Produto + Descrição | Preço | Qtd | Subtotal
-  // Reserved widths: Nº=8, Ref=26, Product+Desc=55, Preço=24, Qtd=12, Subtotal=26
-  const colNum = margin;          // 8mm  — Nº
-  const colSku = colNum + 9;      // 23mm — Ref (SKU)
-  const colDescEnd = pageW - margin - 24 - 12 - 28; // right anchor for description column
-  const colDesc = colSku + 28;    // 51mm — start of description column
-  const colPrice = pageW - margin - 24 - 12 - 28;  // 28mm before right edge — Preço
-  const colQty = pageW - margin - 24 - 12;          // 12mm — Qtd
-  const colSub = pageW - margin;                     // Subtotal right-aligned
+  // Nº | Ref | Produto + Descrição | Qtd | Preço Unit. | Subtotal
+  // Reserved widths: Nº=8, Ref=22, Product+Desc=70, Qtd=12, Preço=24, Subtotal=28
+  const colNum = margin;            // 14mm — Nº (sequence number)
+  const colSku = colNum + 9;        // 23mm — Ref (SKU)
+  const colDesc = colSku + 23;      // 46mm — start of description column
+  const colQty = colDesc + 71;      // 117mm — Qtd
+  const colPrice = colQty + 14;    // 131mm — Preço Unit.
+  const colSub = pageW - margin;    // 196mm — Subtotal right-aligned
 
-  const nameMaxW = colPrice - colDesc - 4; // available width for product name (accounting for SKU)
-  const skuMaxW = colSku - colNum - 2;
-  const descMaxW = colPrice - colDesc - 4; // width for description text
+  const skuMaxW = colSku - colNum - 2;                     // SKU column width
+  const descMaxW = Math.min(colQty - colDesc - 4, 63);      // description capped so it never hits price column
+  const nameMaxW = colQty - colDesc - 4;                    // product name width (fits in description area)
 
   doc.setFont("helvetica", "bold");
   doc.text("Nº", colNum, y);
   doc.text("Ref", colSku, y);
   doc.text("Produto / Descrição", colDesc, y);
-  doc.text("Preço", colPrice, y, { align: "right" });
   doc.text("Qtd", colQty, y, { align: "right" });
+  doc.text("Preço Unit.", colPrice, y, { align: "right" });
   doc.text("Subtotal", colSub, y, { align: "right" });
   y += 2;
   doc.setLineWidth(0.3);
@@ -142,9 +141,16 @@ export async function buildOrderPdf(
   };
 
   (r.quote_items ?? []).forEach((i, idx) => {
+    const seqNum = idx + 1;
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
     const sku = (i.product_sku ?? "—").slice(0, 14);
+
+    // Sequence number
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.setTextColor(0, 0, 0);
+    doc.text(String(seqNum), colNum + 4, y + (10 * 0.52) * 0.7, { align: "center" });
 
     // Product name
     const { lines: nameLines, size: nameSize } = wrapName(i.product_name ?? "-", nameMaxW);
@@ -202,8 +208,8 @@ export async function buildOrderPdf(
       doc.text("Nº", colNum, y);
       doc.text("Ref", colSku, y);
       doc.text("Produto / Descrição", colDesc, y);
-      doc.text("Preço", colPrice, y, { align: "right" });
       doc.text("Qtd", colQty, y, { align: "right" });
+      doc.text("Preço Unit.", colPrice, y, { align: "right" });
       doc.text("Subtotal", colSub, y, { align: "right" });
       y += 2;
       doc.setLineWidth(0.3);

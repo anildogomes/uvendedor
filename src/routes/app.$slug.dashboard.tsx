@@ -1,12 +1,15 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
 import { Switch } from "@/components/ui/switch";
 
+import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -60,7 +63,8 @@ function applySortToList(list: Product[], sortBy: string): Product[] {
 
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
-  
+  const navigate = useNavigate();
+
   const { currentCompanyId, profile, isOwner } = useAuth();
   const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
@@ -103,6 +107,132 @@ function SearchPage() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hidingBulk, setHidingBulk] = useState(false);
+
+  // Dialogs for submenu actions
+  const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [sectionName, setSectionName] = useState("");
+  const [categoryName, setCategoryName] = useState("");
+  const [savingSection, setSavingSection] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [existingSections, setExistingSections] = useState<{id: string; title: string}[]>([]);
+  const [existingCategories, setExistingCategories] = useState<string[]>([]);
+  const [linkCopied, setLinkCopied] = useState(false);
+
+  const openSectionDialog = async () => {
+    if (!currentCompanyId) return;
+    const { data } = await supabase
+      .from("storefront_sections")
+      .select("id, title")
+      .eq("company_id", currentCompanyId)
+      .order("position");
+    setExistingSections((data ?? []) as {id: string; title: string}[]);
+    setSectionName("");
+    setSectionDialogOpen(true);
+  };
+
+  const openCategoryDialog = async () => {
+    if (!currentCompanyId) return;
+    const { data } = await supabase
+      .from("products")
+      .select("category")
+      .eq("company_id", currentCompanyId)
+      .not("category", "is", null)
+      .not("category", "eq", "");
+    const cats = Array.from(new Set((data ?? []).map((r: any) => r.category).filter(Boolean))).sort() as string[];
+    setExistingCategories(cats);
+    setCategoryName("");
+    setCategoryDialogOpen(true);
+  };
+
+  const handleCreateSection = async () => {
+    if (!currentCompanyId || !sectionName.trim()) return;
+    setSavingSection(true);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    const productIds = rows.map((p) => p.id);
+    const { data: maxPos } = await supabase
+      .from("storefront_sections")
+      .select("position")
+      .eq("company_id", currentCompanyId)
+      .order("position", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const nextPos = ((maxPos?.position) ?? 0) + 1;
+    const { error } = await supabase.from("storefront_sections").insert({
+      company_id: currentCompanyId,
+      title: sectionName.trim(),
+      product_ids: productIds,
+      position: nextPos,
+    });
+    setSavingSection(false);
+    if (error) toast.error(error.message);
+    else { toast.success(`Seção "${sectionName}" criada com ${productIds.length} produto(s).`); setSectionDialogOpen(false); }
+  };
+
+  const handleAddToSection = async (sectionId: string) => {
+    if (!currentCompanyId) return;
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    const newIds = rows.map((p) => p.id);
+    const { data: existing } = await supabase
+      .from("storefront_sections")
+      .select("product_ids")
+      .eq("id", sectionId)
+      .eq("company_id", currentCompanyId)
+      .maybeSingle();
+    const current = (existing?.product_ids ?? []) as string[];
+    const merged = [...new Set([...current, ...newIds])];
+    const { error } = await supabase
+      .from("storefront_sections")
+      .update({ product_ids: merged })
+      .eq("id", sectionId)
+      .eq("company_id", currentCompanyId);
+    if (error) toast.error(error.message);
+    else toast.success(`${newIds.length} produto(s) adicionado(s) à seção.`);
+  };
+
+  const handleCreateCategory = async () => {
+    if (!currentCompanyId || !categoryName.trim()) return;
+    setSavingCategory(true);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    const ids = rows.map((p) => p.id);
+    const { error } = await supabase
+      .from("products")
+      .update({ category: categoryName.trim() } as any)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    setSavingCategory(false);
+    if (error) toast.error(error.message);
+    else { toast.success(`${ids.length} produto(s) categorizado(s) como "${categoryName}".`); setCategoryDialogOpen(false); }
+  };
+
+  const handleAssignExistingCategory = async (cat: string) => {
+    if (!currentCompanyId) return;
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    const ids = rows.map((p) => p.id);
+    const { error } = await supabase
+      .from("products")
+      .update({ category: cat } as any)
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) toast.error(error.message);
+    else toast.success(`${ids.length} produto(s) movido(s) para "${cat}".`);
+  };
+
+  const handleDirectLink = async () => {
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    if (!rows.length) return;
+    const skus = rows.map((p) => p.sku).filter(Boolean);
+    const base = window.location.origin.replace("/app/", "/");
+    const storeUrl = `${base}/${slug}?skus=${encodeURIComponent(skus.join(","))}`;
+    try {
+      await navigator.clipboard.writeText(storeUrl);
+      setLinkCopied(true);
+      setTimeout(() => setLinkCopied(false), 2000);
+      toast.success("Link copiado! Compartilhe com seus clientes.");
+    } catch {
+      toast.error("Não foi possível copiar o link.");
+    }
+  };
   const toggleSel = (id: string) =>
     setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
@@ -540,14 +670,85 @@ function SearchPage() {
                       <span className="hidden sm:inline">Selecionar</span>
                     </button>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={clearSel}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
-                    >
-                      <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                      <span className="hidden sm:inline">Cancelar</span>
-                    </button>
+                    <>
+                      {selected.size > 0 && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
+                              aria-label="Ações de seleção"
+                            >
+                              <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="center" className="w-52">
+                            <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk}>
+                              <EyeOff className="mr-2 h-4 w-4" />
+                              {hidingBulk ? "Ocultando..." : "Ocultar"}
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                <Store className="mr-2 h-4 w-4" />
+                                Loja Virtual
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuSubContent>
+                                <DropdownMenuItem onClick={() => void openSectionDialog()}>
+                                  <Plus className="mr-2 h-4 w-4" />
+                                  Criar seção
+                                </DropdownMenuItem>
+                                {existingSections.length > 0 && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    {existingSections.map((s) => (
+                                      <DropdownMenuItem key={s.id} onClick={() => void handleAddToSection(s.id)}>
+                                        {s.title}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </>
+                                )}
+                              </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                            <DropdownMenuSub>
+                              <DropdownMenuSubTrigger>
+                                <Tag className="mr-2 h-4 w-4" />
+                                Categorias
+                              </DropdownMenuSubTrigger>
+                              <DropdownMenuSubContent>
+                                <DropdownMenuItem onClick={() => void openCategoryDialog()}>
+                                  <Plus className="mr-2 h-4 w-4" />
+                                  Criar categoria
+                                </DropdownMenuItem>
+                                {existingCategories.length > 0 && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    {existingCategories.map((cat) => (
+                                      <DropdownMenuItem key={cat} onClick={() => void handleAssignExistingCategory(cat)}>
+                                        {cat}
+                                      </DropdownMenuItem>
+                                    ))}
+                                  </>
+                                )}
+                              </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={() => void handleDirectLink()}>
+                              {linkCopied ? <Check className="mr-2 h-4 w-4 text-emerald-600" /> : <LinkIcon className="mr-2 h-4 w-4" />}
+                              {linkCopied ? "Copiado!" : "Link Direto"}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                      <button
+                        type="button"
+                        onClick={clearSel}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                      >
+                        <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <span className="hidden sm:inline">Cancelar</span>
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -699,19 +900,6 @@ function SearchPage() {
           <span className="text-xs font-medium text-muted-foreground sm:text-sm">
             {selected.size} selecionado{selected.size !== 1 ? "s" : ""}
           </span>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-[#1E293B]"
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center">
-              {/* Ações futuras adicionadas aqui */}
-            </DropdownMenuContent>
-          </DropdownMenu>
           <button
             type="button"
             onClick={clearSel}
@@ -722,6 +910,83 @@ function SearchPage() {
           </button>
         </div>
       )}
+
+      {/* Dialog: criar seção da loja */}
+      <Dialog open={sectionDialogOpen} onOpenChange={setSectionDialogOpen}>
+        <DialogContent className="max-w-sm rounded-[20px]">
+          <DialogHeader>
+            <DialogTitle>Criar seção da loja</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Nome da seção</label>
+              <Input
+                value={sectionName}
+                onChange={(e) => setSectionName(e.target.value)}
+                placeholder="Ex.: Mais Vendidos"
+                autoFocus
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {selected.size} produto{selected.size !== 1 ? "s" : ""} será{selected.size === 1 ? "á" : "ão"} adicionado(s) a esta seção na loja virtual.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSectionDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void handleCreateSection()} disabled={savingSection || !sectionName.trim()}>
+              {savingSection ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Criar seção
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: criar/atribuir categoria */}
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent className="max-w-sm rounded-[20px]">
+          <DialogHeader>
+            <DialogTitle>Atribuir categoria</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div>
+              <label className="mb-1.5 block text-sm font-medium">Nome da categoria</label>
+              <Input
+                value={categoryName}
+                onChange={(e) => setCategoryName(e.target.value)}
+                placeholder="Ex.: Bebidas"
+                autoFocus
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {selected.size} produto{selected.size !== 1 ? "s" : ""} será{selected.size === 1 ? "á" : "ão"} atribuído(s) a esta categoria.
+            </p>
+            {existingCategories.length > 0 && (
+              <div>
+                <p className="mb-1.5 block text-sm font-medium">Ou atribuir existente:</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {existingCategories.slice(0, 10).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => { setCategoryDialogOpen(false); void handleAssignExistingCategory(cat); }}
+                      className="rounded-full border border-border px-2.5 py-1 text-xs transition hover:border-primary hover:bg-primary/5 hover:text-primary"
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCategoryDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void handleCreateCategory()} disabled={savingCategory || !categoryName.trim()}>
+              {savingCategory ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Criar e atribuir
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

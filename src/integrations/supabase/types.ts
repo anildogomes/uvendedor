@@ -16,30 +16,30 @@ export type Database = {
     Tables: {
       brand_logos: {
         Row: {
+          brand_name: string
           company_id: string
           created_at: string | null
           created_by: string | null
           id: string
           logo_url: string | null
-          brand_name: string
           updated_at: string | null
         }
         Insert: {
+          brand_name: string
           company_id: string
           created_at?: string | null
           created_by?: string | null
           id?: string
           logo_url?: string | null
-          brand_name: string
           updated_at?: string | null
         }
         Update: {
+          brand_name?: string
           company_id?: string
           created_at?: string | null
           created_by?: string | null
           id?: string
           logo_url?: string | null
-          brand_name?: string
           updated_at?: string | null
         }
         Relationships: [

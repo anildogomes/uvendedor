@@ -741,18 +741,18 @@ function SearchPage() {
                     </div>
                   )}
                 </div>
+                              </div>
+                {/* Linha inferior: contador de resultados */}
+                <div className="flex items-center justify-end">
+                  <span className="text-xs text-[#94A3B8]">
+                    {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
+                  </span>
+                </div>
               </div>
-              {/* Linha inferior: contador de resultados */}
-              <div className="flex items-center justify-end">
-                <span className="text-xs text-[#94A3B8]">
-                  {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
 
-        {category && (
+          {category && (
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               onClick={() => setCategory(null)}

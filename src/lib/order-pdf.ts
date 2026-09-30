@@ -41,27 +41,54 @@ export interface BuildOrderPdfOptions {
 }
 
 /**
- * Draws the repeating table header (column titles) at the current y position.
+ * Column layout (in mm, from left edge of page).
+ * Total usable width = pageW - 2*margin ≈ 182mm on A4.
+ *
+ *  colNum   → sequence number (Nº)
+ *  colSku   → product reference
+ *  colDesc  → product name + description
+ *  colPrice → unit price
+ *  colQty   → quantity
+ *  colSub   → subtotal (right edge of content area)
+ */
+function colPositions(pageW: number, margin: number) {
+  const usable = pageW - margin * 2; // ~182mm
+  const numW  = Math.round(usable * 0.06); // 11mm  — Nº
+  const skuW  = Math.round(usable * 0.16); // 29mm  — REF.
+  const descW = Math.round(usable * 0.38); // 69mm  — PRODUTO / DESCRIÇÃO
+  const priceW = Math.round(usable * 0.14); // 25mm — PREÇO UNIT.
+  const qtyW   = Math.round(usable * 0.10); // 18mm  — QTD.
+  const subW   = usable - numW - skuW - descW - priceW - qtyW; // ~30mm — SUBTOTAL
+
+  return {
+    colNum:   margin,
+    colSku:   margin + numW,
+    colDesc:  margin + numW + skuW,
+    colPrice: margin + numW + skuW + descW,
+    colQty:   margin + numW + skuW + descW + priceW,
+    colSub:   pageW - margin,
+    // max pixel width for splitTextToSize (with 5mm safety margin)
+    descMaxW: descW - 5,
+    nameMaxW: descW - 5,
+    skuMaxW:  skuW - 3,
+  };
+}
+
+/**
+ * Draws the repeating table header at the current y position.
  * Returns the y position after the header + rule.
  */
-function drawTableHeader(doc: jsPDF, y: number, margin: number, pageW: number): number {
-  // Column positions
-  const colNum   = margin + 4;          // centered
-  const colSku   = colNum + 10;         // 18mm
-  const colDesc  = colSku + 23;         // 41mm
-  const colPrice = colDesc + 66;        // 107mm
-  const colQty   = colPrice + 28;       // 135mm
-  const colSub   = pageW - margin;       // 196mm (right-aligned)
-
+function drawTableHeader(doc: jsPDF, y: number, pageW: number, margin: number, cols: ReturnType<typeof colPositions>): number {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(100, 100, 100);
-  doc.text("Nº", colNum, y, { align: "center" });
-  doc.text("REF.", colSku, y, { align: "center" });
-  doc.text("PRODUTO / DESCRIÇÃO", colDesc, y);
-  doc.text("PREÇO UNIT.", colPrice, y, { align: "right" });
-  doc.text("QTD.", colQty, y, { align: "center" });
-  doc.text("SUBTOTAL", colSub, y, { align: "right" });
+
+  doc.text("Nº", cols.colNum, y, { align: "center" });
+  doc.text("REF.", cols.colSku, y, { align: "center" });
+  doc.text("PRODUTO / DESCRIÇÃO", cols.colDesc, y);
+  doc.text("PREÇO UNIT.", cols.colPrice, y, { align: "right" });
+  doc.text("QTD.", cols.colQty, y, { align: "center" });
+  doc.text("SUBTOTAL", cols.colSub, y, { align: "right" });
 
   y += 3;
   doc.setDrawColor(180, 180, 180);
@@ -69,8 +96,8 @@ function drawTableHeader(doc: jsPDF, y: number, margin: number, pageW: number): 
   doc.line(margin, y, pageW - margin, y);
 
   // Vertical divider between description and numeric columns
-  doc.setLineWidth(0.15);
-  doc.line(colPrice - 2, margin, colPrice - 2, 285);
+  doc.setLineWidth(0.2);
+  doc.line(cols.colPrice - 2, margin, cols.colPrice - 2, 285);
 
   return y + 4;
 }
@@ -91,6 +118,8 @@ export async function buildOrderPdf(
       ? opts.logoDataUrl
       : await loadImageDataUrl(opts.company?.logoUrl ?? null);
 
+  const cols = colPositions(pageW, margin);
+
   let y = drawBrandHeader(doc, opts.company, { margin, logoDataUrl, subtitle: docTitle });
 
   // ── Meta info ──
@@ -110,19 +139,7 @@ export async function buildOrderPdf(
   y += 4;
 
   // ── Table header ──
-  y = drawTableHeader(doc, y, margin, pageW);
-
-  // ── Column layout constants (must match drawTableHeader) ──
-  const colNum   = margin + 4;    // 18mm
-  const colSku   = colNum + 10;   // 28mm
-  const colDesc  = colSku + 23;   // 51mm
-  const colPrice = colDesc + 66;  // 117mm
-  const colQty   = colPrice + 28; // 145mm
-  const colSub   = pageW - margin; // 196mm
-
-  // Hard caps — descriptions and names MUST NOT bleed into numeric columns
-  const descMaxW = colPrice - colDesc - 3;   // ~63mm max for description
-  const nameMaxW = descMaxW;                 // product name shares the description lane
+  y = drawTableHeader(doc, y, pageW, margin, cols);
 
   // ── Helpers ──
   const seq = (n: number) => String(n).padStart(2, "0");
@@ -135,49 +152,50 @@ export async function buildOrderPdf(
     const sizes = [10, 9, 8];
     for (const size of sizes) {
       doc.setFontSize(size);
-      const lines = doc.splitTextToSize(name, nameMaxW) as string[];
+      const lines = doc.splitTextToSize(name, cols.nameMaxW) as string[];
       if (lines.length <= 2) return lines;
     }
     doc.setFontSize(8);
-    return (doc.splitTextToSize(name, nameMaxW) as string[]).slice(0, 2);
+    return (doc.splitTextToSize(name, cols.nameMaxW) as string[]).slice(0, 2);
   };
 
   /**
    * Wraps the description into at most 4 lines.
    * Returns an empty array if there is no description.
-   * Each line takes ~3.2mm of height.
    */
   const wrapDesc = (desc: string): string[] => {
     if (!desc) return [];
     doc.setFontSize(7);
-    const lines = doc.splitTextToSize(desc, descMaxW) as string[];
+    const lines = doc.splitTextToSize(desc, cols.descMaxW) as string[];
     return lines.slice(0, 4);
   };
 
   /**
    * Calculates the total row height based on the number of wrapped lines.
-   * Minimum height: 10mm. Each extra line adds ~3.2mm.
+   * Minimum height: 11mm. Each extra line adds ~3.5mm.
    */
   const calcRowH = (nameLines: string[], descLines: string[]): number => {
-    const base = 10; // minimum row height in mm
+    const base = 11;
     const extraName = Math.max(0, nameLines.length - 1) * 3.8;
     const extraDesc = descLines.length * 3.2;
     return base + extraName + extraDesc;
   };
 
   /**
-   * Draws the numeric columns (price, qty, subtotal) vertically centered
-   * relative to itemH. midY is the vertical center of the item block.
+   * Draws the numeric columns (price, qty, subtotal) centered vertically
+   * relative to the item block. midY is the vertical center.
    */
   const drawNumeric = (price: number, qty: number, midY: number) => {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(30, 30, 30);
-    doc.text(brl.format(price), colPrice, midY, { align: "right" });
-    doc.text(String(qty), colQty, midY, { align: "center" });
+    // right-aligned with 2mm internal margin so text never touches the divider
+    doc.text(brl.format(price), cols.colPrice - 2, midY, { align: "right" });
+    doc.setFont("helvetica", "normal");
+    doc.text(String(qty), cols.colQty, midY, { align: "center" });
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9.5);
-    doc.text(brl.format(qty * price), colSub, midY, { align: "right" });
+    doc.text(brl.format(qty * price), cols.colSub, midY, { align: "right" });
   };
 
   /**
@@ -191,15 +209,17 @@ export async function buildOrderPdf(
       logoDataUrl: logoDataUrl ?? undefined,
       subtitle: docTitle,
     });
-    return drawTableHeader(doc, headerY + 6, margin, pageW);
+    return drawTableHeader(doc, headerY + 6, pageW, margin, cols);
   };
 
   // ── Items ──
   const items = r.quote_items ?? [];
   items.forEach((item, idx) => {
-    const qty    = Number(item.quantity ?? 0);
-    const price  = Number(item.price ?? 0);
-    const sku    = (item.product_sku ?? "—").slice(0, 16);
+    const qty   = Number(item.quantity ?? 0);
+    const price = Number(item.price ?? 0);
+
+    // SKU truncated to fit the column width (with safety margin)
+    const sku = (item.product_sku ?? "—").slice(0, 14);
 
     const nameLines  = wrapName(item.product_name ?? "-");
     const descLines  = wrapDesc(item.description ?? "");
@@ -213,40 +233,40 @@ export async function buildOrderPdf(
     const itemTop = y;
     const midY    = itemTop + itemH / 2;
 
-    // ── Sequence number (01, 02, ...) ──
+    // ── Sequence number (01, 02, ...) — centered in column ──
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     doc.setTextColor(60, 60, 60);
-    doc.text(seq(idx + 1), colNum, midY, { align: "center" });
+    doc.text(seq(idx + 1), cols.colNum, midY, { align: "center" });
 
-    // ── SKU (reference) ──
+    // ── SKU (reference) — centered in column ──
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.setTextColor(120, 120, 120);
-    doc.text(sku, colSku, midY, { align: "center" });
+    doc.text(sku, cols.colSku, midY, { align: "center" });
 
-    // ── Product name ──
+    // ── Product name — left-aligned at description column start ──
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9.5);
     doc.setTextColor(20, 20, 20);
-    doc.text(nameLines, colDesc, itemTop + 3.5);
+    doc.text(nameLines, cols.colDesc, itemTop + 4);
 
-    // ── Description (gray, smaller) ──
+    // ── Description (gray, smaller) — left-aligned, after name lines ──
     if (descLines.length > 0) {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(7);
       doc.setTextColor(120, 120, 120);
-      doc.text(descLines, colDesc, itemTop + 3.5 + nameLines.length * 3.8);
+      doc.text(descLines, cols.colDesc, itemTop + 4 + nameLines.length * 3.8);
       doc.setTextColor(20, 20, 20);
     }
 
     // ── Numeric columns (centered vertically) ──
     drawNumeric(price, qty, midY);
 
-    // ── Row separator ──
+    // ── Row separator line ──
     y += itemH + 2;
     doc.setDrawColor(225, 225, 225);
-    doc.setLineWidth(0.12);
+    doc.setLineWidth(0.15);
     doc.line(margin, y - 1, pageW - margin, y - 1);
   });
 

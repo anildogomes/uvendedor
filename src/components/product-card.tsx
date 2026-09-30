@@ -15,11 +15,6 @@ import {
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
-/**
- * Imagem de produto resiliente: se o Storage ainda não estiver pronto ou
- * falhar (rede, cache), faz 2 retentativas com cache-buster antes de cair
- * no placeholder. Mantém a última imagem que carregou com sucesso.
- */
 function ProductImage({ src, alt }: { src: string; alt: string }) {
   const [current, setCurrent] = useState(src);
   const lastGoodRef = useRef<string | null>(null);
@@ -95,12 +90,12 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="flex h-6 shrink-0 items-center rounded border border-border">
+    <div className="flex h-8 shrink-0 items-center rounded border border-border">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
+        className="grid h-full w-7 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
         disabled={value <= 1}
       >
         <Minus className="h-2.5 w-2.5" />
@@ -113,13 +108,13 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-full w-8 rounded-none border-x border-y-0 px-0 text-center text-[11px]"
+        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-sm"
       />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent"
+        className="grid h-full w-7 place-items-center text-muted-foreground hover:bg-accent"
       >
         <Plus className="h-2.5 w-2.5" />
       </button>
@@ -127,13 +122,6 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
   );
 }
 
-/**
- * Shopee-style product card with action area:
- * - `mode="quote"` → quantity + "Adicionar ao orçamento" + edit pencil (if canEdit).
- * - `mode="cart"`  → quantity + "Adicionar ao carrinho" (loja virtual).
- * - `mode="manage"`→ pencil (ver detalhes/editar) + lixeira.
- * Out of stock → primary action becomes "AVISE-ME".
- */
 export function ProductCard({
   product,
   mode = "quote",
@@ -174,18 +162,18 @@ export function ProductCard({
       <>
         <div
           className={cn(
-            "group relative flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-0 bg-background px-3 py-3 sm:px-4 transition hover:bg-slate-50/60",
+            "group relative flex flex-col gap-3 bg-background px-3 py-3 transition hover:bg-slate-50/60 sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3",
             className,
           )}
           onClick={() => onEdit?.()}
         >
-          {/* Imagem do produto */}
-          <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-muted sm:h-20 sm:w-20">
+          {/* Imagem */}
+          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
             {product.image_url ? (
               <ProductImage src={product.image_url} alt={product.name} />
             ) : (
               <div className="flex h-full w-full items-center justify-center">
-                <Package className="h-6 w-6 text-muted-foreground sm:h-8 sm:w-8" />
+                <Package className="h-8 w-8 text-muted-foreground" />
               </div>
             )}
             {out && (
@@ -195,113 +183,82 @@ export function ProductCard({
             )}
           </div>
 
-          {/* Grid de colunas: referência | nome + marca | estoque | preço | ações */}
-          <div className="ml-0 flex flex-1 grid-cols-1 items-start gap-2 sm:grid sm:grid-cols-[100px_1fr_auto_120px_140px] sm:items-center sm:gap-4">
-
-            {/* Coluna: Referência */}
-            <div className="hidden min-w-0 sm:block">
-              {product.sku ? (
-                <span className="font-mono text-xs font-semibold uppercase tracking-wide text-slate-500">
+          {/* Informações do produto — ocupa todo o espaço restante */}
+          <div className="min-w-0 flex-1">
+            {/* Linha 1: SKU (desktop) + Nome */}
+            <div className="flex items-start gap-2">
+              {product.sku && (
+                <span className="hidden font-mono text-xs font-semibold uppercase tracking-wide text-slate-400 sm:inline">
                   {product.sku}
                 </span>
-              ) : (
-                <span className="text-xs text-slate-300">—</span>
               )}
-            </div>
-
-            {/* Coluna: Nome + Marca */}
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-base font-medium leading-tight text-slate-900">
-                {product.name}
-              </p>
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                {product.sku && (
-                  <span className="font-mono text-xs font-semibold uppercase tracking-wide text-slate-400 sm:hidden">
-                    {product.sku}
-                  </span>
-                )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-base font-medium leading-tight text-slate-900">
+                  {product.name}
+                </p>
                 {product.brand && (
-                  <p className="truncate text-sm text-slate-400">{product.brand}</p>
+                  <p className="mt-0.5 truncate text-sm text-slate-400">{product.brand}</p>
                 )}
               </div>
             </div>
 
-            {/* Coluna: Estoque */}
-            <div className="hidden text-center sm:block">
+            {/* Linha 2: Preço + Estoque — mobile fica visível, desktop é controlado por breakpoint */}
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              {showPrice && (
+                <span className="text-base font-bold text-slate-900 sm:text-lg">
+                  {brl.format(Number(product.price))}
+                </span>
+              )}
               {showStock && product.stock != null && (
                 <span className={cn(
-                  "inline-block rounded-full px-3 py-1 text-xs font-semibold",
+                  "inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold",
                   out
                     ? "bg-red-50 text-red-500"
-                    : "bg-emerald-50 text-emerald-600"
+                    : "bg-emerald-50 text-emerald-600",
                 )}>
                   {out ? "Esgotado" : `${product.stock} un`}
                 </span>
               )}
             </div>
+          </div>
 
-            {/* Coluna: Preço */}
-            {showPrice && (
-              <div className="hidden text-right sm:block">
-                <span className="text-base font-bold text-slate-900">
-                  {brl.format(Number(product.price))}
-                </span>
-              </div>
-            )}
-
-            {/* Coluna: Ações */}
-            <div className="flex items-center justify-between gap-3 sm:justify-end" onClick={stop}>
-              {/* Estoque visível só no mobile */}
-              {showStock && product.stock != null && (
-                <span className="text-xs font-medium text-muted-foreground sm:hidden">
-                  {out ? "Esgotado" : `${product.stock} un`}
-                </span>
-              )}
-              {/* Preço visível só no mobile */}
-              {showPrice && (
-                <span className="text-sm font-bold text-slate-900 sm:hidden">
-                  {brl.format(Number(product.price))}
-                </span>
-              )}
-              <div className="flex items-center gap-2">
-                {mode !== "manage" ? (
-                  out ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-9 gap-1.5 rounded-xl border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50 sm:h-10"
-                      onClick={() => setNotifyOpen(true)}
-                    >
-                      <BellRing className="h-3.5 w-3.5" />
-                      Avise-me
-                    </Button>
-                  ) : (
-                    <>
-                      <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                      <Button
-                        size="sm"
-                        className="h-10 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-700 active:scale-95"
-                        onClick={() => onAdd?.(qty)}
-                      >
-                        Adicionar
-                      </Button>
-                    </>
-                  )
-                ) : onDelete ? (
-                  <button
-                    onClick={onDelete}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-500"
-                    aria-label="Excluir"
+          {/* Ações — agora sem preço nem estoque, só qty + botão */}
+          <div className="flex shrink-0 items-center gap-2" onClick={stop}>
+            {mode !== "manage" ? (
+              out ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-9 gap-1.5 rounded-xl border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                  onClick={() => setNotifyOpen(true)}
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Avise-me</span>
+                </Button>
+              ) : (
+                <>
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                  <Button
+                    size="sm"
+                    className="h-9 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-700 active:scale-95"
+                    onClick={() => onAdd?.(qty)}
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                ) : null}
-              </div>
-            </div>
+                    Adicionar
+                  </Button>
+                </>
+              )
+            ) : onDelete ? (
+              <button
+                onClick={onDelete}
+                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-500"
+                aria-label="Excluir"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            ) : null}
           </div>
         </div>
 
-        {/* Separador fino entre itens */}
         <div className="h-px bg-slate-100" />
 
         <NotifyMeDialog

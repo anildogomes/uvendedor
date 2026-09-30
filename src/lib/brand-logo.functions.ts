@@ -77,7 +77,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
     const publicUrl = publicFile?.publicUrl;
     if (!publicUrl) throw new Error("Não foi possível montar a URL pública da logo.");
 
-    const upsertData: Record<string, unknown> = {
+    const upsertData: import("@/integrations/supabase/types").Database["public"]["Tables"]["brand_logos"]["Insert"] = {
       company_id: input.companyId,
       brand_name: input.brandName,
       logo_url: publicUrl,

@@ -80,7 +80,7 @@ function normalizeBrandName(value: string): string {
 
 function logoSource(logo: BrandLogo | null): string | null {
   const source = logo?.logo_url;
-  if (!source || source.startsWith("data:")) return source;
+  if (!source || source.startsWith("data:")) return source ?? null;
 
   const cacheVersion = logo?.updated_at ?? logo?.created_at;
   if (!cacheVersion) return source;

@@ -33,14 +33,13 @@ const saveLogoSchema = z.object({
 export const saveBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => saveLogoSchema.parse(data))
-  .handler(async ({ data, middlewares }) => {
+  .handler(async ({ data, context }) => {
     const input = data;
     if (!input.logoPath.startsWith(`${input.companyId}/`) || input.logoPath.includes("..")) {
       throw new Error("O caminho da logo é inválido.");
     }
 
-    const auth = middlewares?.get("requireSupabaseAuth") as { user?: { id?: string } } | undefined;
-    const userId = auth?.user?.id ?? null;
+    const userId = (context as { userId?: string } | undefined)?.userId ?? null;
 
     let existingId: string | null = input.existingLogoId ?? null;
     let existingUrl: string | null = input.previousLogoUrl ?? null;
@@ -69,15 +68,13 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
       existingUrl = existing?.logo_url ?? null;
     }
 
-    const { data: publicFile, error: urlError } = supabaseAdmin.storage
+    const { data: publicFile } = supabaseAdmin.storage
       .from(BUCKET)
       .getPublicUrl(input.logoPath);
-
-    if (urlError) throw new Error(urlError.message);
     const publicUrl = publicFile?.publicUrl;
     if (!publicUrl) throw new Error("Não foi possível montar a URL pública da logo.");
 
-    const upsertData: Record<string, unknown> = {
+    const upsertData: import("@/integrations/supabase/types").Database["public"]["Tables"]["brand_logos"]["Insert"] = {
       company_id: input.companyId,
       brand_name: input.brandName,
       logo_url: publicUrl,

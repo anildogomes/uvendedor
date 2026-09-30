@@ -21,6 +21,8 @@ import {
   type RestorableField,
 } from "@/lib/catalog-restore.functions";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { History } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -345,6 +347,8 @@ function SettingsPage() {
       <DataExport companyId={currentCompanyId} />
 
       {isOwner ? <CatalogSnapshots companyId={currentCompanyId} /> : null}
+
+      <AuditLogSection companyId={currentCompanyId} />
 
       <DangerZone />
     </div>
@@ -943,6 +947,116 @@ function RestoreDialog({
 }
 
 
+
+function AuditLogSection({ companyId }: { companyId: string | null }) {
+  const [rows, setRows] = useState<{ id: string; user_name: string; action: string; entity_type: string; entity_name: string; created_at: string }[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 20;
+
+  useEffect(() => {
+    if (!companyId) { setLoading(false); return; }
+    setLoading(true);
+    supabase
+      .from("audit_log")
+      .select("id, user_name, action, entity_type, entity_name, created_at")
+      .eq("company_id", companyId)
+      .order("created_at", { ascending: false })
+      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
+      .then(({ data, error }) => {
+        if (error) { console.error(error); setRows([]); }
+        else setRows((data as any[]) ?? []);
+        setLoading(false);
+      });
+  }, [companyId, page]);
+
+  function formatAction(action: string) {
+    const map: Record<string, string> = {
+      INSERT: "Criou", UPDATE: "Atualizou", DELETE: "Excluiu",
+      LOGIN: "Entrou", LOGOUT: "Saiu",
+      "product.image.upload": "Enviou imagem",
+      "product.image.remove": "Removeu imagem",
+      "order.submit": "Enviou pedido",
+    };
+    return map[action] ?? action.replace(".", " ").replace("_", " ");
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-background p-6 shadow-sm">
+      <div className="flex items-start gap-3">
+        <History className="mt-0.5 h-5 w-5 text-primary" />
+        <div>
+          <h2 className="text-base font-semibold">Histórico de Uso</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Registro de ações realizadas por usuários na empresa. Data e hora em Brasília.
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-5">
+        {loading ? (
+          <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="rounded-md border border-dashed border-border px-3 py-6 text-center text-sm text-muted-foreground">
+            Nenhum registro de uso ainda.
+          </p>
+        ) : (
+          <>
+            <div className="rounded-md border overflow-hidden">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-40">Usuário</TableHead>
+                    <TableHead className="w-40">Ação</TableHead>
+                    <TableHead className="w-32">Entidade</TableHead>
+                    <TableHead>Detalhes</TableHead>
+                    <TableHead className="w-48 text-right">Data e hora</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {rows.map((r) => (
+                    <TableRow key={r.id}>
+                      <TableCell className="text-sm">{r.user_name || "—"}</TableCell>
+                      <TableCell className="text-sm">
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          {formatAction(r.action)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground capitalize">
+                        {r.entity_type?.toLowerCase() ?? "—"}
+                      </TableCell>
+                      <TableCell className="text-sm text-muted-foreground truncate max-w-xs">
+                        {r.entity_name || "—"}
+                      </TableCell>
+                      <TableCell className="text-right text-xs text-muted-foreground">
+                        {r.created_at ? new Date(r.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="mt-4 flex items-center justify-between">
+              <p className="text-xs text-muted-foreground">
+                Mostrando {page * PAGE_SIZE + 1}–{(page + 1) * PAGE_SIZE}
+              </p>
+              <div className="flex gap-2">
+                <Button size="sm" variant="outline" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+                  Anterior
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setPage((p) => p + 1)} disabled={rows.length < PAGE_SIZE}>
+                  Próxima
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
 
 function DangerZone() {
   const [open, setOpen] = useState(false);

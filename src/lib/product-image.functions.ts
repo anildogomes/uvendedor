@@ -93,6 +93,32 @@ export const uploadProductImage = createServerFn({ method: "POST" })
       await supabaseAdmin.storage.from(BUCKET).remove([oldPath]);
     }
 
+    // Audit log - registro de upload de imagem
+    try {
+      const userId = (context as any)?.user?.id ?? null;
+      let userName = "Usuário";
+      if (userId) {
+        const { data: prof } = await supabaseAdmin
+          .from("profiles")
+          .select("name, email")
+          .eq("id", userId)
+          .maybeSingle();
+        userName = prof?.name || prof?.email || "Usuário";
+      }
+      await supabaseAdmin.from("audit_log").insert({
+        company_id: product.company_id,
+        user_id: userId,
+        user_name: userName,
+        action: "product.image.upload",
+        entity_type: "product",
+        entity_id: product.id,
+        entity_name: product.name ?? "Produto",
+        metadata: { image_url: publicUrl },
+      });
+    } catch (auditErr) {
+      console.error("[uploadProductImage] Falha ao registrar audit_log:", auditErr);
+    }
+
     console.log("[uploadProductImage] SUCESSO - URL:", publicUrl);
     return { url: publicUrl };
   });

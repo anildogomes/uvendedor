@@ -64,5 +64,25 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     const { error: iErr } = await supabaseAdmin.from("quote_items").insert(itemsPayload);
     if (iErr) throw new Error(iErr.message);
 
+    // Audit log - registro de pedido da loja virtual
+    try {
+      await supabaseAdmin.from("audit_log").insert({
+        company_id: company.id,
+        user_id: null,
+        user_name: `Loja Virtual – ${data.customer.name}`,
+        action: "order.submit",
+        entity_type: "quote",
+        entity_id: quote.id,
+        entity_name: `Pedido #${quote.number ?? quote.id}`,
+        metadata: {
+          customer: data.customer.name,
+          total,
+          item_count: data.items.length,
+        },
+      });
+    } catch (auditErr) {
+      console.error("[submitStoreOrder] Falha ao registrar audit_log:", auditErr);
+    }
+
     return { ok: true, quote_id: quote.id, number: quote.number };
   });

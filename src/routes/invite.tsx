@@ -32,27 +32,43 @@ function InvitePage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) { setError("Token inválido."); setFetching(false); return; }
-    (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("get_invite_by_token", { _token: token })
-      .then(({ data, error }) => {
-        const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : undefined;
-        if (error || !row) {
-          setError("Convite não encontrado.");
+    // Token vazio ou malformado
+    if (!token || typeof token !== "string" || token.trim().length < 10) {
+      setError("Este link de convite parece inválido ou está incompleto. Solicite um novo convite ao proprietário da empresa.");
+      setFetching(false);
+      return;
+    }
+
+    (async () => {
+      try {
+        const { data, error: rpcError } = await (supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("get_invite_by_token", { _token: token });
+        if (rpcError) {
+          // Erro de conexão ou permissão
+          setError(`Não foi possível verificar o convite. Tente novamente em instantes. (${rpcError.message})`);
         } else {
-          setInvite({
-            id: row.id as string,
-            email: row.email as string,
-            role: row.role as "OWNER" | "SELLER",
-            company_id: row.company_id as string,
-            status: row.status as string,
-            expires_at: row.expires_at as string,
-            company: row.company_name
-              ? { name: row.company_name as string, slug: row.company_slug as string }
-              : null,
-          });
+          const row = Array.isArray(data) ? (data[0] as Record<string, unknown> | undefined) : (data as Record<string, unknown> | null);
+          if (!row || Object.keys(row).length === 0) {
+            setError("Este convite não foi encontrado. Ele pode ter sido revogado ou já ter sido utilizado.");
+          } else {
+            setInvite({
+              id: row.id as string,
+              email: row.email as string,
+              role: row.role as "OWNER" | "SELLER",
+              company_id: row.company_id as string,
+              status: row.status as string,
+              expires_at: row.expires_at as string,
+              company: row.company_name
+                ? { name: row.company_name as string, slug: row.company_slug as string }
+                : null,
+            });
+          }
         }
+      } catch {
+        setError("Ocorreu um erro ao carregar o convite. Verifique sua conexão e tente novamente.");
+      } finally {
         setFetching(false);
-      });
+      }
+    })();
   }, [token]);
 
   const accept = async () => {

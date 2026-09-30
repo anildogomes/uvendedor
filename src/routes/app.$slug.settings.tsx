@@ -462,8 +462,6 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
   const remove = useServerFn(deleteCatalogSnapshot);
   const create = useServerFn(createCatalogSnapshot);
 
-
-
   async function refresh() {
     if (!companyId) return;
     setLoading(true);
@@ -946,39 +944,65 @@ function RestoreDialog({
   );
 }
 
-
-
 function AuditLogSection({ companyId }: { companyId: string | null }) {
   const [rows, setRows] = useState<{ id: string; user_name: string; action: string; entity_type: string; entity_name: string; created_at: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const PAGE_SIZE = 20;
 
   useEffect(() => {
     if (!companyId) { setLoading(false); return; }
     setLoading(true);
-    supabase
-      .from("audit_log")
-      .select("id, user_name, action, entity_type, entity_name, created_at")
-      .eq("company_id", companyId)
-      .order("created_at", { ascending: false })
-      .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1)
-      .then(({ data, error }) => {
-        if (error) { console.error(error); setRows([]); }
-        else setRows((data as any[]) ?? []);
-        setLoading(false);
-      });
+
+    Promise.all([
+      supabase
+        .from("audit_log")
+        .select("id, user_name, action, entity_type, entity_name, created_at", { count: "exact" })
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false })
+        .range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1),
+      supabase
+        .from("audit_log")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId),
+    ]).then(([{ data, error }, countResult]) => {
+      if (error) { console.error(error); setRows([]); }
+      else setRows((data as any[]) ?? []);
+      setTotal(countResult.count ?? 0);
+      setLoading(false);
+    });
   }, [companyId, page]);
 
   function formatAction(action: string) {
-    const map: Record<string, string> = {
-      INSERT: "Criou", UPDATE: "Atualizou", DELETE: "Excluiu",
-      LOGIN: "Entrou", LOGOUT: "Saiu",
-      "product.image.upload": "Enviou imagem",
-      "product.image.remove": "Removeu imagem",
-      "order.submit": "Enviou pedido",
+    // Handle qualified names like "products.INSERT", "orders.DELETE"
+    const parts = action.split(".");
+    const verb = parts.length >= 2 ? parts[parts.length - 1] : action;
+
+    const verbMap: Record<string, string> = {
+      INSERT: "Criou",
+      UPDATE: "Atualizou",
+      DELETE: "Excluiu",
+      LOGIN: "Entrou",
+      LOGOUT: "Saiu",
     };
-    return map[action] ?? action.replace(".", " ").replace("_", " ");
+
+    const entityMap: Record<string, string> = {
+      products: "produto",
+      customers: "cliente",
+      orders: "pedido",
+      quotes: "orçamento",
+      brands: "marca",
+      profiles: "perfil",
+      service_interactions: "atendimento",
+      product_demands: "demanda",
+    };
+
+    const entity = parts.length >= 2 ? entityMap[parts[0].toLowerCase()] ?? parts[0] : null;
+    const mapped = verbMap[verb.toUpperCase()] ?? verb;
+
+    if (entity) return `${mapped} ${entity}`;
+    return mapped;
   }
 
   return (
@@ -1040,7 +1064,7 @@ function AuditLogSection({ companyId }: { companyId: string | null }) {
             </div>
             <div className="mt-4 flex items-center justify-between">
               <p className="text-xs text-muted-foreground">
-                Mostrando {page * PAGE_SIZE + 1}–{(page + 1) * PAGE_SIZE}
+                Mostrando {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, total)} de {total} registro(s)
               </p>
               <div className="flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>

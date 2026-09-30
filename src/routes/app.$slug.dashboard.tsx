@@ -361,7 +361,7 @@ function SearchPage() {
                 value={brand ?? "__all"}
                 onValueChange={(v) => setBrand(v === "__all" ? null : v)}
               >
-                <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE]">
+                <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0">
                   <SelectValue placeholder={query ? "Todas marcas" : "Todas marcas"} />
                 </SelectTrigger>
                 <SelectContent>

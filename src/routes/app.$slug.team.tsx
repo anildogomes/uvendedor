@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PERMISSIONS, PERMISSION_LABELS, type PermissionKey } from "@/hooks/use-permission";
+
 
 export const Route = createFileRoute("/app/$slug/team")({
   head: () => ({ meta: [{ title: "Usuários — Uvendedor" }] }),
@@ -53,6 +53,7 @@ function TeamPage() {
   const [role, setRole] = useState<"SELLER" | "OWNER">("SELLER");
   const [listLoading, setListLoading] = useState(true);
   const [permMember, setPermMember] = useState<MemberRow | null>(null);
+  const [perms, setPerms] = useState<Record<string, boolean>>({});
 
   const companyId = currentMembership?.company_id;
 
@@ -313,7 +314,7 @@ function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onCl
       });
   }, [member]);
 
-  const toggle = async (key: PermissionKey, value: boolean) => {
+  const toggle = async (key: string, value: boolean) => {
     if (!member) return;
     setPerms((p) => ({ ...p, [key]: value }));
     const { error } = await supabase
@@ -330,6 +331,25 @@ function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onCl
     }
   };
 
+  const permissionLabels: Record<string, string> = {
+    create_orders: "Criar pedidos",
+    create_quotes: "Criar orçamentos",
+    manage_products: "Gerenciar produtos",
+    manage_customers: "Gerenciar clientes",
+    view_financial: "Ver financeiro",
+    manage_team: "Gerenciar equipe",
+    view_reports: "Ver relatórios",
+    manage_settings: "Gerenciar configurações",
+    manage_demands: "Gerenciar demandas",
+    manage_prices: "Gerenciar preços",
+  };
+
+  const permKeys = [
+    "create_orders", "create_quotes", "manage_products", "manage_customers",
+    "view_financial", "manage_team", "view_reports", "manage_settings",
+    "manage_demands", "manage_prices",
+  ];
+
   return (
     <Dialog open={!!member} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
@@ -343,17 +363,17 @@ function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onCl
           <div className="py-6 text-sm text-muted-foreground">Carregando...</div>
         ) : (
           <div className="divide-y">
-            {keys.map((k) => (
-              <div key={k} className="flex items-center justify-between py-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{PERMISSION_LABELS[k]}</p>
+            {permKeys.map((k) => (
+                              <div key={k} className="flex items-center justify-between py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">{permissionLabels[k] ?? k}</p>
+                  </div>
+                  <Switch
+                    checked={!!perms[k]}
+                    onCheckedChange={(v) => toggle(k, v)}
+                    aria-label={permissionLabels[k] ?? k}
+                  />
                 </div>
-                <Switch
-                  checked={!!perms[k]}
-                  onCheckedChange={(v) => toggle(k, v)}
-                  aria-label={PERMISSION_LABELS[k]}
-                />
-              </div>
             ))}
           </div>
         )}

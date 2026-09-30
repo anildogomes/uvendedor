@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { Package, Plus, Minus, Trash2, BellRing } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NumberInput } from "@/components/ui/number-input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { supabase } from "@/integrations/supabase/client";
 
 /**
  * Imagem de produto resiliente: se o Storage ainda não estiver pronto ou
  * falhar (rede, cache), faz 2 retentativas com cache-buster antes de cair
- * no placeholder. Mantém a última imagem que carregou com sucesso — não
- * remove a imagem anterior por uma falha transitória.
+ * no placeholder. Mantém a última imagem que carregou com sucesso.
  */
 function ProductImage({ src, alt }: { src: string; alt: string }) {
   const [current, setCurrent] = useState(src);
@@ -22,7 +35,7 @@ function ProductImage({ src, alt }: { src: string; alt: string }) {
   if (failed && !lastGoodRef.current) {
     return (
       <div className="grid h-full w-full place-items-center text-muted-foreground">
-        <Package className="h-10 w-10" />
+        <Package className="h-8 w-8" />
       </div>
     );
   }
@@ -33,9 +46,7 @@ function ProductImage({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       loading="lazy"
       className="h-full w-full object-cover transition group-hover:scale-105"
-      onLoad={() => {
-        lastGoodRef.current = current;
-      }}
+      onLoad={() => { lastGoodRef.current = current; }}
       onError={() => {
         if (attemptsRef.current < 2) {
           attemptsRef.current += 1;
@@ -48,21 +59,6 @@ function ProductImage({ src, alt }: { src: string; alt: string }) {
     />
   );
 }
-
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NumberInput } from "@/components/ui/number-input";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { supabase } from "@/integrations/supabase/client";
 
 type CustomerOption = {
   id: string;
@@ -99,15 +95,15 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="flex h-7 shrink-0 items-center rounded-md border border-border sm:h-8">
+    <div className="flex h-6 shrink-0 items-center rounded border border-border">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40 sm:w-6"
+        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent disabled:opacity-40"
         disabled={value <= 1}
       >
-        <Minus className="h-3 w-3" />
+        <Minus className="h-2.5 w-2.5" />
       </button>
       <NumberInput
         integer
@@ -117,15 +113,15 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-full w-8 rounded-none border-x border-y-0 px-0 text-center text-[11px] sm:w-10 sm:text-xs"
+        className="h-full w-8 rounded-none border-x border-y-0 px-0 text-center text-[11px]"
       />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent sm:w-6"
+        className="grid h-full w-5 place-items-center text-muted-foreground hover:bg-accent"
       >
-        <Plus className="h-3 w-3" />
+        <Plus className="h-2.5 w-2.5" />
       </button>
     </div>
   );
@@ -177,14 +173,15 @@ export function ProductCard({
     return (
       <div
         className={cn(
-          "group relative flex flex-row overflow-hidden rounded-lg border border-border bg-background transition hover:border-primary/40",
+          "group relative flex flex-row overflow-hidden rounded-md border border-border bg-background transition hover:border-primary/40",
           className,
         )}
       >
+        {/* Imagem compacta */}
         <div
           className={cn(
             "relative shrink-0 overflow-hidden bg-muted",
-            "h-20 w-20 sm:h-20 sm:w-20",
+            "h-16 w-16",
             onEdit && "cursor-pointer",
           )}
           onClick={() => onEdit?.()}
@@ -193,19 +190,20 @@ export function ProductCard({
             <ProductImage src={product.image_url} alt={product.name} />
           ) : (
             <div className="grid h-full w-full place-items-center text-muted-foreground">
-              <Package className="h-6 w-6" />
+              <Package className="h-5 w-5" />
             </div>
           )}
           {out && (
-            <span className="absolute left-0.5 top-0.5 rounded-sm bg-foreground/80 px-1 py-0.5 text-[9px] font-medium text-background">
+            <span className="absolute left-0.5 top-0.5 rounded-sm bg-foreground/80 px-1 py-0.5 text-[8px] font-medium text-background">
               Esgotado
             </span>
           )}
         </div>
 
+        {/* Info + actions compactas */}
         <div
           className={cn(
-            "flex min-w-0 flex-1 items-center justify-between gap-2 p-2 sm:gap-3 sm:p-2.5",
+            "flex min-w-0 flex-1 items-center justify-between gap-2 p-1.5",
             onEdit && "cursor-pointer",
           )}
           onClick={() => onEdit?.()}
@@ -216,18 +214,18 @@ export function ProductCard({
               {product.sku && (
                 <span
                   title={`Ref: ${product.sku}`}
-                  className="inline-flex items-center rounded-sm bg-primary/10 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-primary"
+                  className="inline-flex items-center rounded-sm bg-primary/10 px-1 py-0.5 font-mono text-[8px] font-semibold uppercase tracking-wide text-primary"
                 >
                   <span className="truncate">{product.sku}</span>
                 </span>
               )}
               {product.brand && (
-                <span className="truncate text-[10px] text-muted-foreground">{product.brand}</span>
+                <span className="truncate text-[9px] text-muted-foreground">{product.brand}</span>
               )}
               {showStock && product.stock != null && (
                 <span
                   className={cn(
-                    "whitespace-nowrap text-[10px]",
+                    "whitespace-nowrap text-[9px]",
                     out ? "text-destructive" : "text-muted-foreground",
                   )}
                 >
@@ -235,35 +233,32 @@ export function ProductCard({
                 </span>
               )}
             </div>
-            <p className="line-clamp-1 break-words text-[12px] font-medium leading-snug text-foreground sm:text-[13px]">
+            <p className="line-clamp-1 break-words text-[11px] font-medium leading-snug text-foreground">
               {product.name}
             </p>
+            {showPrice && (
+              <p className="text-[11px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+            )}
           </div>
 
-          {/* Actions block */}
+          {/* Actions compactas */}
           {mode !== "manage" ? (
-            <div
-              className="flex shrink-0 items-center gap-1.5"
-              onClick={stop}
-            >
+            <div className="flex shrink-0 items-center gap-1" onClick={stop}>
               {out ? (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-7 gap-1 px-2 text-[10px] sm:h-8 sm:w-28 sm:px-3"
+                  className="h-6 gap-1 px-1.5 text-[9px] sm:h-7 sm:px-2 sm:text-[10px]"
                   onClick={() => setNotifyOpen(true)}
                 >
-                  <BellRing className="h-3 w-3" /> AVISE-ME
+                  <BellRing className="h-2.5 w-2.5" /> AVISE
                 </Button>
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                  {mode !== "manage" && !out && showPrice && (
-                    <p className="hidden text-[12px] font-bold text-[#EE4D2D] sm:block sm:text-[13px]">{brl.format(Number(product.price))}</p>
-                  )}
                   <Button
                     size="sm"
-                    className="h-7 min-w-0 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-8 sm:w-20 sm:px-2"
+                    className="h-6 min-w-0 px-1.5 text-[9px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-7 sm:w-16 sm:px-2"
                     onClick={() => onAdd?.(qty)}
                   >
                     Add
@@ -276,10 +271,10 @@ export function ProductCard({
               <div className="flex shrink-0 items-center" onClick={stop}>
                 <button
                   onClick={onDelete}
-                  className="grid h-7 w-7 place-items-center rounded-md border border-border text-destructive hover:bg-destructive/10"
+                  className="grid h-6 w-6 place-items-center rounded-md border border-border text-destructive hover:bg-destructive/10"
                   aria-label="Excluir"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-3 w-3" />
                 </button>
               </div>
             )
@@ -400,7 +395,6 @@ export function ProductCard({
         )}
       </div>
 
-
       <NotifyMeDialog
         open={notifyOpen}
         onOpenChange={setNotifyOpen}
@@ -460,7 +454,6 @@ function NotifyMeDialog({
   const customerOk = !useCustomerPicker || customerId.length > 0;
   const canSubmit = nameOk && whatsOk && customerOk && !busy;
 
-  // Debounced server-side search when companyId is provided (mesmo mecanismo do SaaS)
   useEffect(() => {
     if (!notifyCompanyId || !open) return;
     const q = customerQuery.trim();

@@ -95,10 +95,6 @@ function drawTableHeader(doc: jsPDF, y: number, pageW: number, margin: number, c
   doc.setLineWidth(0.4);
   doc.line(margin, y, pageW - margin, y);
 
-  // Vertical divider between description and numeric columns
-  doc.setLineWidth(0.2);
-  doc.line(cols.colPrice - 2, margin, cols.colPrice - 2, 285);
-
   return y + 4;
 }
 

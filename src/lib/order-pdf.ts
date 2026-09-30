@@ -315,7 +315,7 @@ export async function buildOrderPdf(
     doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
     doc.setTextColor(70, 70, 70);
-    doc.text("Desconto:", totalLabelX, y, { align: "right" });
+    doc.text("Desconto:", cols.colSub - (cols.colSub - totalLabelX) / 2 - 6, y, { align: "right" });
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(220, 60, 60);

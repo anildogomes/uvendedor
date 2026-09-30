@@ -449,65 +449,40 @@ function SearchPage() {
             </Popover>
           </div>
 
-          {/* Toggle Selecionar */}
-          {sortedProducts && (
-            <div className="flex items-center justify-end">
-              {!selectMode ? (
-                <button
-                  type="button"
-                  onClick={() => { setSelectMode(true); }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
-                >
-                  <CheckSquare className="h-3.5 w-3.5" />
-                  Selecionar
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={clearSel}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Cancelar seleção
-                </button>
-              )}
-            </div>
-          )}
-
           {/* Barra de Ações e Filtros */}
           {sortedProducts && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1">
-                  <button
-                    type="button"
-                    onClick={() => setAvailability("available")}
-                    className={cn(
-                      "rounded-full px-4 py-1.5 text-xs font-medium transition",
-                      availability === "available"
-                        ? "bg-white text-[#1E293B] shadow-sm"
-                        : "text-[#64748B] hover:text-[#1E293B]",
-                    )}
-                  >
-                    Disponíveis
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setAvailability("all")}
-                    className={cn(
-                      "rounded-full px-4 py-1.5 text-xs font-medium transition",
-                      availability === "all"
-                        ? "bg-white text-[#1E293B] shadow-sm"
-                        : "text-[#64748B] hover:text-[#1E293B]",
-                    )}
-                  >
-                    Todos
-                  </button>
-                </div>
+            <div className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 sm:px-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {/* Lado esquerdo: Disponíveis/Todos + Ordenar */}
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-[#64748B]">Ordenar:</span>
+                  <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setAvailability("available")}
+                      className={cn(
+                        "rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4",
+                        availability === "available"
+                          ? "bg-white text-[#1E293B] shadow-sm"
+                          : "text-[#64748B] hover:text-[#1E293B]",
+                      )}
+                    >
+                      Disp.
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAvailability("all")}
+                      className={cn(
+                        "rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4",
+                        availability === "all"
+                          ? "bg-white text-[#1E293B] shadow-sm"
+                          : "text-[#64748B] hover:text-[#1E293B]",
+                      )}
+                    >
+                      Todos
+                    </button>
+                  </div>
                   <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="h-8 rounded-full border-[#E2E8F0] bg-white text-xs font-medium">
+                    <SelectTrigger className="h-8 w-[110px] rounded-full border-[#E2E8F0] bg-white text-xs font-medium sm:w-[140px]">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -517,44 +492,67 @@ function SearchPage() {
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
-                  <button
-                    type="button"
-                    aria-label="Visualizar em grade"
-                    onClick={() => setViewMode("grid")}
-                    className={cn(
-                      "grid h-7 w-7 place-items-center rounded-full transition-all",
-                      viewMode === "grid"
-                        ? "bg-[#3B82F6] text-white shadow-sm"
-                        : "text-[#64748B] hover:bg-[#F1F5F9]",
-                    )}
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Visualizar em lista"
-                    onClick={() => setViewMode("list")}
-                    className={cn(
-                      "grid h-7 w-7 place-items-center rounded-full transition-all",
-                      viewMode === "list"
-                        ? "bg-[#3B82F6] text-white shadow-sm"
-                        : "text-[#64748B] hover:bg-[#F1F5F9]",
-                    )}
-                  >
-                    <List className="h-3.5 w-3.5" />
-                  </button>
+                {/* Lado direito: Selecionar + Grade/Lista + PDF */}
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  {!selectMode ? (
+                    <button
+                      type="button"
+                      onClick={() => { setSelectMode(true); }}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                    >
+                      <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <span className="hidden sm:inline">Selecionar</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={clearSel}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                    >
+                      <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <span className="hidden sm:inline">Cancelar</span>
+                    </button>
+                  )}
+                  <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-0.5">
+                    <button
+                      type="button"
+                      aria-label="Grade"
+                      onClick={() => setViewMode("grid")}
+                      className={cn(
+                        "grid h-7 w-7 place-items-center rounded-full transition-all",
+                        viewMode === "grid"
+                          ? "bg-[#3B82F6] text-white shadow-sm"
+                          : "text-[#64748B] hover:bg-[#F1F5F9]",
+                      )}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Lista"
+                      onClick={() => setViewMode("list")}
+                      className={cn(
+                        "grid h-7 w-7 place-items-center rounded-full transition-all",
+                        viewMode === "list"
+                          ? "bg-[#3B82F6] text-white shadow-sm"
+                          : "text-[#64748B] hover:bg-[#F1F5F9]",
+                      )}
+                    >
+                      <List className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <CatalogExportButton
+                    products={results ?? []}
+                    companyId={currentCompanyId}
+                    hidePrice={hidePrice}
+                    priceListId={priceList}
+                    priceListOptions={priceListOptions}
+                    sortBy={sortBy}
+                  />
                 </div>
-                <CatalogExportButton
-                  products={results ?? []}
-                  companyId={currentCompanyId}
-                  hidePrice={hidePrice}
-                  priceListId={priceList}
-                  priceListOptions={priceListOptions}
-                  sortBy={sortBy}
-                />
+              </div>
+              {/* Linha inferior: contador de resultados */}
+              <div className="flex items-center justify-end">
                 <span className="text-xs text-[#94A3B8]">
                   {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
                 </span>

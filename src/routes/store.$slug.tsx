@@ -376,50 +376,99 @@ function StorePage() {
             </p>
           </div>
 
-          <div className="mt-8 w-full max-w-2xl">
-            <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
-            <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-              <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              <input
-                id="store-search"
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar produtos..."
-                aria-label="Buscar produtos"
-                className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {brandOptions.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } }}>
-                    <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__all">Todas as marcas</SelectItem>
-                      {brandOptions.map((b) => (
-                        <SelectItem key={b} value={b}>{b}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {brand !== "__all" && (
-                    <Button variant="ghost" size="sm" onClick={handleClearBrand} className="h-8 rounded-full px-3 text-xs">
-                      Limpar
-                    </Button>
-                  )}
-                </div>
-              )}
-              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+          <div className="mt-8 w-full max-w-2xl space-y-3">
+          {/* Barra de Busca Principal */}
+          <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
+            {/* Seleção de Marca */}
+            <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-3 py-2">
+              <Select value={brand} onValueChange={(v) => { setBrand(v === "__all" ? null : v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } }}>
+                <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0">
+                  <SelectValue placeholder={brand || "Todas marcas"} />
+                </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="available">Apenas disponíveis</SelectItem>
-                  <SelectItem value="all">Todos os produtos</SelectItem>
+                  <SelectItem value="__all">Todas marcas</SelectItem>
+                  {brandOptions.map((b) => (
+                    <SelectItem key={b} value={b}>{b}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
+              {brand && (
+                <button
+                  type="button"
+                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBrand(null); setQuery(""); setDebounced(""); setResults(null); }}
+                  className="flex h-5 w-5 items-center justify-center rounded-full bg-[#DBEAFE] text-[#3B82F6] transition hover:bg-[#BFDBFE]"
+                  aria-label="Limpar marca"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
             </div>
+
+            {/* Campo de Texto */}
+            <Search className="ml-3 h-5 w-5 shrink-0 text-[#94A3B8]" aria-hidden />
+            <input
+              id="store-search"
+              autoFocus
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={brand ? `Buscar em "${brand}"...` : "BUSCAR PRODUTOS..."}
+              aria-label="Buscar produtos"
+              className="h-14 w-full bg-transparent px-3 text-sm font-medium uppercase tracking-wide outline-none placeholder:text-[#94A3B8] placeholder:normal-case"
+            />
+            {/* Botão limpar texto */}
+            {query && (
+              <button
+                type="button"
+                onClick={() => { setQuery(""); setDebounced(""); setResults(null); }}
+                className="mr-3 flex h-6 w-6 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-[#1E293B]"
+                aria-label="Limpar busca"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
+
+          {/* Barra de Ações e Filtros */}
+          {hasQuery && (
+            <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:px-4">
+              <div className="flex items-center justify-between gap-3">
+                {/* Contador */}
+                <span className="text-xs text-[#94A3B8]">
+                  {results ? results.length : 0} {results && results.length === 1 ? "produto" : "produtos"}
+                  {brand && <span> — {brand}</span>}
+                </span>
+                {/* Disponibilidade */}
+                <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setStockFilter("available")}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium transition",
+                      stockFilter === "available"
+                        ? "bg-white text-[#1E293B] shadow-sm"
+                        : "text-[#64748B] hover:text-[#1E293B]",
+                    )}
+                  >
+                    Disp.
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockFilter("all")}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs font-medium transition",
+                      stockFilter === "all"
+                        ? "bg-white text-[#1E293B] shadow-sm"
+                        : "text-[#64748B] hover:text-[#1E293B]",
+                    )}
+                  >
+                    Todos
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
 
           {!hasQuery && (
             <BrandShowcase

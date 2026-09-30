@@ -161,15 +161,6 @@ function StorePage() {
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
     return Array.from(seed).sort((a, b) => a.localeCompare(b));
   });
-  const [liveBrandNames, setLiveBrandNames] = useState<string[]>(brandNames);
-  const brandLogosRequestRef = useRef(0);
-  const [results, setResults] = useState<StoreProduct[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [brandOptions, setBrandOptions] = useState<string[]>(() => {
-    const seed = new Set<string>(allBrands);
-    initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
-    return Array.from(seed).sort((a, b) => a.localeCompare(b));
-  });
 
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.

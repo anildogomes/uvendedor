@@ -549,7 +549,7 @@ function OrdersPage() {
                           <table className="w-full text-sm">
                             <thead className="text-xs text-muted-foreground">
                               <tr className="border-b border-border">
-                                <th className="py-1 pr-3 text-center font-medium w-8">Nº</th>
+                                <th className="py-1 pr-3 text-left font-medium w-8">Nº</th>
                                 <th className="py-1 pr-3 text-left font-medium">Ref</th>
                                 <th className="py-1 pr-3 text-left font-medium">Produto</th>
                                 <th className="py-1 pr-3 text-right font-medium">Preço Unit.</th>
@@ -563,11 +563,11 @@ function OrdersPage() {
                                 const p = Number(i.price ?? 0);
                                 return (
                                   <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
-                                    <td className="py-2 pr-3 text-center tabular-nums">{idx + 1}</td>
-                                    <td className="py-2 pr-3 text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
-                                    <td className="py-2 pr-3">{i.product_name ?? "—"}</td>
+                                    <td className="py-2 pr-3 text-left tabular-nums">{idx + 1}</td>
+                                    <td className="py-2 pr-3 text-left text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
+                                    <td className="py-2 pr-3 text-left">{i.product_name ?? "—"}</td>
                                     <td className="py-2 pr-3 text-right tabular-nums">{brl.format(p)}</td>
-                                    <td className="py-2 pr-3 text-center tabular-nums">{q}</td>
+                                    <td className="py-2 pr-3 text-center tabular-nums w-12">{q}</td>
                                     <td className="py-2 text-right font-medium tabular-nums">
                                       {brl.format(q * p)}
                                     </td>

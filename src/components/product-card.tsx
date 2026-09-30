@@ -173,113 +173,102 @@ export function ProductCard({
     return (
       <div
         className={cn(
-          "group relative flex flex-row overflow-hidden rounded-md border border-border bg-background transition hover:border-primary/40",
+          "group relative flex h-11 flex-row items-center gap-2 overflow-hidden border-b border-border bg-background px-3 transition hover:bg-accent/50",
           className,
         )}
+        onClick={() => onEdit?.()}
       >
-        {/* Imagem compacta */}
-        <div
-          className={cn(
-            "relative shrink-0 overflow-hidden bg-muted",
-            "h-14 w-14",
-            onEdit && "cursor-pointer",
-          )}
-          onClick={() => onEdit?.()}
-        >
+        {/* Imagem */}
+        <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded bg-muted">
           {product.image_url ? (
             <ProductImage src={product.image_url} alt={product.name} />
           ) : (
-            <div className="grid h-full w-full place-items-center text-muted-foreground">
-              <Package className="h-4 w-4" />
+            <div className="grid h-full w-full place-items-center">
+              <Package className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
           )}
           {out && (
-            <span className="absolute left-0.5 top-0.5 rounded-sm bg-foreground/80 px-1 py-px text-[7px] font-medium text-background">
-              Esgotado
+            <span className="absolute inset-0 flex items-center justify-center bg-foreground/60">
+              <span className="text-[6px] font-medium text-background">ESG</span>
             </span>
           )}
         </div>
 
-        {/* Info + actions compactas */}
-        <div
-          className={cn(
-            "flex min-w-0 flex-1 items-center justify-between gap-1.5 p-1",
-            onEdit && "cursor-pointer",
-          )}
-          onClick={() => onEdit?.()}
-        >
-          {/* Info block */}
-          <div className="flex min-w-0 flex-1 flex-col gap-px">
-            <div className="flex flex-wrap items-center gap-0.5">
-              {product.sku && (
-                <span
-                  title={`Ref: ${product.sku}`}
-                  className="inline-flex items-center rounded-sm bg-primary/10 px-0.5 py-px font-mono text-[7px] font-semibold uppercase tracking-wide text-primary"
-                >
-                  <span className="truncate">{product.sku}</span>
-                </span>
-              )}
-              {product.brand && (
-                <span className="truncate text-[8px] text-muted-foreground">{product.brand}</span>
-              )}
-              {showStock && product.stock != null && (
-                <span
-                  className={cn(
-                    "whitespace-nowrap text-[8px]",
-                    out ? "text-destructive" : "text-muted-foreground",
-                  )}
-                >
-                  {out ? "Sem estoque" : `${product.stock}un`}
-                </span>
-              )}
-            </div>
-            <p className="line-clamp-1 break-words text-[10px] font-medium leading-snug text-foreground">
-              {product.name}
-            </p>
-            {showPrice && (
-              <p className="text-[10px] font-semibold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
-            )}
-          </div>
-
-          {/* Actions compactas */}
-          {mode !== "manage" ? (
-            <div className="flex shrink-0 items-center gap-0.5" onClick={stop}>
-              {out ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-5 gap-1 px-1 text-[8px] sm:h-6 sm:px-1.5 sm:text-[9px]"
-                  onClick={() => setNotifyOpen(true)}
-                >
-                  <BellRing className="h-2 w-2" /> AVISE
-                </Button>
-              ) : (
-                <>
-                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                  <Button
-                    size="sm"
-                    className="h-5 min-w-0 px-1 text-[8px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-6 sm:w-14 sm:px-1.5"
-                    onClick={() => onAdd?.(qty)}
-                  >
-                    Add
-                  </Button>
-                </>
-              )}
-            </div>
+        {/* Ref */}
+        <div className="w-16 shrink-0">
+          {product.sku ? (
+            <span className="font-mono text-[9px] font-semibold uppercase tracking-wide text-primary">
+              {product.sku}
+            </span>
           ) : (
-            onDelete && (
-              <div className="flex shrink-0 items-center" onClick={stop}>
-                <button
-                  onClick={onDelete}
-                  className="grid h-6 w-6 place-items-center rounded-md border border-border text-destructive hover:bg-destructive/10"
-                  aria-label="Excluir"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            )
+            <span className="text-[9px] text-muted-foreground">—</span>
           )}
         </div>
+
+        {/* Nome + marca + estoque */}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[11px] font-medium leading-none text-foreground">
+            {product.name}
+          </p>
+          <div className="flex items-center gap-1.5">
+            {product.brand && (
+              <span className="text-[9px] text-muted-foreground">{product.brand}</span>
+            )}
+            {showStock && product.stock != null && (
+              <span className={cn("text-[9px]", out ? "text-destructive" : "text-muted-foreground")}>
+                {out ? "Sem estoque" : `${product.stock}un`}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Preço */}
+        {showPrice && (
+          <div className="w-20 shrink-0 text-right">
+            <span className="text-[11px] font-semibold text-[#EE4D2D]">
+              {brl.format(Number(product.price))}
+            </span>
+          </div>
+        )}
+
+        {/* Actions */}
+        {mode !== "manage" ? (
+          <div className="flex shrink-0 items-center gap-1.5" onClick={stop}>
+            {out ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-6 gap-1 px-1.5 text-[9px]"
+                onClick={() => setNotifyOpen(true)}
+              >
+                <BellRing className="h-2.5 w-2.5" /> AVISE
+              </Button>
+            ) : (
+              <>
+                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                <Button
+                  size="sm"
+                  className="h-6 min-w-0 px-2 text-[9px] font-semibold uppercase tracking-tight"
+                  onClick={() => onAdd?.(qty)}
+                >
+                  Add
+                </Button>
+              </>
+            )}
+          </div>
+        ) : (
+          onDelete && (
+            <div onClick={stop}>
+              <button
+                onClick={onDelete}
+                className="grid h-6 w-6 place-items-center rounded text-destructive hover:bg-destructive/10"
+                aria-label="Excluir"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          )
+        )}
 
         <NotifyMeDialog
           open={notifyOpen}

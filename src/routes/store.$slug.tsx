@@ -170,6 +170,7 @@ function StorePage() {
   const brandLogosRequestRef = useRef(0);
   const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
+  // brandOptions reflete apenas as marcas dos produtos que batem com a busca (ou todas se sem busca)
   const [brandOptions, setBrandOptions] = useState<string[]>(() => {
     const seed = new Set<string>(allBrands);
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
@@ -250,7 +251,40 @@ function StorePage() {
   const hasQuery = debounced.length > 0;
   const hasBrandFilter = brand !== "__all";
 
-  // Busca por nome, SKU, marca, categoria e descrição — sem limite de resultados
+  // EFEITO 1: Filtra as opções de MARCA conforme o termo digitado
+  useEffect(() => {
+    if (!company.id) return;
+    let cancelled = false;
+
+    if (!debounced) {
+      setBrandOptions(Array.from(new Set([...allBrands, ...(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))])).sort((a, b) => a.localeCompare(b)));
+      return;
+    }
+
+    const tokens = debounced.split(/\s+/).filter(Boolean);
+    let req = supabase
+      .from("products")
+      .select("brand")
+      .eq("company_id", company.id)
+      .eq("hidden" as any, false)
+      .not("brand", "is", null)
+      .not("brand", "eq", "");
+
+    for (const tok of tokens) {
+      const safe = tok.replace(/[,()]/g, " ");
+      req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+    }
+
+    void req.then(({ data }) => {
+      if (cancelled) return;
+      const brands = Array.from(new Set((data ?? []).map((r: any) => r.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
+      setBrandOptions(brands);
+    });
+
+    return () => { cancelled = true; };
+  }, [debounced, company.id]);
+
+  // EFEITO 2: Busca por texto E aplica filtro de marca
   useEffect(() => {
     if (!hasQuery) { setResults(null); return; }
     let cancelled = false;
@@ -272,21 +306,15 @@ function StorePage() {
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
-      // Mantém todas as marcas conhecidas (catálogo + resultado atual) para o filtro
-      const opts = Array.from(new Set(rows.map((p) => p.brand).filter((v): v is string => !!v)));
-      setBrandOptions((prev) => {
-        const merged = new Set([...prev, ...allBrands, ...opts, ...(brand !== "__all" ? [brand] : [])]);
-        return Array.from(merged).sort((a, b) => a.localeCompare(b));
-      });
       setLoading(false);
     })();
     return () => { cancelled = true; };
   }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick]);
 
-  // Busca por marca (quando selecionada via dropdown ou clique em card de marca)
+  // EFEITO 3: Busca por MARCA (só quando NÃO há busca por texto)
   useEffect(() => {
     if (brand === "__all") { setResults(null); return; }
-    if (hasQuery) return; // já tem busca por texto, não sobrescreve
+    if (hasQuery) return;
     let cancelled = false;
     setLoading(true);
     (async () => {
@@ -338,15 +366,13 @@ function StorePage() {
     setBrand(brandName);
     setQuery("");
     setDebounced("");
-    setResults(null);
+    // results será setado pelo efeito de busca por marca (hasQuery=false)
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleClearBrand = () => {
     setBrand("__all");
-    setQuery("");
-    setDebounced("");
-    setResults(null);
+    // results será limpo pelo efeito de busca por marca (brand="__all")
   };
 
   const renderCard = (p: StoreProduct) => (

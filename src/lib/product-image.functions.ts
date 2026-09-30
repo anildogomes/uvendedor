@@ -73,7 +73,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
     console.log("[uploadProductImage] PublicUrl result:", pub);
 
-    const publicUrl = pub?.publicUrl ?? pub?.publicURL ?? null;
+    const publicUrl = pub?.publicUrl ?? null;
     console.log("[uploadProductImage] URL pública:", publicUrl);
 
     if (!publicUrl) throw new Error("Não foi possível obter URL pública do arquivo.");

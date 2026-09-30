@@ -737,17 +737,8 @@ function SearchPage() {
                               {linkCopied ? "Copiado!" : "Link Direto"}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
-                        </DropdownMenu>
-                      )}
-                      <button
-                        type="button"
-                        onClick={clearSel}
-                        className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
-                      >
-                        <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                        <span className="hidden sm:inline">Cancelar</span>
-                      </button>
-                    </>
+                      </DropdownMenu>
+                    </div>
                   )}
                 </div>
               </div>

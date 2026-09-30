@@ -177,14 +177,14 @@ export function ProductCard({
     return (
       <div
         className={cn(
-          "group relative flex flex-row overflow-hidden rounded-lg border border-border bg-background transition hover:border-primary/40 hover:shadow-[0_2px_12px_rgba(0,0,0,0.08)]",
+          "group relative flex flex-row overflow-hidden rounded-lg border border-border bg-background transition hover:border-primary/40",
           className,
         )}
       >
         <div
           className={cn(
             "relative shrink-0 overflow-hidden bg-muted",
-            "h-24 w-24 sm:h-32 sm:w-32",
+            "h-20 w-20 sm:h-20 sm:w-20",
             onEdit && "cursor-pointer",
           )}
           onClick={() => onEdit?.()}
@@ -193,11 +193,11 @@ export function ProductCard({
             <ProductImage src={product.image_url} alt={product.name} />
           ) : (
             <div className="grid h-full w-full place-items-center text-muted-foreground">
-              <Package className="h-8 w-8" />
+              <Package className="h-6 w-6" />
             </div>
           )}
           {out && (
-            <span className="absolute left-1 top-1 rounded-sm bg-foreground/80 px-1.5 py-0.5 text-[10px] font-medium text-background">
+            <span className="absolute left-0.5 top-0.5 rounded-sm bg-foreground/80 px-1 py-0.5 text-[9px] font-medium text-background">
               Esgotado
             </span>
           )}
@@ -205,71 +205,68 @@ export function ProductCard({
 
         <div
           className={cn(
-            "flex min-w-0 flex-1 flex-col justify-between gap-1.5 p-2.5 sm:flex-row sm:items-center sm:gap-3 sm:p-3",
+            "flex min-w-0 flex-1 items-center justify-between gap-2 p-2 sm:gap-3 sm:p-2.5",
             onEdit && "cursor-pointer",
           )}
           onClick={() => onEdit?.()}
         >
           {/* Info block */}
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="flex flex-wrap items-center gap-1">
               {product.sku && (
                 <span
                   title={`Ref: ${product.sku}`}
-                  className="inline-flex items-center rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-primary"
+                  className="inline-flex items-center rounded-sm bg-primary/10 px-1 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wide text-primary"
                 >
-                  <span className="mr-1 opacity-70">Ref:</span>
                   <span className="truncate">{product.sku}</span>
                 </span>
               )}
               {product.brand && (
-                <span className="truncate text-[11px] text-muted-foreground">{product.brand}</span>
-              )}
-            </div>
-            <p className="line-clamp-2 break-words text-[13px] font-medium leading-snug text-foreground sm:text-sm">
-              {product.name}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-              {mode !== "manage" && !out && showPrice && (
-                <p className="text-base font-bold text-[#EE4D2D] sm:text-lg">{brl.format(Number(product.price))}</p>
+                <span className="truncate text-[10px] text-muted-foreground">{product.brand}</span>
               )}
               {showStock && product.stock != null && (
                 <span
                   className={cn(
-                    "whitespace-nowrap text-[11px]",
+                    "whitespace-nowrap text-[10px]",
                     out ? "text-destructive" : "text-muted-foreground",
                   )}
                 >
-                  {out ? "Sem estoque" : `${product.stock} em estoque`}
+                  {out ? "Sem estoque" : `${product.stock} un.`}
                 </span>
               )}
             </div>
+            <p className="line-clamp-1 break-words text-[12px] font-medium leading-snug text-foreground sm:text-[13px]">
+              {product.name}
+            </p>
           </div>
 
           {/* Actions block */}
           {mode !== "manage" ? (
             <div
-              className="flex shrink-0 items-stretch gap-1.5 sm:w-auto sm:flex-col sm:items-end"
+              className="flex shrink-0 items-center gap-1.5"
               onClick={stop}
             >
               {out ? (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 w-full gap-1.5 text-xs sm:w-36"
+                  className="h-7 gap-1 px-2 text-[10px] sm:h-8 sm:w-28 sm:px-3"
                   onClick={() => setNotifyOpen(true)}
                 >
-                  <BellRing className="h-3.5 w-3.5" /> AVISE-ME
+                  <BellRing className="h-3 w-3" /> AVISE-ME
                 </Button>
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                  {mode !== "manage" && !out && showPrice && (
+                    <p className="hidden text-[12px] font-bold text-[#EE4D2D] sm:block sm:text-[13px]">{brl.format(Number(product.price))}</p>
+                  )}
                   <Button
                     size="sm"
-                    className="h-8 min-w-0 flex-1 px-2 text-[11px] font-semibold uppercase tracking-tight whitespace-nowrap sm:w-36 sm:flex-none"
+                    className="h-7 min-w-0 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-8 sm:w-20 sm:px-2"
                     onClick={() => onAdd?.(qty)}
                   >
-                    Adicionar
+                    Add
                   </Button>
                 </>
               )}
@@ -279,10 +276,10 @@ export function ProductCard({
               <div className="flex shrink-0 items-center" onClick={stop}>
                 <button
                   onClick={onDelete}
-                  className="grid h-8 w-8 place-items-center rounded-md border border-border text-destructive hover:bg-destructive/10"
+                  className="grid h-7 w-7 place-items-center rounded-md border border-border text-destructive hover:bg-destructive/10"
                   aria-label="Excluir"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             )

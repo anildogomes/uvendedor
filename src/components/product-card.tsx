@@ -295,7 +295,7 @@ export function ProductCard({
           <ProductImage src={product.image_url} alt={product.name} />
         ) : (
           <div className="grid h-full w-full place-items-center text-muted-foreground">
-            <Package className="h-10 w-10" />
+            <Package className="h-8 w-8" />
           </div>
         )}
         {out && (
@@ -329,7 +329,7 @@ export function ProductCard({
             <span className="truncate">{product.sku}</span>
           </span>
         )}
-        <p className="line-clamp-3 min-h-[3rem] break-words text-[13px] font-medium leading-snug text-foreground sm:min-h-[3.5rem] sm:text-[14px]">
+        <p className="line-clamp-2 min-h-[2rem] break-words text-[12px] font-medium leading-snug text-foreground sm:min-h-[2.5rem] sm:text-[13px]">
           {product.name}
         </p>
 

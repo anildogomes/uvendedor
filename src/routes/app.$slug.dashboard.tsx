@@ -660,85 +660,82 @@ function SearchPage() {
                     priceListOptions={priceListOptions}
                     sortBy={sortBy}
                   />
-                  {!selectMode ? (
-                    <button
-                      type="button"
-                      onClick={() => { setSelectMode(true); }}
-                      className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
-                    >
-                      <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                      <span className="hidden sm:inline">Selecionar</span>
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
-                            aria-label="Ações de seleção"
-                          >
-                            <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="center" className="w-52">
-                            <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk}>
-                              <EyeOff className="mr-2 h-4 w-4" />
-                              {hidingBulk ? "Ocultando..." : "Ocultar"}
+                  <button
+                    type="button"
+                    onClick={() => { if (!selectMode) setSelectMode(true); }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                  >
+                    <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    <span className="hidden sm:inline">Selecionar</span>
+                  </button>
+                  {selectMode && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
+                          aria-label="Ações de seleção"
+                        >
+                          <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-52">
+                        <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk}>
+                          <EyeOff className="mr-2 h-4 w-4" />
+                          {hidingBulk ? "Ocultando..." : "Ocultar"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <Store className="mr-2 h-4 w-4" />
+                            Loja Virtual
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem onClick={() => void openSectionDialog()}>
+                              <Plus className="mr-2 h-4 w-4" />
+                              Criar seção
                             </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuSub>
-                              <DropdownMenuSubTrigger>
-                                <Store className="mr-2 h-4 w-4" />
-                                Loja Virtual
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent>
-                                <DropdownMenuItem onClick={() => void openSectionDialog()}>
-                                  <Plus className="mr-2 h-4 w-4" />
-                                  Criar seção
-                                </DropdownMenuItem>
-                                {existingSections.length > 0 && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    {existingSections.map((s) => (
-                                      <DropdownMenuItem key={s.id} onClick={() => void handleAddToSection(s.id)}>
-                                        {s.title}
-                                      </DropdownMenuItem>
-                                    ))}
-                                  </>
-                                )}
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                            <DropdownMenuSub>
-                              <DropdownMenuSubTrigger>
-                                <Tag className="mr-2 h-4 w-4" />
-                                Categorias
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent>
-                                <DropdownMenuItem onClick={() => void openCategoryDialog()}>
-                                  <Plus className="mr-2 h-4 w-4" />
-                                  Criar categoria
-                                </DropdownMenuItem>
-                                {existingCategories.length > 0 && (
-                                  <>
-                                    <DropdownMenuSeparator />
-                                    {existingCategories.map((cat) => (
-                                      <DropdownMenuItem key={cat} onClick={() => void handleAssignExistingCategory(cat)}>
-                                        {cat}
-                                      </DropdownMenuItem>
-                                    ))}
-                                  </>
-                                )}
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem onClick={() => void handleDirectLink()}>
-                              {linkCopied ? <Check className="mr-2 h-4 w-4 text-emerald-600" /> : <LinkIcon className="mr-2 h-4 w-4" />}
-                              {linkCopied ? "Copiado!" : "Link Direto"}
+                            {existingSections.length > 0 && (
+                              <>
+                                <DropdownMenuSeparator />
+                                {existingSections.map((s) => (
+                                  <DropdownMenuItem key={s.id} onClick={() => void handleAddToSection(s.id)}>
+                                    {s.title}
+                                  </DropdownMenuItem>
+                                ))}
+                              </>
+                            )}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <Tag className="mr-2 h-4 w-4" />
+                            Categorias
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent>
+                            <DropdownMenuItem onClick={() => void openCategoryDialog()}>
+                              <Plus className="mr-2 h-4 w-4" />
+                              Criar categoria
                             </DropdownMenuItem>
-                          </DropdownMenuContent>
-                      </DropdownMenu>
-                    </div>
+                            {existingCategories.length > 0 && (
+                              <>
+                                <DropdownMenuSeparator />
+                                {existingCategories.map((cat) => (
+                                  <DropdownMenuItem key={cat} onClick={() => void handleAssignExistingCategory(cat)}>
+                                    {cat}
+                                  </DropdownMenuItem>
+                                ))}
+                              </>
+                            )}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => void handleDirectLink()}>
+                          {linkCopied ? <Check className="mr-2 h-4 w-4 text-emerald-600" /> : <LinkIcon className="mr-2 h-4 w-4" />}
+                          {linkCopied ? "Copiado!" : "Link Direto"}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   )}
                 </div>
                               </div>

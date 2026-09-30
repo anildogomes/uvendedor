@@ -6,10 +6,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
+import { SectionManager } from "@/components/section-manager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 type CompanyForm = {
   id: string;
@@ -135,7 +137,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6">
       <div className="mb-6">
         <Link
           to="/app/$slug/storefront"
@@ -148,182 +150,208 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         <p className="mt-1 text-sm text-muted-foreground">Ajuste a identidade e o comportamento da sua loja pública.</p>
       </div>
 
-      <div className="space-y-6">
-        {/* Identidade */}
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <h2 className="mb-4 text-sm font-semibold">Identidade</h2>
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="display-name">Nome exibido na loja</Label>
-              <Input
-                id="display-name"
-                value={form.store_display_name}
-                placeholder={form.name}
-                onChange={(e) => setForm({ ...form, store_display_name: e.target.value })}
-              />
-              <p className="text-xs text-muted-foreground">Se vazio, usamos o nome da empresa ({form.name}).</p>
-            </div>
+      <Tabs defaultValue="identity" className="w-full">
+        <TabsList className="w-full grid grid-cols-3 mb-6">
+          <TabsTrigger value="identity">Identidade</TabsTrigger>
+          <TabsTrigger value="behavior">Comportamento</TabsTrigger>
+          <TabsTrigger value="sections">Seções</TabsTrigger>
+        </TabsList>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="whatsapp">WhatsApp da loja</Label>
-              <Input
-                id="whatsapp"
-                value={form.whatsapp_number}
-                placeholder="Ex.: 5585999999999"
-                inputMode="tel"
-                onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })}
-              />
-            </div>
+        <TabsContent value="identity" className="space-y-6">
+          {/* Identidade */}
+          <section className="rounded-2xl border border-border/60 bg-background p-5">
+            <h2 className="mb-4 text-sm font-semibold">Identidade</h2>
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="display-name">Nome exibido na loja</Label>
+                <Input
+                  id="display-name"
+                  value={form.store_display_name}
+                  placeholder={form.name}
+                  onChange={(e) => setForm({ ...form, store_display_name: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">Se vazio, usamos o nome da empresa ({form.name}).</p>
+              </div>
 
-            <div className="space-y-1.5">
-              <Label>Logo da loja</Label>
-              <div className="flex items-center gap-3">
-                {form.logo_url ? (
-                  <img src={form.logo_url} alt="Logo" className="h-14 w-14 rounded-xl border border-border/60 object-contain bg-white" />
-                ) : (
-                  <div className="grid h-14 w-14 place-items-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
-                    Sem logo
-                  </div>
-                )}
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={uploading}
-                    onClick={() => fileRef.current?.click()}
-                    className="gap-1.5"
-                  >
-                    {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                    Enviar
-                  </Button>
-                  {form.logo_url && (
+              <div className="space-y-1.5">
+                <Label htmlFor="whatsapp">WhatsApp da loja</Label>
+                <Input
+                  id="whatsapp"
+                  value={form.whatsapp_number}
+                  placeholder="Ex.: 5585999999999"
+                  inputMode="tel"
+                  onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Logo da loja</Label>
+                <div className="flex items-center gap-3">
+                  {form.logo_url ? (
+                    <img src={form.logo_url} alt="Logo" className="h-14 w-14 rounded-xl border border-border/60 object-contain bg-white" />
+                  ) : (
+                    <div className="grid h-14 w-14 place-items-center rounded-xl border border-dashed border-border text-xs text-muted-foreground">
+                      Sem logo
+                    </div>
+                  )}
+                  <div className="flex gap-2">
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      onClick={() => setForm({ ...form, logo_url: null })}
-                      className="gap-1.5 text-destructive"
+                      disabled={uploading}
+                      onClick={() => fileRef.current?.click()}
+                      className="gap-1.5"
                     >
-                      <Trash2 className="h-3.5 w-3.5" /> Remover
+                      {uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                      Enviar
                     </Button>
-                  )}
+                    {form.logo_url && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setForm({ ...form, logo_url: null })}
+                        className="gap-1.5 text-destructive"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Remover
+                      </Button>
+                    )}
+                  </div>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void onUploadLogo(f);
+                      e.target.value = "";
+                    }}
+                  />
                 </div>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void onUploadLogo(f);
-                    e.target.value = "";
-                  }}
-                />
               </div>
             </div>
+          </section>
+
+          {/* Cores */}
+          <section className="rounded-2xl border border-border/60 bg-background p-5">
+            <h2 className="mb-4 text-sm font-semibold">Cores</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="primary-color">Cor primária</Label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="primary-color"
+                    type="color"
+                    value={form.primary_color}
+                    onChange={(e) => setForm({ ...form, primary_color: e.target.value })}
+                    className="h-10 w-12 cursor-pointer rounded-lg border border-border/60 bg-background p-1"
+                  />
+                  <Input
+                    value={form.primary_color}
+                    onChange={(e) => setForm({ ...form, primary_color: e.target.value })}
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="accent-color">Cor de destaque</Label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="accent-color"
+                    type="color"
+                    value={form.accent_color}
+                    onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
+                    className="h-10 w-12 cursor-pointer rounded-lg border border-border/60 bg-background p-1"
+                  />
+                  <Input
+                    value={form.accent_color}
+                    onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
+                    className="font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="flex justify-end gap-2">
+            <Link to="/store/$slug" params={{ slug }} target="_blank">
+              <Button variant="outline">Ver loja</Button>
+            </Link>
+            <Button onClick={onSave} disabled={saving} className="gap-1.5">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              Salvar alterações
+            </Button>
           </div>
-        </section>
+        </TabsContent>
 
-        {/* Cores */}
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <h2 className="mb-4 text-sm font-semibold">Cores</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="primary-color">Cor primária</Label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="primary-color"
-                  type="color"
-                  value={form.primary_color}
-                  onChange={(e) => setForm({ ...form, primary_color: e.target.value })}
-                  className="h-10 w-12 cursor-pointer rounded-lg border border-border/60 bg-background p-1"
-                />
-                <Input
-                  value={form.primary_color}
-                  onChange={(e) => setForm({ ...form, primary_color: e.target.value })}
-                  className="font-mono text-xs"
+        <TabsContent value="behavior" className="space-y-6">
+          {/* Comportamento */}
+          <section className="rounded-2xl border border-border/60 bg-background p-5">
+            <h2 className="mb-4 text-sm font-semibold">Comportamento da loja</h2>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium">Mostrar preços</p>
+                  <p className="text-xs text-muted-foreground">Exibe os preços dos produtos na loja pública.</p>
+                </div>
+                <Switch
+                  checked={form.show_prices}
+                  onCheckedChange={(v) => setForm({ ...form, show_prices: v })}
                 />
               </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="accent-color">Cor de destaque</Label>
-              <div className="flex items-center gap-2">
-                <input
-                  id="accent-color"
-                  type="color"
-                  value={form.accent_color}
-                  onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
-                  className="h-10 w-12 cursor-pointer rounded-lg border border-border/60 bg-background p-1"
-                />
-                <Input
-                  value={form.accent_color}
-                  onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
-                  className="font-mono text-xs"
-                />
+
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Produtos na pesquisa</p>
+                <p className="text-xs text-muted-foreground">Define o filtro padrão de estoque na loja.</p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, store_default_stock_filter: "all" })}
+                    className={`rounded-xl border p-3 text-left transition-colors ${
+                      form.store_default_stock_filter === "all"
+                        ? "border-primary bg-primary/5"
+                        : "border-border/60 hover:border-primary/30"
+                    }`}
+                  >
+                    <p className="text-sm font-medium">Mostrar todos</p>
+                    <p className="text-xs text-muted-foreground">Disponíveis e esgotados aparecem na busca.</p>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, store_default_stock_filter: "available" })}
+                    className={`rounded-xl border p-3 text-left transition-colors ${
+                      form.store_default_stock_filter === "available"
+                        ? "border-primary bg-primary/5"
+                        : "border-border/60 hover:border-primary/30"
+                    }`}
+                  >
+                    <p className="text-sm font-medium">Apenas disponíveis</p>
+                    <p className="text-xs text-muted-foreground">Esconde produtos esgotados por padrão.</p>
+                  </button>
+                </div>
               </div>
             </div>
+          </section>
+
+          <div className="flex justify-end gap-2">
+            <Link to="/store/$slug" params={{ slug }} target="_blank">
+              <Button variant="outline">Ver loja</Button>
+            </Link>
+            <Button onClick={onSave} disabled={saving} className="gap-1.5">
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              Salvar alterações
+            </Button>
           </div>
-        </section>
+        </TabsContent>
 
-        {/* Comportamento */}
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <h2 className="mb-4 text-sm font-semibold">Comportamento da loja</h2>
-          <div className="space-y-5">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium">Mostrar preços</p>
-                <p className="text-xs text-muted-foreground">Exibe os preços dos produtos na loja pública.</p>
-              </div>
-              <Switch
-                checked={form.show_prices}
-                onCheckedChange={(v) => setForm({ ...form, show_prices: v })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <p className="text-sm font-medium">Produtos na pesquisa</p>
-              <p className="text-xs text-muted-foreground">Define o filtro padrão de estoque na loja.</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...form, store_default_stock_filter: "all" })}
-                  className={`rounded-xl border p-3 text-left transition-colors ${
-                    form.store_default_stock_filter === "all"
-                      ? "border-primary bg-primary/5"
-                      : "border-border/60 hover:border-primary/30"
-                  }`}
-                >
-                  <p className="text-sm font-medium">Mostrar todos</p>
-                  <p className="text-xs text-muted-foreground">Disponíveis e esgotados aparecem na busca.</p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setForm({ ...form, store_default_stock_filter: "available" })}
-                  className={`rounded-xl border p-3 text-left transition-colors ${
-                    form.store_default_stock_filter === "available"
-                      ? "border-primary bg-primary/5"
-                      : "border-border/60 hover:border-primary/30"
-                  }`}
-                >
-                  <p className="text-sm font-medium">Apenas disponíveis</p>
-                  <p className="text-xs text-muted-foreground">Esconde produtos esgotados por padrão.</p>
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <div className="flex justify-end gap-2 pb-8">
-          <Link to="/store/$slug" params={{ slug }} target="_blank">
-            <Button variant="outline">Ver loja</Button>
-          </Link>
-          <Button onClick={onSave} disabled={saving} className="gap-1.5">
-            {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-            Salvar alterações
-          </Button>
-        </div>
-      </div>
+        <TabsContent value="sections">
+          <section className="rounded-2xl border border-border/60 bg-background p-5">
+            <SectionManager companyId={form.id} slug={slug} />
+          </section>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

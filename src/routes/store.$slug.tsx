@@ -491,7 +491,7 @@ function StorePage() {
             )}
           </div>
 
-          {!hasQuery && (
+          {!hasQuery && !hasBrandFilter && (
             <BrandShowcase
               primaryColor={primary}
               brands={visibleBrands}

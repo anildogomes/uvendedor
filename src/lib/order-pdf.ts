@@ -7,6 +7,7 @@ export interface OrderPdfItem {
   product_sku?: string | null;
   quantity?: number | string | null;
   price?: number | string | null;
+  description?: string | null;
 }
 
 export interface OrderPdfRow {
@@ -81,78 +82,150 @@ export async function buildOrderPdf(
   y += 5;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
-  // Colunas: Nº  Ref  Produto  Preço  Qtd  Subtotal
 
-  // Colunas com larguras fixas e responsivas à página (âncora à direita).
-  // Reserva espaço para Preço/Qtd/Subtotal; o restante fica para o nome.
-  const colNum = margin;
-  const colSku = margin + 8;
-  const colName = margin + 32;
-  const colSub = pageW - margin;
-  const colQty = colSub - 28;
-  const colPrice = colQty - 22;
-  const nameMaxW = colPrice - colName - 8;
+  // Column layout (left to right):
+  // Nº | Ref | Produto + Descrição | Preço | Qtd | Subtotal
+  // Reserved widths: Nº=8, Ref=26, Product+Desc=55, Preço=24, Qtd=12, Subtotal=26
+  const colNum = margin;          // 8mm  — Nº
+  const colSku = colNum + 9;      // 23mm — Ref (SKU)
+  const colDescEnd = pageW - margin - 24 - 12 - 28; // right anchor for description column
+  const colDesc = colSku + 28;    // 51mm — start of description column
+  const colPrice = pageW - margin - 24 - 12 - 28;  // 28mm before right edge — Preço
+  const colQty = pageW - margin - 24 - 12;          // 12mm — Qtd
+  const colSub = pageW - margin;                     // Subtotal right-aligned
+
+  const nameMaxW = colPrice - colDesc - 4; // available width for product name (accounting for SKU)
+  const skuMaxW = colSku - colNum - 2;
+  const descMaxW = colPrice - colDesc - 4; // width for description text
+
+  doc.setFont("helvetica", "bold");
   doc.text("Nº", colNum, y);
   doc.text("Ref", colSku, y);
-  doc.text("Produto", colName, y);
+  doc.text("Produto / Descrição", colDesc, y);
   doc.text("Preço", colPrice, y, { align: "right" });
   doc.text("Qtd", colQty, y, { align: "right" });
   doc.text("Subtotal", colSub, y, { align: "right" });
   y += 2;
+  doc.setLineWidth(0.3);
   doc.line(margin, y, pageW - margin, y);
-  y += 5;
+  y += 4;
 
-  // Quebra do nome com redução automática de fonte (10→9→8) e, no limite,
-  // truncamento com "…" para nunca invadir as colunas numéricas.
-  const wrapName = (name: string): { lines: string[]; size: number } => {
+  // Wraps product name: shrinks font (10→9→8), then truncates with "…"
+  const wrapName = (name: string, maxW: number): { lines: string[]; size: number } => {
     for (const size of [10, 9, 8]) {
       doc.setFontSize(size);
-      const lines = doc.splitTextToSize(name, nameMaxW) as string[];
+      const lines = doc.splitTextToSize(name, maxW) as string[];
       if (lines.length <= 2) return { lines, size };
     }
     doc.setFontSize(8);
-    const lines = doc.splitTextToSize(name, nameMaxW) as string[];
+    const lines = doc.splitTextToSize(name, maxW) as string[];
     const kept = lines.slice(0, 2);
     let last = kept[1] ?? "";
-    while (last.length > 0 && doc.getTextWidth(last + "…") > nameMaxW) {
+    while (last.length > 0 && doc.getTextWidth(last + "…") > maxW) {
       last = last.slice(0, -1);
     }
     kept[1] = last + "…";
     return { lines: kept, size: 8 };
   };
 
+  // Wraps description text in a smaller font (7→6), max 2 lines
+  const wrapDesc = (desc: string, maxW: number): { lines: string[]; size: number } => {
+    if (!desc) return { lines: [], size: 0 };
+    for (const size of [7, 6]) {
+      doc.setFontSize(size);
+      const lines = doc.splitTextToSize(desc, maxW) as string[];
+      if (lines.length <= 2) return { lines: lines.slice(0, 2), size };
+    }
+    doc.setFontSize(6);
+    const lines = doc.splitTextToSize(desc, maxW) as string[];
+    return { lines: lines.slice(0, 2), size: 6 };
+  };
+
   (r.quote_items ?? []).forEach((i, idx) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
     const sku = (i.product_sku ?? "—").slice(0, 14);
-    const { lines: nameLines, size: nameSize } = wrapName(i.product_name ?? "-");
-    const lineH = nameSize * 0.5;
-    const rowH = Math.max(6, nameLines.length * lineH + 1);
 
-    doc.setFontSize(10);
-    doc.text(String(idx + 1), colNum, y);
-    doc.text(sku, colSku, y);
+    // Product name
+    const { lines: nameLines, size: nameSize } = wrapName(i.product_name ?? "-", nameMaxW);
+    // Description (first meaningful lines below the name)
+    const { lines: descLines, size: descSize } = wrapDesc(i.description ?? "", descMaxW);
+
+    const nameLineH = nameSize * 0.52;
+    const descLineH = descSize * 0.52;
+    const totalItemHeight = Math.max(7, nameLines.length * nameLineH + (descLines.length > 0 ? descLines.length * descLineH + 1 : 0));
+
+    // SKU column (left side, below product name)
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    const skuDisplay = sku.length > 13 ? sku.slice(0, 13) + "…" : sku;
+    const skuW = doc.getTextWidth(skuDisplay);
+    doc.text(skuDisplay, colSku + (colDesc - colSku - skuW) / 2, y + nameLineH * 0.7);
+
+    // Product name
+    doc.setFont("helvetica", "bold");
     doc.setFontSize(nameSize);
-    doc.text(nameLines, colName, y);
+    doc.text(nameLines, colDesc, y);
+
+    // Description (gray, smaller)
+    if (descLines.length > 0) {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(descSize);
+      doc.setTextColor(120, 120, 120); // gray
+      doc.text(descLines, colDesc, y + nameLines.length * nameLineH + 0.8);
+      doc.setTextColor(0, 0, 0); // reset to black
+    }
+
+    // Numerical columns
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(10);
-    doc.text(brl.format(price), colPrice, y, { align: "right" });
-    doc.text(String(qty), colQty, y, { align: "right" });
-    doc.text(brl.format(qty * price), colSub, y, { align: "right" });
-    y += rowH;
-    if (y > 270) {
+    doc.setTextColor(0, 0, 0);
+    doc.text(brl.format(price), colPrice, y + (nameLines.length - 1) * nameLineH * 0.5, { align: "right" });
+    doc.text(String(qty), colQty, y + (nameLines.length - 1) * nameLineH * 0.5, { align: "right" });
+    doc.setFont("helvetica", "bold");
+    doc.text(brl.format(qty * price), colSub, y + (nameLines.length - 1) * nameLineH * 0.5, { align: "right" });
+
+    // Subtle separator line below each item
+    y += totalItemHeight + 1;
+    doc.setLineWidth(0.1);
+    doc.setDrawColor(220, 220, 220);
+    doc.line(margin, y - 0.5, pageW - margin, y - 0.5);
+
+    // Page break if needed
+    if (y > 272) {
       doc.addPage();
       y = 15;
+      // Re-draw table header on new page
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.setTextColor(0, 0, 0);
+      doc.text("Nº", colNum, y);
+      doc.text("Ref", colSku, y);
+      doc.text("Produto / Descrição", colDesc, y);
+      doc.text("Preço", colPrice, y, { align: "right" });
+      doc.text("Qtd", colQty, y, { align: "right" });
+      doc.text("Subtotal", colSub, y, { align: "right" });
+      y += 2;
+      doc.setLineWidth(0.3);
+      doc.line(margin, y, pageW - margin, y);
+      y += 4;
     }
   });
+
+  // Reset draw color after items
+  doc.setDrawColor(0, 0, 0);
   y += 4;
+  doc.setLineWidth(0.3);
   doc.line(margin, y, pageW - margin, y);
   y += 6;
+
+  doc.setFont("helvetica", "bold");
   doc.setFontSize(11);
+  doc.setTextColor(0, 0, 0);
   if (Number(r.discount ?? 0) > 0) {
     doc.text(`Desconto: ${brl.format(Number(r.discount))}`, pageW - margin, y, { align: "right" });
     y += 6;
   }
-  doc.setFont("helvetica", "bold");
   doc.text(`Total: ${brl.format(Number(r.total ?? 0))}`, pageW - margin, y, { align: "right" });
   y += 8;
   doc.setFont("helvetica", "normal");
@@ -161,7 +234,7 @@ export async function buildOrderPdf(
     y += 6;
   }
 
-  // Datas de vencimento das parcelas — mesma fonte de verdade da UI.
+  // Due dates
   const dueDates = computeDueDates(r);
   if (dueDates.length > 0) {
     doc.setFont("helvetica", "bold");

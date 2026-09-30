@@ -110,7 +110,8 @@ function CategoriesPage() {
         imageUrl = await uploadCategoryImage({
           companyId: currentCompanyId,
           file: imageFile,
-        });
+        }) as string | null;
+        if (!imageUrl) throw new Error("Retorno vazio do upload");
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem");
         setSaving(false);

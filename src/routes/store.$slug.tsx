@@ -486,11 +486,10 @@ function StorePage() {
                   <PopoverTrigger asChild>
                     <button
                       type="button"
-                      className="flex h-8 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-background px-3 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-foreground"
+                      className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E5E7EB] bg-background text-muted-foreground transition hover:border-primary hover:text-foreground"
                       aria-label="Filtros de visualizacao"
                     >
                       <SlidersHorizontal className="h-4 w-4" />
-                      Filtros
                     </button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-52 p-3">

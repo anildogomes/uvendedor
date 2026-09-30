@@ -163,7 +163,7 @@ export async function buildOrderPdf(
     doc.text(skuDisplay, colSku + (colDesc - colSku - skuW) / 2, y + nameLineH * 0.7);
 
     // Product name
-    doc.setFont("helvetica", "bold");
+    doc.setFont("helvetica", "normal");
     doc.setFontSize(nameSize);
     doc.text(nameLines, colDesc, y);
 
@@ -182,7 +182,7 @@ export async function buildOrderPdf(
     doc.setTextColor(0, 0, 0);
     doc.text(brl.format(price), colPrice, y + (nameLines.length - 1) * nameLineH * 0.5, { align: "right" });
     doc.text(String(qty), colQty, y + (nameLines.length - 1) * nameLineH * 0.5, { align: "right" });
-    doc.setFont("helvetica", "bold");
+    doc.setFont("helvetica", "normal");
     doc.text(brl.format(qty * price), colSub, y + (nameLines.length - 1) * nameLineH * 0.5, { align: "right" });
 
     // Subtle separator line below each item
@@ -234,19 +234,19 @@ export async function buildOrderPdf(
     y += 6;
   }
 
-  // Due dates
+  // Due dates - displayed vertically, one per line
   const dueDates = computeDueDates(r);
   if (dueDates.length > 0) {
     doc.setFont("helvetica", "bold");
     doc.text(dueDates.length > 1 ? "Vencimentos:" : "Vencimento:", margin, y);
     y += 5;
     doc.setFont("helvetica", "normal");
-    const formatted = dueDates.map((d, i) =>
-      dueDates.length > 1 ? `${i + 1}/${dueDates.length} ${formatDueDate(d)}` : formatDueDate(d),
-    );
-    const wrapped = doc.splitTextToSize(formatted.join("   •   "), pageW - 28);
-    doc.text(wrapped, margin, y);
-    y += wrapped.length * 5 + 2;
+    dueDates.forEach((d, i) => {
+      const label = dueDates.length > 1 ? `Parcela ${i + 1}/${dueDates.length} - ${formatDueDate(d)}` : `Vencimento: ${formatDueDate(d)}`;
+      doc.text(label, margin, y);
+      y += 5;
+    });
+    y += 2;
   }
 
   if (r.notes) {

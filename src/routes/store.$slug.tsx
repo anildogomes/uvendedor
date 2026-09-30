@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +9,7 @@ import { ProductCard } from "@/components/product-card";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -152,6 +153,18 @@ function StorePage() {
   );
   const [brand, setBrand] = useState<string>("__all");
   const [hidePrice, setHidePrice] = useState(false);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [sortBy, setSortBy] = useState<string>("name_asc");
+  const SORT_OPTIONS = [
+    { value: "sku_asc", label: "Referência ↗" },
+    { value: "sku_desc", label: "Referência ↘" },
+    { value: "name_asc", label: "Descrição A-Z" },
+    { value: "name_desc", label: "Descrição Z-A" },
+    { value: "brand_asc", label: "Marca A-Z" },
+    { value: "brand_desc", label: "Marca Z-Z" },
+    { value: "price_asc", label: "Menor valor" },
+    { value: "price_desc", label: "Maior valor" },
+  ];
   const [liveBrandLogos, setLiveBrandLogos] = useState<Record<string, string>>(brandLogos);
   const [liveBrandNames, setLiveBrandNames] = useState<string[]>(brandNames);
   const brandLogosRequestRef = useRef(0);
@@ -469,6 +482,62 @@ function StorePage() {
                     Todos
                   </button>
                 </div>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex h-8 items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-background px-3 text-xs font-medium text-muted-foreground transition hover:border-primary hover:text-foreground"
+                      aria-label="Filtros de visualizacao"
+                    >
+                      <SlidersHorizontal className="h-4 w-4" />
+                      Filtros
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="end" className="w-52 p-3">
+                    <div className="space-y-3">
+                      <p className="text-xs font-semibold text-[#64748B]">Visualizar</p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setViewMode("grid")}
+                          className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
+                            viewMode === "grid"
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-[#E5E7EB] text-muted-foreground hover:border-primary/50"
+                          }`}
+                        >
+                          <LayoutGrid className="h-3.5 w-3.5" />
+                          Grade
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setViewMode("list")}
+                          className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
+                            viewMode === "list"
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-[#E5E7EB] text-muted-foreground hover:border-primary/50"
+                          }`}
+                        >
+                          <List className="h-3.5 w-3.5" />
+                          Lista
+                        </button>
+                      </div>
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-semibold text-[#64748B]">Ordenar por</p>
+                        <Select value={sortBy} onValueChange={setSortBy}>
+                          <SelectTrigger className="h-8 w-full rounded-lg border-[#E5E7EB] bg-[#F8FAFC] text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {SORT_OPTIONS.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </PopoverContent>
+                </Popover>
                 <button
                   type="button"
                   onClick={() => setHidePrice((v) => !v)}

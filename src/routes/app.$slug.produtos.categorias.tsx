@@ -102,19 +102,22 @@ function CategoriesPage() {
   const handleSave = async () => {
     if (!currentCompanyId || !formName.trim()) return;
     setSaving(true);
-    let imageUrl = previewUrl;
+    let imageUrl = editing?.image_url ?? null;
+
     if (imageFile) {
-      const ext = imageFile.name.split(".").pop();
-      const path = `${currentCompanyId}/${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage
-        .from("category-images")
-        .upload(path, imageFile, { upsert: true });
-      if (upErr) { toast.error(upErr.message); setSaving(false); return; }
-      const { data: urlData } = supabase.storage
-        .from("category-images")
-        .getPublicUrl(path);
-      imageUrl = urlData.publicUrl;
+      try {
+        const { uploadCategoryImage } = await import("@/lib/category-image.functions");
+        imageUrl = await uploadCategoryImage({
+          companyId: currentCompanyId,
+          file: imageFile,
+        });
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Erro ao enviar imagem");
+        setSaving(false);
+        return;
+      }
     }
+
     const slugify = (s: string) =>
       s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     const payload: Record<string, unknown> = {
@@ -124,6 +127,7 @@ function CategoriesPage() {
       parent_id: formParent || null,
       image_url: imageUrl,
     };
+
     if (editing) {
       const { error } = await supabase
         .from("product_categories")
@@ -257,7 +261,6 @@ function CategoriesPage() {
         </div>
       )}
 
-      {/* Dialog criar/editar */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -270,7 +273,7 @@ function CategoriesPage() {
               </button>
               <div>
                 <p className="text-sm font-medium">Imagem da categoria</p>
-                <p className="text-xs text-muted-foreground">JPG ou PNG, até 2MB</p>
+                <p className="text-xs text-muted-foreground">JPG ou PNG, até 5MB</p>
               </div>
             </div>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
@@ -302,7 +305,6 @@ function CategoriesPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog confirmar exclusão */}
       <Dialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
         <DialogContent className="max-w-sm">
           <DialogHeader>

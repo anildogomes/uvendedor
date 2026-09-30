@@ -379,24 +379,12 @@ function StorePage() {
           <div className="mt-8 w-full max-w-2xl">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-              <Search className="ml-5 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-              <input
-                id="store-search"
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Buscar produtos..."
-                aria-label="Buscar produtos"
-                className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
               {brandOptions.length > 0 && (
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-3 py-2">
                   <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } }}>
-                    <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-primary shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0">
+                      <SelectValue placeholder="Todas as marcas" />
+                    </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__all">Todas as marcas</SelectItem>
                       {brandOptions.map((b) => (
@@ -405,19 +393,37 @@ function StorePage() {
                     </SelectContent>
                   </Select>
                   {brand !== "__all" && (
-                    <Button variant="ghost" size="sm" onClick={handleClearBrand} className="h-8 rounded-full px-3 text-xs">
-                      Limpar
-                    </Button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleClearBrand(); }}
+                      className="flex h-5 w-5 items-center justify-center rounded-full bg-[#DBEAFE] text-primary transition hover:bg-[#BFDBFE]"
+                      aria-label="Limpar marca"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
                   )}
                 </div>
               )}
-              <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-                <SelectTrigger className="w-auto min-w-[160px] rounded-full bg-background"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="available">Apenas disponíveis</SelectItem>
-                  <SelectItem value="all">Todos os produtos</SelectItem>
-                </SelectContent>
-              </Select>
+              <Search className="ml-3 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+              <input
+                id="store-search"
+                autoFocus
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar produtos..."}
+                aria-label="Buscar produtos"
+                className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
+              />
+              <div className="mr-2">
+                <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
+                  <SelectTrigger className="w-auto min-w-[130px] rounded-full bg-background text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="available">Apenas disponíveis</SelectItem>
+                    <SelectItem value="all">Todos os produtos</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
 

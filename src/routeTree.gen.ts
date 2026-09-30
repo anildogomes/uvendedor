@@ -44,6 +44,7 @@ import { Route as AppSlugFinancePriceListsRouteImport } from './routes/app.$slug
 import { Route as AppSlugFinancePaymentRulesRouteImport } from './routes/app.$slug.finance.payment-rules'
 import { Route as ApiPublicHooksWeeklySnapshotsRouteImport } from './routes/api/public/hooks/weekly-snapshots'
 import { Route as ApiPublicHooksCleanupSnapshotsRouteImport } from './routes/api/public/hooks/cleanup-snapshots'
+import { Route as ApiPublicHooksCleanupAuditLogRouteImport } from './routes/api/public/hooks/cleanup-audit-log'
 import { Route as AppSlugOrdersOrderIdEditRouteImport } from './routes/app.$slug.orders.$orderId.edit'
 
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
@@ -223,6 +224,12 @@ const ApiPublicHooksCleanupSnapshotsRoute =
     path: '/api/public/hooks/cleanup-snapshots',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksCleanupAuditLogRoute =
+  ApiPublicHooksCleanupAuditLogRouteImport.update({
+    id: '/api/public/hooks/cleanup-audit-log',
+    path: '/api/public/hooks/cleanup-audit-log',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppSlugOrdersOrderIdEditRoute =
   AppSlugOrdersOrderIdEditRouteImport.update({
     id: '/$orderId/edit',
@@ -252,6 +259,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
+  '/api/public/hooks/cleanup-audit-log': typeof ApiPublicHooksCleanupAuditLogRoute
   '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
@@ -288,6 +296,7 @@ export interface FileRoutesByTo {
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
+  '/api/public/hooks/cleanup-audit-log': typeof ApiPublicHooksCleanupAuditLogRoute
   '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
@@ -326,6 +335,7 @@ export interface FileRoutesById {
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
+  '/api/public/hooks/cleanup-audit-log': typeof ApiPublicHooksCleanupAuditLogRoute
   '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
   '/app/$slug/finance/price-lists': typeof AppSlugFinancePriceListsRoute
@@ -465,6 +475,7 @@ export interface RootRouteChildren {
   AppSlugRoute: typeof AppSlugRouteWithChildren
   StoreSlugRoute: typeof StoreSlugRoute
   ApiPublicHooksCleanupSnapshotsRoute: typeof ApiPublicHooksCleanupSnapshotsRoute
+  ApiPublicHooksCleanupAuditLogRoute: typeof ApiPublicHooksCleanupAuditLogRoute
   ApiPublicHooksWeeklySnapshotsRoute: typeof ApiPublicHooksWeeklySnapshotsRoute
 }
 
@@ -708,6 +719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksCleanupSnapshotsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/cleanup-audit-log': {
+      id: '/api/public/hooks/cleanup-audit-log'
+      path: '/api/public/hooks/cleanup-audit-log'
+      fullPath: '/api/public/hooks/cleanup-audit-log'
+      preLoaderRoute: typeof ApiPublicHooksCleanupAuditLogRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/$slug/orders/$orderId/edit': {
       id: '/app/$slug/orders/$orderId/edit'
       path: '/$orderId/edit'
@@ -815,6 +833,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppSlugRoute: AppSlugRouteWithChildren,
   StoreSlugRoute: StoreSlugRoute,
   ApiPublicHooksCleanupSnapshotsRoute: ApiPublicHooksCleanupSnapshotsRoute,
+  ApiPublicHooksCleanupAuditLogRoute: ApiPublicHooksCleanupAuditLogRoute,
   ApiPublicHooksWeeklySnapshotsRoute: ApiPublicHooksWeeklySnapshotsRoute,
 }
 export const routeTree = rootRouteImport

@@ -672,16 +672,25 @@ function SearchPage() {
                   ) : (
                     <>
                       {selected.size > 0 && (
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
-                              aria-label="Ações de seleção"
-                            >
-                              <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                            </button>
-                          </DropdownMenuTrigger>
+                        <button
+                          type="button"
+                          onClick={clearSel}
+                          className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                        >
+                          <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                          <span className="hidden sm:inline">Cancelar</span>
+                        </button>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
+                            aria-label="Ações de seleção"
+                          >
+                            <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                          </button>
+                        </DropdownMenuTrigger>
                           <DropdownMenuContent align="center" className="w-52">
                             <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk}>
                               <EyeOff className="mr-2 h-4 w-4" />

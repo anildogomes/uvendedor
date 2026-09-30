@@ -533,41 +533,21 @@ function SearchPage() {
                   {!selectMode ? (
                     <button
                       type="button"
-                      onClick={() => setSelectMode(true)}
+                      onClick={() => { setSelectMode(true); }}
                       className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
                     >
                       <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                       <span className="hidden sm:inline">Selecionar</span>
                     </button>
                   ) : (
-                    <div className="flex items-center gap-1">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button
-                            type="button"
-                            className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
-                          >
-                            <span className="hidden sm:inline">{selected.size} selecionado{selected.size !== 1 ? "s" : ""}</span>
-                            <span className="sm:hidden">{selected.size}</span>
-                            <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                          <DropdownMenuItem onClick={() => { /* ação de ocultação */ }} className="cursor-pointer">
-                            <EyeOff className="mr-2 h-4 w-4" />
-                            Ocultar selecionados
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                      <button
-                        type="button"
-                        onClick={clearSel}
-                        className="flex h-8 w-8 items-center justify-center rounded-full border border-[#E2E8F0] bg-white text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-destructive"
-                        aria-label="Cancelar seleção"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={clearSel}
+                      className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                    >
+                      <X className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                      <span className="hidden sm:inline">Cancelar</span>
+                    </button>
                   )}
                 </div>
               </div>

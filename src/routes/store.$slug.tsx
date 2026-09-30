@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -418,22 +418,43 @@ function StorePage() {
                 aria-label="Buscar produtos"
                 className="h-14 w-full bg-transparent px-3 text-base outline-none placeholder:text-muted-foreground"
               />
-              <div className="mr-2 flex items-center gap-1">
-                <Select value={stockFilter} onValueChange={(v) => setStockFilter(v as "available" | "all")}>
-                  <SelectTrigger className="w-auto min-w-[130px] rounded-full bg-background text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="available">Apenas disponíveis</SelectItem>
-                    <SelectItem value="all">Todos os produtos</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div className="mr-2 flex items-center gap-1.5">
+                <div className="flex items-center rounded-full border border-[#E5E7EB] bg-background p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setStockFilter("available")}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                      stockFilter === "available"
+                        ? "bg-primary text-white shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Disponíveis
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStockFilter("all")}
+                    className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
+                      stockFilter === "all"
+                        ? "bg-primary text-white shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    Todos
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => setHidePrice((v) => !v)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-background text-xs transition hover:bg-accent"
+                  className={`flex h-8 w-8 items-center justify-center rounded-full text-xs transition-all ${
+                    hidePrice
+                      ? "bg-primary text-white"
+                      : "bg-background text-muted-foreground hover:bg-accent"
+                  }`}
                   aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                   title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                 >
-                  <EyeOff className="h-4 w-4 text-muted-foreground" />
+                  {hidePrice ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>

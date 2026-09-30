@@ -366,21 +366,12 @@ function SearchPage() {
     setResults(null);
   };
 
-  // Ao digitar: mantém marca selecionada se houver, atualiza marcas filtradas pelo termo
+  // Ao digitar: filtra marcas pelos produtos que correspondem ao termo (mantém a marca selecionada)
   useEffect(() => {
     if (!currentCompanyId) return;
-    
-    // Sempre que o termo muda, busca marcas que contêm esse termo
     const term = debounced;
     let cancelled = false;
 
-    if (!term) {
-      // Sem termo: mostra todas as marcas disponíveis
-      setBrandOptions(allBrands);
-      return;
-    }
-
-    // Busca produtos que correspondem ao termo E (opcionalmente) à marca selecionada
     let req = supabase
       .from("products")
       .select("brand")
@@ -389,11 +380,13 @@ function SearchPage() {
       .not("brand", "is", null)
       .not("brand", "eq", "");
 
-    // Aplica o mesmo filtro de busca do termo
-    const tokens = term.split(/\s+/).filter(Boolean);
-    for (const t of tokens) {
-      const safe = t.replace(/[,()]/g, " ");
-      req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+    // Filtra pelo termo de busca
+    if (term) {
+      const tokens = term.split(/\s+/).filter(Boolean);
+      for (const t of tokens) {
+        const safe = t.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
     }
 
     req.then(({ data }) => {
@@ -403,7 +396,7 @@ function SearchPage() {
     });
 
     return () => { cancelled = true; };
-  }, [debounced, currentCompanyId, allBrands]);
+  }, [debounced, currentCompanyId]);
 
   // Busca principal: texto E marca selecionada
   useEffect(() => {

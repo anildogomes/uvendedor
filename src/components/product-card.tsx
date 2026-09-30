@@ -171,104 +171,117 @@ export function ProductCard({
 
   if (isList) {
     return (
-      <div
-        className={cn(
-          "group relative flex h-11 flex-row items-center gap-2 overflow-hidden border-b border-border bg-background px-3 transition hover:bg-accent/50",
-          className,
-        )}
-        onClick={() => onEdit?.()}
-      >
-        {/* Imagem */}
-        <div className="relative h-8 w-8 shrink-0 overflow-hidden rounded bg-muted">
-          {product.image_url ? (
-            <ProductImage src={product.image_url} alt={product.name} />
-          ) : (
-            <div className="grid h-full w-full place-items-center">
-              <Package className="h-3.5 w-3.5 text-muted-foreground" />
-            </div>
+      <>
+        <div
+          className={cn(
+            "group relative flex flex-row items-center gap-0 bg-background transition hover:bg-slate-50/70",
+            className,
           )}
-          {out && (
-            <span className="absolute inset-0 flex items-center justify-center bg-foreground/60">
-              <span className="text-[6px] font-medium text-background">ESG</span>
-            </span>
-          )}
-        </div>
-
-        {/* Ref */}
-        <div className="w-16 shrink-0">
-          {product.sku ? (
-            <span className="font-mono text-[9px] font-semibold uppercase tracking-wide text-primary">
-              {product.sku}
-            </span>
-          ) : (
-            <span className="text-[9px] text-muted-foreground">—</span>
-          )}
-        </div>
-
-        {/* Nome + marca + estoque */}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[11px] font-medium leading-none text-foreground">
-            {product.name}
-          </p>
-          <div className="flex items-center gap-1.5">
-            {product.brand && (
-              <span className="text-[9px] text-muted-foreground">{product.brand}</span>
-            )}
-            {showStock && product.stock != null && (
-              <span className={cn("text-[9px]", out ? "text-destructive" : "text-muted-foreground")}>
-                {out ? "Sem estoque" : `${product.stock}un`}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Preço */}
-        {showPrice && (
-          <div className="w-20 shrink-0 text-right">
-            <span className="text-[11px] font-semibold text-[#EE4D2D]">
-              {brl.format(Number(product.price))}
-            </span>
-          </div>
-        )}
-
-        {/* Actions */}
-        {mode !== "manage" ? (
-          <div className="flex shrink-0 items-center gap-1.5" onClick={stop}>
-            {out ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-6 gap-1 px-1.5 text-[9px]"
-                onClick={() => setNotifyOpen(true)}
-              >
-                <BellRing className="h-2.5 w-2.5" /> AVISE
-              </Button>
+          onClick={() => onEdit?.()}
+        >
+          {/* Imagem do produto */}
+          <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+            {product.image_url ? (
+              <ProductImage src={product.image_url} alt={product.name} />
             ) : (
-              <>
-                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                <Button
-                  size="sm"
-                  className="h-6 min-w-0 px-2 text-[9px] font-semibold uppercase tracking-tight"
-                  onClick={() => onAdd?.(qty)}
-                >
-                  Add
-                </Button>
-              </>
+              <div className="flex h-full w-full items-center justify-center">
+                <Package className="h-5 w-5 text-muted-foreground" />
+              </div>
+            )}
+            {out && (
+              <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50">
+                <span className="text-[9px] font-semibold uppercase tracking-wide text-white">ESG</span>
+              </div>
             )}
           </div>
-        ) : (
-          onDelete && (
-            <div onClick={stop}>
-              <button
-                onClick={onDelete}
-                className="grid h-6 w-6 place-items-center rounded text-destructive hover:bg-destructive/10"
-                aria-label="Excluir"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
+
+          {/* Grid de colunas: referência | nome + marca | estoque | preço | ações */}
+          <div className="ml-3 flex flex-1 grid-cols-[80px_1fr_auto_96px_120px] items-center gap-2">
+
+            {/* Coluna: Referência */}
+            <div className="min-w-0">
+              {product.sku ? (
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  {product.sku}
+                </span>
+              ) : (
+                <span className="text-[10px] text-slate-300">—</span>
+              )}
             </div>
-          )
-        )}
+
+            {/* Coluna: Nome + Marca */}
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium leading-tight text-slate-900">
+                {product.name}
+              </p>
+              {product.brand && (
+                <p className="truncate text-[11px] text-slate-400">{product.brand}</p>
+              )}
+            </div>
+
+            {/* Coluna: Estoque */}
+            <div className="w-16 text-center">
+              {showStock && product.stock != null && (
+                <span className={cn(
+                  "inline-block rounded-full px-2 py-0.5 text-[10px] font-medium",
+                  out
+                    ? "bg-red-50 text-red-500"
+                    : "bg-emerald-50 text-emerald-600"
+                )}>
+                  {out ? "Esgotado" : `${product.stock} un`}
+                </span>
+              )}
+            </div>
+
+            {/* Coluna: Preço */}
+            {showPrice && (
+              <div className="w-24 text-right">
+                <span className="text-sm font-semibold text-slate-900">
+                  {brl.format(Number(product.price))}
+                </span>
+              </div>
+            )}
+
+            {/* Coluna: Ações */}
+            <div className="flex w-28 items-center justify-end gap-2" onClick={stop}>
+              {mode !== "manage" ? (
+                out ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1.5 rounded-lg border-slate-200 text-[11px] font-medium text-slate-600 hover:border-slate-300 hover:bg-slate-50"
+                    onClick={() => setNotifyOpen(true)}
+                  >
+                    <BellRing className="h-3 w-3" />
+                    Avise-me
+                  </Button>
+                ) : (
+                  <>
+                    <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                    <Button
+                      size="sm"
+                      className="h-8 rounded-lg bg-slate-900 px-3 text-[11px] font-semibold text-white hover:bg-slate-700 active:scale-95"
+                      onClick={() => onAdd?.(qty)}
+                    >
+                      Adicionar
+                    </Button>
+                  </>
+                )
+              ) : onDelete ? (
+                <button
+                  onClick={onDelete}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-500"
+                  aria-label="Excluir"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+
+        {/* Separador fino entre itens */}
+        <div className="h-px bg-slate-100" />
 
         <NotifyMeDialog
           open={notifyOpen}
@@ -282,7 +295,7 @@ export function ProductCard({
             setNotifyOpen(false);
           }}
         />
-      </div>
+      </>
     );
   }
 

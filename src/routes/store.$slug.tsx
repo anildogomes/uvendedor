@@ -191,6 +191,7 @@ function StorePage() {
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
     return Array.from(seed).sort((a, b) => a.localeCompare(b));
   });
+  const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set<string>());
 
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.
@@ -223,7 +224,7 @@ function StorePage() {
           const requestId = ++brandLogosRequestRef.current;
           void supabase
             .from("brand_logos")
-            .select("brand_name, logo_url, updated_at, created_at")
+            .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
             .eq("company_id", company.id)
             .order("brand_name")
             .then(({ data, error }) => {
@@ -235,6 +236,7 @@ function StorePage() {
 
               const nextLogos: Record<string, string> = {};
               const nextNames: string[] = [];
+              const nextHidden = new Set<string>();
               for (const row of data ?? []) {
                 if (typeof row.brand_name !== "string") continue;
                 const displayName = row.brand_name.trim().replace(/\s+/g, " ");
@@ -244,9 +246,13 @@ function StorePage() {
                 if (row.logo_url) {
                   nextLogos[key] = withImageCacheVersion(row.logo_url, row.updated_at ?? row.created_at);
                 }
+                if (row.hidden_from_store === true) {
+                  nextHidden.add(key);
+                }
               }
               setLiveBrandLogos(nextLogos);
               setLiveBrandNames(nextNames);
+              setHiddenFromStore(nextHidden);
             });
         },
       )
@@ -376,8 +382,8 @@ function StorePage() {
     return Array.from(names, ([key, name]) => ({
       name,
       logoUrl: liveBrandLogos[key] ?? null,
-    }));
-  }, [allBrands, liveBrandLogos, liveBrandNames]);
+    })).filter((b) => !hiddenFromStore.has(normalizeBrandName(b.name)));
+  }, [allBrands, liveBrandLogos, liveBrandNames, hiddenFromStore]);
 
   const handleBrandClick = (brandName: string) => {
     setBrand(brandName);

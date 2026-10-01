@@ -290,7 +290,8 @@ function SectionCard({
   };
 
   const handleRemoveProduct = (productId: string) => {
-    onProductsChange((section.product_ids ?? []).filter((id) => id !== productId));
+    const next = (section.product_ids ?? []).filter((id) => id !== productId);
+    onProductsChange(next);
     toast.success("Produto removido da seção.");
   };
 

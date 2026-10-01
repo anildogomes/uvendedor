@@ -621,22 +621,20 @@ function BrandsPage() {
               </div>
             </div>
 
-            {editingBrand?.logo && (
-              <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-secondary/20 p-4">
-                <div className="flex items-start gap-2.5">
-                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
-                  <div>
-                    <p className="text-sm font-medium">Ocultar da loja virtual</p>
-                    <p className="text-xs text-muted-foreground">Esta marca não aparece na vitrine "As melhores marcas estão aqui".</p>
-                  </div>
+            <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-secondary/20 p-4">
+              <div className="flex items-start gap-2.5">
+                <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+                <div>
+                  <p className="text-sm font-medium">Ocultar da loja virtual</p>
+                  <p className="text-xs text-muted-foreground">Esta marca não aparece na vitrine "As melhores marcas estão aqui".</p>
                 </div>
-                <Switch
-                  checked={hiddenFromStore}
-                  onCheckedChange={(v) => setHiddenFromStore(v)}
-                  disabled={busy}
-                />
               </div>
-            )}
+              <Switch
+                checked={hiddenFromStore}
+                onCheckedChange={(v) => setHiddenFromStore(v)}
+                disabled={busy}
+              />
+            </div>
 
             <div className="flex items-start gap-3 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground">
               <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />

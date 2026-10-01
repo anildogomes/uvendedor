@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History, EyeOff, Eye } from "lucide-react";
+import { ArrowLeft, Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, History, EyeOff, Eye, Store, FolderPlus, Check } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -108,6 +108,86 @@ function ProductDetailPage() {
 
   const [history, setHistory] = useState<AuditEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
+
+  const [storefrontSections, setStorefrontSections] = useState<Array<{ id: string; title: string; product_ids: string[] }>>([]);
+  const [storeDialogOpen, setStoreDialogOpen] = useState(false);
+  const [selectedSections, setSelectedSections] = useState<Set<string>>(new Set());
+  const [newSectionName, setNewSectionName] = useState("");
+  const [creatingSection, setCreatingSection] = useState(false);
+  const [addingToStore, setAddingToStore] = useState(false);
+
+  const loadStorefrontSections = useCallback(async () => {
+    if (!currentCompanyId) return;
+    const { data } = await supabase
+      .from("storefront_sections")
+      .select("id, title, product_ids")
+      .eq("company_id", currentCompanyId)
+      .order("position", { ascending: true });
+    const sections = (data as any[]) ?? [];
+    setStorefrontSections(sections);
+    // marcar secoes que ja contem este produto
+    const active = new Set<string>();
+    sections.forEach((s) => { if (s.product_ids?.includes(productId)) active.add(s.id); });
+    setSelectedSections(active);
+  }, [currentCompanyId, productId]);
+
+  const openStoreDialog = () => { setStoreDialogOpen(true); loadStorefrontSections(); };
+
+  const toggleSection = (sectionId: string) => {
+    setSelectedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(sectionId)) next.delete(sectionId); else next.add(sectionId);
+      return next;
+    });
+  };
+
+  const handleAddToStorefront = async () => {
+    if (!currentCompanyId || !product) return;
+    setAddingToStore(true);
+    try {
+      for (const section of storefrontSections) {
+        const wasActive = section.product_ids?.includes(productId) ?? false;
+        const shouldBeActive = selectedSections.has(section.id);
+        if (wasActive === shouldBeActive) continue;
+        const newIds = shouldBeActive
+          ? [...(section.product_ids ?? []), productId]
+          : (section.product_ids ?? []).filter((id: string) => id !== productId);
+        await supabase
+          .from("storefront_sections")
+          .update({ product_ids: newIds })
+          .eq("id", section.id)
+          .eq("company_id", currentCompanyId);
+      }
+      toast.success("Produto atualizado na loja virtual.");
+      setStoreDialogOpen(false);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setAddingToStore(false);
+    }
+  };
+
+  const handleCreateSection = async () => {
+    if (!currentCompanyId || !newSectionName.trim()) return;
+    setCreatingSection(true);
+    try {
+      const maxPos = storefrontSections.reduce((m, s) => Math.max(m, s.position ?? 0), 0);
+      const { data, error } = await supabase
+        .from("storefront_sections")
+        .insert({ company_id: currentCompanyId, title: newSectionName.trim(), product_ids: selectedSections.has("new") ? [productId] : [], position: maxPos + 1 })
+        .select("id, title, product_ids")
+        .single();
+      if (error) throw error;
+      setStorefrontSections((prev) => [...prev, data as any]);
+      if (selectedSections.has("new")) setSelectedSections((prev) => { const n = new Set(prev); n.delete("new"); n.add(data.id); return n; });
+      setNewSectionName("");
+      toast.success("Secao criada.");
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setCreatingSection(false);
+    }
+  };
 
   const loadHistory = async () => {
     if (!product) return;
@@ -594,6 +674,88 @@ function ProductDetailPage() {
           </>
         )}
       </section>
+
+      {/* Lojinha Virtual */}
+      <section className="mt-4 rounded-xl border border-border bg-background p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <Store className="h-4 w-4 text-primary" />
+          <h2 className="text-sm font-semibold">Lojinha Virtual</h2>
+        </div>
+        <p className="mb-3 text-xs text-muted-foreground">
+          Adicione este produto a uma ou mais seções da sua loja virtual para que apareça no site.
+        </p>
+        <Button size="sm" variant="outline" onClick={openStoreDialog}>
+          <Store className="mr-2 h-4 w-4" />
+          {storefrontSections.some((s) => s.product_ids?.includes(productId))
+            ? "Gerenciar secoes"
+            : "Adicionar a loja virtual"}
+        </Button>
+      </section>
+
+      {/* Dialog de secoes da loja virtual */}
+      {storeDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="mx-4 w-full max-w-md rounded-xl border border-border bg-background p-5 shadow-xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="text-base font-semibold">Seções da loja virtual</h3>
+              <button onClick={() => setStoreDialogOpen(false)} className="grid h-8 w-8 place-items-center rounded-md hover:bg-muted">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {storefrontSections.length === 0 ? (
+              <p className="mb-4 rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                Nenhuma seção cadastrada. Crie a primeira abaixo.
+              </p>
+            ) : (
+              <ul className="mb-4 divide-y divide-border rounded-lg border border-border">
+                {storefrontSections.map((section) => {
+                  const isSelected = selectedSections.has(section.id);
+                  return (
+                    <li key={section.id}>
+                      <button
+                        onClick={() => toggleSection(section.id)}
+                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/50"
+                      >
+                        <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${isSelected ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/30"}`}>
+                          {isSelected && <Check className="h-3.5 w-3.5" />}
+                        </div>
+                        <span className="text-sm">{section.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {/* Criar secao nova */}
+            <div className="mb-4 rounded-lg border border-dashed border-border p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">Criar nova seção</p>
+              <div className="flex gap-2">
+                <Input
+                  value={newSectionName}
+                  onChange={(e) => setNewSectionName(e.target.value)}
+                  placeholder="Nome da nova seção"
+                  className="text-sm"
+                  onKeyDown={(e) => { if (e.key === "Enter") handleCreateSection(); }}
+                />
+                <Button size="sm" onClick={handleCreateSection} disabled={!newSectionName.trim() || creatingSection}>
+                  <FolderPlus className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setStoreDialogOpen(false)}>
+                Cancelar
+              </Button>
+              <Button size="sm" onClick={handleAddToStorefront} disabled={addingToStore}>
+                {addingToStore ? "Salvando..." : "Salvar"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {canEdit && (
         <section className="mt-4 rounded-xl border border-border bg-background p-4">

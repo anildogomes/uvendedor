@@ -48,7 +48,10 @@ function withImageCacheVersion(url: string, version?: string | null): string {
 }
 
 export const Route = createFileRoute("/store/$slug")({
-  loader: async ({ params }) => {
+  loader: async ({ params, search }) => {
+    const shareQuery = typeof search.q === "string" ? search.q.trim() : "";
+    const shareBrand = typeof search.brand === "string" ? search.brand : "__all";
+    const shareStock = search.stock === "available" ? "available" : "all";
     const { data: companyRow } = await supabase
       .from("companies")
       .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter" as any)
@@ -118,8 +121,34 @@ export const Route = createFileRoute("/store/$slug")({
       }
     });
 
-    return { company, featured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys };
+    // Busca por texto se vier por parâmetro de URL (link compartilhado)
+    let shareResults: StoreProduct[] | null = null;
+    if (shareQuery || shareBrand !== "__all") {
+      let req = supabase
+        .from("products")
+        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .eq("company_id", company.id)
+        .eq("hidden" as any, false);
+      if (shareQuery) {
+        const tokens = shareQuery.split(/\s+/).filter(Boolean);
+        for (const tok of tokens) {
+          const safe = tok.replace(/[,()]/g, " ");
+          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+        }
+      }
+      if (shareBrand !== "__all") req = req.eq("brand", shareBrand);
+      if (shareStock === "available") req = req.gt("stock", 0);
+      const { data } = await req;
+      shareResults = (data as StoreProduct[]) ?? [];
+    }
+
+    return { company, featured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
   },
+  validateSearch: (search: Record<string, unknown>) => ({
+    q: typeof search.q === "string" ? search.q : "",
+    brand: typeof search.brand === "string" ? search.brand : "__all",
+    stock: typeof search.stock === "string" ? search.stock : "all",
+  }),
   head: ({ loaderData }) => ({
     meta: [
       { title: loaderData ? `${loaderData.company.name} — Loja` : "Loja" },
@@ -138,6 +167,7 @@ export const Route = createFileRoute("/store/$slug")({
 });
 
 function StorePage() {
+  const search = Route.useSearch();
   const loaderData = Route.useLoaderData() as {
     company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null };
     featured: StoreProduct[];
@@ -146,13 +176,18 @@ function StorePage() {
     brandNames: string[];
     brandLogos: Record<string, string>;
     hiddenBrandKeys: string[];
+    shareQuery: string;
+    shareBrand: string;
+    shareStock: string;
+    shareResults: StoreProduct[] | null;
   };
-  const { company, featured: initialFeatured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
-  const [query, setQuery] = useState("");
-  const [debounced, setDebounced] = useState("");
+  const [query, setQuery] = useState(shareQuery);
+  const [debounced, setDebounced] = useState(shareQuery);
+  const [results, setResults] = useState<StoreProduct[] | null>(shareResults ?? null);
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
     company.store_default_stock_filter === "available" ? "available" : "all",
   );

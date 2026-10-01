@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, Share2 } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, Share2, ExternalLink, File } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -645,13 +645,15 @@ function SearchPage() {
                       <List className="h-3.5 w-3.5" />
                     </button>
                   </div>
-                  <CatalogExportButton
+                  <ShareButton
                     products={results ?? []}
                     companyId={currentCompanyId}
                     hidePrice={hidePrice}
                     priceListId={priceList}
                     priceListOptions={priceListOptions}
                     sortBy={sortBy}
+                    slug={slug}
+                    allResults={sortedProducts ?? []}
                   />
                   <button
                     type="button"
@@ -1057,10 +1059,22 @@ function ResultsSkeleton() {
   );
 }
 
-function CatalogExportButton({ products, companyId, hidePrice, priceListId, priceListOptions, sortBy }: { products: Product[]; companyId: string | null; hidePrice: boolean; priceListId: string | null; priceListOptions: { id: string; name: string; adjustment_type: string; adjustment_percent: number }[]; sortBy?: string }) {
+function ShareButton({ products, companyId, hidePrice, priceListId, priceListOptions, sortBy, slug, allResults }: {
+  products: Product[];
+  companyId: string | null;
+  hidePrice: boolean;
+  priceListId: string | null;
+  priceListOptions: { id: string; name: string; adjustment_type: string; adjustment_percent: number }[];
+  sortBy?: string;
+  slug: string;
+  allResults: Product[];
+}) {
   const [busy, setBusy] = useState(false);
-  const handle = async () => {
+  const [open, setOpen] = useState(false);
+
+  const handlePdf = async () => {
     setBusy(true);
+    setOpen(false);
     try {
       let company: { name?: string | null; logoUrl?: string | null } | undefined;
       if (companyId) {
@@ -1080,15 +1094,49 @@ function CatalogExportButton({ products, companyId, hidePrice, priceListId, pric
       setBusy(false);
     }
   };
+
+  const handleDirectLink = async () => {
+    setOpen(false);
+    if (!allResults.length) {
+      toast.error("Busque produtos primeiro para gerar o link.");
+      return;
+    }
+    const skus = allResults.map((p) => p.sku).filter(Boolean);
+    const base = window.location.origin.replace("/app/", "/");
+    const params = new URLSearchParams();
+    params.set("skus", skus.join(","));
+    if (sortBy) params.set("sort", sortBy);
+    const storeUrl = `${base}/${slug}?${params.toString()}`;
+    try {
+      await navigator.clipboard.writeText(storeUrl);
+      toast.success("Link copiado! Seus clientes verán os mesmos resultados.");
+    } catch {
+      toast.error("Não foi possível copiar o link.");
+    }
+  };
+
   return (
-    <button
-      type="button"
-      onClick={handle}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
-      disabled={busy}
-    >
-      {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
-      Compartilhar
-    </button>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B]"
+          disabled={busy}
+        >
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Share2 className="h-3.5 w-3.5" />}
+          Compartilhar
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuItem onClick={() => void handlePdf()}>
+          <File className="mr-2 h-4 w-4" />
+          Gerar PDF
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => void handleDirectLink()}>
+          <ExternalLink className="mr-2 h-4 w-4" />
+          Link Direto
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -155,6 +155,21 @@ function StorePage() {
   const [hidePrice, setHidePrice] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [sortBy, setSortBy] = useState<string>("sku_asc");
+
+  const applyOrder = (req: any) => {
+    switch (sortBy) {
+      case "sku_asc": return req.order("sku", { ascending: true });
+      case "sku_desc": return req.order("sku", { ascending: false });
+      case "name_asc": return req.order("name", { ascending: true });
+      case "name_desc": return req.order("name", { ascending: false });
+      case "brand_asc": return req.order("brand", { ascending: true, nullsFirst: false });
+      case "brand_desc": return req.order("brand", { ascending: false, nullsFirst: false });
+      case "price_asc": return req.order("price", { ascending: true });
+      case "price_desc": return req.order("price", { ascending: false });
+      default: return req.order("sku", { ascending: true });
+    }
+  };
+
   const SORT_OPTIONS = [
     { value: "sku_asc", label: "Referência ↗" },
     { value: "sku_desc", label: "Referência ↘" },
@@ -302,16 +317,17 @@ function StorePage() {
       }
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (brand !== "__all") req = req.eq("brand", brand);
-      const { data } = await req.order("name");
+      applyOrder(req);
+      const { data } = await req;
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick]);
+  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick, sortBy]);
 
-  // EFEITO 3: Busca por MARCA (só quando NÃO há busca por texto)
+  // EFEITO 3: Busca por MARCA (so quando NAO ha busca por texto)
   useEffect(() => {
     if (brand === "__all") { setResults(null); return; }
     if (hasQuery) return;
@@ -325,14 +341,15 @@ function StorePage() {
         .eq("hidden" as any, false)
         .eq("brand", brand);
       if (stockFilter === "available") req = req.gt("stock", 0);
-      const { data } = await req.order("name");
+      applyOrder(req);
+      const { data } = await req;
       if (cancelled) return;
       const rows = (data as StoreProduct[]) ?? [];
       setResults(rows);
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [hasQuery, stockFilter, brand, company.id, productsTick]);
+  }, [hasQuery, stockFilter, brand, company.id, productsTick, sortBy]);
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
@@ -604,9 +621,52 @@ function StorePage() {
                   <p className="mb-3 text-xs text-muted-foreground">
                     {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
                   </p>
-                  <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
-                    {results.map((p) => renderCard(p))}
-                  </div>
+                  {viewMode === "list" ? (
+                    <div className="space-y-2">
+                      {results.map((p) => (
+                        <div key={p.id} className="flex gap-3 rounded-xl border bg-background p-3">
+                          {p.image_url ? (
+                            <img src={p.image_url} alt={p.name} className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+                          ) : (
+                            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">
+                              <span className="text-xs text-muted-foreground">Sem foto</span>
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium">{p.name}</p>
+                            {p.brand && <p className="text-xs text-muted-foreground">{p.brand}</p>}
+                            <p className="text-xs text-muted-foreground">Ref: {p.sku || "-"}</p>
+                          </div>
+                          <div className="flex flex-col items-end justify-between">
+                            {effectiveShowPrice && (
+                              <p className="text-sm font-semibold">{BRL(Number(p.price))}</p>
+                            )}
+                            {p.stock != null && (
+                              <p className={`text-xs ${Number(p.stock) > 0 ? "text-green-600" : "text-red-500"}`}>
+                                {Number(p.stock) > 0 ? `${p.stock} un.` : "Esgotado"}
+                              </p>
+                            )}
+                            <Button
+                              size="sm"
+                              className="mt-1"
+                              onClick={() => {
+                                storeCart.add(company.slug, {
+                                  product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty: 1,
+                                });
+                                toast.success(`${p.name} adicionado ao carrinho`);
+                              }}
+                            >
+                              Adicionar
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                      {results.map((p) => renderCard(p))}
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="text-center text-sm text-muted-foreground">

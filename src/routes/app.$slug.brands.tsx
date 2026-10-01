@@ -19,6 +19,7 @@ import { saveBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -49,6 +50,7 @@ type BrandLogo = {
   created_by: string | null;
   created_at: string | null;
   updated_at: string | null;
+  hidden_from_store?: boolean | null;
 };
 
 type ProductBrandRow = {
@@ -112,6 +114,7 @@ function BrandsPage() {
   const [supplierId, setSupplierId] = useState("unlinked");
   const [notes, setNotes] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [hiddenFromStore, setHiddenFromStore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
@@ -138,7 +141,7 @@ function BrandsPage() {
         .not("brand", "eq", ""),
       supabase
         .from("brand_logos")
-        .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at")
+        .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at, hidden_from_store")
         .eq("company_id", currentCompanyId)
         .order("brand_name"),
       supabase
@@ -242,6 +245,7 @@ function BrandsPage() {
     setEditingBrand(brand);
     setBrandName(brand.brandName);
     setLogoUrl(logoSource(brand.logo));
+    setHiddenFromStore(brand.logo?.hidden_from_store ?? false);
     setSupplierId("unlinked");
     setNotes("");
     setDialogOpen(true);
@@ -254,6 +258,7 @@ function BrandsPage() {
     setBrandName("");
     setLogoUrl(null);
     setCropFile(null);
+    setHiddenFromStore(false);
     setSupplierId("unlinked");
     setNotes("");
   };
@@ -298,6 +303,7 @@ function BrandsPage() {
       created_by: editingBrand?.logo?.created_by ?? null,
       created_at: editingBrand?.logo?.created_at ?? now,
       updated_at: now,
+      hidden_from_store: hiddenFromStore,
     };
 
     setBrands((current) => {
@@ -371,6 +377,14 @@ function BrandsPage() {
         },
       });
 
+      // Atualiza hidden_from_store na mesma mutation
+      if (editingBrand?.logo?.id) {
+        await supabase
+          .from("brand_logos")
+          .update({ hidden_from_store: hiddenFromStore })
+          .eq("id", editingBrand.logo.id);
+      }
+
       closeDialog();
       toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
       await loadBrands();
@@ -391,7 +405,7 @@ function BrandsPage() {
 
   const handleDeleteLogo = async (brand: MergedBrand) => {
     if (!brand.logo || !currentCompanyId) return;
-    if (!window.confirm(`Remover a logo da marca “${brand.brandName}”?`)) return;
+    if (!window.confirm(`Remover a logo da marca "${brand.brandName}"?`)) return;
 
     setBusy(true);
     try {
@@ -606,6 +620,23 @@ function BrandsPage() {
                 </div>
               </div>
             </div>
+
+            {editingBrand?.logo && (
+              <div className="flex items-center justify-between rounded-2xl border border-border/70 bg-secondary/20 p-4">
+                <div className="flex items-start gap-2.5">
+                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+                  <div>
+                    <p className="text-sm font-medium">Ocultar da loja virtual</p>
+                    <p className="text-xs text-muted-foreground">Esta marca não aparece na vitrine "As melhores marcas estão aqui".</p>
+                  </div>
+                </div>
+                <Switch
+                  checked={hiddenFromStore}
+                  onCheckedChange={(v) => setHiddenFromStore(v)}
+                  disabled={busy}
+                />
+              </div>
+            )}
 
             <div className="flex items-start gap-3 rounded-2xl bg-secondary/60 p-4 text-sm text-muted-foreground">
               <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />

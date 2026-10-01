@@ -343,6 +343,34 @@ function BrandsPage() {
     let uploadedPath: string | null = null;
 
     try {
+      // Marca já tem logo no storage (URL pública) — apenas atualiza hidden_from_store
+      if (logoUrl && !logoUrl.startsWith("data:")) {
+        if (editingBrand?.logo?.id) {
+          await supabase
+            .from("brand_logos")
+            .update({ hidden_from_store: hiddenFromStore })
+            .eq("id", editingBrand.logo.id);
+        } else {
+          // Criar registro oculto para marca sem registro ainda
+          const { error: insertError } = await supabase.from("brand_logos").insert({
+            company_id: currentCompanyId,
+            brand_name: normalizedName,
+            logo_url: null,
+            hidden_from_store: hiddenFromStore,
+          });
+          if (insertError) console.error("[BrandsPage] Erro ao criar oculta:", insertError);
+        }
+        if (hiddenFromStore) {
+          toast.success(`"${normalizedName}" ocultada da loja virtual.`);
+        } else {
+          toast.success(`"${normalizedName}" voltará a aparecer na loja virtual.`);
+        }
+        closeDialog();
+        await loadBrands();
+        return;
+      }
+
+      // Novo upload (data URL)
       if (logoUrl) {
         applyOptimisticLogo(normalizedName, logoUrl);
         const contentType = dataUrlContentType(logoUrl);
@@ -374,7 +402,7 @@ function BrandsPage() {
           toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
         }
       } else if (editingBrand?.logo?.id) {
-        // Marca já tem logo — apenas atualiza hidden_from_store
+        // Tinha logo mas removeu — apenas atualiza hidden_from_store
         await supabase
           .from("brand_logos")
           .update({ hidden_from_store: hiddenFromStore })
@@ -385,7 +413,7 @@ function BrandsPage() {
           toast.success(`"${normalizedName}" voltará a aparecer na loja virtual.`);
         }
       } else if (!editingBrand?.logo?.id && hiddenFromStore) {
-        // Marca sem logo, cria registro oculto
+        // Sem logo, cria registro oculto
         const { error: insertError } = await supabase.from("brand_logos").insert({
           company_id: currentCompanyId,
           brand_name: normalizedName,
@@ -653,10 +681,10 @@ function BrandsPage() {
           </div>
 
           <DialogFooter className="border-t border-border/70 bg-background/70 px-6 py-4 sm:rounded-b-[28px]">
-                          <Button variant="ghost" onClick={closeDialog} disabled={busy}>Cancelar</Button>
-              <Button onClick={() => void handleSave()} disabled={busy || !brandName.trim()} className="min-w-28">
-                {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando</> : "Salvar alterações"}
-              </Button>
+            <Button variant="ghost" onClick={closeDialog} disabled={busy}>Cancelar</Button>
+            <Button onClick={() => void handleSave()} disabled={busy || !brandName.trim()} className="min-w-28">
+              {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando</> : "Salvar alterações"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

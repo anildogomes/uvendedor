@@ -976,7 +976,7 @@ function ProductSection({
           <div
             key={product.id}
             data-product-rail-card="true"
-            className="w-[62%] shrink-0 snap-start sm:w-[38%] md:w-[30%] lg:w-[24%] xl:w-[22%]"
+            className="w-[44%] shrink-0 snap-start max-[375px]:w-[42%] min-[640px]:w-[38%] min-[768px]:w-[30%] min-[1024px]:w-[24%] min-[1280px]:w-[22%]"
           >
             {renderItem(product)}
           </div>

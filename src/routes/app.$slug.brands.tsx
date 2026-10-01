@@ -334,55 +334,54 @@ function BrandsPage() {
       toast.error("Informe o nome da marca.");
       return;
     }
-    if (!logoUrl) {
-      toast.error("Selecione uma imagem para a marca.");
-      return;
-    }
     if (!currentCompanyId) {
       toast.error("Empresa não carregada. Tente novamente.");
       return;
     }
 
     setBusy(true);
-    applyOptimisticLogo(normalizedName, logoUrl);
-
     let uploadedPath: string | null = null;
 
     try {
-      const contentType = dataUrlContentType(logoUrl);
-      const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-      const file = dataUrlToBlob(logoUrl);
-      const fileId = editingBrand?.logo?.id ?? crypto.randomUUID();
-      uploadedPath = `${currentCompanyId}/${fileId}-${Date.now()}.${extension}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("brand-logos")
-        .upload(uploadedPath, file, {
-          contentType,
-          cacheControl: "31536000",
-          upsert: false,
+      if (logoUrl) {
+        applyOptimisticLogo(normalizedName, logoUrl);
+        const contentType = dataUrlContentType(logoUrl);
+        const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+        const file = dataUrlToBlob(logoUrl);
+        const fileId = editingBrand?.logo?.id ?? crypto.randomUUID();
+        uploadedPath = `${currentCompanyId}/${fileId}-${Date.now()}.${extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from("brand-logos")
+          .upload(uploadedPath, file, {
+            contentType,
+            cacheControl: "31536000",
+            upsert: false,
+          });
+        if (uploadError) throw new Error(`Não foi possível enviar a imagem: ${uploadError.message}`);
+        await saveBrandLogo({
+          data: {
+            companyId: currentCompanyId,
+            brandName: normalizedName,
+            existingLogoId: editingBrand?.logo?.id,
+            logoPath: uploadedPath,
+            previousLogoUrl: editingBrand?.logo?.logo_url ?? undefined,
+          },
         });
-
-      if (uploadError) {
-        throw new Error(`Não foi possível enviar a imagem: ${uploadError.message}`);
       }
 
-      await saveBrandLogo({
-        data: {
-          companyId: currentCompanyId,
-          brandName: normalizedName,
-          existingLogoId: editingBrand?.logo?.id,
-          logoPath: uploadedPath,
-          previousLogoUrl: editingBrand?.logo?.logo_url ?? undefined,
-        },
-      });
-
-      // Atualiza hidden_from_store na mesma mutation
       if (editingBrand?.logo?.id) {
         await supabase
           .from("brand_logos")
           .update({ hidden_from_store: hiddenFromStore })
           .eq("id", editingBrand.logo.id);
+      } else if (!editingBrand?.logo?.id && hiddenFromStore) {
+        const { error: insertError } = await supabase.from("brand_logos").insert({
+          company_id: currentCompanyId,
+          brand_name: normalizedName,
+          logo_url: null,
+          hidden_from_store: hiddenFromStore,
+        });
+        if (insertError) console.error("[BrandsPage] Erro ao criar oculta:", insertError);
       }
 
       closeDialog();
@@ -390,14 +389,12 @@ function BrandsPage() {
       await loadBrands();
     } catch (error) {
       console.error("[BrandsPage] Erro ao salvar logo:", error);
-
       if (uploadedPath) {
         const { error: cleanupError } = await supabase.storage.from("brand-logos").remove([uploadedPath]);
         if (cleanupError) console.error("[BrandsPage] Erro ao remover upload órfão:", cleanupError);
       }
-
       await loadBrands();
-      toast.error(error instanceof Error ? error.message : "Não foi possível salvar a logo.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar.");
     } finally {
       setBusy(false);
     }
@@ -643,10 +640,10 @@ function BrandsPage() {
           </div>
 
           <DialogFooter className="border-t border-border/70 bg-background/70 px-6 py-4 sm:rounded-b-[28px]">
-            <Button variant="ghost" onClick={closeDialog} disabled={busy}>Cancelar</Button>
-            <Button onClick={() => void handleSave()} disabled={busy || !logoUrl || !brandName.trim()} className="min-w-28">
-              {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando</> : "Salvar alterações"}
-            </Button>
+                          <Button variant="ghost" onClick={closeDialog} disabled={busy}>Cancelar</Button>
+              <Button onClick={() => void handleSave()} disabled={busy || !brandName.trim()} className="min-w-28">
+                {busy ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando</> : "Salvar alterações"}
+              </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

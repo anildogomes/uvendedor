@@ -9,6 +9,7 @@ import { generateCatalogPdf, type CatalogProduct } from "@/lib/catalog-pdf";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/app/$slug/storefront/")({
+  head: () => ({ meta: [{ title: "Loja Virtual — Uvendedor" }] }),
   component: StorefrontHub,
 });
 

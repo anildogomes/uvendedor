@@ -22,12 +22,6 @@ import type { StoreProduct } from "@/lib/store-pagination";
 
 const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-type StoreProduct = {
-  id: string; name: string; brand: string | null; category: string | null;
-  description: string | null; price: number; stock: number | null;
-  image_url: string | null; sku: string | null;
-};
-
 function normalizeBrandName(value: string): string {
   return value
     .trim()

@@ -223,7 +223,6 @@ function StorePage() {
   const [liveBrandLogos, setLiveBrandLogos] = useState<Record<string, string>>(brandLogos);
   const [liveBrandNames, setLiveBrandNames] = useState<string[]>(brandNames);
   const brandLogosRequestRef = useRef(0);
-  const [results, setResults] = useState<StoreProduct[] | null>(null);
   const [loading, setLoading] = useState(false);
   // brandOptions reflete apenas as marcas dos produtos que batem com a busca (ou todas se sem busca)
   const [brandOptions, setBrandOptions] = useState<string[]>(() => {

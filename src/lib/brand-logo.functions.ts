@@ -28,6 +28,7 @@ const saveLogoSchema = z.object({
   existingLogoId: z.string().uuid().optional(),
   logoPath: z.string().min(1).max(500),
   previousLogoUrl: z.string().max(2000).optional(),
+  hiddenFromStore: z.boolean().optional(),
 });
 
 export const saveBrandLogo = createServerFn({ method: "POST" })
@@ -79,6 +80,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
       brand_name: input.brandName,
       logo_url: publicUrl,
       updated_at: new Date().toISOString(),
+      hidden_from_store: input.hiddenFromStore ?? false,
     };
 
     if (existingId) {

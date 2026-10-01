@@ -98,11 +98,12 @@ export const Route = createFileRoute("/store/$slug")({
     // Carrega as marcas administradas no CRM e as logos associate.
     const { data: logoRows } = await supabase
       .from("brand_logos")
-      .select("brand_name, logo_url, updated_at, created_at")
+      .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
       .eq("company_id", company.id)
       .order("brand_name");
     const brandLogos: Record<string, string> = {};
     const brandNames: string[] = [];
+    const hiddenBrandKeys: string[] = [];
     (logoRows ?? []).forEach((l: any) => {
       if (typeof l.brand_name !== "string") return;
       const displayName = l.brand_name.trim().replace(/\s+/g, " ");
@@ -112,9 +113,12 @@ export const Route = createFileRoute("/store/$slug")({
       if (typeof l.logo_url === "string" && l.logo_url) {
         brandLogos[key] = withImageCacheVersion(l.logo_url, l.updated_at ?? l.created_at);
       }
+      if (l.hidden_from_store === true) {
+        hiddenBrandKeys.push(key);
+      }
     });
 
-    return { company, featured, sections, allBrands, brandNames, brandLogos };
+    return { company, featured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -141,8 +145,9 @@ function StorePage() {
     allBrands: string[];
     brandNames: string[];
     brandLogos: Record<string, string>;
+    hiddenBrandKeys: string[];
   };
-  const { company, featured: initialFeatured, sections, allBrands, brandNames, brandLogos } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys } = loaderData;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
@@ -191,7 +196,7 @@ function StorePage() {
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
     return Array.from(seed).sort((a, b) => a.localeCompare(b));
   });
-  const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set<string>());
+  const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set(hiddenBrandKeys ?? []));
 
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.

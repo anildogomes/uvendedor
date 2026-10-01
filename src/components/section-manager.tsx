@@ -278,6 +278,17 @@ function SectionCard({
     }
   };
 
+  const moveProduct = (productId: string, direction: -1 | 1) => {
+    const current = section.product_ids ?? [];
+    const idx = current.indexOf(productId);
+    if (idx === -1) return;
+    const target = idx + direction;
+    if (target < 0 || target >= current.length) return;
+    const next = [...current];
+    [next[idx], next[target]] = [next[target], next[idx]];
+    onProductsChange(next);
+  };
+
   const handleRemoveProduct = (productId: string) => {
     onProductsChange((section.product_ids ?? []).filter((id) => id !== productId));
   };
@@ -376,14 +387,26 @@ function SectionCard({
                   key={p.id}
                   className="relative group rounded-xl border border-border/60 bg-background p-2"
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveProduct(p.id)}
-                    className="absolute -right-1 -top-1 z-10 grid h-5 w-5 place-items-center rounded-full bg-destructive text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100 shadow-sm"
-                    title="Remover"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+                  <div className="absolute -right-1 -top-1 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    <button
+                      type="button"
+                      onClick={() => moveProduct(p.id, -1)}
+                      disabled={section.product_ids?.indexOf(p.id) === 0}
+                      className="grid h-5 w-5 place-items-center rounded-full bg-muted-foreground/70 text-background hover:bg-muted-foreground disabled:opacity-30 shadow-sm"
+                      title="Mover para cima"
+                    >
+                      <ChevronUp className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveProduct(p.id, 1)}
+                      disabled={section.product_ids?.indexOf(p.id) === (section.product_ids?.length ?? 1) - 1}
+                      className="grid h-5 w-5 place-items-center rounded-full bg-muted-foreground/70 text-background hover:bg-muted-foreground disabled:opacity-30 shadow-sm"
+                      title="Mover para baixo"
+                    >
+                      <ChevronDown className="h-3 w-3" />
+                    </button>
+                  </div>
                   <div className="aspect-square rounded-lg bg-muted mb-2 overflow-hidden">
                     {p.image_url ? (
                       <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />

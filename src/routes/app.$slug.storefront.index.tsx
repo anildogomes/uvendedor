@@ -13,7 +13,7 @@ export const Route = createFileRoute("/app/$slug/storefront/")({
   component: StorefrontHub,
 });
 
-function StorefrontHub() {
+export function StorefrontHub() {
   const { slug } = Route.useParams();
   const { isOwner } = useAuth();
   const { allowed: canCustomize } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);

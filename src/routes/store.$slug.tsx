@@ -50,9 +50,9 @@ function withImageCacheVersion(url: string, version?: string | null): string {
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params, search }) => {
-    const shareQuery = typeof search.q === "string" ? search.q.trim() : "";
-    const shareBrand = typeof search.brand === "string" ? search.brand : "__all";
-    const shareStock = search.stock === "available" ? "available" : "all";
+    const shareQuery = typeof search?.q === "string" ? search.q.trim() : "";
+    const shareBrand = typeof search?.brand === "string" ? search.brand : "__all";
+    const shareStock = search?.stock === "available" ? "available" : "all";
     const { data: companyRow } = await supabase
       .from("companies")
       .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter" as any)

@@ -374,6 +374,11 @@ function BrandsPage() {
           .from("brand_logos")
           .update({ hidden_from_store: hiddenFromStore })
           .eq("id", editingBrand.logo.id);
+        if (hiddenFromStore) {
+          toast.success(`"${normalizedName}" ocultada da loja virtual.`);
+        } else if (editingBrand.logo?.hidden_from_store) {
+          toast.success(`"${normalizedName}" voltará a aparecer na loja virtual.`);
+        }
       } else if (!editingBrand?.logo?.id && hiddenFromStore) {
         const { error: insertError } = await supabase.from("brand_logos").insert({
           company_id: currentCompanyId,
@@ -382,10 +387,13 @@ function BrandsPage() {
           hidden_from_store: hiddenFromStore,
         });
         if (insertError) console.error("[BrandsPage] Erro ao criar oculta:", insertError);
+        toast.success(`"${normalizedName}" ocultada da loja virtual.`);
       }
 
       closeDialog();
-      toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
+      if (!hiddenFromStore) {
+        toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
+      }
       await loadBrands();
     } catch (error) {
       console.error("[BrandsPage] Erro ao salvar logo:", error);

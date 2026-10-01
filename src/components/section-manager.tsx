@@ -291,6 +291,7 @@ function SectionCard({
 
   const handleRemoveProduct = (productId: string) => {
     onProductsChange((section.product_ids ?? []).filter((id) => id !== productId));
+    toast.success("Produto removido da seção.");
   };
 
   return (
@@ -387,7 +388,20 @@ function SectionCard({
                   key={p.id}
                   className="relative group rounded-xl border border-border/60 bg-background p-2"
                 >
+                  {/* Action buttons */}
                   <div className="absolute -right-1 -top-1 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    {/* Delete button */}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveProduct(p.id)}
+                      className="grid h-5 w-5 place-items-center rounded-full bg-destructive/80 text-destructive-foreground hover:bg-destructive text-white shadow-sm"
+                      title="Remover da seção"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <div className="absolute -right-1 top-4 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    {/* Move up */}
                     <button
                       type="button"
                       onClick={() => moveProduct(p.id, -1)}
@@ -397,6 +411,9 @@ function SectionCard({
                     >
                       <ChevronUp className="h-3 w-3" />
                     </button>
+                  </div>
+                  <div className="absolute -right-1 top-10 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                    {/* Move down */}
                     <button
                       type="button"
                       onClick={() => moveProduct(p.id, 1)}

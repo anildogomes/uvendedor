@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X } from "lucide-react";
+import { Package, Image as ImageIcon, Plus, Trash2, Lock, Upload, Pencil, Save, X, Store, Check } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -8,7 +8,7 @@ import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
@@ -39,6 +39,13 @@ interface Conversion {
   brand: string | null;
   equivalent_sku: string;
   original_sku: string;
+}
+
+interface StorefrontSection {
+  id: string;
+  title: string;
+  product_ids: string[];
+  position: number;
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -94,6 +101,14 @@ export function ProductDetailDialog({
   const uploadFn = useServerFn(uploadProductImage);
   const removeFn = useServerFn(removeProductImage);
 
+  // Storefront section dialog
+  const [storeDialogOpen, setStoreDialogOpen] = useState(false);
+  const [storeSections, setStoreSections] = useState<StorefrontSection[]>([]);
+  const [loadingSections, setLoadingSections] = useState(false);
+  const [addingToStore, setAddingToStore] = useState(false);
+  const [newSectionName, setNewSectionName] = useState("");
+  const [creatingSection, setCreatingSection] = useState(false);
+
   useEffect(() => {
     if (!open || !productId || !currentCompanyId) return;
     let mounted = true;
@@ -124,6 +139,114 @@ export function ProductDetailDialog({
     })();
     return () => { mounted = false; };
   }, [open, productId, currentCompanyId]);
+
+  const loadStoreSections = async () => {
+    if (!currentCompanyId) return;
+    setLoadingSections(true);
+    const { data, error } = await supabase
+      .from("storefront_sections")
+      .select("id, title, product_ids, position")
+      .eq("company_id", currentCompanyId)
+      .order("position", { ascending: true });
+    if (error) {
+      toast.error("Erro ao carregar seções da loja.");
+      setStoreSections([]);
+    } else {
+      setStoreSections((data as StorefrontSection[]) ?? []);
+    }
+    setLoadingSections(false);
+  };
+
+  const openStoreDialog = async () => {
+    await loadStoreSections();
+    setNewSectionName("");
+    setStoreDialogOpen(true);
+  };
+
+  const isProductInSection = (section: StorefrontSection) => {
+    return product ? section.product_ids?.includes(product.id) : false;
+  };
+
+  const addToSection = async (section: StorefrontSection) => {
+    if (!product || !currentCompanyId) return;
+    setAddingToStore(true);
+
+    const currentIds = section.product_ids || [];
+    if (currentIds.includes(product.id)) {
+      toast.info("Este produto já está nesta seção.");
+      setAddingToStore(false);
+      return;
+    }
+
+    const newIds = [...currentIds, product.id];
+    const { error } = await supabase
+      .from("storefront_sections")
+      .update({ product_ids: newIds })
+      .eq("id", section.id)
+      .eq("company_id", currentCompanyId);
+
+    if (error) {
+      toast.error("Erro ao adicionar produto à seção.");
+    } else {
+      toast.success(`Produto adicionado à \"${section.title}\".`);
+      setStoreSections((prev) =>
+        prev.map((s) => s.id === section.id ? { ...s, product_ids: newIds } : s)
+      );
+    }
+    setAddingToStore(false);
+  };
+
+  const removeFromSection = async (section: StorefrontSection) => {
+    if (!product || !currentCompanyId) return;
+    setAddingToStore(true);
+
+    const currentIds = section.product_ids || [];
+    const newIds = currentIds.filter((id: string) => id !== product.id);
+
+    const { error } = await supabase
+      .from("storefront_sections")
+      .update({ product_ids: newIds })
+      .eq("id", section.id)
+      .eq("company_id", currentCompanyId);
+
+    if (error) {
+      toast.error("Erro ao remover produto da seção.");
+    } else {
+      toast.success(`Produto removido de \"${section.title}\".`);
+      setStoreSections((prev) =>
+        prev.map((s) => s.id === section.id ? { ...s, product_ids: newIds } : s)
+      );
+    }
+    setAddingToStore(false);
+  };
+
+  const createAndAddToSection = async () => {
+    if (!product || !currentCompanyId || !newSectionName.trim()) return;
+    setCreatingSection(true);
+
+    // Get max position
+    const maxPos = storeSections.reduce((max, s) => Math.max(max, s.position || 0), 0);
+
+    const { data, error } = await supabase
+      .from("storefront_sections")
+      .insert({
+        company_id: currentCompanyId,
+        title: newSectionName.trim(),
+        product_ids: [product.id],
+        position: maxPos + 1,
+      })
+      .select("id, title, product_ids, position")
+      .single();
+
+    if (error) {
+      toast.error("Erro ao criar seção: " + error.message);
+    } else {
+      toast.success(`Seção \"${newSectionName.trim()}\" criada e produto adicionado.`);
+      setStoreSections((prev) => [...prev, data as StorefrontSection]);
+      setNewSectionName("");
+    }
+    setCreatingSection(false);
+  };
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
@@ -290,203 +413,296 @@ export function ProductDetailDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
-        <DialogHeader>
-          <DialogTitle>Detalhes do produto</DialogTitle>
-        </DialogHeader>
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-h-[90vh] w-[calc(100vw-1rem)] max-w-2xl overflow-y-auto p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle>Detalhes do produto</DialogTitle>
+          </DialogHeader>
 
-        {loading ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p>
-        ) : !product ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Produto não encontrado.</p>
-        ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-[160px_1fr]">
-              <div className="aspect-square w-full overflow-hidden rounded-xl border border-border bg-muted">
-                {product.image_url ? (
-                  <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="grid h-full w-full place-items-center text-muted-foreground">
-                    <Package className="h-10 w-10" />
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0">
-                {!editing ? (
-                  <>
-                    {product.sku && (
-                      <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
-                        Ref: {product.sku}
-                      </span>
-                    )}
-                    <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
-                    </p>
-                    <p className="mt-2 text-xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
-                    {product.stock != null && (
-                      <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
-                    )}
-                    {canEdit ? (
-                      <Button size="sm" variant="outline" className="mt-3" onClick={startEdit} disabled={permsLoading}>
-                        <Pencil className="mr-2 h-4 w-4" />
-                        {permsLoading ? "Carregando permissões..." : "Editar produto"}
-                      </Button>
-                    ) : null}
-
-                  </>
-                ) : (
-                  <div className="grid gap-2">
-                    <div>
-                      <Label className="text-xs">Nome *</Label>
-                      <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          {loading ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p>
+          ) : !product ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">Produto não encontrado.</p>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-[160px_1fr]">
+                <div className="aspect-square w-full overflow-hidden rounded-xl border border-border bg-muted">
+                  {product.image_url ? (
+                    <img src={product.image_url} alt={product.name} className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full w-full place-items-center text-muted-foreground">
+                      <Package className="h-10 w-10" />
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-xs">SKU *</Label>
-                        <Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Marca</Label>
-                        <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
-                      </div>
-                    </div>
-                    <div>
-                      <Label className="text-xs">Categoria</Label>
-                      <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <Label className="text-xs">Preço (R$) *</Label>
-                        <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-                      </div>
-                      <div>
-                        <Label className="text-xs">Estoque</Label>
-                        <Input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="Vazio = não controlar" />
-                      </div>
-                    </div>
-                    <div className="mt-2 flex gap-2">
-                      <Button size="sm" onClick={saveEdit} disabled={saving}>
-                        <Save className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar"}
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={saving}>
-                        <X className="mr-2 h-4 w-4" /> Cancelar
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-
-            <section className="mt-4 rounded-xl border border-border bg-background p-3">
-              <div className="mb-2 flex items-center gap-2">
-                <ImageIcon className="h-4 w-4 text-primary" />
-                <h4 className="text-sm font-semibold">Imagem do produto</h4>
-              </div>
-              {canChangeImage ? (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={onPick}
-                    className="hidden"
-                  />
-                  <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploading || removing}>
-                    <Upload className="mr-2 h-4 w-4" />
-                    {product.image_url ? "Trocar imagem" : "Enviar imagem"}
-                  </Button>
-                  {product.image_url && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={handleRemoveImage}
-                      disabled={uploading || removing}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      {removing ? "Removendo..." : "Remover"}
-                    </Button>
                   )}
                 </div>
-              ) : (
-                <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-2 text-xs text-muted-foreground">
-                  <Lock className="h-4 w-4" />
-                  Sem permissão para alterar imagens.
-                </div>
-              )}
-            </section>
+                <div className="min-w-0">
+                  {!editing ? (
+                    <>
+                      {product.sku && (
+                        <span className="inline-flex rounded-sm bg-primary/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-primary">
+                          Ref: {product.sku}
+                        </span>
+                      )}
+                      <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
+                      </p>
+                      <p className="mt-2 text-xl font-bold text-[#EE4D2D]">{brl.format(Number(product.price))}</p>
+                      {product.stock != null && (
+                        <p className="mt-1 text-xs text-muted-foreground">Estoque: {product.stock} un.</p>
+                      )}
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {canEdit ? (
+                          <Button size="sm" variant="outline" onClick={startEdit} disabled={permsLoading}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            {permsLoading ? "Carregando permissões..." : "Editar produto"}
+                          </Button>
+                        ) : null}
+                        <Button size="sm" variant="outline" onClick={openStoreDialog}>
+                          <Store className="mr-2 h-4 w-4" />
+                          Adicionar à loja virtual
+                        </Button>
+                      </div>
 
-            <section className="mt-3 rounded-xl border border-border bg-background p-3">
-              <h4 className="text-sm font-semibold">Conversões de SKU (outras marcas)</h4>
-              <p className="mb-3 mt-0.5 text-xs text-muted-foreground">
-                Cadastre SKUs equivalentes de outras marcas.
-              </p>
-              {!product.sku ? (
-                <p className="text-xs text-destructive">Sem SKU cadastrado.</p>
-              ) : (
-                <>
-                  {canManageSku && (
-                    <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                    </>
+                  ) : (
+                    <div className="grid gap-2">
                       <div>
-                        <Label className="text-xs">Marca</Label>
-                        <Input value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="Ex.: Bosch" />
+                        <Label className="text-xs">Nome *</Label>
+                        <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <Label className="text-xs">SKU *</Label>
+                          <Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Marca</Label>
+                          <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
+                        </div>
                       </div>
                       <div>
-                        <Label className="text-xs">SKU equivalente *</Label>
-                        <Input value={newSku} onChange={(e) => setNewSku(e.target.value)} placeholder="Ex.: 0986AB1234" />
+                        <Label className="text-xs">Categoria</Label>
+                        <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
                       </div>
-                      <div className="flex items-end">
-                        <Button size="sm" onClick={addConversion} className="w-full sm:w-auto">
-                          <Plus className="mr-2 h-4 w-4" /> Adicionar
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <Label className="text-xs">Preço (R$) *</Label>
+                          <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Estoque</Label>
+                          <Input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="Vazio = não controlar" />
+                        </div>
+                      </div>
+                      <div className="mt-2 flex gap-2">
+                        <Button size="sm" onClick={saveEdit} disabled={saving}>
+                          <Save className="mr-2 h-4 w-4" /> {saving ? "Salvando..." : "Salvar"}
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={() => setEditing(false)} disabled={saving}>
+                          <X className="mr-2 h-4 w-4" /> Cancelar
                         </Button>
                       </div>
                     </div>
                   )}
-                  {conversions.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
-                      Nenhuma conversão cadastrada.
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-border rounded-lg border border-border">
-                      {conversions.map((c) => (
-                        <li key={c.id} className="flex items-center gap-3 px-3 py-2">
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
-                            <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
-                          </div>
-                          {canManageSku && (
-                            <button
-                              onClick={() => removeConversion(c.id)}
-                              className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"
-                              aria-label="Remover"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
-            </section>
+                </div>
+              </div>
 
-            {cropOpen && pickedFile && (
-              <ImageCropDialog
-                key={pickedFile.name + pickedFile.lastModified}
-                open={cropOpen}
-                onOpenChange={(o) => { if (!o) { setCropOpen(false); setPickedFile(null); } }}
-                file={pickedFile}
-                busy={uploading}
-                onConfirm={handleCropped}
-              />
+
+              <section className="mt-4 rounded-xl border border-border bg-background p-3">
+                <div className="mb-2 flex items-center gap-2">
+                  <ImageIcon className="h-4 w-4 text-primary" />
+                  <h4 className="text-sm font-semibold">Imagem do produto</h4>
+                </div>
+                {canChangeImage ? (
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={onPick}
+                      className="hidden"
+                    />
+                    <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploading || removing}>
+                      <Upload className="mr-2 h-4 w-4" />
+                      {product.image_url ? "Trocar imagem" : "Enviar imagem"}
+                    </Button>
+                    {product.image_url && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={handleRemoveImage}
+                        disabled={uploading || removing}
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        {removing ? "Removendo..." : "Remover"}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-2 text-xs text-muted-foreground">
+                    <Lock className="h-4 w-4" />
+                    Sem permissão para alterar imagens.
+                  </div>
+                )}
+              </section>
+
+              <section className="mt-3 rounded-xl border border-border bg-background p-3">
+                <h4 className="text-sm font-semibold">Conversões de SKU (outras marcas)</h4>
+                <p className="mb-3 mt-0.5 text-xs text-muted-foreground">
+                  Cadastre SKUs equivalentes de outras marcas.
+                </p>
+                {!product.sku ? (
+                  <p className="text-xs text-destructive">Sem SKU cadastrado.</p>
+                ) : (
+                  <>
+                    {canManageSku && (
+                      <div className="mb-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+                        <div>
+                          <Label className="text-xs">Marca</Label>
+                          <Input value={newBrand} onChange={(e) => setNewBrand(e.target.value)} placeholder="Ex.: Bosch" />
+                        </div>
+                        <div>
+                          <Label className="text-xs">SKU equivalente *</Label>
+                          <Input value={newSku} onChange={(e) => setNewSku(e.target.value)} placeholder="Ex.: 0986AB1234" />
+                        </div>
+                        <div className="flex items-end">
+                          <Button size="sm" onClick={addConversion} className="w-full sm:w-auto">
+                            <Plus className="mr-2 h-4 w-4" /> Adicionar
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                    {conversions.length === 0 ? (
+                      <p className="rounded-lg border border-dashed border-border p-3 text-center text-xs text-muted-foreground">
+                        Nenhuma conversão cadastrada.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-border rounded-lg border border-border">
+                        {conversions.map((c) => (
+                          <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium">{c.equivalent_sku}</p>
+                              <p className="truncate text-xs text-muted-foreground">{c.brand ?? "Sem marca"}</p>
+                            </div>
+                            {canManageSku && (
+                              <button
+                                onClick={() => removeConversion(c.id)}
+                                className="grid h-8 w-8 place-items-center rounded-md text-destructive hover:bg-destructive/10"
+                                aria-label="Remover"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </section>
+
+              {cropOpen && pickedFile && (
+                <ImageCropDialog
+                  key={pickedFile.name + pickedFile.lastModified}
+                  open={cropOpen}
+                  onOpenChange={(o) => { if (!o) { setCropOpen(false); setPickedFile(null); } }}
+                  file={pickedFile}
+                  busy={uploading}
+                  onConfirm={handleCropped}
+                />
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Storefront Section Dialog */}
+      <Dialog open={storeDialogOpen} onOpenChange={setStoreDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Store className="h-5 w-5 text-primary" />
+              Adicionar à loja virtual
+            </DialogTitle>
+            <DialogDescription>
+              Escolha uma seção existente ou crie uma nova para este produto.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {loadingSections ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">Carregando seções...</p>
+            ) : storeSections.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">Nenhuma seção criada ainda.</p>
+            ) : (
+              <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                {storeSections.map((section) => {
+                  const inSection = isProductInSection(section);
+                  return (
+                    <div
+                      key={section.id}
+                      className={`flex items-center justify-between rounded-lg border px-3 py-2.5 transition-colors ${
+                        inSection
+                          ? "border-primary/40 bg-primary/5"
+                          : "border-border bg-background hover:bg-accent/50"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {inSection && <Check className="h-4 w-4 shrink-0 text-primary" />}
+                        <span className="truncate text-sm font-medium">{section.title}</span>
+                        {inSection && (
+                          <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">
+                            Adicionado
+                          </span>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={inSection ? "outline" : "default"}
+                        onClick={() => inSection ? removeFromSection(section) : addToSection(section)}
+                        disabled={addingToStore}
+                        className="ml-2 shrink-0"
+                      >
+                        {addingToStore ? "..." : inSection ? "Remover" : "Adicionar"}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
             )}
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
+
+            {/* Create new section */}
+            <div className="space-y-2 pt-2 border-t border-border">
+              <Label className="text-xs font-medium">Criar nova seção</Label>
+              <div className="flex gap-2">
+                <Input
+                  value={newSectionName}
+                  onChange={(e) => setNewSectionName(e.target.value)}
+                  placeholder="Nome da nova seção"
+                  className="flex-1"
+                />
+                <Button
+                  onClick={createAndAddToSection}
+                  disabled={!newSectionName.trim() || creatingSection}
+                  size="sm"
+                >
+                  <Plus className="h-4 w-4" />
+                  {creatingSection ? "Criando..." : "Criar"}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStoreDialogOpen(false)}>
+              Fechar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

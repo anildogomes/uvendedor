@@ -154,7 +154,7 @@ function StorePage() {
   const [brand, setBrand] = useState<string>("__all");
   const [hidePrice, setHidePrice] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [sortBy, setSortBy] = useState<string>("name_asc");
+  const [sortBy, setSortBy] = useState<string>("sku_asc");
   const SORT_OPTIONS = [
     { value: "sku_asc", label: "Referência ↗" },
     { value: "sku_desc", label: "Referência ↘" },

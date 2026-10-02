@@ -30,7 +30,7 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { AuditLogSection } from "@/components/audit-log-section";
+
 
 export const Route = createFileRoute("/app/$slug/settings")({
   head: () => ({ meta: [{ title: "Configurações — Uvendedor" }] }),

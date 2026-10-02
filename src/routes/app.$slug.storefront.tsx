@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { StorefrontHub } from "./app.$slug.storefront.index";
 
 export const Route = createFileRoute("/app/$slug/storefront")({
   head: () => ({ meta: [{ title: "Loja Virtual — Uvendedor" }] }),
@@ -7,6 +6,14 @@ export const Route = createFileRoute("/app/$slug/storefront")({
 });
 
 function StorefrontLayout() {
-  const { slug } = Route.useParams();
-  return <StorefrontHub />;
+  return <Outlet />;
+}
+
+function Outlet() {
+  return <ChildOutlet />;
+}
+
+function ChildOutlet() {
+  const { default: DefaultChild } = require("./app.$slug.storefront.index");
+  return <DefaultChild />;
 }

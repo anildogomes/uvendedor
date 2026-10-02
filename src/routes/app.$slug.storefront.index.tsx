@@ -72,6 +72,7 @@ export function StorefrontHub() {
 
       if (!companyRow) {
         toast.error("Empresa não encontrada");
+        setExportingPdf(false);
         return;
       }
 
@@ -84,11 +85,13 @@ export function StorefrontHub() {
 
       if (error) {
         toast.error("Erro ao buscar produtos: " + error.message);
+        setExportingPdf(false);
         return;
       }
 
       if (!products || products.length === 0) {
         toast.error("Nenhum produto para exportar");
+        setExportingPdf(false);
         return;
       }
 

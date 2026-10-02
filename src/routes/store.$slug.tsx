@@ -278,6 +278,7 @@ function StorePage() {
             .from("brand_logos")
             .select("brand_name, logo_url, updated_at, created_at")
             .eq("company_id", company.id)
+            .eq("hidden_from_store", false)
             .order("brand_name")
             .then(({ data, error }) => {
               if (requestId !== brandLogosRequestRef.current) return;

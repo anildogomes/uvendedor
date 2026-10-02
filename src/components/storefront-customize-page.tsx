@@ -10,16 +10,19 @@ import {
   ExternalLink,
   Store,
   ChevronRight,
+  EyeIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
+import { SectionManager } from "@/components/section-manager";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 
 type CompanyForm = {
   id: string;
@@ -97,6 +100,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   const allowed = isOwner || canCustomize;
 
   const [form, setForm] = useState<CompanyForm | null>(null);
+  const [companyDbId, setCompanyDbId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploadingOgImage, setUploadingOgImage] = useState(false);
@@ -122,6 +126,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         setLoading(false);
         return;
       }
+      setCompanyDbId(data.id);
       setForm({
         id: data.id,
         name: data.name,
@@ -230,161 +235,271 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
           <ChevronRight className="h-3 w-3" />
           <span className="text-foreground">Loja Virtual</span>
         </div>
-        <div className="mt-3 flex items-center gap-3">
-          <div
-            className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"
-            style={{ backgroundColor: primaryColor }}
-          >
-            <Store className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">Loja Virtual</h1>
-            <p className="text-sm text-muted-foreground">Personalize como sua loja aparece ao compartilhar.</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Sharing customization */}
-      <section className="rounded-2xl border border-border/60 bg-background p-5">
-        <div className="mb-1 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Globe className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Personalização do compartilhamento</h2>
+        <div className="mt-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div
+              className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"
+              style={{ backgroundColor: primaryColor }}
+            >
+              <Store className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight">Loja Virtual</h1>
+              <p className="text-sm text-muted-foreground">Personalize como sua loja aparece ao compartilhar.</p>
+            </div>
           </div>
           <a
             href={`/store/${slug}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1 text-xs text-primary hover:underline"
+            className="flex items-center gap-1.5 text-xs text-primary hover:underline"
           >
-            <EyeIcon className="h-3 w-3" /> Ver loja <ExternalLink className="h-3 w-3" />
+            <EyeIcon className="h-3.5 w-3.5" /> Ver loja <ExternalLink className="h-3 w-3" />
           </a>
         </div>
-        <p className="mb-6 text-xs text-muted-foreground">
-          Configure como sua loja será exibida quando o link for compartilhado no WhatsApp,
-          Facebook, Telegram e outras plataformas. Se preferir, deixe em branco para usar
-          as informações padrão.
-        </p>
+      </div>
 
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-          {/* Form */}
-          <div className="space-y-5">
+      <div className="space-y-6">
+        {/* SEÇÃO: IDENTIDADE */}
+        <section className="rounded-2xl border border-border/60 bg-background p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Store className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold">Identidade da loja</h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="og-title">Título de compartilhamento</Label>
+              <Label htmlFor="store-name">Nome da loja</Label>
               <Input
-                id="og-title"
-                value={form.og_title}
-                placeholder={storeName}
-                maxLength={60}
-                onChange={(e) => setForm({ ...form, og_title: e.target.value })}
+                id="store-name"
+                value={form.store_display_name}
+                onChange={(e) => setForm({ ...form, store_display_name: e.target.value })}
+                placeholder={form.name}
               />
-              <p className="text-xs text-muted-foreground">Máximo 60 caracteres.</p>
+              <p className="text-xs text-muted-foreground">Nome exibido na loja pública.</p>
             </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="og-description">Descrição de compartilhamento</Label>
-              <Textarea
-                id="og-description"
-                value={form.og_description}
-                placeholder={`Catálogo de ${storeName}. Solicite seu orçamento diretamente pelo WhatsApp.`}
-                maxLength={155}
-                rows={3}
-                onChange={(e) => setForm({ ...form, og_description: e.target.value })}
+              <Label htmlFor="whatsapp">WhatsApp</Label>
+              <Input
+                id="whatsapp"
+                value={form.whatsapp_number}
+                onChange={(e) => setForm({ ...form, whatsapp_number: e.target.value })}
+                placeholder="(11) 99999-9999"
               />
-              <p className="text-xs text-muted-foreground">Máximo 155 caracteres.</p>
+              <p className="text-xs text-muted-foreground">Número para contato direto.</p>
             </div>
-            <div className="space-y-2">
-              <Label>Imagem de compartilhamento</Label>
-              <div className="rounded-xl border-2 border-dashed border-[#E5E7EB] bg-[#FAFAFA] p-4 text-center transition-colors hover:border-primary/50">
-                {form.og_image_url ? (
-                  <div className="space-y-3">
-                    <img src={form.og_image_url} alt="OG Preview" className="mx-auto max-h-36 rounded-lg object-contain" />
-                    <div className="flex justify-center gap-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={uploadingOgImage}
-                        onClick={() => fileOgRef.current?.click()}
-                        className="gap-1.5"
-                      >
-                        {uploadingOgImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                        Trocar imagem
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setForm({ ...form, og_image_url: null })}
-                        className="gap-1.5 text-destructive"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-                      <ImageIcon className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={uploadingOgImage}
-                        onClick={() => fileOgRef.current?.click()}
-                        className="gap-1.5"
-                      >
-                        {uploadingOgImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                        Enviar imagem
-                      </Button>
-                      <p className="mt-1.5 text-xs text-muted-foreground">
-                        JPEG, PNG ou WebP — máx. 5 MB<br />Recomendado: 1200 × 630 px
-                      </p>
-                    </div>
-                  </div>
-                )}
+
+            <div className="space-y-1.5">
+              <Label htmlFor="primary-color">Cor principal</Label>
+              <div className="flex items-center gap-2">
                 <input
-                  ref={fileOgRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void uploadOgImage(f);
-                    e.target.value = "";
-                  }}
+                  type="color"
+                  value={form.primary_color}
+                  onChange={(e) => setForm({ ...form, primary_color: e.target.value })}
+                  className="h-9 w-9 cursor-pointer rounded border border-input bg-transparent p-0"
+                />
+                <Input
+                  id="primary-color"
+                  value={form.primary_color}
+                  onChange={(e) => setForm({ ...form, primary_color: e.target.value })}
+                  className="font-mono text-sm"
                 />
               </div>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={restoreDefaults}
-              className="gap-1.5 text-muted-foreground"
-            >
-              <RefreshCw className="h-3.5 w-3.5" /> Restaurar configuração padrão
-            </Button>
-          </div>
 
-          {/* Preview */}
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pré-visualização</p>
-            <p className="text-xs text-muted-foreground">
-              Assim sua loja aparecerá quando o link for compartilhado. Cada plataforma pode exibir de forma ligeiramente diferente.
-            </p>
-            <WhatsAppCardPreview
-              ogTitle={previewTitle}
-              ogDescription={previewDesc}
-              ogImage={previewImage}
-              storeName={storeName}
-              slug={slug}
-              primary={form.primary_color}
-            />
+            <div className="space-y-1.5">
+              <Label htmlFor="accent-color">Cor de destaque</Label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={form.accent_color}
+                  onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
+                  className="h-9 w-9 cursor-pointer rounded border border-input bg-transparent p-0"
+                />
+                <Input
+                  id="accent-color"
+                  value={form.accent_color}
+                  onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
+                  className="font-mono text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-secondary/30 p-3 sm:col-span-2">
+              <div>
+                <p className="text-sm font-medium">Exibir preços</p>
+                <p className="text-xs text-muted-foreground">Mostrar valores dos produtos na loja.</p>
+              </div>
+              <Switch
+                checked={form.show_prices}
+                onCheckedChange={(v) => setForm({ ...form, show_prices: v })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-secondary/30 p-3 sm:col-span-2">
+              <div>
+                <p className="text-sm font-medium">Filtro padrão de estoque</p>
+                <p className="text-xs text-muted-foreground">Itens fora de estoque ficam ocultos ou visíveis.</p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant={form.store_default_stock_filter === "all" ? "default" : "outline"}
+                  onClick={() => setForm({ ...form, store_default_stock_filter: "all" })}
+                >
+                  Todos
+                </Button>
+                <Button
+                  size="sm"
+                  variant={form.store_default_stock_filter === "available" ? "default" : "outline"}
+                  onClick={() => setForm({ ...form, store_default_stock_filter: "available" })}
+                >
+                  Só disponíveis
+                </Button>
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        {/* SEÇÃO: PERSONALIZAÇÃO DE COMPARTILHAMENTO */}
+        <section className="rounded-2xl border border-border/60 bg-background p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Globe className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold">Personalização do compartilhamento</h2>
+          </div>
+          <p className="mb-6 text-xs text-muted-foreground">
+            Configure como sua loja será exibida quando o link for compartilhado no WhatsApp,
+            Facebook, Telegram e outras plataformas.
+          </p>
+
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+            {/* Form */}
+            <div className="space-y-5">
+              <div className="space-y-1.5">
+                <Label htmlFor="og-title">Título de compartilhamento</Label>
+                <Input
+                  id="og-title"
+                  value={form.og_title}
+                  placeholder={storeName}
+                  maxLength={60}
+                  onChange={(e) => setForm({ ...form, og_title: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">Máximo 60 caracteres.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="og-description">Descrição de compartilhamento</Label>
+                <Textarea
+                  id="og-description"
+                  value={form.og_description}
+                  placeholder={`Catálogo de ${storeName}. Solicite seu orçamento diretamente pelo WhatsApp.`}
+                  maxLength={155}
+                  rows={3}
+                  onChange={(e) => setForm({ ...form, og_description: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">Máximo 155 caracteres.</p>
+              </div>
+              <div className="space-y-2">
+                <Label>Imagem de compartilhamento</Label>
+                <div className="rounded-xl border-2 border-dashed border-[#E5E7EB] bg-[#FAFAFA] p-4 text-center transition-colors hover:border-primary/50">
+                  {form.og_image_url ? (
+                    <div className="space-y-3">
+                      <img src={form.og_image_url} alt="OG Preview" className="mx-auto max-h-36 rounded-lg object-contain" />
+                      <div className="flex justify-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={uploadingOgImage}
+                          onClick={() => fileOgRef.current?.click()}
+                          className="gap-1.5"
+                        >
+                          {uploadingOgImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
+                          Trocar imagem
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setForm({ ...form, og_image_url: null })}
+                          className="gap-1.5 text-destructive"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-muted">
+                        <ImageIcon className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={uploadingOgImage}
+                          onClick={() => fileOgRef.current?.click()}
+                          className="gap-1.5"
+                        >
+                          {uploadingOgImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                          Enviar imagem
+                        </Button>
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          JPEG, PNG ou WebP — máx. 5 MB<br />Recomendado: 1200 × 630 px
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <input
+                    ref={fileOgRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void uploadOgImage(f);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={restoreDefaults}
+                className="gap-1.5 text-muted-foreground"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Restaurar configuração padrão
+              </Button>
+            </div>
+
+            {/* Preview */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pré-visualização</p>
+              <p className="text-xs text-muted-foreground">
+                Assim sua loja aparecerá quando o link for compartilhado. Cada plataforma pode exibir de forma ligeiramente diferente.
+              </p>
+              <WhatsAppCardPreview
+                ogTitle={previewTitle}
+                ogDescription={previewDesc}
+                ogImage={previewImage}
+                storeName={storeName}
+                slug={slug}
+                primary={form.primary_color}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* SEÇÃO: SEÇÕES DA VITRINE */}
+        {companyDbId && (
+          <section className="rounded-2xl border border-border/60 bg-background p-5">
+            <SectionManager companyId={companyDbId} slug={slug} />
+          </section>
+        )}
+      </div>
 
       <div className="mt-6 flex justify-end">
         <Button onClick={onSave} disabled={saving} className="gap-1.5">

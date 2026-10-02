@@ -49,7 +49,7 @@ export const Route = createFileRoute("/store/$slug")({
     const shareStock = search?.stock === "available" ? "available" : "all";
     const { data: companyRow } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter" as any)
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter, og_image_url, og_title, og_description" as any)
       .eq("slug", params.slug)
       .maybeSingle();
     const company = companyRow as unknown as {
@@ -58,6 +58,9 @@ export const Route = createFileRoute("/store/$slug")({
       primary_color: string | null; accent_color: string | null; store_display_name: string | null;
       show_prices: boolean | null;
       store_default_stock_filter: "all" | "available" | null;
+      og_image_url: string | null;
+      og_title: string | null;
+      og_description: string | null;
     } | null;
     if (!company) throw notFound();
 
@@ -144,14 +147,29 @@ export const Route = createFileRoute("/store/$slug")({
     brand: typeof search.brand === "string" ? search.brand : "__all",
     stock: typeof search.stock === "string" ? search.stock : "all",
   }),
-  head: ({ loaderData }) => ({
-    meta: [
-      { title: loaderData ? `${loaderData.company.name} — Loja` : "Loja" },
-      { name: "description", content: loaderData ? `Catálogo público de ${loaderData.company.name}.` : "" },
-      { property: "og:title", content: loaderData?.company.name ?? "Loja" },
-      ...(loaderData?.company.logo_url ? [{ property: "og:image", content: loaderData.company.logo_url }] : []),
-    ],
-  }),
+  head: ({ loaderData }) => {
+    const ogImage = loaderData?.company.og_image_url || loaderData?.company.logo_url || undefined;
+    const ogTitle = loaderData?.company.og_title || loaderData?.company.name || "Loja";
+    const ogDesc = loaderData?.company.og_description || `Catálogo público de ${loaderData?.company.name}.`;
+    const storeUrl = loaderData ? `https://uvendedor.com/${loaderData.company.slug}` : undefined;
+    return {
+      meta: [
+        { title: `${ogTitle} — Uvendedor` },
+        { name: "description", content: ogDesc },
+        { property: "og:type", content: "website" },
+        { property: "og:title", content: ogTitle },
+        { property: "og:description", content: ogDesc },
+        ...(ogImage ? [{ property: "og:image", content: ogImage }] : []),
+        ...(ogImage ? [{ property: "og:image:secure_url", content: ogImage }] : []),
+        ...(storeUrl ? [{ property: "og:url", content: storeUrl }] : []),
+        { property: "og:site_name", content: "Uvendedor" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { name: "twitter:title", content: ogTitle },
+        { name: "twitter:description", content: ogDesc },
+        ...(ogImage ? [{ name: "twitter:image", content: ogImage }] : []),
+      ],
+    };
+  },
   errorComponent: ({ error }) => (
     <div className="flex min-h-screen items-center justify-center text-muted-foreground">{error.message}</div>
   ),
@@ -164,7 +182,7 @@ export const Route = createFileRoute("/store/$slug")({
 function StorePage() {
   const search = Route.useSearch();
   const loaderData = Route.useLoaderData() as {
-    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null };
+    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null; og_image_url: string | null; og_title: string | null; og_description: string | null };
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];

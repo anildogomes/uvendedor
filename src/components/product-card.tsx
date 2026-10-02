@@ -329,7 +329,7 @@ export function ProductCard({
             <span className="truncate">{product.sku}</span>
           </span>
         )}
-        <p className="line-clamp-3 h-[3.5rem] break-words text-[12px] font-medium leading-snug text-foreground sm:h-[4rem] sm:text-[13px]">
+        <p className="line-clamp-3 h-[4.5rem] break-words text-[12px] font-medium leading-snug text-foreground sm:text-[13px]">
           {product.name}
         </p>
 

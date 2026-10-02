@@ -506,6 +506,27 @@ function StorePage() {
             <div className="space-y-2">
               <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
                 <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground sm:h-5 sm:w-5" aria-hidden />
+                <select
+                  value={brand}
+                  onChange={(e) => {
+                    setBrand(e.target.value);
+                    if (e.target.value === "__all") {
+                      setQuery("");
+                      setDebounced("");
+                      setResults(null);
+                    } else {
+                      setQuery("");
+                      setDebounced("");
+                    }
+                  }}
+                  className="h-9 shrink-0 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 pr-6 text-xs outline-none sm:h-10 sm:px-2.5 sm:text-sm max-w-[120px] sm:max-w-[160px]"
+                  aria-label="Filtrar por marca"
+                >
+                  <option value="__all">Todas marcas</option>
+                  {brandOptions.map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
                 <input
                   id="store-search"
                   autoFocus
@@ -556,22 +577,6 @@ function StorePage() {
                             </button>
                           </div>
                         </div>
-                        {brandOptions.length > 0 && (
-                          <div>
-                            <p className="mb-1.5 text-xs font-semibold text-[#64748B]">Marcas</p>
-                            <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } else { setQuery(""); setDebounced(""); } }}>
-                              <SelectTrigger className="h-8 w-full rounded-lg border-[#E5E7EB] bg-[#F8FAFC] text-xs">
-                                <SelectValue placeholder="Todas" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="__all">Todas</SelectItem>
-                                {brandOptions.map((b) => (
-                                  <SelectItem key={b} value={b}>{b}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                        )}
                         <div>
                           <p className="mb-1.5 text-xs font-semibold text-[#64748B]">Visualizar</p>
                           <div className="flex items-center gap-2">

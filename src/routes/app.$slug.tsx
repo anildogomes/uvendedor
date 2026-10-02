@@ -394,20 +394,15 @@ function AppLayout() {
               </span>
             </div>
             <div className="flex items-center gap-1">
-              <Tooltip delayDuration={150}>
-                <TooltipTrigger asChild>
-                  <a
-                    href={`/store/${slug}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-                    aria-label="Ver loja"
-                  >
-                    <ExternalLink className="h-4 w-4" />
-                  </a>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">Ver loja</TooltipContent>
-              </Tooltip>
+                            <a
+                href={`/store/${slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2 rounded-md border border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground"
+              >
+                <ExternalLink className="h-4 w-4" />
+                Ver loja
+              </a>
               <BirthdayBell companyId={currentCompanyId} />
             </div>
           </header>

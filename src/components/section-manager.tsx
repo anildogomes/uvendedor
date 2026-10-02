@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Plus, Trash2, X, Loader2, Search, Grid3x3, List, GripVertical, ChevronDown, ChevronUp } from "lucide-react";
+import { Plus, Trash2, X, Loader2, Search, Grid3x3, List, GripVertical, ChevronDown, ChevronUp, Edit3, Check, AlignLeft } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,6 @@ export function SectionManager({ companyId, slug }: SectionManagerProps) {
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
-  // Load sections
   const loadSections = useCallback(async () => {
     const { data, error } = await supabase
       .from("storefront_sections")
@@ -67,7 +66,6 @@ export function SectionManager({ companyId, slug }: SectionManagerProps) {
   const saveAll = async () => {
     setSaving(true);
     try {
-      // Delete sections not in current list
       const currentIds = sections.map((s) => s.id).filter(Boolean);
       const { error: deleteError } = await supabase
         .from("storefront_sections")
@@ -76,7 +74,6 @@ export function SectionManager({ companyId, slug }: SectionManagerProps) {
         .not("id", "in", `(${currentIds.map((id) => `"${id}"`).join(",") || '""'})`);
       if (deleteError) throw deleteError;
 
-      // Upsert all sections
       for (let i = 0; i < sections.length; i++) {
         const section = sections[i];
         const payload = {
@@ -246,7 +243,6 @@ function SectionCard({
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [sectionProducts, setSectionProducts] = useState<StoreProduct[]>([]);
 
-  // Load product details for thumbnails
   const loadProducts = useCallback(async () => {
     if (!section.product_ids?.length) {
       setSectionProducts([]);
@@ -257,7 +253,6 @@ function SectionCard({
       .select("id, name, brand, price, image_url, sku, stock")
       .in("id", section.product_ids);
     const products = (data ?? []) as StoreProduct[];
-    // Maintain order
     const ordered = section.product_ids
       .map((id) => products.find((p) => p.id === id))
       .filter((p): p is StoreProduct => !!p);
@@ -298,147 +293,178 @@ function SectionCard({
   return (
     <div className="rounded-2xl border border-border/60 bg-background overflow-hidden">
       {/* Header */}
-      <div className="flex items-center gap-3 px-4 py-3">
-        <div className="flex flex-col gap-0.5">
-          <button
-            type="button"
-            onClick={() => onMove(-1)}
-            disabled={index === 0}
-            className="p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30"
-            title="Mover para cima"
-          >
-            <ChevronUp className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onMove(1)}
-            disabled={index === total - 1}
-            className="p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-30"
-            title="Mover para baixo"
-          >
-            <ChevronDown className="h-3.5 w-3.5" />
-          </button>
-        </div>
+      <div className="px-3 py-3 sm:px-4">
+        <div className="flex items-center gap-2">
+          {/* Title + count */}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold leading-tight">{section.title || `Seção ${index + 1}`}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {(section.product_ids?.length ?? 0)}/{MAX_PRODUCTS_PER_SECTION} produtos
+            </p>
+          </div>
 
-        <div className="flex-1 min-w-0">
-          <Input
-            value={section.title}
-            onChange={(e) => onTitleChange(e.target.value)}
-            placeholder="Nome da seção"
-            className="border-0 p-0 h-auto text-sm font-medium bg-transparent focus-visible:ring-0 focus-visible:bg-secondary/30 rounded px-1 -mx-1"
-          />
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {(section.product_ids?.length ?? 0)}/{MAX_PRODUCTS_PER_SECTION} produtos
-          </p>
-        </div>
-
-        {/* Thumbnails preview */}
-        {sectionProducts.length > 0 && (
-          <div className="flex -space-x-2">
-            {sectionProducts.slice(0, 4).map((p) => (
-              <div
-                key={p.id}
-                className="relative h-8 w-8 rounded-full border-2 border-background bg-muted overflow-hidden"
-                title={p.name}
-              >
-                {p.image_url ? (
-                  <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center text-[8px] text-muted-foreground font-medium">
-                    {p.name.slice(0, 2).toUpperCase()}
+          {/* Thumbnail strip — horizontal scroll on mobile */}
+          {sectionProducts.length > 0 && (
+            <div className="relative shrink-0">
+              <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-w-[100px] sm:max-w-none">
+                {sectionProducts.slice(0, 4).map((p) => (
+                  <div
+                    key={p.id}
+                    className="h-8 w-8 shrink-0 rounded-full border-2 border-background bg-muted overflow-hidden"
+                    title={p.name}
+                  >
+                    {p.image_url ? (
+                      <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[8px] text-muted-foreground font-medium">
+                        {p.name.slice(0, 2).toUpperCase()}
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {sectionProducts.length > 4 && (
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-background bg-muted text-xs font-medium text-muted-foreground">
+                    +{sectionProducts.length - 4}
                   </div>
                 )}
               </div>
-            ))}
-            {sectionProducts.length > 4 && (
-              <div className="relative h-8 w-8 rounded-full border-2 border-background bg-muted flex items-center justify-center text-xs font-medium text-muted-foreground">
-                +{sectionProducts.length - 4}
-              </div>
+            </div>
+          )}
+
+          {/* Toggle / actions */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setExpanded(!expanded)}
+            className="h-9 shrink-0 gap-1.5 text-xs px-2 sm:px-3"
+          >
+            {expanded ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Concluir</span>
+              </>
+            ) : (
+              <>
+                <Edit3 className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Editar</span>
+              </>
             )}
-          </div>
-        )}
+          </Button>
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setExpanded(!expanded)}
-          className="h-8 px-2"
-        >
-          {expanded ? "Ocultar" : "Editar"}
-        </Button>
-
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onRemove}
-          className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
-          title="Remover seção"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onRemove}
+            className="h-9 w-9 shrink-0 p-0 text-destructive hover:bg-destructive/10"
+            title="Remover seção"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       {/* Expanded content */}
       {expanded && (
-        <div className="border-t border-border/60 px-4 py-4 bg-secondary/10">
+        <div className="border-t border-border/60 px-3 py-4 sm:px-4 bg-secondary/10">
+          {/* Reorder section buttons */}
+          <div className="flex items-center gap-2 mb-4">
+            <span className="text-xs font-medium text-muted-foreground">Ordem das seções:</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onMove(-1)}
+              disabled={index === 0}
+              className="h-8 gap-1 text-xs"
+            >
+              <ChevronUp className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Subir</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => onMove(1)}
+              disabled={index === total - 1}
+              className="h-8 gap-1 text-xs"
+            >
+              <span className="hidden sm:inline">Descer</span>
+              <ChevronDown className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          {/* Title input */}
+          <div className="mb-4">
+            <label className="mb-1.5 block text-xs font-medium text-muted-foreground">Nome da seção</label>
+            <Input
+              value={section.title}
+              onChange={(e) => onTitleChange(e.target.value)}
+              placeholder="Nome da seção"
+              className="text-sm"
+            />
+          </div>
+
           {/* Product list */}
           {sectionProducts.length > 0 ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 mb-4">
-              {sectionProducts.map((p) => (
-                <div
-                  key={p.id}
-                  className="relative group rounded-xl border border-border/60 bg-background p-2"
-                >
-                  {/* Action buttons */}
-                  <div className="absolute -right-1 -top-1 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    {/* Delete button */}
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveProduct(p.id)}
-                      className="grid h-5 w-5 place-items-center rounded-full bg-destructive/80 text-destructive-foreground hover:bg-destructive text-white shadow-sm"
-                      title="Remover da seção"
+            <>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 mb-4">
+                {sectionProducts.map((p, prodIdx) => {
+                  const isFirst = prodIdx === 0;
+                  const isLast = prodIdx === sectionProducts.length - 1;
+                  return (
+                    <div
+                      key={p.id}
+                      className="relative rounded-xl border border-border/60 bg-background p-2.5"
                     >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <div className="absolute -right-1 top-4 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    {/* Move up */}
-                    <button
-                      type="button"
-                      onClick={() => moveProduct(p.id, -1)}
-                      disabled={section.product_ids?.indexOf(p.id) === 0}
-                      className="grid h-5 w-5 place-items-center rounded-full bg-muted-foreground/70 text-background hover:bg-muted-foreground disabled:opacity-30 shadow-sm"
-                      title="Mover para cima"
-                    >
-                      <ChevronUp className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <div className="absolute -right-1 top-10 z-10 flex gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    {/* Move down */}
-                    <button
-                      type="button"
-                      onClick={() => moveProduct(p.id, 1)}
-                      disabled={section.product_ids?.indexOf(p.id) === (section.product_ids?.length ?? 1) - 1}
-                      className="grid h-5 w-5 place-items-center rounded-full bg-muted-foreground/70 text-background hover:bg-muted-foreground disabled:opacity-30 shadow-sm"
-                      title="Mover para baixo"
-                    >
-                      <ChevronDown className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <div className="aspect-square rounded-lg bg-muted mb-2 overflow-hidden">
-                    {p.image_url ? (
-                      <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-muted-foreground text-xs">
-                        Sem imagem
+                      {/* Product info */}
+                      <div className="aspect-square rounded-lg bg-muted mb-2 overflow-hidden">
+                        {p.image_url ? (
+                          <img src={p.image_url} alt={p.name} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-muted-foreground text-xs">
+                            Sem imagem
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  <p className="text-xs font-medium line-clamp-2 leading-tight">{p.name}</p>
-                  {p.brand && <p className="text-[10px] text-muted-foreground mt-0.5">{p.brand}</p>}
-                </div>
-              ))}
-            </div>
+                      <p className="text-xs font-medium line-clamp-2 leading-tight">{p.name}</p>
+                      {p.brand && <p className="text-[10px] text-muted-foreground mt-0.5">{p.brand}</p>}
+
+                      {/* Action buttons — always visible, not just on hover */}
+                      <div className="mt-2 flex items-center justify-between gap-1">
+                        {/* Move buttons */}
+                        <div className="flex gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => moveProduct(p.id, -1)}
+                            disabled={isFirst}
+                            className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-30 transition"
+                            title="Mover para cima"
+                          >
+                            <ChevronUp className="h-3 w-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveProduct(p.id, 1)}
+                            disabled={isLast}
+                            className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-border bg-background text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-30 transition"
+                            title="Mover para baixo"
+                          >
+                            <ChevronDown className="h-3 w-3" />
+                          </button>
+                        </div>
+                        {/* Delete button */}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveProduct(p.id)}
+                          className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground transition"
+                          title="Remover da seção"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           ) : (
             <p className="text-sm text-muted-foreground mb-4 text-center py-4">
               Nenhum produto adicionado.
@@ -450,7 +476,7 @@ function SectionCard({
             size="sm"
             onClick={() => setProductModalOpen(true)}
             disabled={(section.product_ids?.length ?? 0) >= MAX_PRODUCTS_PER_SECTION}
-            className="gap-1.5 w-full"
+            className="gap-1.5 w-full h-9"
           >
             <Plus className="h-3.5 w-3.5" />
             {(section.product_ids?.length ?? 0) >= MAX_PRODUCTS_PER_SECTION

@@ -117,8 +117,6 @@ function SearchPage() {
   const [savingCategory, setSavingCategory] = useState(false);
   const [existingSections, setExistingSections] = useState<{id: string; title: string}[]>([]);
   const [existingCategories, setExistingCategories] = useState<string[]>([]);
-  const [linkCopied, setLinkCopied] = useState(false);
-
   const openSectionDialog = async () => {
     if (!currentCompanyId) return;
     const { data } = await supabase

@@ -101,7 +101,7 @@ export const Route = createFileRoute("/store/$slug")({
       .from("brand_logos")
       .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
       .eq("company_id", company.id)
-      .order("brand_name");
+      .order("brand_name") as any;
     const brandLogos: Record<string, string> = {};
     const brandNames: string[] = [];
     const hiddenBrandKeys: string[] = [];

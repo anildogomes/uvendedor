@@ -737,11 +737,7 @@ function SearchPage() {
                             )}
                           </DropdownMenuSubContent>
                         </DropdownMenuSub>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => void handleDirectLink()}>
-                          {linkCopied ? <Check className="mr-2 h-4 w-4 text-emerald-600" /> : <LinkIcon className="mr-2 h-4 w-4" />}
-                          {linkCopied ? "Copiado!" : "Link Direto"}
-                        </DropdownMenuItem>
+
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}

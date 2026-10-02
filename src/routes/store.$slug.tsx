@@ -274,9 +274,9 @@ function StorePage() {
         },
         () => {
           const requestId = ++brandLogosRequestRef.current;
-          void supabase
+                        void supabase
             .from("brand_logos")
-            .select("brand_name, logo_url, updated_at, created_at")
+            .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
             .eq("company_id", company.id)
             .eq("hidden_from_store", false)
             .order("brand_name")

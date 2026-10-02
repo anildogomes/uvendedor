@@ -655,11 +655,26 @@ function SearchPage() {
                   />
                   <button
                     type="button"
-                    onClick={() => { if (!selectMode) setSelectMode(true); }}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#1E293B] sm:px-3 sm:py-1.5"
+                    onClick={() => {
+                      if (!selectMode) {
+                        setSelectMode(true);
+                      } else {
+                        clearSel();
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium transition sm:px-3 sm:py-1.5"
                   >
-                    <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                    <span className="hidden sm:inline">Selecionar</span>
+                    {selectMode && selected.size > 0 ? (
+                      <>
+                        <X className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-destructive" />
+                        <span className="hidden sm:inline text-destructive">Desmarcar</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                        <span className="hidden sm:inline">Selecionar</span>
+                      </>
+                    )}
                   </button>
                   {selectMode && (
                     <DropdownMenu>

@@ -505,57 +505,7 @@ function StorePage() {
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
               <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-                {brandOptions.length > 0 && (
-                  <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-2 py-2 sm:px-3">
-                    <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } else { setQuery(""); setDebounced(""); } }}>
-                      <SelectTrigger className="w-auto min-w-[70px] border-0 bg-transparent p-0 text-xs font-medium text-primary shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0 sm:min-w-[80px] sm:text-sm">
-                        <SelectValue placeholder="Marcas" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__all">Marcas</SelectItem>
-                        {brandOptions.map((b) => (
-                          <SelectItem key={b} value={b}>{b}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {brand !== "__all" && (
-                      <button
-                        type="button"
-                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleClearBrand(); }}
-                        className="flex h-5 w-5 items-center justify-center rounded-full bg-[#DBEAFE] text-primary transition hover:bg-[#BFDBFE]"
-                        aria-label="Limpar marca"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    )}
-                    <div className="mx-1 h-5 w-px bg-[#DBEAFE]" />
-                    <div className="flex items-center gap-0.5 rounded-full border border-[#E5E7EB] bg-background p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => setStockFilter("available")}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-all sm:px-2.5 sm:py-0.5 sm:text-xs ${
-                          stockFilter === "available"
-                            ? "bg-primary text-white shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        Disp.
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStockFilter("all")}
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-all sm:px-2.5 sm:py-0.5 sm:text-xs ${
-                          stockFilter === "all"
-                            ? "bg-primary text-white shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        Todos
-                      </button>
-                    </div>
-                  </div>
-                )}
-                <Search className="ml-2 h-4 w-4 shrink-0 text-muted-foreground sm:ml-3 sm:h-5 sm:w-5" aria-hidden />
+                <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground sm:h-5 sm:w-5" aria-hidden />
                 <input
                   id="store-search"
                   autoFocus
@@ -577,34 +527,79 @@ function StorePage() {
                         <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                       </button>
                     </PopoverTrigger>
-                    <PopoverContent align="end" className="w-52 p-3">
+                    <PopoverContent align="end" className="w-56 p-3">
                       <div className="space-y-3">
-                        <p className="text-xs font-semibold text-[#64748B]">Visualizar</p>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setViewMode("grid")}
-                            className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
-                              viewMode === "grid"
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-[#E5E7EB] text-muted-foreground hover:border-primary/50"
-                            }`}
-                          >
-                            <LayoutGrid className="h-3.5 w-3.5" />
-                            Grade
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setViewMode("list")}
-                            className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
-                              viewMode === "list"
-                                ? "border-primary bg-primary/10 text-primary"
-                                : "border-[#E5E7EB] text-muted-foreground hover:border-primary/50"
-                            }`}
-                          >
-                            <List className="h-3.5 w-3.5" />
-                            Lista
-                          </button>
+                        <div>
+                          <p className="mb-1.5 text-xs font-semibold text-[#64748B]">Estoque</p>
+                          <div className="flex rounded-lg border border-[#E5E7EB] bg-[#F8FAFC] p-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setStockFilter("available")}
+                              className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-all ${
+                                stockFilter === "available"
+                                  ? "bg-primary text-white shadow-sm"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Disponíveis
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setStockFilter("all")}
+                              className={`flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-all ${
+                                stockFilter === "all"
+                                  ? "bg-primary text-white shadow-sm"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              Todos
+                            </button>
+                          </div>
+                        </div>
+                        {brandOptions.length > 0 && (
+                          <div>
+                            <p className="mb-1.5 text-xs font-semibold text-[#64748B]">Marcas</p>
+                            <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } else { setQuery(""); setDebounced(""); } }}>
+                              <SelectTrigger className="h-8 w-full rounded-lg border-[#E5E7EB] bg-[#F8FAFC] text-xs">
+                                <SelectValue placeholder="Todas" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="__all">Todas</SelectItem>
+                                {brandOptions.map((b) => (
+                                  <SelectItem key={b} value={b}>{b}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                        <div>
+                          <p className="mb-1.5 text-xs font-semibold text-[#64748B]">Visualizar</p>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setViewMode("grid")}
+                              className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
+                                viewMode === "grid"
+                                  ? "border-primary bg-primary/10 text-primary"
+                                  : "border-[#E5E7EB] text-muted-foreground hover:border-primary/50"
+                              }`}
+                            >
+                              <LayoutGrid className="h-3.5 w-3.5" />
+                              Grade
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setViewMode("list")}
+                              className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-xs font-medium transition ${
+                                viewMode === "list"
+                                  ? "border-primary bg-primary/10 text-primary"
+                                  : "border-[#E5E7EB] text-muted-foreground hover:border-primary/50"
+                              }`}
+                            >
+                              <List className="h-3.5 w-3.5" />
+                              Lista
+                            </button>
+                          </div>
                         </div>
                         <div className="space-y-1.5">
                           <p className="text-xs font-semibold text-[#64748B]">Ordenar por</p>

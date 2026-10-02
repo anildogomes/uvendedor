@@ -506,13 +506,13 @@ function StorePage() {
             <div className="space-y-2">
               <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
                 {brandOptions.length > 0 && (
-                  <div className="hidden max-[399px]:hidden min-[400px]:flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-2 py-2 sm:px-3">
+                  <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-2 py-2 sm:px-3">
                     <Select value={brand} onValueChange={(v) => { setBrand(v); if (v === "__all") { setQuery(""); setDebounced(""); setResults(null); } else { setQuery(""); setDebounced(""); } }}>
-                      <SelectTrigger className="w-auto min-w-[110px] border-0 bg-transparent p-0 text-xs font-medium text-primary shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0 sm:min-w-[130px] sm:text-sm">
-                        <SelectValue placeholder="Todas" />
+                      <SelectTrigger className="w-auto min-w-[70px] border-0 bg-transparent p-0 text-xs font-medium text-primary shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0 sm:min-w-[80px] sm:text-sm">
+                        <SelectValue placeholder="Marcas" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__all">Todas as marcas</SelectItem>
+                        <SelectItem value="__all">Marcas</SelectItem>
                         {brandOptions.map((b) => (
                           <SelectItem key={b} value={b}>{b}</SelectItem>
                         ))}
@@ -528,6 +528,31 @@ function StorePage() {
                         <X className="h-3 w-3" />
                       </button>
                     )}
+                    <div className="mx-1 h-5 w-px bg-[#DBEAFE]" />
+                    <div className="flex items-center rounded-full border border-[#E5E7EB] bg-background p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setStockFilter("available")}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-all sm:px-2.5 sm:py-0.5 sm:text-xs ${
+                          stockFilter === "available"
+                            ? "bg-primary text-white shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Disp.
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStockFilter("all")}
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-all sm:px-2.5 sm:py-0.5 sm:text-xs ${
+                          stockFilter === "all"
+                            ? "bg-primary text-white shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Todos
+                      </button>
+                    </div>
                   </div>
                 )}
                 <Search className="ml-2 h-4 w-4 shrink-0 text-muted-foreground sm:ml-3 sm:h-5 sm:w-5" aria-hidden />
@@ -542,30 +567,6 @@ function StorePage() {
                   className="h-12 w-full bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground sm:h-14 sm:px-3 sm:text-base"
                 />
                 <div className="mr-1.5 flex items-center gap-1 sm:mr-2">
-                  <div className="hidden max-[479px]:flex items-center rounded-full border border-[#E5E7EB] bg-background p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setStockFilter("available")}
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-all sm:px-3 sm:py-1 sm:text-xs ${
-                        stockFilter === "available"
-                          ? "bg-primary text-white shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      Disp.
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStockFilter("all")}
-                      className={`rounded-full px-2 py-0.5 text-[10px] font-medium transition-all sm:px-3 sm:py-1 sm:text-xs ${
-                        stockFilter === "all"
-                          ? "bg-primary text-white shadow-sm"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      Todos
-                    </button>
-                  </div>
                   <Popover>
                     <PopoverTrigger asChild>
                       <button

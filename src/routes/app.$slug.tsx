@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText, Headphones, ExternalLink, Link2, QrCode,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText, Headphones, ExternalLink, Link2, QrCode, Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 import { performLogout, isLoggingOut } from "@/lib/logout";
 import { BirthdayBell } from "@/components/birthday-bell";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -468,7 +469,8 @@ function AppLayout() {
             <div className="rounded-2xl border border-border bg-white p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`}
+                id="qrcode-download"
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`}
                 alt="QR Code da loja virtual"
                 className="h-44 w-44"
               />
@@ -479,6 +481,32 @@ function AppLayout() {
             <div className="w-full rounded-xl bg-muted/50 px-4 py-2 text-center">
               <p className="truncate text-xs font-mono text-muted-foreground">{storeUrl}</p>
             </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={() => {
+                const img = document.getElementById("qrcode-download") as HTMLImageElement | null;
+                if (!img?.src) return;
+                fetch(img.src)
+                  .then((r) => r.blob())
+                  .then((blob) => {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `qrcode-${slug}.png`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    toast.success("QR Code salvo!");
+                  })
+                  .catch(() => toast.error("Erro ao salvar imagem."));
+              }}
+            >
+              <Download className="h-4 w-4" />
+              Salvar imagem
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

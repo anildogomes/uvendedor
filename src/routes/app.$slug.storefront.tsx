@@ -8,12 +8,3 @@ export const Route = createFileRoute("/app/$slug/storefront")({
 function StorefrontLayout() {
   return <Outlet />;
 }
-
-function Outlet() {
-  return <ChildOutlet />;
-}
-
-function ChildOutlet() {
-  const { default: DefaultChild } = require("./app.$slug.storefront.index");
-  return <DefaultChild />;
-}

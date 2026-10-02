@@ -822,6 +822,21 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
 const AppSlugRouteWithChildren =
   AppSlugRoute._addFileChildren(AppSlugRouteChildren)
 
+interface RootRouteChildren {
+  IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
+  AuthRoute: typeof AuthRoute
+  DashboardRoute: typeof DashboardRoute
+  InviteRoute: typeof InviteRoute
+  OnboardingRoute: typeof OnboardingRoute
+  SelectCompanyRoute: typeof SelectCompanyRoute
+  AppSlugRoute: typeof AppSlugRouteWithChildren
+  StoreSlugRoute: typeof StoreSlugRoute
+  ApiPublicHooksCleanupSnapshotsRoute: typeof ApiPublicHooksCleanupSnapshotsRoute
+  ApiPublicHooksCleanupAuditLogRoute: typeof ApiPublicHooksCleanupAuditLogRoute
+  ApiPublicHooksWeeklySnapshotsRoute: typeof ApiPublicHooksWeeklySnapshotsRoute
+}
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,

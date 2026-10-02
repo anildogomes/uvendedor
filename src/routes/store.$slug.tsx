@@ -99,7 +99,7 @@ export const Route = createFileRoute("/store/$slug")({
     // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase
       .from("brand_logos")
-      .select("brand_name, logo_url, updated_at, created_at")
+      .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
       .eq("company_id", company.id)
       .order("brand_name");
     const brandLogos: Record<string, string> = {};
@@ -290,15 +290,16 @@ function StorePage() {
               const nextNames: string[] = [];
               const nextHidden = new Set<string>();
               for (const row of data ?? []) {
-                if (typeof row.brand_name !== "string") continue;
-                const displayName = row.brand_name.trim().replace(/\s+/g, " ");
+                const r = row as any;
+                if (typeof r.brand_name !== "string") continue;
+                const displayName = r.brand_name.trim().replace(/\s+/g, " ");
                 const key = normalizeBrandName(displayName);
                 if (!key) continue;
                 nextNames.push(displayName);
-                if (row.logo_url) {
-                  nextLogos[key] = withImageCacheVersion(row.logo_url, row.updated_at ?? row.created_at);
+                if (r.logo_url) {
+                  nextLogos[key] = withImageCacheVersion(r.logo_url, r.updated_at ?? r.created_at);
                 }
-                if (row.hidden_from_store === true) {
+                if (r.hidden_from_store === true) {
                   nextHidden.add(key);
                 }
               }

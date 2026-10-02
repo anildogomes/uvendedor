@@ -485,10 +485,10 @@ function SearchPage() {
                 onValueChange={(v) => setBrand(v === "__all" ? null : v)}
               >
                 <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0">
-                  <SelectValue placeholder={query ? "Todas marcas" : "Todas marcas"} />
+                  <SelectValue placeholder="Marcas" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__all">Todas marcas</SelectItem>
+                  <SelectItem value="__all">Marcas</SelectItem>
                   {brandOptions.map((b) => (
                     <SelectItem key={b} value={b}>{b}</SelectItem>
                   ))}

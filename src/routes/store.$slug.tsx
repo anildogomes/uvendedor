@@ -521,7 +521,7 @@ function StorePage() {
                   className="h-9 shrink-0 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 pr-6 text-xs outline-none sm:h-10 sm:px-2.5 sm:text-sm max-w-[120px] sm:max-w-[160px]"
                   aria-label="Filtrar por marca"
                 >
-                  <option value="__all">Todas marcas</option>
+                  <option value="__all">Marcas</option>
                   {brandOptions.map((b) => (
                     <option key={b} value={b}>{b}</option>
                   ))}

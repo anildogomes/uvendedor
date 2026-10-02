@@ -529,7 +529,7 @@ function StorePage() {
                       </button>
                     )}
                     <div className="mx-1 h-5 w-px bg-[#DBEAFE]" />
-                    <div className="flex items-center rounded-full border border-[#E5E7EB] bg-background p-0.5">
+                    <div className="flex items-center gap-0.5 rounded-full border border-[#E5E7EB] bg-background p-0.5">
                       <button
                         type="button"
                         onClick={() => setStockFilter("available")}
@@ -637,31 +637,7 @@ function StorePage() {
                   </button>
                 </div>
               </div>
-              <div className="flex max-[479px]:flex-wrap items-center gap-1.5 max-[479px]:px-1 sm:gap-2">
-                <div className="flex max-[479px]:hidden items-center rounded-full border border-[#E5E7EB] bg-background p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setStockFilter("available")}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
-                      stockFilter === "available"
-                        ? "bg-primary text-white shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Disponíveis
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStockFilter("all")}
-                    className={`rounded-full px-3 py-1 text-xs font-medium transition-all ${
-                      stockFilter === "all"
-                        ? "bg-primary text-white shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Todos
-                  </button>
-                </div>
+              <div className="flex flex-wrap items-center gap-1.5 max-[479px]:px-1 sm:gap-2">
                 {brand !== "__all" && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-xs font-medium text-primary">
                     {brand}

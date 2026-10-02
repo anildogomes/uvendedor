@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText, Headphones, ExternalLink,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText, Headphones, ExternalLink, Link2, QrCode,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -9,6 +9,9 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle,
+} from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -35,6 +38,8 @@ function AppLayout() {
   });
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
+  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
+  const [qrCodeOpen, setQrCodeOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -190,6 +195,8 @@ function AppLayout() {
       </Tooltip>
     );
   };
+
+  const storeUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/store/${slug}`;
 
   return (
     <TooltipProvider>
@@ -394,15 +401,50 @@ function AppLayout() {
               </span>
             </div>
             <div className="flex items-center gap-1">
-                            <a
-                href={`/store/${slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 rounded-md border border-transparent px-3 py-2 text-sm font-medium text-muted-foreground hover:border-border hover:bg-accent hover:text-foreground"
-              >
-                <ExternalLink className="h-4 w-4" />
-                Ver loja
-              </a>
+              <DropdownMenu open={storeMenuOpen} onOpenChange={setStoreMenuOpen}>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="Loja virtual"
+                    className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                  >
+                    <Store className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-48">
+                  <DropdownMenuItem
+                    onClick={() => setStoreMenuOpen(false)}
+                    asChild
+                  >
+                    <a
+                      href={`/store/${slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex cursor-pointer items-center gap-2"
+                    >
+                      <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                      Ver loja
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setStoreMenuOpen(false);
+                      void navigator.clipboard.writeText(storeUrl).then(() => toast.success("Link copiado!"));
+                    }}
+                    className="flex cursor-pointer items-center gap-2"
+                  >
+                    <Link2 className="h-4 w-4 text-muted-foreground" />
+                    Copiar link
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => { setStoreMenuOpen(false); setQrCodeOpen(true); }}
+                    className="flex cursor-pointer items-center gap-2"
+                  >
+                    <QrCode className="h-4 w-4 text-muted-foreground" />
+                    QR Code
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               <BirthdayBell companyId={currentCompanyId} />
             </div>
           </header>
@@ -412,6 +454,34 @@ function AppLayout() {
           </main>
         </div>
       </div>
+
+      {/* QR Code Dialog */}
+      <Dialog open={qrCodeOpen} onOpenChange={setQrCodeOpen}>
+        <DialogContent className="max-w-sm rounded-[20px]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5" />
+              QR Code da Loja
+            </DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col items-center gap-4 py-4">
+            <div className="rounded-2xl border border-border bg-white p-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`}
+                alt="QR Code da loja virtual"
+                className="h-44 w-44"
+              />
+            </div>
+            <p className="text-center text-sm text-muted-foreground">
+              Escaneie para acessar a loja virtual
+            </p>
+            <div className="w-full rounded-xl bg-muted/50 px-4 py-2 text-center">
+              <p className="truncate text-xs font-mono text-muted-foreground">{storeUrl}</p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </TooltipProvider>
   );
 }

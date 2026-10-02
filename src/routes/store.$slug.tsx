@@ -505,7 +505,6 @@ function StorePage() {
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
               <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
-                <Search className="ml-3 h-4 w-4 shrink-0 text-muted-foreground sm:h-5 sm:w-5" aria-hidden />
                 <select
                   value={brand}
                   onChange={(e) => {

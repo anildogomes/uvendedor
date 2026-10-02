@@ -297,7 +297,6 @@ function TeamPage() {
 function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onClose: () => void }) {
   const [perms, setPerms] = useState<Record<string, boolean>>({});
   const [loading, setLoading] = useState(false);
-  const keys: PermissionKey[] = Object.values(PERMISSIONS);
 
   useEffect(() => {
     if (!member) return;

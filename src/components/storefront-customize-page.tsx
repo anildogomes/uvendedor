@@ -248,14 +248,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               <p className="text-sm text-muted-foreground">Personalize como sua loja aparece ao compartilhar.</p>
             </div>
           </div>
-          <a
-            href={`/store/${slug}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-xs text-primary hover:underline"
-          >
-            <EyeIcon className="h-3.5 w-3.5" /> Ver loja <ExternalLink className="h-3 w-3" />
-          </a>
+          
         </div>
       </div>
 
@@ -326,39 +319,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-secondary/30 p-3 sm:col-span-2">
-              <div>
-                <p className="text-sm font-medium">Exibir preços</p>
-                <p className="text-xs text-muted-foreground">Mostrar valores dos produtos na loja.</p>
-              </div>
-              <Switch
-                checked={form.show_prices}
-                onCheckedChange={(v) => setForm({ ...form, show_prices: v })}
-              />
-            </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-border/60 bg-secondary/30 p-3 sm:col-span-2">
-              <div>
-                <p className="text-sm font-medium">Filtro padrão de estoque</p>
-                <p className="text-xs text-muted-foreground">Itens fora de estoque ficam ocultos ou visíveis.</p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant={form.store_default_stock_filter === "all" ? "default" : "outline"}
-                  onClick={() => setForm({ ...form, store_default_stock_filter: "all" })}
-                >
-                  Todos
-                </Button>
-                <Button
-                  size="sm"
-                  variant={form.store_default_stock_filter === "available" ? "default" : "outline"}
-                  onClick={() => setForm({ ...form, store_default_stock_filter: "available" })}
-                >
-                  Só disponíveis
-                </Button>
-              </div>
-            </div>
           </div>
         </section>
 

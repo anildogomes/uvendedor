@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText, Headphones,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Trash2, Sparkles, ImagePlus, BellRing, UserSquare2, Truck, FileText, Headphones, ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -394,6 +394,20 @@ function AppLayout() {
               </span>
             </div>
             <div className="flex items-center gap-1">
+              <Tooltip delayDuration={150}>
+                <TooltipTrigger asChild>
+                  <a
+                    href={`/store/${slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+                    aria-label="Ver loja"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </a>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Ver loja</TooltipContent>
+              </Tooltip>
               <BirthdayBell companyId={currentCompanyId} />
             </div>
           </header>

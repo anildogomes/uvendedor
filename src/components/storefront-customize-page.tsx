@@ -10,7 +10,7 @@ import {
   ExternalLink,
   Store,
   ChevronRight,
-  EyeIcon,
+  Crop,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,6 +18,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
 import { SectionManager } from "@/components/section-manager";
+import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -106,6 +107,10 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   const [uploadingOgImage, setUploadingOgImage] = useState(false);
   const fileOgRef = useRef<HTMLInputElement>(null);
 
+  // Crop dialog state
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -146,22 +151,36 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
     return () => { cancelled = true; };
   }, [slug]);
 
-  const uploadOgImage = async (file: File) => {
-    if (!form) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Imagem muito grande", { description: "Máximo de 5 MB." });
+  const handleOgFilePick = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Selecione uma imagem (JPEG, PNG ou WebP).");
       return;
     }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error("Imagem muito grande. Máximo de 10 MB.");
+      return;
+    }
+    setCropFile(file);
+    setCropOpen(true);
+  };
+
+  const handleOgCropConfirm = async (blob: Blob) => {
+    if (!form) return;
+    setCropOpen(false);
+    setCropFile(null);
     setUploadingOgImage(true);
     try {
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const ext = "jpg";
       const path = `${form.id}/og-image-${Date.now()}.${ext}`;
-      const { error: upErr } = await supabase.storage.from(OG_BUCKET).upload(path, file, { upsert: true });
+      const { error: upErr } = await supabase.storage.from(OG_BUCKET).upload(path, blob, { upsert: true });
       if (upErr) throw upErr;
       const { data: pub } = supabase.storage.from(OG_BUCKET).getPublicUrl(path);
       if (!pub?.publicUrl) throw new Error("Não foi possível obter a URL pública.");
       setForm((f) => (f ? { ...f, og_image_url: pub.publicUrl } : f));
-      toast.success("Imagem de compartilhamento enviada!");
+      toast.success("Imagem de compartilhamento salva!");
     } catch (e) {
       toast.error("Falha no upload", { description: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -241,7 +260,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               <p className="text-sm text-muted-foreground">Personalize como sua loja aparece ao compartilhar.</p>
             </div>
           </div>
-          
         </div>
       </div>
 
@@ -311,8 +329,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                 />
               </div>
             </div>
-
-
           </div>
         </section>
 
@@ -368,8 +384,12 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                           onClick={() => fileOgRef.current?.click()}
                           className="gap-1.5"
                         >
-                          {uploadingOgImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                          Trocar imagem
+                          {uploadingOgImage ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Crop className="h-3.5 w-3.5" />
+                          )}
+                          {uploadingOgImage ? "Ajustando..." : "Ajustar imagem"}
                         </Button>
                         <Button
                           type="button"
@@ -396,11 +416,15 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                           onClick={() => fileOgRef.current?.click()}
                           className="gap-1.5"
                         >
-                          {uploadingOgImage ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                          Enviar imagem
+                          {uploadingOgImage ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          {uploadingOgImage ? "Enviando..." : "Enviar imagem"}
                         </Button>
                         <p className="mt-1.5 text-xs text-muted-foreground">
-                          JPEG, PNG ou WebP — máx. 5 MB<br />Recomendado: 1200 × 630 px
+                          JPEG, PNG ou WebP — máx. 10 MB<br />Recomendado: 1200 × 630 px
                         </p>
                       </div>
                     </div>
@@ -410,11 +434,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) void uploadOgImage(f);
-                      e.target.value = "";
-                    }}
+                    onChange={handleOgFilePick}
                   />
                 </div>
               </div>
@@ -460,24 +480,15 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
           {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar alterações
         </Button>
       </div>
-    </div>
-  );
-}
 
-function EyeIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
-      <circle cx="12" cy="12" r="3" />
-    </svg>
+      {/* Crop dialog */}
+      <ImageCropDialog
+        open={cropOpen}
+        onOpenChange={setCropOpen}
+        file={cropFile}
+        onConfirm={handleOgCropConfirm}
+        busy={uploadingOgImage}
+      />
+    </div>
   );
 }

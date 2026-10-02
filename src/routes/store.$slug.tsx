@@ -101,11 +101,11 @@ export const Route = createFileRoute("/store/$slug")({
       .from("brand_logos")
       .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
       .eq("company_id", company.id)
-      .order("brand_name") as any;
+      .order("brand_name");
     const brandLogos: Record<string, string> = {};
     const brandNames: string[] = [];
     const hiddenBrandKeys: string[] = [];
-    (logoRows ?? []).forEach((l: any) => {
+    (logoRows as any ?? []).forEach((l: any) => {
       if (typeof l.brand_name !== "string") return;
       const displayName = l.brand_name.trim().replace(/\s+/g, " ");
       const key = normalizeBrandName(displayName);

@@ -690,52 +690,6 @@ function SearchPage() {
                           <EyeOff className="mr-2 h-4 w-4" />
                           {hidingBulk ? "Ocultando..." : "Ocultar"}
                         </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuSub>
-                          <DropdownMenuSubTrigger>
-                            <Store className="mr-2 h-4 w-4" />
-                            Loja Virtual
-                          </DropdownMenuSubTrigger>
-                          <DropdownMenuSubContent>
-                            <DropdownMenuItem onClick={() => void openSectionDialog()}>
-                              <Plus className="mr-2 h-4 w-4" />
-                              Criar seção
-                            </DropdownMenuItem>
-                            {existingSections.length > 0 && (
-                              <>
-                                <DropdownMenuSeparator />
-                                {existingSections.map((s) => (
-                                  <DropdownMenuItem key={s.id} onClick={() => void handleAddToSection(s.id)}>
-                                    {s.title}
-                                  </DropdownMenuItem>
-                                ))}
-                              </>
-                            )}
-                          </DropdownMenuSubContent>
-                        </DropdownMenuSub>
-                        <DropdownMenuSub>
-                          <DropdownMenuSubTrigger>
-                            <Tag className="mr-2 h-4 w-4" />
-                            Categorias
-                          </DropdownMenuSubTrigger>
-                          <DropdownMenuSubContent>
-                            <DropdownMenuItem onClick={() => void openCategoryDialog()}>
-                              <Plus className="mr-2 h-4 w-4" />
-                              Criar categoria
-                            </DropdownMenuItem>
-                            {existingCategories.length > 0 && (
-                              <>
-                                <DropdownMenuSeparator />
-                                {existingCategories.map((cat) => (
-                                  <DropdownMenuItem key={cat} onClick={() => void handleAssignExistingCategory(cat)}>
-                                    {cat}
-                                  </DropdownMenuItem>
-                                ))}
-                              </>
-                            )}
-                          </DropdownMenuSubContent>
-                        </DropdownMenuSub>
-
                       </DropdownMenuContent>
                     </DropdownMenu>
                   )}

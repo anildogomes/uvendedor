@@ -228,14 +228,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
       {/* Header */}
       <div className="mb-8">
-        <div className="mb-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Link to="/app/$slug/contacts" params={{ slug }} className="hover:text-foreground transition-colors">
-            Cadastros
-          </Link>
-          <ChevronRight className="h-3 w-3" />
-          <span className="text-foreground">Loja Virtual</span>
-        </div>
-        <div className="mt-3 flex items-center justify-between">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div
               className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"

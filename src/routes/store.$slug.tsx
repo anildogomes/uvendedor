@@ -96,10 +96,10 @@ export const Route = createFileRoute("/store/$slug")({
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
 
-    // Carrega as marcas administradas no CRM e as logos associate.
+    // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase
       .from("brand_logos")
-      .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
+      .select("brand_name, logo_url, updated_at, created_at")
       .eq("company_id", company.id)
       .order("brand_name");
     const brandLogos: Record<string, string> = {};
@@ -276,7 +276,7 @@ function StorePage() {
           const requestId = ++brandLogosRequestRef.current;
           void supabase
             .from("brand_logos")
-            .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
+            .select("brand_name, logo_url, updated_at, created_at")
             .eq("company_id", company.id)
             .order("brand_name")
             .then(({ data, error }) => {

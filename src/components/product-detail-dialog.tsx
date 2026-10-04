@@ -389,6 +389,7 @@ export function ProductDetailDialog({
   const saveEdit = async () => {
     if (!product || !currentCompanyId) return;
     const priceNum = Number(String(form.price).replace(",", "."));
+    const costNum = parseMoney(form.cost_price);
     const stockNum = form.stock === "" ? null : Number(form.stock);
     const parsed = productSchema.safeParse({
       name: form.name,
@@ -396,6 +397,7 @@ export function ProductDetailDialog({
       brand: form.brand.trim() || undefined,
       category: form.category.trim() || undefined,
       price: priceNum,
+      cost_price: costNum,
       stock: stockNum,
     });
     if (!parsed.success) return toast.error(parsed.error.issues[0]?.message ?? "Dados inválidos");

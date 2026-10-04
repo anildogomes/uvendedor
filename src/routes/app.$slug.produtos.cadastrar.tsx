@@ -383,7 +383,7 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-type TargetKey = "name" | "sku" | "price" | "brand" | "stock";
+type TargetKey = "name" | "sku" | "price" | "brand" | "stock" | "cost_price";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
@@ -391,6 +391,7 @@ const TARGET_FIELDS: TargetField[] = [
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
   { key: "stock", label: "Estoque" },
+  { key: "cost_price", label: "Valor de compra" },
 ];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
@@ -402,6 +403,7 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
     price: ["preco", "valor", "price", "precovenda"],
     brand: ["marca", "brand", "fabricante"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
+    cost_price: ["custo", "valorcompra", "precocompra", "precocusto", "cost", "costprice"],
   };
   for (const f of TARGET_FIELDS) {
     const found = headers.find((h) => aliases[f.key].includes(norm(h)));
@@ -468,8 +470,8 @@ function Stepper({ current }: { current: 1 | 2 | 3 | 4 }) {
 }
 
 function downloadTemplate() {
-  const headers = ["nome", "sku", "preco", "marca", "categoria", "estoque", "descricao", "imagem"];
-  const sample = ["Camiseta Básica", "SKU-001", "49,90", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
+  const headers = ["nome", "sku", "preco", "custo", "marca", "categoria", "estoque", "descricao", "imagem"];
+  const sample = ["Camiseta Básica", "SKU-001", "49,90", "30,00", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
   const csv = headers.join(",") + "\n" + sample.join(",") + "\n";
   const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -1253,11 +1255,18 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
   };
   const priceRaw = get("price");
   const stockRaw = get("stock");
+  const costRaw = get("cost_price");
+  // Custo só entra no payload quando mapeado e preenchido: undefined é omitido
+  // na serialização, então updates sem coluna de custo preservam o valor atual.
+  const costPrice = costRaw != null
+    ? Number(String(costRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0
+    : undefined;
   return {
     name: String(get("name") ?? "").trim(),
     sku: String(get("sku") ?? "").trim(),
     brand: get("brand") != null ? String(get("brand")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
+    ...(costPrice !== undefined ? { cost_price: costPrice } : {}),
   };
 }

@@ -1036,7 +1036,9 @@ export type Database = {
           image_url: string | null
           name: string
           price: number
+          resale_margin: number | null
           sku: string
+          source_product_id: string | null
           stock: number | null
           updated_at: string
         }
@@ -1052,7 +1054,9 @@ export type Database = {
           image_url?: string | null
           name: string
           price?: number
+          resale_margin?: number | null
           sku: string
+          source_product_id?: string | null
           stock?: number | null
           updated_at?: string
         }
@@ -1068,7 +1072,9 @@ export type Database = {
           image_url?: string | null
           name?: string
           price?: number
+          resale_margin?: number | null
           sku?: string
+          source_product_id?: string | null
           stock?: number | null
           updated_at?: string
         }
@@ -1078,6 +1084,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Rocket, TrendingUp, BarChart3, Package, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { consumeOAuthRedirectTarget, signInWithGoogle } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

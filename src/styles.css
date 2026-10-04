@@ -140,6 +140,11 @@
   --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.551 0.027 264.364);
+  --status-sent: oklch(0.78 0.12 250);
+  --status-approved: oklch(0.8 0.13 75);
+  --status-converted: oklch(0.78 0.14 152);
+  --status-rejected: oklch(0.7 0.19 22);
+  --status-neutral: oklch(0.72 0.02 260);
 }
 
 @layer base {

@@ -166,6 +166,37 @@ function ManualForm({
   const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
+  // Campos financeiros com preenchimento automático cruzado:
+  // custo/venda → lucro + margem; margem → venda + lucro; lucro → venda + margem.
+  const updCost = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => ({ ...f, cost_price: v, ...deriveProfitMargin(parseMoney(v), parseMoney(f.price)) }));
+  };
+  const updPrice = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => ({ ...f, price: v, ...deriveProfitMargin(parseMoney(f.cost_price), parseMoney(v)) }));
+  };
+  const updMargin = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price);
+      const m = parseMoney(v);
+      if (cost == null || m == null || m >= 100) return { ...f, margin: v };
+      const price = cost / (1 - m / 100);
+      return { ...f, margin: v, price: fmtMoney(price), profit: fmtMoney(price - cost) };
+    });
+  };
+  const updProfit = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price);
+      const p = parseMoney(v);
+      if (cost == null || p == null) return { ...f, profit: v };
+      const price = cost + p;
+      return { ...f, profit: v, price: fmtMoney(price), margin: fmtMoney(price > 0 ? (p / price) * 100 : 0) };
+    });
+  };
+
   const onPickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";

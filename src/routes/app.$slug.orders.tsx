@@ -210,6 +210,7 @@ function OrdersPage() {
       .from("quotes")
       .select(SELECT_COLS)
       .eq("company_id", currentCompanyId)
+      .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(500)
       .then(({ data }) => {
@@ -314,13 +315,16 @@ function OrdersPage() {
     const id = pendingDelete.id;
     setPendingDelete(null);
     setBusyId(id);
-    const { error } = await supabase.from("quotes").delete().eq("id", id);
+    const { error } = await supabase
+      .from("quotes")
+      .update({ deleted_at: new Date().toISOString() })
+      .eq("id", id);
     setBusyId(null);
     if (error) {
       toast.error("Não foi possível excluir.", { description: error.message });
       return;
     }
-    toast.success("Pedido excluído.");
+    toast.success("Pedido movido para a lixeira.");
     setRows((rs) => rs.filter((x) => x.id !== id));
   };
 
@@ -395,6 +399,11 @@ function OrdersPage() {
               ))}
             </SelectContent>
           </Select>
+          <Button variant="outline" asChild>
+            <Link to="/app/$slug/lixeira" params={{ slug }}>
+              <Trash2 className="mr-1 h-4 w-4" /> Lixeira
+            </Link>
+          </Button>
           <Button asChild>
             <Link to="/app/$slug/orders/new" params={{ slug }}>
               <Plus className="mr-1 h-4 w-4" /> Novo
@@ -640,15 +649,16 @@ function OrdersPage() {
       <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir pedido?</AlertDialogTitle>
+            <AlertDialogTitle>Mover pedido para a lixeira?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. O pedido #{pendingDelete?.number ?? ""} de{" "}
-              {pendingDelete?.customer_name ?? ""} será removido permanentemente.
+              O pedido #{pendingDelete?.number ?? ""} de{" "}
+              {pendingDelete?.customer_name ?? ""} será movido para a lixeira. Você poderá
+              recuperá-lo ou excluí-lo definitivamente depois.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Excluir</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete}>Mover para a lixeira</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -23,6 +23,7 @@ import { Route as AppSlugSuppliersRouteImport } from './routes/app.$slug.supplie
 import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
 import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
+import { Route as AppSlugLixeiraRouteImport } from './routes/app.$slug.lixeira'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
 import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
 import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
@@ -111,6 +112,11 @@ const AppSlugQuotesRoute = AppSlugQuotesRouteImport.update({
 const AppSlugOrdersRoute = AppSlugOrdersRouteImport.update({
   id: '/orders',
   path: '/orders',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugLixeiraRoute = AppSlugLixeiraRouteImport.update({
+  id: '/lixeira',
+  path: '/lixeira',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
@@ -231,6 +237,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
   '/app/$slug/settings': typeof AppSlugSettingsRoute
@@ -266,6 +273,7 @@ export interface FileRoutesByTo {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
   '/app/$slug/settings': typeof AppSlugSettingsRoute
@@ -302,6 +310,7 @@ export interface FileRoutesById {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
   '/app/$slug/settings': typeof AppSlugSettingsRoute
@@ -339,6 +348,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
     | '/app/$slug/settings'
@@ -374,6 +384,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
     | '/app/$slug/settings'
@@ -409,6 +420,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
     | '/app/$slug/settings'
@@ -542,6 +554,13 @@ declare module '@tanstack/react-router' {
       path: '/orders'
       fullPath: '/app/$slug/orders'
       preLoaderRoute: typeof AppSlugOrdersRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/lixeira': {
+      id: '/app/$slug/lixeira'
+      path: '/lixeira'
+      fullPath: '/app/$slug/lixeira'
+      preLoaderRoute: typeof AppSlugLixeiraRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/dashboard': {
@@ -712,6 +731,7 @@ interface AppSlugRouteChildren {
   AppSlugContactsRoute: typeof AppSlugContactsRoute
   AppSlugCustomersRoute: typeof AppSlugCustomersRoute
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugLixeiraRoute: typeof AppSlugLixeiraRoute
   AppSlugOrdersRoute: typeof AppSlugOrdersRouteWithChildren
   AppSlugQuotesRoute: typeof AppSlugQuotesRouteWithChildren
   AppSlugSettingsRoute: typeof AppSlugSettingsRoute
@@ -734,6 +754,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugContactsRoute: AppSlugContactsRoute,
   AppSlugCustomersRoute: AppSlugCustomersRoute,
   AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugLixeiraRoute: AppSlugLixeiraRoute,
   AppSlugOrdersRoute: AppSlugOrdersRouteWithChildren,
   AppSlugQuotesRoute: AppSlugQuotesRouteWithChildren,
   AppSlugSettingsRoute: AppSlugSettingsRoute,

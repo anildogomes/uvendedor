@@ -1538,8 +1538,46 @@ export type Database = {
           user_name: string
         }[]
       }
+      company_activity_feed_filtered: {
+        Args: {
+          _action?: string
+          _company: string
+          _from: string
+          _limit?: number
+          _to: string
+          _user?: string
+        }
+        Returns: {
+          action: string
+          created_at: string
+          entity_name: string
+          entity_type: string
+          id: string
+          user_id: string
+          user_name: string
+        }[]
+      }
       company_activity_summary: {
         Args: { _company: string; _from: string; _to: string }
+        Returns: {
+          creates: number
+          deletes: number
+          images: number
+          last_at: string
+          total: number
+          updates: number
+          user_id: string
+          user_name: string
+        }[]
+      }
+      company_activity_summary_filtered: {
+        Args: {
+          _action?: string
+          _company: string
+          _from: string
+          _to: string
+          _user?: string
+        }
         Returns: {
           creates: number
           deletes: number

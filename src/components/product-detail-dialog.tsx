@@ -19,6 +19,7 @@ const productSchema = z.object({
   brand: z.string().trim().max(80).optional(),
   category: z.string().trim().max(80).optional(),
   price: z.number().finite().min(0, "Preço não pode ser negativo"),
+  cost_price: z.number().finite("Valor de compra inválido").min(0, "Valor de compra não pode ser negativo").nullable(),
   stock: z.number().int("Estoque deve ser inteiro").min(0, "Estoque não pode ser negativo").nullable(),
 });
 
@@ -29,6 +30,7 @@ interface Product {
   brand: string | null;
   category: string | null;
   price: number | string;
+  cost_price?: number | string | null;
   stock: number | null;
   image_url: string | null;
   company_id: string;
@@ -89,7 +91,7 @@ export function ProductDetailDialog({
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", sku: "", brand: "", category: "", price: "", stock: "" });
+  const [form, setForm] = useState({ name: "", sku: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "" });
   const [newBrand, setNewBrand] = useState("");
   const [newSku, setNewSku] = useState("");
   const [loading, setLoading] = useState(true);
@@ -118,7 +120,7 @@ export function ProductDetailDialog({
     (async () => {
       const { data: p } = await supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle();

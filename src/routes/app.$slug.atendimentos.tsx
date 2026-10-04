@@ -1,10 +1,10 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { toast } from "sonner";
 import {
   Phone, MessageCircle, MapPin, Calendar as CalendarIcon, CheckCircle2,
   Clock, AlertTriangle, Plus, Loader2, History,
-  LogIn, LogOut as LogOutIcon, Search, Pencil, Trash2,
+  LogIn, LogOut as LogOutIcon, Search, Pencil, Trash2, ChevronRight,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
@@ -117,7 +117,7 @@ const statusClass = (i: Interaction) => {
 /* ---------- Page ---------- */
 
 function AtendimentosPage() {
-  useParams({ from: "/app/$slug/atendimentos" });
+  const { slug } = useParams({ from: "/app/$slug/atendimentos" });
   const { currentCompanyId, user, isOwner } = useAuth();
   const { allowed: canDelete } = usePermission(PERMISSIONS.DELETE_INTERACTIONS);
   const canDeleteInteractions = isOwner || canDelete;
@@ -287,6 +287,11 @@ function AtendimentosPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto">
+      <nav aria-label="breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
+        <Link to="/app/$slug/customers" params={{ slug }} className="hover:text-foreground">Clientes</Link>
+        <ChevronRight className="h-3 w-3" />
+        <span className="text-foreground">Atendimentos</span>
+      </nav>
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>

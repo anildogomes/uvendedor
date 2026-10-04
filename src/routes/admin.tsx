@@ -8,17 +8,28 @@ import {
   Store,
   Search,
   ExternalLink,
-  Copy,
+  Trash2,
+  Ban,
+  CheckCircle2,
   ArrowLeft,
   LogOut,
   Shield,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/protected-route";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { useServerFn } from "@tanstack/react-start";
+import { listSubscribers, updateSubscriber, deleteSubscriber, PLANS } from "@/lib/subscribers.functions";
+
+const PLAN_LABELS: Record<(typeof PLANS)[number], string> = {
+  free: "Free", premium: "Premium", special: "Special", vip: "Vip", supreme: "Supreme", vitalicio: "Vitalício",
+};
 
 
 export const Route = createFileRoute("/admin")({
@@ -36,6 +47,8 @@ interface Company {
   slug: string;
   whatsapp_number: string | null;
   created_at: string;
+  plan: string;
+  access_blocked: boolean;
 }
 interface Membership {
   id: string;
@@ -53,19 +66,57 @@ function AdminPage() {
 
 
 
+  const listFn = useServerFn(listSubscribers);
+  const updateFn = useServerFn(updateSubscriber);
+  const deleteFn = useServerFn(deleteSubscriber);
+  const [toDelete, setToDelete] = useState<Company | null>(null);
+  const [confirmText, setConfirmText] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+
   useEffect(() => {
-    Promise.all([
-      supabase
-        .from("companies")
-        .select("id, name, slug, whatsapp_number, created_at")
-        .order("created_at", { ascending: false }),
-      supabase.from("memberships").select("id, company_id, role, status").eq("status", "ACTIVE"),
-    ]).then(([c, m]) => {
-      setCompanies((c.data as Company[]) ?? []);
-      setMemberships((m.data as Membership[]) ?? []);
-      setLoading(false);
-    });
-  }, []);
+    listFn()
+      .then((r) => {
+        setCompanies(r.companies as Company[]);
+        setMemberships(r.memberships as Membership[]);
+      })
+      .catch((e: unknown) => toast.error(e instanceof Error ? e.message : "Erro ao carregar assinantes"))
+      .finally(() => setLoading(false));
+  }, [listFn]);
+
+  const patchCompany = async (c: Company, patch: { plan?: (typeof PLANS)[number]; accessBlocked?: boolean }) => {
+    setBusyId(c.id);
+    try {
+      await updateFn({ data: { companyId: c.id, ...patch } });
+      setCompanies((list) => list.map((x) => x.id === c.id ? {
+        ...x,
+        plan: patch.plan ?? x.plan,
+        access_blocked: patch.accessBlocked ?? x.access_blocked,
+      } : x));
+      toast.success(patch.plan ? "Plano atualizado" : patch.accessBlocked ? "Acesso bloqueado" : "Acesso ativado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao atualizar");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    const c = toDelete;
+    setBusyId(c.id);
+    try {
+      await deleteFn({ data: { companyId: c.id } });
+      setCompanies((list) => list.filter((x) => x.id !== c.id));
+      setMemberships((list) => list.filter((m) => m.company_id !== c.id));
+      toast.success(`${c.name} excluída definitivamente`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro ao excluir");
+    } finally {
+      setBusyId(null);
+      setToDelete(null);
+      setConfirmText("");
+    }
+  };
 
   const stats = useMemo(() => {
     const now = Date.now();
@@ -92,12 +143,6 @@ function AdminPage() {
       (c) => c.name.toLowerCase().includes(q) || c.slug.toLowerCase().includes(q),
     );
   }, [companies, query]);
-
-  const copyLink = (slug: string) => {
-    const url = `${window.location.origin}/store/${slug}`;
-    navigator.clipboard.writeText(url);
-    toast.success("Link copiado");
-  };
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -179,6 +224,8 @@ function AdminPage() {
                     <th className="px-4 py-3 font-medium">Empresa</th>
                     <th className="px-4 py-3 font-medium">Loja</th>
                     <th className="px-4 py-3 font-medium">WhatsApp</th>
+                    <th className="px-4 py-3 font-medium">Plano</th>
+                    <th className="px-4 py-3 font-medium">Acesso</th>
                     <th className="px-4 py-3 font-medium">Usuários</th>
                     <th className="px-4 py-3 font-medium">Cadastrada</th>
                     <th className="px-4 py-3 text-right font-medium">Ações</th>
@@ -208,6 +255,22 @@ function AdminPage() {
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">{c.whatsapp_number || "—"}</td>
                         <td className="px-4 py-3">
+                          <select
+                            aria-label={`Plano de ${c.name}`}
+                            value={c.plan}
+                            disabled={busyId === c.id}
+                            onChange={(e) => patchCompany(c, { plan: e.target.value as (typeof PLANS)[number] })}
+                            className="h-8 rounded-md border bg-background px-2 text-xs"
+                          >
+                            {PLANS.map((p) => <option key={p} value={p}>{PLAN_LABELS[p]}</option>)}
+                          </select>
+                        </td>
+                        <td className="px-4 py-3">
+                          {c.access_blocked
+                            ? <Badge variant="destructive">Bloqueado</Badge>
+                            : <Badge variant="secondary">Ativo</Badge>}
+                        </td>
+                        <td className="px-4 py-3">
                           <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                             <Users className="h-3 w-3" /> {count}
                           </span>
@@ -217,14 +280,24 @@ function AdminPage() {
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="sm" onClick={() => copyLink(c.slug)} title="Copiar link">
-                              <Copy className="h-4 w-4" />
+                            <Button
+                              variant="ghost" size="sm" disabled={busyId === c.id}
+                              onClick={() => patchCompany(c, { accessBlocked: !c.access_blocked })}
+                              title={c.access_blocked ? "Ativar acesso" : "Bloquear acesso"}
+                            >
+                              {c.access_blocked ? <CheckCircle2 className="h-4 w-4 text-primary" /> : <Ban className="h-4 w-4" />}
                             </Button>
                             <Link to="/store/$slug" params={{ slug: c.slug }} search={{ q: "", brand: "__all", stock: "all" }}>
                               <Button variant="ghost" size="sm" title="Abrir loja">
                                 <ExternalLink className="h-4 w-4" />
                               </Button>
                             </Link>
+                            <Button
+                              variant="ghost" size="sm" disabled={busyId === c.id}
+                              onClick={() => setToDelete(c)} title="Excluir definitivamente"
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -236,6 +309,28 @@ function AdminPage() {
           )}
         </div>
       </main>
+
+      <AlertDialog open={!!toDelete} onOpenChange={(o) => { if (!o) { setToDelete(null); setConfirmText(""); } }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir {toDelete?.name} definitivamente?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Todos os dados da empresa (produtos, clientes, pedidos, usuários vinculados, loja) serão apagados do banco. Esta ação não pode ser desfeita. Digite <strong>EXCLUIR</strong> para confirmar.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="EXCLUIR" />
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={confirmText !== "EXCLUIR" || busyId === toDelete?.id}
+              onClick={(e) => { e.preventDefault(); void confirmDelete(); }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Excluir definitivamente
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

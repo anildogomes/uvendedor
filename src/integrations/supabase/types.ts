@@ -213,6 +213,7 @@ export type Database = {
       companies: {
         Row: {
           accent_color: string | null
+          access_blocked: boolean
           created_at: string
           description: string | null
           entity_type: Database["public"]["Enums"]["entity_type"] | null
@@ -224,6 +225,7 @@ export type Database = {
           og_image_url: string | null
           og_title: string | null
           og_updated_at: string | null
+          plan: string
           primary_color: string | null
           show_prices: boolean
           slug: string
@@ -240,6 +242,7 @@ export type Database = {
         }
         Insert: {
           accent_color?: string | null
+          access_blocked?: boolean
           created_at?: string
           description?: string | null
           entity_type?: Database["public"]["Enums"]["entity_type"] | null
@@ -251,6 +254,7 @@ export type Database = {
           og_image_url?: string | null
           og_title?: string | null
           og_updated_at?: string | null
+          plan?: string
           primary_color?: string | null
           show_prices?: boolean
           slug: string
@@ -267,6 +271,7 @@ export type Database = {
         }
         Update: {
           accent_color?: string | null
+          access_blocked?: boolean
           created_at?: string
           description?: string | null
           entity_type?: Database["public"]["Enums"]["entity_type"] | null
@@ -278,6 +283,7 @@ export type Database = {
           og_image_url?: string | null
           og_title?: string | null
           og_updated_at?: string | null
+          plan?: string
           primary_color?: string | null
           show_prices?: boolean
           slug?: string

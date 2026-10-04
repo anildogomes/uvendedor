@@ -68,6 +68,16 @@ function AppLayout() {
   }
 
   const company = membership.company!;
+  if (company.access_blocked && profile?.role !== "admin") {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-xl font-semibold">Acesso suspenso</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          O acesso de <strong>{company.name}</strong> está temporariamente bloqueado. Entre em contato com o suporte para reativar.
+        </p>
+      </div>
+    );
+  }
   const isOwner = membership.role === "OWNER";
   const initials = (profile?.name ?? profile?.email ?? "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   const meta = (user?.user_metadata ?? {}) as Record<string, unknown>;

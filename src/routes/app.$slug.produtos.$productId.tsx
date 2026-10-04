@@ -587,8 +587,20 @@ function ProductDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs">Preço (R$) *</Label>
-                  <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                  <Label className="text-xs">Preço de venda (R$) *</Label>
+                  <Input inputMode="decimal" value={form.price} onChange={(e) => updPrice(e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs">Valor de compra (R$)</Label>
+                  <Input inputMode="decimal" value={form.cost_price} onChange={(e) => updCost(e.target.value)} placeholder="Opcional" />
+                </div>
+                <div>
+                  <Label className="text-xs">Lucro (R$)</Label>
+                  <Input inputMode="decimal" value={form.profit} onChange={(e) => updProfit(e.target.value)} placeholder="0,00" />
+                </div>
+                <div>
+                  <Label className="text-xs">Margem (%)</Label>
+                  <Input inputMode="decimal" value={form.margin} onChange={(e) => updMargin(e.target.value)} placeholder="0,00" />
                 </div>
                 <div>
                   <Label className="text-xs">Estoque</Label>

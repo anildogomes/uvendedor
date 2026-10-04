@@ -121,6 +121,34 @@ function ProductDetailPage() {
     setEditing(true);
   };
 
+  // Preenchimento automático cruzado: custo/venda → lucro + margem; margem → venda + lucro; lucro → venda + margem.
+  const updCost = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(v), price = parseMoney(f.price);
+      const profit = cost != null && price != null ? price - cost : null;
+      return { ...f, cost_price: v, profit: profit != null ? fmtMoney(profit) : "", margin: profit != null && price ? fmtMoney((profit / price) * 100) : "" };
+    });
+  const updPrice = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price), price = parseMoney(v);
+      const profit = cost != null && price != null ? price - cost : null;
+      return { ...f, price: v, profit: profit != null ? fmtMoney(profit) : "", margin: profit != null && price ? fmtMoney((profit / price) * 100) : "" };
+    });
+  const updMargin = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price), m = parseMoney(v);
+      if (cost == null || m == null || m >= 100) return { ...f, margin: v };
+      const price = cost / (1 - m / 100);
+      return { ...f, margin: v, price: fmtMoney(price), profit: fmtMoney(price - cost) };
+    });
+  const updProfit = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price), p = parseMoney(v);
+      if (cost == null || p == null) return { ...f, profit: v };
+      const price = cost + p;
+      return { ...f, profit: v, price: fmtMoney(price), margin: fmtMoney(price > 0 ? (p / price) * 100 : 0) };
+    });
+
   const [history, setHistory] = useState<AuditEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
 

@@ -516,6 +516,14 @@ function SearchPage() {
     return applySortToList(adjusted, sortBy);
   })();
 
+  // "Selecionar tudo" alterna: se todos os itens visíveis já estiverem marcados, limpa; senão marca todos.
+  const allVisibleSelected = !!sortedProducts && sortedProducts.length > 0 && sortedProducts.every((p) => selected.has(p.id));
+  const toggleSelectAll = () => {
+    if (!sortedProducts || sortedProducts.length === 0) return;
+    if (allVisibleSelected) setSelected(new Set());
+    else setSelected(new Set(sortedProducts.map((p) => p.id)));
+  };
+
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">
@@ -790,6 +798,23 @@ function SearchPage() {
             {canHideProducts && selectMode && (
               <div className="mb-4 flex items-center gap-3">
                 <span className="text-sm font-medium text-muted-foreground">{selected.size} selecionado(s)</span>
+                <button
+                  type="button"
+                  onClick={toggleSelectAll}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-medium text-[#334155] transition hover:border-primary/40 hover:text-primary"
+                >
+                  {allVisibleSelected ? (
+                    <>
+                      <X className="h-3 w-3" />
+                      Limpar seleção
+                    </>
+                  ) : (
+                    <>
+                      <CheckSquare className="h-3 w-3" />
+                      Selecionar tudo ({sortedProducts.length})
+                    </>
+                  )}
+                </button>
               </div>
             )}
 
@@ -928,6 +953,13 @@ function SearchPage() {
           <span className="text-xs font-medium text-muted-foreground sm:text-sm">
             {selected.size} selecionado{selected.size !== 1 ? "s" : ""}
           </span>
+          <button
+            type="button"
+            onClick={toggleSelectAll}
+            className="hidden h-8 items-center rounded-full bg-[#F1F5F9] px-3 text-xs font-medium text-[#334155] transition hover:bg-[#E2E8F0] hover:text-primary sm:inline-flex"
+          >
+            {allVisibleSelected ? "Limpar" : `Selecionar tudo (${sortedProducts?.length ?? 0})`}
+          </button>
           <button
             type="button"
             onClick={clearSel}

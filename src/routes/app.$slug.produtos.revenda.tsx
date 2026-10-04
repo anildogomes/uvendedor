@@ -53,6 +53,12 @@ function RevendaPage() {
       .catch((e: Error) => toast.error(e.message));
   }, [isAdmin, currentCompanyId, listCompanies]);
 
+  const listBrands = (companyId: string) => {
+    listResaleBrands({ data: { sourceCompanyId: companyId } })
+      .then(setBrands)
+      .catch((e: Error) => toast.error(e.message));
+  };
+
   const marginNum = Number(margin.replace(",", "."));
   const marginValid = Number.isFinite(marginNum) && marginNum >= 0 && marginNum <= 95;
   const salePrice = (cost: number) => (marginValid ? cost / (1 - marginNum / 100) : cost);
@@ -105,7 +111,7 @@ function RevendaPage() {
         Importe produtos de outra empresa com imagem e preço. Eles ficam ligados ao original: preço, estoque e imagem se atualizam sozinhos.
       </p>
 
-      <form onSubmit={runSearch} className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[220px_1fr_auto]">
+      <form onSubmit={runSearch} className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[220px_1fr_190px_auto]">
         <select
           aria-label="Empresa fornecedora"
           value={source}

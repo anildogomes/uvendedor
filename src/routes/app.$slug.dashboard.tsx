@@ -796,6 +796,23 @@ function SearchPage() {
             {canHideProducts && selectMode && (
               <div className="mb-4 flex items-center gap-3">
                 <span className="text-sm font-medium text-muted-foreground">{selected.size} selecionado(s)</span>
+                <button
+                  type="button"
+                  onClick={toggleSelectAll}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-medium text-[#334155] transition hover:border-primary/40 hover:text-primary"
+                >
+                  {allVisibleSelected ? (
+                    <>
+                      <X className="h-3 w-3" />
+                      Limpar seleção
+                    </>
+                  ) : (
+                    <>
+                      <CheckSquare className="h-3 w-3" />
+                      Selecionar tudo ({sortedProducts.length})
+                    </>
+                  )}
+                </button>
               </div>
             )}
 

@@ -333,18 +333,58 @@ export function ProductDetailDialog({
     setConversions((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const parseMoney = (v: string): number | null => {
+    const n = Number(v.replace(/\./g, "").replace(",", "."));
+    return v.trim() === "" || isNaN(n) ? null : n;
+  };
+  const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
+  const deriveProfitMargin = (cost: number | null, price: number | null) => {
+    if (cost == null || price == null) return { profit: "", margin: "" };
+    const profit = price - cost;
+    return { profit: fmtMoney(profit), margin: price ? fmtMoney((profit / price) * 100) : "" };
+  };
+
   const startEdit = () => {
     if (!product) return;
+    const cost = product.cost_price != null ? Number(product.cost_price) : null;
+    const price = product.price != null ? Number(product.price) : null;
+    const { profit, margin } = deriveProfitMargin(cost, price);
     setForm({
       name: product.name ?? "",
       sku: product.sku ?? "",
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
+      cost_price: product.cost_price == null ? "" : String(product.cost_price),
+      profit,
+      margin,
       stock: product.stock == null ? "" : String(product.stock),
     });
     setEditing(true);
   };
+
+  const updCost = (v: string) => setForm((f) => {
+    const cost = parseMoney(v), price = parseMoney(f.price);
+    const { profit, margin } = deriveProfitMargin(cost, price);
+    return { ...f, cost_price: v, profit, margin };
+  });
+  const updPrice = (v: string) => setForm((f) => {
+    const cost = parseMoney(f.cost_price), price = parseMoney(v);
+    const { profit, margin } = deriveProfitMargin(cost, price);
+    return { ...f, price: v, profit, margin };
+  });
+  const updMargin = (v: string) => setForm((f) => {
+    const cost = parseMoney(f.cost_price), m = parseMoney(v);
+    if (cost == null || m == null || m >= 100) return { ...f, margin: v };
+    const price = cost / (1 - m / 100);
+    return { ...f, margin: v, price: fmtMoney(price), profit: fmtMoney(price - cost) };
+  });
+  const updProfit = (v: string) => setForm((f) => {
+    const cost = parseMoney(f.cost_price), p = parseMoney(v);
+    if (cost == null || p == null) return { ...f, profit: v };
+    const price = cost + p;
+    return { ...f, profit: v, price: fmtMoney(price), margin: price ? fmtMoney((p / price) * 100) : "" };
+  });
 
   const saveEdit = async () => {
     if (!product || !currentCompanyId) return;

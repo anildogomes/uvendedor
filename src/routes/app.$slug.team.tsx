@@ -1,8 +1,8 @@
-import { createFileRoute, Navigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate, useParams } from "@tanstack/react-router";
 import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck } from "lucide-react";
+import { Activity, Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,6 +46,7 @@ interface InviteRow {
 
 function TeamPage() {
   const { currentMembership, isOwner, loading } = useAuth();
+  const { slug } = useParams({ from: "/app/$slug/team" });
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [invites, setInvites] = useState<InviteRow[]>([]);
   const [busy, setBusy] = useState(false);
@@ -165,7 +166,7 @@ function TeamPage() {
 
   return (
     <>
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Users className="h-5 w-5" />
         </div>
@@ -173,6 +174,11 @@ function TeamPage() {
           <h1 className="text-2xl font-bold tracking-tight">Usuários</h1>
           <p className="text-sm text-muted-foreground">Gerencie membros e convites desta empresa</p>
         </div>
+        <Button asChild variant="outline" className="ml-auto gap-2">
+          <Link to="/app/$slug/auditoria" params={{ slug }}>
+            <Activity className="h-4 w-4" /> Auditoria de usuários
+          </Link>
+        </Button>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">

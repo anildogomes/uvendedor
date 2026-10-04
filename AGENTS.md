@@ -3,3 +3,4 @@
 - Shared site footer belongs in the root layout; pages should not duplicate its credit.
 
 - Cross-company resale: resold products link to the original via products.source_product_id and are synced by a DB trigger; only SaaS admins (profiles.role=admin) import via server functions using the admin client after a role check, because other companies are outside RLS.
+- Keep the audit route directly accessible from the Users page, not as a sidebar entry; this preserves existing links while making Users its navigation home.

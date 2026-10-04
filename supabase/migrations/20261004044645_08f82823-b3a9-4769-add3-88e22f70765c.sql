@@ -1,0 +1,1 @@
+REVOKE EXECUTE ON FUNCTION public.sync_resold_products() FROM PUBLIC, anon, authenticated;

@@ -39,8 +39,20 @@ const FIELD_LABEL: Record<string, string> = {
 };
 
 const parseMoney = (v: string): number | null => {
-  const n = Number(v.replace(/\./g, "").replace(",", "."));
-  return v.trim() === "" || isNaN(n) ? null : n;
+  const s = v.trim();
+  if (!s) return null;
+  let n: number;
+  if (s.includes(",")) {
+    // vírgula é o decimal; pontos são milhares
+    n = Number(s.replace(/\./g, "").replace(",", "."));
+  } else if (/^\d{1,3}(\.\d{3})+$/.test(s)) {
+    // só pontos em grupos de 3 → separador de milhares
+    n = Number(s.replace(/\./g, ""));
+  } else {
+    // ponto como decimal (ex.: "123.52" vindo do banco)
+    n = Number(s);
+  }
+  return isNaN(n) ? null : n;
 };
 const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
 
@@ -113,7 +125,7 @@ function ProductDetailPage() {
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
-      cost_price: product.cost_price == null ? "" : String(product.cost_price),
+      cost_price: product.cost_price == null ? "" : fmtMoney(Number(product.cost_price)),
       profit: profit != null ? fmtMoney(profit) : "",
       margin: margin != null ? fmtMoney(margin) : "",
       stock: product.stock == null ? "" : String(product.stock),

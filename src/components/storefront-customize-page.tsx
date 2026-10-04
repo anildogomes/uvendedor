@@ -34,6 +34,11 @@ type CompanyForm = {
   accent_color: string;
   show_prices: boolean;
   store_default_stock_filter: "all" | "available";
+  store_enabled: boolean;
+  store_maintenance_message: string;
+  store_show_stock: boolean;
+  store_show_brand_showcase: boolean;
+  store_search_filter: "brand" | "category";
   logo_url: string | null;
   og_title: string;
   og_description: string;
@@ -114,10 +119,10 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase
+      const { data: raw, error } = await supabase
         .from("companies")
         .select(
-          "id, name, store_display_name, whatsapp_number, primary_color, accent_color, show_prices, store_default_stock_filter, logo_url, og_title, og_description, og_image_url",
+          "id, name, store_display_name, whatsapp_number, primary_color, accent_color, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_show_brand_showcase, store_search_filter, logo_url, og_title, og_description, og_image_url" as any,
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -127,10 +132,11 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         setLoading(false);
         return;
       }
-      if (!data) {
+      if (!raw) {
         setLoading(false);
         return;
       }
+      const data = raw as any;
       setCompanyDbId(data.id);
       setForm({
         id: data.id,
@@ -141,6 +147,11 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         accent_color: data.accent_color ?? "#111827",
         show_prices: data.show_prices !== false,
         store_default_stock_filter: data.store_default_stock_filter === "available" ? "available" : "all",
+        store_enabled: data.store_enabled !== false,
+        store_maintenance_message: data.store_maintenance_message ?? "",
+        store_show_stock: data.store_show_stock === true,
+        store_show_brand_showcase: data.store_show_brand_showcase !== false,
+        store_search_filter: data.store_search_filter === "category" ? "category" : "brand",
         logo_url: data.logo_url ?? null,
         og_title: data.og_title ?? "",
         og_description: data.og_description ?? "",
@@ -201,13 +212,18 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
           accent_color: form.accent_color || null,
           show_prices: form.show_prices,
           store_default_stock_filter: form.store_default_stock_filter,
+          store_enabled: form.store_enabled,
+          store_maintenance_message: form.store_maintenance_message.trim() || null,
+          store_show_stock: form.store_show_stock,
+          store_show_brand_showcase: form.store_show_brand_showcase,
+          store_search_filter: form.store_search_filter,
           logo_url: form.logo_url,
           og_title: form.og_title.trim() || null,
           og_description: form.og_description.trim() || null,
           og_image_url: form.og_image_url,
           og_updated_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-        })
+        } as any)
         .eq("id", form.id);
       if (error) throw error;
       toast.success("Configurações salvas!");
@@ -327,6 +343,70 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                   onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
                   className="font-mono text-sm"
                 />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SEÇÃO: FUNCIONAMENTO DA LOJA */}
+        <section className="rounded-2xl border border-border/60 bg-background p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Store className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold">Funcionamento da loja</h2>
+          </div>
+          <div className="divide-y divide-border/60">
+            <div className="py-3">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <Label htmlFor="store-enabled">Loja virtual ativa</Label>
+                  <p className="text-xs text-muted-foreground">Desativada, os visitantes veem uma mensagem de manutenção.</p>
+                </div>
+                <Switch id="store-enabled" checked={form.store_enabled} onCheckedChange={(v) => setForm({ ...form, store_enabled: v })} />
+              </div>
+              {!form.store_enabled && (
+                <div className="mt-3 space-y-1.5">
+                  <Label htmlFor="maint-msg">Mensagem de manutenção</Label>
+                  <Textarea
+                    id="maint-msg"
+                    rows={2}
+                    maxLength={200}
+                    value={form.store_maintenance_message}
+                    placeholder="Estamos em manutenção/atualização. Voltamos em breve!"
+                    onChange={(e) => setForm({ ...form, store_maintenance_message: e.target.value })}
+                  />
+                </div>
+              )}
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <Label htmlFor="show-stock">Mostrar quantidade em estoque</Label>
+                <p className="text-xs text-muted-foreground">Exibe "N un." ou "Esgotado" nos produtos.</p>
+              </div>
+              <Switch id="show-stock" checked={form.store_show_stock} onCheckedChange={(v) => setForm({ ...form, store_show_stock: v })} />
+            </div>
+            <div className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <Label htmlFor="show-brands">Faixa "As melhores marcas estão aqui"</Label>
+                <p className="text-xs text-muted-foreground">Cards de marcas em movimento na página da loja.</p>
+              </div>
+              <Switch id="show-brands" checked={form.store_show_brand_showcase} onCheckedChange={(v) => setForm({ ...form, store_show_brand_showcase: v })} />
+            </div>
+            <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <Label>Seletor da busca</Label>
+                <p className="text-xs text-muted-foreground">Filtro exibido ao lado da barra de pesquisa.</p>
+              </div>
+              <div className="flex rounded-lg border border-border bg-muted p-0.5">
+                {(["brand", "category"] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => setForm({ ...form, store_search_filter: opt })}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${form.store_search_filter === opt ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {opt === "brand" ? "Marcas" : "Categorias"}
+                  </button>
+                ))}
               </div>
             </div>
           </div>

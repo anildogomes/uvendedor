@@ -958,7 +958,7 @@ function SearchPage() {
             onClick={toggleSelectAll}
             className="hidden h-8 items-center rounded-full bg-[#F1F5F9] px-3 text-xs font-medium text-[#334155] transition hover:bg-[#E2E8F0] hover:text-primary sm:inline-flex"
           >
-            {allVisibleSelected ? "Limpar" : `Selecionar tudo (${sortedProducts.length})`}
+            {allVisibleSelected ? "Limpar" : `Selecionar tudo (${selected.size >= 0 && sortedProducts ? sortedProducts.length : 0})`}
           </button>
           <button
             type="button"

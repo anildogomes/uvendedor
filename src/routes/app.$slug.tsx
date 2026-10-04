@@ -135,6 +135,7 @@ function AppLayout() {
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     { to: "/app/$slug/produtos/demandas", label: "Avise-me", icon: BellRing },
     { to: "/app/$slug/orders", label: "Pedidos", icon: FileText },
+    { to: "/app/$slug/lixeira", label: "Lixeira", icon: Trash2 },
     { to: "/app/$slug/atendimentos", label: "Atendimentos", icon: Headphones },
     { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
     ...(isOwner ? [

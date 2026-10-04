@@ -1,16 +1,21 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ImageIcon, PlusCircle, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Activity, ArrowLeft, ImageIcon, PlusCircle, Pencil, Trash2, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { AccessDenied } from "@/components/access-denied";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/app/$slug/auditoria")({
   head: () => ({
     meta: [
       { title: "Auditoria de usuários — Uvendedor" },
       { name: "description", content: "Acompanhe o que cada usuário fez no sistema: imagens enviadas, cadastros, edições e exclusões." },
+      { property: "og:title", content: "Auditoria de usuários — Uvendedor" },
+      { property: "og:description", content: "Acompanhe as imagens enviadas e as ações dos usuários no CRM." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AuditPage,
@@ -51,6 +56,7 @@ const ENTITY_LABEL: Record<string, string> = {
 
 function AuditPage() {
   const { isOwner, currentCompanyId } = useAuth();
+  const { slug } = useParams({ from: "/app/$slug/auditoria" });
   const [period, setPeriod] = useState<Period>("today");
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [onlyImages, setOnlyImages] = useState(false);
@@ -94,6 +100,9 @@ function AuditPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
+      <Button asChild variant="ghost" size="sm" className="gap-2">
+        <Link to="/app/$slug/team" params={{ slug }}><ArrowLeft className="h-4 w-4" /> Usuários</Link>
+      </Button>
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">

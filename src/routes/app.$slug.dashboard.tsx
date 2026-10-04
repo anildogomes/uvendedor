@@ -516,6 +516,14 @@ function SearchPage() {
     return applySortToList(adjusted, sortBy);
   })();
 
+  // "Selecionar tudo" alterna: se todos os itens visíveis já estiverem marcados, limpa; senão marca todos.
+  const allVisibleSelected = !!sortedProducts && sortedProducts.length > 0 && sortedProducts.every((p) => selected.has(p.id));
+  const toggleSelectAll = () => {
+    if (!sortedProducts || sortedProducts.length === 0) return;
+    if (allVisibleSelected) setSelected(new Set());
+    else setSelected(new Set(sortedProducts.map((p) => p.id)));
+  };
+
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">

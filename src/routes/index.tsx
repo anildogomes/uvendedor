@@ -273,7 +273,7 @@ function LandingPage() {
             <Link to="/" className="hover:text-foreground">Privacidade</Link>
             <Link to="/" className="hover:text-foreground">Suporte</Link>
           </nav>
-          <p className="mt-2">© 2026 Uvendedor | Desenvolvido por AGSistemas. Todos os direitos reservados.</p>
+          <p className="mt-2">© 2026 Uvendedor. Todos os direitos reservados.</p>
         </div>
       </footer>
     </div>

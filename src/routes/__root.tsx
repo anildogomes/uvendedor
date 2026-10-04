@@ -15,6 +15,7 @@ import logoAsset from "@/assets/logo.png.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
+import { SiteFooter } from "@/components/site-footer";
 
 function NotFoundComponent() {
   return (
@@ -125,7 +126,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
+        <div className="flex min-h-screen flex-col">
+          <div className="flex min-h-0 flex-1 flex-col"><Outlet /></div>
+          <SiteFooter />
+        </div>
         <Toaster />
       </AuthProvider>
     </QueryClientProvider>

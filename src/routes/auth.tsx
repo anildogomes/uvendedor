@@ -40,7 +40,8 @@ function AuthPage() {
 
   useEffect(() => {
     if (!loading && session) {
-      const target = isSafeInternalPath(redirect) ? redirect : "/dashboard";
+      const stored = consumeOAuthRedirectTarget();
+      const target = stored ?? (isSafeInternalPath(redirect) ? redirect : "/dashboard");
       navigate({ to: target, replace: true });
     }
   }, [session, loading, navigate, redirect]);
@@ -72,11 +73,11 @@ function AuthPage() {
 
   const signInGoogle = async () => {
     const target = isSafeInternalPath(redirect) ? redirect : "/dashboard";
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}${target}` },
-    });
-    if (error) toast.error(error.message);
+    try {
+      await signInWithGoogle(target);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao entrar com Google");
+    }
   };
 
   return (

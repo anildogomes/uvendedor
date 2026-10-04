@@ -123,7 +123,7 @@ function FinancePage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
+    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Wallet className="h-4 w-4" /> Financeiro</div>
@@ -163,7 +163,7 @@ function FinancePage() {
       {error ? <div role="alert" className="py-12 text-sm text-destructive">Não foi possível carregar os relatórios. <Button variant="outline" size="sm" onClick={() => refetch()}>Tentar novamente</Button></div>
         : isPending ? <div role="status" className="py-16 text-center text-sm text-muted-foreground">Carregando relatórios...</div>
           : <>
-            <div className="grid grid-cols-2 gap-x-5 border-b border-border md:grid-cols-4 md:gap-x-8">
+            <div className="grid grid-cols-1 gap-x-5 border-b border-border min-[480px]:grid-cols-2 md:grid-cols-4 md:gap-x-8">
               <Stat title="Vendas fechadas" value={brl.format(summary.revenue)} detail={`${filtered.length} pedidos`} icon={ArrowUpRight} />
               <Stat title="Ticket médio" value={brl.format(summary.averageTicket)} detail="Por pedido fechado" icon={Receipt} />
               <Stat title="Custo conhecido" value={brl.format(summary.knownCost)} detail="Pelos custos atuais dos produtos" icon={Wallet} />
@@ -173,11 +173,11 @@ function FinancePage() {
 
             {!filtered.length ? <div className="border-b border-border py-20 text-center"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><p className="font-medium">Nenhum pedido fechado neste período</p><p className="mt-1 text-sm text-muted-foreground">Escolha outro período ou origem para consultar as vendas.</p></div>
               : <>
-                <section className="mt-10 grid gap-10 border-b border-border pb-10 lg:grid-cols-2" aria-label="Evolução financeira">
+                <section className="mt-10 grid min-w-0 gap-10 border-b border-border pb-10 lg:grid-cols-2" aria-label="Evolução financeira">
                   <div>
                     <h2 className="text-lg font-semibold">Vendas por mês</h2>
                     <p className="mt-1 text-xs text-muted-foreground">Receita de pedidos emitidos no período</p>
-                    <div className="mt-6 space-y-4">{trend.map((row) => <div key={row.month} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-xs sm:grid-cols-[5rem_1fr_auto]">
+                    <div className="mt-6 space-y-4">{trend.map((row) => <div key={row.month} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 text-xs sm:grid-cols-[5rem_minmax(0,1fr)_auto]">
                       <span className="capitalize text-muted-foreground">{monthLabel(row.month)}</span>
                       <progress className="h-3 w-full overflow-hidden rounded-sm accent-primary" value={row.revenue} max={maxRevenue} aria-label={`Vendas em ${monthLabel(row.month)}`} />
                       <span className="font-medium tabular-nums">{brl.format(row.revenue)}</span>
@@ -195,7 +195,7 @@ function FinancePage() {
                 </section>
                 <section className="mt-10" aria-label="Vendas detalhadas">
                   <div className="flex items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">Vendas detalhadas</h2><span className="text-xs text-muted-foreground">{filtered.length} pedidos</span></div>
-                  <div className="mt-4 overflow-x-auto border-y border-border">
+                  <div className="mt-4 w-full max-w-full overflow-x-auto border-y border-border">
                     <table className="w-full min-w-[700px] text-left text-sm">
                       <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-3 py-3 font-medium">Pedido / Emissão</th><th className="px-3 py-3 font-medium">Cliente</th><th className="px-3 py-3 font-medium">Origem</th><th className="px-3 py-3 text-right font-medium">Venda</th><th className="px-3 py-3 text-right font-medium">Custo conhecido</th><th className="px-3 py-3 text-right font-medium">Lucro estimado</th></tr></thead>
                       <tbody className="divide-y divide-border">{summary.details.map(({ order, revenue, cost, profit, missingCostLines }) => <tr key={order.id}>

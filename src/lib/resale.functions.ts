@@ -35,6 +35,25 @@ export const listResaleCompanies = createServerFn({ method: "POST" })
     return rows ?? [];
   });
 
+export const listResaleBrands = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ sourceCompanyId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("products")
+      .select("brand")
+      .eq("company_id", data.sourceCompanyId)
+      .eq("hidden", false)
+      .not("brand", "is", null)
+      .not("brand", "eq", "");
+    if (error) throw new Error(error.message);
+    return Array.from(
+      new Set((rows ?? []).map((r: { brand: string | null }) => r.brand).filter((b): b is string => !!b && b.trim() !== "")),
+    ).sort((a, b) => a.localeCompare(b));
+  });
+
 export const searchResaleProducts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -44,6 +63,7 @@ export const searchResaleProducts = createServerFn({ method: "POST" })
         targetCompanyId: z.string().uuid(),
         query: z.string().max(200),
         onlyAvailable: z.boolean().default(false),
+        brandFilter: z.string().max(200).nullish().default(null),
       })
       .parse(d),
   )
@@ -57,6 +77,8 @@ export const searchResaleProducts = createServerFn({ method: "POST" })
       .eq("company_id", data.sourceCompanyId)
       .eq("hidden", false);
     if (data.onlyAvailable) req = req.gt("stock", 0);
+    // Filtro por marca (mesmo padrão da loja virtual e do dashboard).
+    if (data.brandFilter && data.brandFilter !== "__all") req = req.eq("brand", data.brandFilter);
     for (const tok of data.query.trim().split(/\s+/).filter(Boolean)) {
       const safe = tok.replace(/[,()%]/g, " ");
       req = req.or(

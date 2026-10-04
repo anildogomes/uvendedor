@@ -541,7 +541,7 @@ function StorePage() {
       <header className="border-b" style={primary ? { backgroundColor: primary, color: "#fff" } : undefined}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-6">
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-            {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-8 w-8 shrink-0 rounded object-cover sm:h-10 sm:w-10" />}
+            {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-12 w-12 shrink-0 rounded object-contain sm:h-16 sm:w-16" />}
             <h1 className="truncate text-lg font-bold sm:text-2xl">{displayName}</h1>
           </div>
           <CartButton slug={company.slug} accent={accent} />

@@ -43,7 +43,8 @@ function withImageCacheVersion(url: string, version?: string | null): string {
 }
 
 export const Route = createFileRoute("/store/$slug")({
-  loader: async ({ params, search }) => {
+  loader: async ({ params, location }) => {
+    const search = (location?.search ?? {}) as Record<string, unknown>;
     const shareQuery = typeof search?.q === "string" ? search.q.trim() : "";
     const shareBrand = typeof search?.brand === "string" ? search.brand : "__all";
     const shareStock = search?.stock === "available" ? "available" : "all";
@@ -171,7 +172,7 @@ export const Route = createFileRoute("/store/$slug")({
     };
   },
   errorComponent: ({ error }) => (
-    <div className="flex min-h-screen items-center justify-center text-muted-foreground">{error.message}</div>
+    <div className="flex min-h-screen items-center justify-center text-muted-foreground">{error instanceof Error ? error.message : "Erro ao carregar a loja."}</div>
   ),
   notFoundComponent: () => (
     <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loja não encontrada.</div>

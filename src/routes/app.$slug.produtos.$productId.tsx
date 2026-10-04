@@ -109,7 +109,7 @@ function ProductDetailPage() {
   const [history, setHistory] = useState<AuditEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
 
-  const [storefrontSections, setStorefrontSections] = useState<Array<{ id: string; title: string; product_ids: string[] }>>([]);
+  const [storefrontSections, setStorefrontSections] = useState<Array<{ id: string; title: string; product_ids: string[]; position?: number | null }>>([]);
   const [storeDialogOpen, setStoreDialogOpen] = useState(false);
   const [selectedSections, setSelectedSections] = useState<Set<string>>(new Set());
   const [newSectionName, setNewSectionName] = useState("");

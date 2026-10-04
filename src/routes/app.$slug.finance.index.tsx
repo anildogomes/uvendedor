@@ -170,6 +170,13 @@ function FinancePage() {
               <Stat title="Lucro bruto estimado" value={summary.missingCostLines ? "Incompleto" : brl.format(summary.estimatedProfit)} detail={summary.missingCostLines ? `${summary.missingCostLines} itens sem custo cadastrado` : "Venda menos custo dos produtos"} icon={TrendingUp} />
             </div>
             <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Valores por data de emissão, não pela data de fechamento. O lucro usa o custo atual dos produtos e não inclui frete, taxas ou despesas; sem custo em todos os itens, não é exibido como total.</p>
+            {summary.missingCostLines > 0 && (
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                Para ver o lucro, cadastre o <strong className="font-medium text-foreground">valor de compra</strong> dos produtos — individualmente no cadastro do produto ou em massa pela{" "}
+                <Link to="/app/$slug/produtos/cadastrar" params={{ slug }} className="font-medium text-primary underline underline-offset-2">importação de planilha</Link>{" "}
+                (coluna "custo").
+              </p>
+            )}
 
             {!filtered.length ? <div className="border-b border-border py-20 text-center"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><p className="font-medium">Nenhum pedido fechado neste período</p><p className="mt-1 text-sm text-muted-foreground">Escolha outro período ou origem para consultar as vendas.</p></div>
               : <>

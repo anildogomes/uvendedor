@@ -414,22 +414,22 @@ export function ProductDetailDialog({
     const before = {
       name: product.name ?? "", sku: product.sku ?? "",
       brand: product.brand ?? "", category: product.category ?? "",
-      price: Number(product.price), stock: product.stock,
+      price: Number(product.price), cost_price: product.cost_price != null ? Number(product.cost_price) : null, stock: product.stock,
     };
     const after = {
       name: v.name, sku: v.sku,
       brand: v.brand ?? "", category: v.category ?? "",
-      price: v.price, stock: v.stock,
+      price: v.price, cost_price: v.cost_price, stock: v.stock,
     };
     const { data, error } = await supabase
       .from("products")
       .update({
         name: after.name, sku: after.sku,
         brand: after.brand || null, category: after.category || null,
-        price: after.price, stock: after.stock,
+        price: after.price, cost_price: after.cost_price, stock: after.stock,
       })
       .eq("id", product.id).eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);

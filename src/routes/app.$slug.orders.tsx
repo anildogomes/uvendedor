@@ -649,15 +649,16 @@ function OrdersPage() {
       <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Excluir pedido?</AlertDialogTitle>
+            <AlertDialogTitle>Mover pedido para a lixeira?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. O pedido #{pendingDelete?.number ?? ""} de{" "}
-              {pendingDelete?.customer_name ?? ""} será removido permanentemente.
+              O pedido #{pendingDelete?.number ?? ""} de{" "}
+              {pendingDelete?.customer_name ?? ""} será movido para a lixeira. Você poderá
+              recuperá-lo ou excluí-lo definitivamente depois.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Excluir</AlertDialogAction>
+            <AlertDialogAction onClick={handleDelete}>Mover para a lixeira</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

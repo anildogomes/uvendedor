@@ -40,6 +40,7 @@ type Product = {
   category: string | null;
   description: string | null;
   price: number;
+  cost_price: number | null;
   stock: number | null;
   image_url: string | null;
 };
@@ -118,15 +119,24 @@ function ManualForm({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({
-    name: product?.name ?? "",
-    sku: product?.sku ?? "",
-    brand: product?.brand ?? "",
-    category: product?.category ?? "",
-    description: product?.description ?? "",
-    price: product?.price?.toString() ?? "",
-    stock: product?.stock?.toString() ?? "",
-    image_url: product?.image_url ?? "",
+  const [form, setForm] = useState(() => {
+    const price = product?.price ?? null;
+    const cost = product?.cost_price ?? null;
+    const profit = price != null && cost != null ? price - cost : null;
+    const margin = profit != null && price ? (profit / price) * 100 : null;
+    return {
+      name: product?.name ?? "",
+      sku: product?.sku ?? "",
+      brand: product?.brand ?? "",
+      category: product?.category ?? "",
+      description: product?.description ?? "",
+      price: product?.price?.toString() ?? "",
+      cost_price: product?.cost_price?.toString() ?? "",
+      profit: profit != null ? fmtMoney(profit) : "",
+      margin: margin != null ? fmtMoney(margin) : "",
+      stock: product?.stock?.toString() ?? "",
+      image_url: product?.image_url ?? "",
+    };
   });
   const [conversions, setConversions] = useState<Conversion[]>([]);
 

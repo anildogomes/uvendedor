@@ -30,7 +30,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     // Usa supabaseAdmin para evitar bloqueios de RLS no servidor
     const { data: product, error: prodErr } = await supabaseAdmin
       .from("products")
-      .select("id, company_id, image_url")
+      .select("id, company_id, image_url, name")
       .eq("id", data.productId)
       .maybeSingle();
     console.log("[uploadProductImage] Produto buscado:", product, "Erro:", prodErr);
@@ -95,7 +95,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
 
     // Audit log - registro de upload de imagem
     try {
-      const userId = (context as any)?.user?.id ?? null;
+      const userId = (context as { userId?: string }).userId ?? null;
       let userName = "Usuário";
       if (userId) {
         const { data: prof } = await supabaseAdmin

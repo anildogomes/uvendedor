@@ -1519,6 +1519,38 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: Json }
+      company_activity_feed: {
+        Args: {
+          _company: string
+          _from: string
+          _limit?: number
+          _only_images?: boolean
+          _to: string
+          _user?: string
+        }
+        Returns: {
+          action: string
+          created_at: string
+          entity_name: string
+          entity_type: string
+          id: string
+          user_id: string
+          user_name: string
+        }[]
+      }
+      company_activity_summary: {
+        Args: { _company: string; _from: string; _to: string }
+        Returns: {
+          creates: number
+          deletes: number
+          images: number
+          last_at: string
+          total: number
+          updates: number
+          user_id: string
+          user_name: string
+        }[]
+      }
       company_has_members: { Args: { _company: string }; Returns: boolean }
       count_audit_log: { Args: never; Returns: number }
       current_user_companies: { Args: never; Returns: string[] }

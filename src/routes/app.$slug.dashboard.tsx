@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
 import { Switch } from "@/components/ui/switch";
@@ -107,6 +108,8 @@ function SearchPage() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hidingBulk, setHidingBulk] = useState(false);
+  const [deletingBulk, setDeletingBulk] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
 
   // Dialogs for submenu actions
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
@@ -252,6 +255,60 @@ function SearchPage() {
     setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
     toast.success(`${ids.length} produto(s) ocultado(s) das buscas.`);
     setHidingBulk(false);
+    clearSel();
+  };
+
+  const deleteSelected = async () => {
+    if (!currentCompanyId || selected.size === 0) return;
+    const ids = Array.from(selected);
+    const rows = (results ?? []).filter((p) => selected.has(p.id));
+    setDeletingBulk(true);
+
+    // Desvincula referências históricas (orçamentos, pedidos, demandas)
+    // para preservar o histórico sem bloquear a exclusão (FKs NO ACTION).
+    for (const table of ["quote_items", "order_items", "product_demands"] as const) {
+      const { error } = await (supabase.from(table) as any)
+        .update({ product_id: null })
+        .in("product_id", ids);
+      if (error) {
+        setDeletingBulk(false);
+        return toast.error(`Não foi possível desvincular ${table}: ${error.message}`);
+      }
+    }
+
+    const { error } = await supabase
+      .from("products")
+      .delete()
+      .in("id", ids)
+      .eq("company_id", currentCompanyId);
+    if (error) {
+      setDeletingBulk(false);
+      return toast.error(error.message);
+    }
+
+    // Remove SKUs da lista de ocultos para não auto-ocultar um futuro produto com o mesmo SKU.
+    const skus = rows.map((r) => r.sku).filter(Boolean);
+    if (skus.length) {
+      await (supabase.from("hidden_skus" as any) as any)
+        .delete()
+        .eq("company_id", currentCompanyId)
+        .in("sku", skus);
+    }
+
+    // Remove as imagens do storage (best-effort).
+    const MARK = "/storage/v1/object/public/product-images/";
+    const paths = rows
+      .map((r) => r.image_url)
+      .filter((u): u is string => !!u && u.includes(MARK))
+      .map((u) => u.split(MARK)[1]);
+    if (paths.length) {
+      await supabase.storage.from("product-images").remove(paths);
+    }
+
+    setResults((prev) => (prev ?? []).filter((p) => !selected.has(p.id)));
+    toast.success(`${ids.length} produto(s) excluído(s) permanentemente.`);
+    setDeletingBulk(false);
+    setDeleteDialogOpen(false);
     clearSel();
   };
 
@@ -684,9 +741,18 @@ function SearchPage() {
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-52">
-                        <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk}>
+                        <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk || deletingBulk}>
                           <EyeOff className="mr-2 h-4 w-4" />
                           {hidingBulk ? "Ocultando..." : "Ocultar"}
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => setDeleteDialogOpen(true)}
+                          disabled={hidingBulk || deletingBulk || selected.size === 0}
+                          className="text-destructive focus:text-destructive"
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Excluir
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -835,6 +901,27 @@ function SearchPage() {
         slug={slug}
         line={pendingLine}
       />
+      <AlertDialog open={deleteDialogOpen} onOpenChange={(o) => { if (!deletingBulk) setDeleteDialogOpen(o); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir {selected.size} produto{selected.size !== 1 ? "s" : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação é permanente: os produtos e suas imagens serão removidos do sistema e do banco de dados.
+              O histórico de orçamentos e pedidos será preservado. Esta ação não pode ser desfeita.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingBulk}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); void deleteSelected(); }}
+              disabled={deletingBulk}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deletingBulk ? "Excluindo..." : "Excluir permanentemente"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {/* Barra flutuante de ações em seleção */}
       {selectMode && selected.size > 0 && (
         <div className="fixed inset-x-0 bottom-4 z-40 mx-auto flex w-fit items-center gap-2 rounded-full border border-border bg-background px-3 py-2 shadow-lg sm:px-4">

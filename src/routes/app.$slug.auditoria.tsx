@@ -85,9 +85,22 @@ function AuditPage() {
   const [endDate, setEndDate] = useState("");
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [users, setUsers] = useState<SummaryRow[]>([]);
+  const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
   const [feed, setFeed] = useState<FeedRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!currentCompanyId || !isOwner) return;
+    let alive = true;
+    supabase.from("memberships").select("user_id").eq("company_id", currentCompanyId).then(async ({ data }) => {
+      const ids = [...new Set((data ?? []).map((member) => member.user_id))];
+      if (!ids.length) { if (alive) setMembers([]); return; }
+      const { data: profiles } = await supabase.from("profiles").select("id, name").in("id", ids);
+      if (alive) setMembers(ids.map((id) => ({ id, name: profiles?.find((p) => p.id === id)?.name ?? "Usuário" })));
+    });
+    return () => { alive = false; };
+  }, [currentCompanyId, isOwner]);
 
   useEffect(() => {
     if (!currentCompanyId || !isOwner) return;
@@ -128,6 +141,11 @@ function AuditPage() {
     (acc, r) => ({ images: acc.images + r.images, creates: acc.creates + r.creates, updates: acc.updates + r.updates, deletes: acc.deletes + r.deletes }),
     { images: 0, creates: 0, updates: 0, deletes: 0 },
   ), [summary]);
+  const selectableUsers = useMemo(() => {
+    const names = new Map(members.map((member) => [member.id, member.name]));
+    users.forEach((user) => names.set(user.user_id, user.user_name));
+    return [...names].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  }, [members, users]);
 
   if (!isOwner) return <AccessDenied description="Apenas o gestor pode ver a auditoria de usuários." />;
 
@@ -151,8 +169,8 @@ function AuditPage() {
             <SelectTrigger aria-label="Filtrar por usuário"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todos os usuários</SelectItem>
-              {users.map((user) => <SelectItem key={user.user_id} value={user.user_id}>{user.user_name}</SelectItem>)}
-              {userFilter && !users.some((user) => user.user_id === userFilter) && <SelectItem value={userFilter}>Usuário selecionado</SelectItem>}
+              {selectableUsers.map((user) => <SelectItem key={user.id} value={user.id}>{user.name}</SelectItem>)}
+              {userFilter && !selectableUsers.some((user) => user.id === userFilter) && <SelectItem value={userFilter}>Usuário selecionado</SelectItem>}
             </SelectContent>
           </Select>
         </label>
@@ -232,7 +250,7 @@ function AuditPage() {
           <div>
             <h2 className="font-semibold">Linha do tempo</h2>
             <p className="text-xs text-muted-foreground">
-              {userFilter ? `Filtrando: ${users.find((s) => s.user_id === userFilter)?.user_name ?? "usuário"}` : "Todos os usuários"} · até 300 ações mais recentes
+              {userFilter ? `Filtrando: ${selectableUsers.find((s) => s.id === userFilter)?.name ?? "usuário"}` : "Todos os usuários"} · até 300 ações mais recentes
             </p>
           </div>
           {userFilter && <Button type="button" size="sm" variant="ghost" onClick={() => setUserFilter(null)}>Ver todos</Button>}

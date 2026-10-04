@@ -50,7 +50,7 @@ export const Route = createFileRoute("/store/$slug")({
     const shareStock = search?.stock === "available" ? "available" : "all";
     const { data: companyRow } = await supabase
       .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter, og_image_url, og_title, og_description" as any)
+      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_show_brand_showcase, store_search_filter, og_image_url, og_title, og_description" as any)
       .eq("slug", params.slug)
       .maybeSingle();
     const company = companyRow as unknown as {
@@ -58,7 +58,7 @@ export const Route = createFileRoute("/store/$slug")({
       logo_url: string | null; whatsapp_number: string | null;
       primary_color: string | null; accent_color: string | null; store_display_name: string | null;
       show_prices: boolean | null;
-      store_default_stock_filter: "all" | "available" | null;
+      store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null;
       og_image_url: string | null;
       og_title: string | null;
       og_description: string | null;
@@ -95,6 +95,16 @@ export const Route = createFileRoute("/store/$slug")({
       .not("brand", "is", null);
     const allBrands = Array.from(
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
+    ).sort((a, b) => a.localeCompare(b));
+
+    const { data: catRows } = await supabase
+      .from("products")
+      .select("category")
+      .eq("company_id", company.id)
+      .eq("hidden" as any, false)
+      .not("category", "is", null);
+    const allCategories = Array.from(
+      new Set((catRows ?? []).map((r: any) => r.category).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
 
     // Carrega as marcas administradas no CRM e as logos associadas.
@@ -183,7 +193,7 @@ export const Route = createFileRoute("/store/$slug")({
 function StorePage() {
   const search = Route.useSearch();
   const loaderData = Route.useLoaderData() as {
-    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null; og_image_url: string | null; og_title: string | null; og_description: string | null };
+    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null; og_image_url: string | null; og_title: string | null; og_description: string | null };
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];

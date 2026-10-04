@@ -23,22 +23,69 @@ export function consumeOAuthRedirectTarget(): string | null {
   }
 }
 
-/**
- * Inicia o login com Google via broker da Lovable.
- *
- * - `target` deve ser um path interno seguro (ex.: "/dashboard"); é salvo em
- *   sessionStorage porque, no fluxo full-page, a página navega para o Google
- *   e retorna para a origem sem contexto.
- * - Se o broker retornar tokens (fluxo web_message na preview), a sessão é
- *   aplicada via `supabase.auth.setSession` e o redirecionamento fica a
- *   cargo do efeito de sessão da página chamadora.
- * - Se `redirected` for true, a página já está navegando para o Google.
- */
-export async function signInWithGoogle(target: string): Promise<void> {
+/** Detecta se o app está rodando dentro de um iframe (preview do editor). */
+function isInsideIframe(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function saveTarget(target: string): void {
   try {
     sessionStorage.setItem(TARGET_KEY, target);
   } catch {
     // sessionStorage indisponível: segue sem preservar o destino.
+  }
+}
+
+function clearTarget(): void {
+  try {
+    sessionStorage.removeItem(TARGET_KEY);
+  } catch {
+    // ignora
+  }
+}
+
+/**
+ * Inicia o login com Google.
+ *
+ * Dentro da preview do Lovable (iframe), o Google recusa abrir em frames
+ * (ERR_BLOCKED_BY_RESPONSE / X-Frame-Options). Nesse caso, geramos a URL de
+ * OAuth do Supabase sem redirect automático e a abrimos em uma NOVA ABA,
+ * onde o fluxo completa fora do iframe e retorna para a origem do app.
+ *
+ * Fora de iframe, usa o broker da Lovable (redirect full-page normal).
+ *
+ * - `target` deve ser um path interno seguro (ex.: "/dashboard"); é salvo em
+ *   sessionStorage porque o fluxo full-page navega para o Google e retorna
+ *   sem contexto.
+ * - Se o broker retornar tokens (fluxo web_message), a sessão é aplicada via
+ *   `supabase.auth.setSession` e o redirecionamento fica a cargo do efeito
+ *   de sessão da página chamadora.
+ */
+export async function signInWithGoogle(target: string): Promise<void> {
+  saveTarget(target);
+
+  if (isInsideIframe()) {
+    const redirectTo = `${window.location.origin}${target}`;
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo, skipBrowserRedirect: true },
+    });
+
+    if (error || !data?.url) {
+      clearTarget();
+      throw error ?? new Error("Não foi possível gerar a URL de login do Google.");
+    }
+
+    const popup = window.open(data.url, "_blank", "noopener,noreferrer");
+    if (!popup) {
+      // Popup bloqueado: último recurso é navegar a própria aba.
+      window.location.href = data.url;
+    }
+    return;
   }
 
   const { tokens, error, redirected } = await lovable.auth.signInWithOAuth("google", {
@@ -46,11 +93,7 @@ export async function signInWithGoogle(target: string): Promise<void> {
   });
 
   if (error) {
-    try {
-      sessionStorage.removeItem(TARGET_KEY);
-    } catch {
-      // ignora
-    }
+    clearTarget();
     throw error;
   }
 
@@ -59,11 +102,7 @@ export async function signInWithGoogle(target: string): Promise<void> {
   if (tokens) {
     const { error: sessionError } = await supabase.auth.setSession(tokens);
     if (sessionError) {
-      try {
-        sessionStorage.removeItem(TARGET_KEY);
-      } catch {
-        // ignora
-      }
+      clearTarget();
       throw sessionError;
     }
   }

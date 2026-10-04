@@ -20,6 +20,10 @@ export const Route = createFileRoute("/")({
         content:
           "Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.",
       },
+      { property: "og:title", content: "Uvendedor — Controle suas vendas, estoque e crescimento" },
+      { property: "og:description", content: "Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LandingPage,
@@ -273,7 +277,7 @@ function LandingPage() {
             <Link to="/" className="hover:text-foreground">Privacidade</Link>
             <Link to="/" className="hover:text-foreground">Suporte</Link>
           </nav>
-          <p className="mt-2">© 2026 Uvendedor | Desenvolvido por AGSistemas. Todos os direitos reservados.</p>
+          <p className="mt-2">© 2026 Uvendedor. Todos os direitos reservados.</p>
         </div>
       </footer>
     </div>

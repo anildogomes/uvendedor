@@ -1,6 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
-import { Check, ChevronDown, ChevronRight, ClipboardList, FileText, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  EllipsisVertical,
+  FileText,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -24,6 +36,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -33,6 +52,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/orders")({
   head: () => ({ meta: [{ title: "Pedidos — Uvendedor" }] }),
@@ -60,8 +80,7 @@ interface QuoteRow {
   created_at: string;
   installments: number | null;
   interval_days: number | null;
-  
-  
+
   expected_delivery: string | null;
   notes: string | null;
   quote_items?: QuoteItem[];
@@ -75,6 +94,8 @@ const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED"]);
 
 type TabKey = "open" | "closed";
 type PeriodKey = "today" | "week" | "month" | "quarter" | "year" | "all";
+type OriginKey = "all" | "store" | "crm";
+type SortKey = "recent" | "oldest" | "highest" | "lowest";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
   today: "Hoje",
@@ -84,6 +105,37 @@ const PERIOD_LABELS: Record<PeriodKey, string> = {
   year: "Neste ano",
   all: "Todo período",
 };
+
+const SORT_LABELS: Record<SortKey, string> = {
+  recent: "Mais recentes",
+  oldest: "Mais antigos",
+  highest: "Maior valor",
+  lowest: "Menor valor",
+};
+
+const STATUS_META: Record<string, { label: string; cls: string }> = {
+  DRAFT: { label: "Rascunho", cls: "bg-muted text-muted-foreground" },
+  SENT: { label: "Enviado", cls: "bg-status-sent/10 text-status-sent border border-status-sent/25" },
+  APPROVED: { label: "Aprovado", cls: "bg-status-approved/10 text-status-approved border border-status-approved/25" },
+  CONVERTED: { label: "Fechado", cls: "bg-status-converted/10 text-status-converted border border-status-converted/25" },
+  REJECTED: { label: "Recusado", cls: "bg-status-rejected/10 text-status-rejected border border-status-rejected/25" },
+  CANCELED: { label: "Cancelado", cls: "bg-status-neutral/10 text-status-neutral border border-status-neutral/25" },
+};
+
+function StatusBadge({ status, className }: { status: string | null; className?: string }) {
+  const meta = STATUS_META[status ?? "DRAFT"] ?? STATUS_META.DRAFT;
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
+        meta.cls,
+        className,
+      )}
+    >
+      {meta.label}
+    </span>
+  );
+}
 
 function startOfPeriod(p: PeriodKey): Date | null {
   const now = new Date();
@@ -133,7 +185,6 @@ function formatDate(s: string | null): string {
   return d.toLocaleDateString("pt-BR");
 }
 
-
 function buildWhatsAppText(r: QuoteRow): string {
   const items = r.quote_items ?? [];
   const lines: string[] = [];
@@ -154,18 +205,13 @@ function buildWhatsAppText(r: QuoteRow): string {
     lines.push(`Pagamento: ${r.installments}x a cada ${r.interval_days} dias`);
   }
   if (r.expected_delivery) lines.push(`Previsão de entrega: ${formatDate(r.expected_delivery)}`);
-  
+
   if (r.notes) lines.push(`Obs.: ${r.notes}`);
   return lines.join("\n");
 }
 
-
-
-
 const SELECT_COLS =
   "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
-
-type OriginKey = "all" | "store" | "crm";
 
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
@@ -175,6 +221,7 @@ function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabKey>("open");
   const [period, setPeriod] = useState<PeriodKey>("month");
+  const [sortKey, setSortKey] = useState<SortKey>("recent");
   const [query, setQuery] = useState("");
   const [originFilter, setOriginFilter] = useState<OriginKey>("all");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -274,6 +321,8 @@ function OrdersPage() {
     () => filteredByPeriod.filter((r) => (r.origin ?? "CRM") === "STORE").length,
     [filteredByPeriod],
   );
+  const crmCount = filteredByPeriod.length - storeCount;
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     let out = list;
@@ -282,8 +331,46 @@ function OrdersPage() {
       out = out.filter((r) => (r.origin ?? "CRM") === want);
     }
     if (!q) return out;
-    return out.filter((r) => (r.customer_name ?? "").toLowerCase().includes(q));
+    return out.filter((r) => {
+      const haystack = [
+        r.customer_name ?? "",
+        r.customer_company ?? "",
+        r.number != null ? String(r.number) : "",
+        (r.quote_items ?? []).map((i) => i.product_name ?? "").join(" "),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(q);
+    });
   }, [list, query, originFilter]);
+
+  const sorted = useMemo(() => {
+    const arr = [...visible];
+    const t = (r: QuoteRow) => new Date(r.created_at).getTime();
+    switch (sortKey) {
+      case "oldest":
+        arr.sort((a, b) => t(a) - t(b));
+        break;
+      case "highest":
+        arr.sort((a, b) => Number(b.total ?? 0) - Number(a.total ?? 0));
+        break;
+      case "lowest":
+        arr.sort((a, b) => Number(a.total ?? 0) - Number(b.total ?? 0));
+        break;
+      default:
+        arr.sort((a, b) => t(b) - t(a));
+    }
+    return arr;
+  }, [visible, sortKey]);
+
+  const openTotal = useMemo(() => open.reduce((s, r) => s + Number(r.total ?? 0), 0), [open]);
+  const closedTotal = useMemo(() => closed.reduce((s, r) => s + Number(r.total ?? 0), 0), [closed]);
+
+  const hasFilters = query.trim() !== "" || originFilter !== "all";
+  const clearFilters = () => {
+    setQuery("");
+    setOriginFilter("all");
+  };
 
   const toggleExpand = (id: string) =>
     setExpanded((e) => ({ ...e, [id]: !e[id] }));
@@ -329,117 +416,139 @@ function OrdersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <h1 className="mb-4 text-2xl font-semibold">Pedidos</h1>
-
-      <div className="rounded-xl border border-border bg-background p-3 shadow-sm">
-        <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/50 p-1">
-          <button
-            onClick={() => setTab("open")}
-            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-              tab === "open"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Em aberto <span className="text-muted-foreground">({open.length})</span>
-          </button>
-          <button
-            onClick={() => setTab("closed")}
-            className={`rounded-md px-4 py-2 text-sm font-medium transition-colors ${
-              tab === "closed"
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Fechado <span className="text-muted-foreground">({closed.length})</span>
-          </button>
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      {/* Cabeçalho */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Pedidos</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
+            Orçamentos em aberto e pedidos fechados da sua empresa.
+          </p>
         </div>
-
-        <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/50 p-1">
-          {([
-            { k: "all", label: `Todos (${filteredByPeriod.length})` },
-            { k: "store", label: `Loja virtual (${storeCount})` },
-            { k: "crm", label: `CRM (${filteredByPeriod.length - storeCount})` },
-          ] as { k: OriginKey; label: string }[]).map((o) => (
-            <button
-              key={o.k}
-              onClick={() => setOriginFilter(o.k)}
-              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
-                originFilter === o.k
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-
-
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar CPF, CNPJ, razão social..."
-              className="pl-9"
-            />
-          </div>
-          <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-            <SelectTrigger className="sm:w-48">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(PERIOD_LABELS) as PeriodKey[]).map((k) => (
-                <SelectItem key={k} value={k}>
-                  {PERIOD_LABELS[k]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
             <Link to="/app/$slug/lixeira" params={{ slug }}>
-              <Trash2 className="mr-1 h-4 w-4" /> Lixeira
+              <Trash2 className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Lixeira</span>
             </Link>
           </Button>
           <Button asChild>
             <Link to="/app/$slug/orders/new" params={{ slug }}>
-              <Plus className="mr-1 h-4 w-4" /> Novo
+              <Plus className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Novo pedido</span>
             </Link>
           </Button>
         </div>
       </div>
 
-      <div className="mt-4">
-        {loading ? (
-          <p className="rounded-xl border border-dashed border-border bg-background py-16 text-center text-sm text-muted-foreground">
-            Carregando...
-          </p>
-        ) : visible.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background px-6 py-16 text-center">
-            <div className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-muted text-muted-foreground">
-              <ClipboardList className="h-6 w-6" />
-            </div>
-            <h3 className="text-base font-semibold">Nenhum pedido encontrado</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {tab === "open"
-                ? "Não há pedidos aguardando atendimento neste período."
-                : "Não há pedidos fechados neste período."}
-            </p>
+      {/* Resumo — cada cartão também funciona como aba */}
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <StatCard
+          icon={<Clock className="h-4 w-4" />}
+          label="Em aberto"
+          count={open.length}
+          total={openTotal}
+          active={tab === "open"}
+          onClick={() => setTab("open")}
+        />
+        <StatCard
+          icon={<Check className="h-4 w-4" />}
+          label="Fechados"
+          count={closed.length}
+          total={closedTotal}
+          active={tab === "closed"}
+          onClick={() => setTab("closed")}
+        />
+      </div>
+
+      {/* Barra de filtros */}
+      <div className="mt-4 rounded-xl border border-border bg-background p-3 shadow-sm">
+        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar cliente, empresa ou nº do pedido..."
+              className="pl-9"
+            />
           </div>
+          <div className="grid grid-cols-2 gap-2 lg:w-96 lg:shrink-0">
+            <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+              <SelectTrigger aria-label="Período">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(PERIOD_LABELS) as PeriodKey[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {PERIOD_LABELS[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+              <SelectTrigger aria-label="Ordenação">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+                  <SelectItem key={k} value={k}>
+                    {SORT_LABELS[k]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          {([
+            { k: "all", label: `Todos (${filteredByPeriod.length})` },
+            { k: "store", label: `Loja virtual (${storeCount})` },
+            { k: "crm", label: `CRM (${crmCount})` },
+          ] as { k: OriginKey; label: string }[]).map((o) => (
+            <button
+              key={o.k}
+              onClick={() => setOriginFilter(o.k)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                originFilter === o.k
+                  ? "border-primary/30 bg-primary/10 text-primary"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Contagem */}
+      {!loading && sorted.length > 0 && (
+        <p className="mt-4 px-1 text-xs text-muted-foreground">
+          {sorted.length} {sorted.length === 1 ? "pedido" : "pedidos"} · {PERIOD_LABELS[period].toLowerCase()}
+        </p>
+      )}
+
+      {/* Lista */}
+      <div className="mt-2">
+        {loading ? (
+          <ListSkeleton />
+        ) : sorted.length === 0 ? (
+          <EmptyState
+            tab={tab}
+            hasFilters={hasFilters}
+            onClear={clearFilters}
+            newOrderHref={{ to: "/app/$slug/orders/new", params: { slug } }}
+          />
         ) : (
           <>
-          {/* Mobile: swipe row */}
-          <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:hidden">
-            {visible.map((r) => {
-              const isClosed = CLOSED_STATUSES.has(r.status ?? "");
-              return (
+            {/* Mobile: linha com swipe */}
+            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:hidden">
+              {sorted.map((r) => (
                 <MobileOrderRow
                   key={r.id}
                   r={r}
-                  isClosed={isClosed}
+                  isClosed={CLOSED_STATUSES.has(r.status ?? "")}
                   busy={busyId === r.id}
                   onOpen={() => setMobileDetail(r)}
                   onEdit={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
@@ -448,200 +557,107 @@ function OrdersPage() {
                   onWhats={() => handleWhatsApp(r)}
                   onPdf={() => handlePdf(r)}
                 />
-              );
-            })}
-          </ul>
-          {/* Desktop: expandable rows */}
-          <ul className="hidden divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:block">
-            {visible.map((r) => {
-              const items = r.quote_items ?? [];
-              const itemCount = items.length;
-              const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
-              const isOpen = expanded[r.id];
-              const isClosed = CLOSED_STATUSES.has(r.status ?? "");
-              return (
-                <li key={r.id} className="group transition-colors hover:bg-muted/30">
-                  <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
-                    <button
-                      type="button"
-                      onClick={() => toggleExpand(r.id)}
-                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                    >
-                      {isOpen ? (
-                        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      ) : (
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
-                          {(r.origin ?? "CRM") === "STORE" && (
-                            <span className="shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                              Loja virtual
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          {r.customer_company ? <><span className="font-medium text-foreground/80">Empresa:</span> {r.customer_company} · </> : null}
-                          {formatDate(r.created_at)} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base">
-                        {brl.format(Number(r.total ?? 0))}
-                      </span>
-                    </button>
-
-                    <div className="flex shrink-0 items-center gap-1">
+              ))}
+            </ul>
+            {/* Desktop: linhas expansíveis */}
+            <ul className="hidden divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:block">
+              {sorted.map((r) => {
+                const items = r.quote_items ?? [];
+                const itemCount = items.length;
+                const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
+                const isOpen = expanded[r.id];
+                const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+                return (
+                  <li key={r.id} className="group transition-colors hover:bg-muted/30">
+                    <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
                       <button
                         type="button"
-                        aria-label="Editar pedido"
-                        title="Editar pedido"
-                        onClick={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
-                        className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        onClick={() => toggleExpand(r.id)}
+                        aria-expanded={isOpen}
+                        aria-label={isOpen ? "Recolher itens do pedido" : "Ver itens do pedido"}
+                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Enviar via WhatsApp"
-                        title="Enviar via WhatsApp"
-                        onClick={() => handleWhatsApp(r)}
-                        className="hidden h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:grid"
-                      >
-                        <WhatsAppIcon className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Baixar PDF"
-                        title="Baixar PDF"
-                        onClick={() => handlePdf(r)}
-                        className="hidden h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:grid"
-                      >
-                        <FileText className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Aprovar e fechar pedido"
-                        title="Aprovar e fechar pedido"
-                        onClick={() => handleApprove(r)}
-                        disabled={busyId === r.id || isClosed}
-                        className="grid h-8 w-8 place-items-center rounded-md bg-emerald-600 text-white transition-colors hover:bg-emerald-700 disabled:opacity-40"
-                      >
-                        <Check className="h-4 w-4" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Excluir"
-                        onClick={() => setPendingDelete(r)}
-                        disabled={busyId === r.id}
-                        className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground/60 transition-colors hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-
-
-
-                  {isOpen && (
-                    <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
-                      <div>
-                        <div className="mb-2 flex items-baseline justify-between gap-2">
-                          <p className="text-xs font-semibold uppercase text-muted-foreground">
-                            Itens
-                          </p>
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/80">
-                            {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
-                          </span>
-                        </div>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-sm">
-                            <thead className="text-xs text-muted-foreground">
-                              <tr className="border-b border-border">
-                                <th className="py-1 pr-3 text-left font-medium w-12">Nº</th>
-                                <th className="py-1 pr-3 text-left font-medium">Ref</th>
-                                <th className="py-1 pr-3 text-left font-medium">Produto</th>
-                                <th className="py-1 pr-3 text-right font-medium w-[104px]">Preço Unit.</th>
-                                <th className="py-1 pr-3 text-center font-medium w-12">Qtd</th>
-                                <th className="py-1 text-right font-medium">Subtotal</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {items.map((i, idx) => {
-                                const q = Number(i.quantity ?? 0);
-                                const p = Number(i.price ?? 0);
-                                return (
-                                  <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
-                                    <td className="py-2 pr-3 text-left tabular-nums w-12">{idx + 1}</td>
-                                    <td className="py-2 pr-3 text-left text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
-                                    <td className="py-2 pr-3 text-left">{i.product_name ?? "—"}</td>
-                                    <td className="py-2 pr-3 text-right tabular-nums">{brl.format(p)}</td>
-                                    <td className="py-2 pr-3 text-center tabular-nums w-12">{q}</td>
-                                    <td className="py-2 text-right font-medium tabular-nums">
-                                      {brl.format(q * p)}
-                                    </td>
-                                  </tr>
-                                );
-                              })}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-
-                      <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
-                        <div>
-                          <p className="text-xs text-muted-foreground">Pagamento</p>
-                          <p className="font-medium">
-                            {(r.installments ?? 1) > 1
-                              ? `${r.installments}x a cada ${r.interval_days} dias`
-                              : "À vista"}
+                        {isOpen ? (
+                          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        ) : (
+                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
+                            <StatusBadge status={r.status} />
+                            {(r.origin ?? "CRM") === "STORE" && (
+                              <span className="shrink-0 rounded-full bg-status-converted/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-status-converted">
+                                Loja virtual
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                            {r.customer_company ? <><span className="font-medium text-foreground/80">{r.customer_company}</span> · </> : null}
+                            {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
                           </p>
                         </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
-                          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs text-muted-foreground">Desconto</p>
-                          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
-                        </div>
-                      </div>
+                        <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base">
+                          {brl.format(Number(r.total ?? 0))}
+                        </span>
+                      </button>
 
-                      <div className="mt-4">
-                        <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
-                          {(r.installments ?? 1) > 1 ? "Vencimentos" : "Vencimento"}
-                        </p>
-                        <ul className="flex flex-wrap gap-1.5">
-                          {computeDueDates(r).map((d, idx, arr) => (
-                            <li
-                              key={idx}
-                              className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
+                      <div className="flex shrink-0 items-center gap-1">
+                        {!isClosed && (
+                          <Button
+                            size="sm"
+                            className="h-8 gap-1 px-2.5"
+                            onClick={() => handleApprove(r)}
+                            disabled={busyId === r.id}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Aprovar
+                          </Button>
+                        )}
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button
+                              type="button"
+                              aria-label="Mais ações do pedido"
+                              className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                             >
-                              {arr.length > 1 && (
-                                <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
-                              )}
-                              {d.toLocaleDateString("pt-BR")}
-                            </li>
-                          ))}
-                        </ul>
+                              <EllipsisVertical className="h-4 w-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}>
+                              <Pencil className="mr-2 h-4 w-4" /> Editar
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleWhatsApp(r)}>
+                              <WhatsAppIcon className="mr-2 h-4 w-4" /> Enviar WhatsApp
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handlePdf(r)}>
+                              <FileText className="mr-2 h-4 w-4" /> Baixar PDF
+                            </DropdownMenuItem>
+                            {!isClosed && (
+                              <DropdownMenuItem onClick={() => handleApprove(r)} disabled={busyId === r.id}>
+                                <Check className="mr-2 h-4 w-4" /> Aprovar e fechar
+                              </DropdownMenuItem>
+                            )}
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() => setPendingDelete(r)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
-
-
-
-                      {r.notes && (
-                        <div className="mt-4">
-                          <p className="text-xs font-semibold uppercase text-muted-foreground">
-                            Observações
-                          </p>
-                          <p className="mt-1 whitespace-pre-wrap">{r.notes}</p>
-                        </div>
-                      )}
                     </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+
+                    {isOpen && (
+                      <OrderDetailPanel r={r} isClosed={isClosed} />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </>
         )}
       </div>
@@ -686,6 +702,215 @@ function OrdersPage() {
     </div>
   );
 }
+
+/* ---------- Cartão de resumo / aba ---------- */
+
+function StatCard({
+  icon,
+  label,
+  count,
+  total,
+  active,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  count: number;
+  total: number;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active
+          ? "border-primary/40 bg-primary/5 ring-1 ring-primary/25"
+          : "border-border bg-background hover:bg-muted/40",
+      )}
+    >
+      <div className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-primary" : "text-muted-foreground")}>
+        {icon}
+        {label}
+      </div>
+      <div className="mt-2 text-2xl font-semibold tabular-nums leading-none">{count}</div>
+      <div className="mt-1 text-xs text-muted-foreground tabular-nums">{brl.format(total)}</div>
+    </button>
+  );
+}
+
+/* ---------- Estado vazio ---------- */
+
+function EmptyState({
+  tab,
+  hasFilters,
+  onClear,
+  newOrderHref,
+}: {
+  tab: TabKey;
+  hasFilters: boolean;
+  onClear: () => void;
+  newOrderHref: { to: "/app/$slug/orders/new"; params: { slug: string } };
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background px-6 py-16 text-center">
+      <div className="mb-4 grid h-14 w-14 place-items-center rounded-full bg-muted text-muted-foreground">
+        {tab === "open" ? <ClipboardList className="h-6 w-6" /> : <Check className="h-6 w-6" />}
+      </div>
+      <h3 className="text-base font-semibold">
+        {hasFilters
+          ? "Nenhum pedido encontrado"
+          : tab === "open"
+            ? "Nenhum pedido em aberto"
+            : "Nenhum pedido fechado"}
+      </h3>
+      <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+        {hasFilters
+          ? "Ajuste a busca ou os filtros para ver mais resultados."
+          : tab === "open"
+            ? "Crie um novo orçamento ou aguarde pedidos da loja virtual."
+            : "Pedidos fechados, recusados ou cancelados aparecem aqui."}
+      </p>
+      <div className="mt-4 flex items-center gap-2">
+        {hasFilters && (
+          <Button variant="outline" size="sm" onClick={onClear}>
+            Limpar filtros
+          </Button>
+        )}
+        {tab === "open" && (
+          <Button size="sm" asChild>
+            <Link {...newOrderHref}>
+              <Plus className="mr-1 h-4 w-4" /> Novo pedido
+            </Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Carregamento ---------- */
+
+function ListSkeleton() {
+  return (
+    <div className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-4">
+          <div className="h-8 w-8 shrink-0 animate-pulse rounded-md bg-muted" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-3.5 w-1/3 animate-pulse rounded bg-muted" />
+            <div className="h-2.5 w-1/2 animate-pulse rounded bg-muted/70" />
+          </div>
+          <div className="h-3.5 w-24 animate-pulse rounded bg-muted" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- Painel de detalhes (desktop) ---------- */
+
+function OrderDetailPanel({ r, isClosed }: { r: QuoteRow; isClosed: boolean }) {
+  const items = r.quote_items ?? [];
+  return (
+    <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
+      <div>
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
+            Itens
+          </p>
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/80">
+            {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground">
+              <tr className="border-b border-border">
+                <th className="w-12 py-1 pr-3 text-left font-medium">Nº</th>
+                <th className="py-1 pr-3 text-left font-medium">Ref</th>
+                <th className="py-1 pr-3 text-left font-medium">Produto</th>
+                <th className="w-[104px] py-1 pr-3 text-right font-medium">Preço Unit.</th>
+                <th className="w-12 py-1 pr-3 text-center font-medium">Qtd</th>
+                <th className="py-1 text-right font-medium">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((i, idx) => {
+                const q = Number(i.quantity ?? 0);
+                const p = Number(i.price ?? 0);
+                return (
+                  <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
+                    <td className="w-12 py-2 pr-3 text-left tabular-nums">{idx + 1}</td>
+                    <td className="py-2 pr-3 text-left text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
+                    <td className="py-2 pr-3 text-left">{i.product_name ?? "—"}</td>
+                    <td className="py-2 pr-3 text-right tabular-nums">{brl.format(p)}</td>
+                    <td className="w-12 py-2 pr-3 text-center tabular-nums">{q}</td>
+                    <td className="py-2 text-right font-medium tabular-nums">
+                      {brl.format(q * p)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+        <div>
+          <p className="text-xs text-muted-foreground">Pagamento</p>
+          <p className="font-medium">
+            {(r.installments ?? 1) > 1
+              ? `${r.installments}x a cada ${r.interval_days} dias`
+              : "À vista"}
+          </p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Previsão de entrega</p>
+          <p className="font-medium">{formatDate(r.expected_delivery)}</p>
+        </div>
+        <div>
+          <p className="text-xs text-muted-foreground">Desconto</p>
+          <p className="font-medium">{brl.format(Number(r.discount ?? 0))}</p>
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+          {(r.installments ?? 1) > 1 ? "Vencimentos" : "Vencimento"}
+        </p>
+        <ul className="flex flex-wrap gap-1.5">
+          {computeDueDates(r).map((d, idx, arr) => (
+            <li
+              key={idx}
+              className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
+            >
+              {arr.length > 1 && (
+                <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
+              )}
+              {d.toLocaleDateString("pt-BR")}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {r.notes && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold uppercase text-muted-foreground">
+            Observações
+          </p>
+          <p className="mt-1 whitespace-pre-wrap">{r.notes}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Linha mobile com swipe ---------- */
 
 interface MobileRowProps {
   r: QuoteRow;
@@ -751,7 +976,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
 
   return (
     <li className="relative overflow-hidden bg-background">
-      {/* Action layer behind */}
+      {/* Ações atrás da linha */}
       <div className="absolute inset-y-0 right-0 flex" style={{ width: ACTIONS_W }}>
         <button
           type="button"
@@ -764,7 +989,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         <button
           type="button"
           onClick={() => { setDx(0); onPdf(); }}
-          className="grid w-12 place-items-center bg-slate-600 text-white"
+          className="grid w-12 place-items-center bg-muted-foreground text-background"
           aria-label="PDF"
         >
           <FileText className="h-4 w-4" />
@@ -773,7 +998,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
           type="button"
           disabled={isClosed || busy}
           onClick={() => { setDx(0); onApprove(); }}
-          className="grid w-12 place-items-center bg-emerald-600 text-white disabled:opacity-40"
+          className="grid w-12 place-items-center bg-primary text-primary-foreground disabled:opacity-40"
           aria-label="Aprovar"
         >
           <Check className="h-5 w-5" />
@@ -789,7 +1014,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         </button>
       </div>
 
-      {/* Foreground row */}
+      {/* Linha visível */}
       <button
         type="button"
         onClick={handleClick}
@@ -800,17 +1025,13 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
       >
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline gap-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
-            {(r.origin ?? "CRM") === "STORE" && (
-              <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                Loja
-              </span>
-            )}
+            <StatusBadge status={r.status} />
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {r.customer_company ? <><span className="font-medium text-foreground/80">Empresa:</span> {r.customer_company} · </> : null}
-            {formatDate(r.created_at)} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}
+            {r.customer_company ? <><span className="font-medium text-foreground/80">{r.customer_company}</span> · </> : null}
+            {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}
           </p>
         </div>
         <span className="shrink-0 text-sm font-bold tabular-nums">
@@ -841,8 +1062,11 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
         {row && (
           <>
             <SheetHeader className="border-b border-border px-4 py-3 text-left">
-              <SheetTitle className="text-base">
-                {isClosed ? "Pedido" : "Orçamento"} Nº {row.number ?? "-"}
+              <SheetTitle className="flex items-center gap-2 text-base">
+                <span>
+                  {isClosed ? "Pedido" : "Orçamento"} Nº {row.number ?? "-"}
+                </span>
+                <StatusBadge status={row.status} />
               </SheetTitle>
               <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}{row.customer_company ? ` · ${row.customer_company}` : ""}</p>
             </SheetHeader>
@@ -857,7 +1081,7 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                     return (
                       <li key={i.id ?? idx} className="flex items-start justify-between gap-3 px-3 py-2">
                         <div className="min-w-0 flex gap-2">
-                          <span className="shrink-0 text-xs text-muted-foreground tabular-nums pt-0.5">{idx + 1}.</span>
+                          <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{idx + 1}.</span>
                           <div className="min-w-0">
                             {i.product_sku && (
                               <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{i.product_sku}</p>
@@ -911,9 +1135,6 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                 </ul>
               </div>
 
-
-
-
               {row.notes && (
                 <div>
                   <p className="text-xs font-semibold uppercase text-muted-foreground">Observações</p>
@@ -933,7 +1154,7 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                 <FileText className="mr-1 h-4 w-4" /> PDF
               </Button>
               {!isClosed ? (
-                <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => onApprove(row)}>
+                <Button onClick={() => onApprove(row)}>
                   <Check className="mr-1 h-4 w-4" /> Aprovar
                 </Button>
               ) : (

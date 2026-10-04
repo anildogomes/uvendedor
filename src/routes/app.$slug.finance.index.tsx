@@ -123,7 +123,7 @@ function FinancePage() {
   };
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
+    <div className="mx-auto w-full min-w-0 max-w-6xl overflow-hidden px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Wallet className="h-4 w-4" /> Financeiro</div>

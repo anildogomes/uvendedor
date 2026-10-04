@@ -20,6 +20,10 @@ export const Route = createFileRoute("/")({
         content:
           "Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.",
       },
+      { property: "og:title", content: "Uvendedor — Controle suas vendas, estoque e crescimento" },
+      { property: "og:description", content: "Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: LandingPage,

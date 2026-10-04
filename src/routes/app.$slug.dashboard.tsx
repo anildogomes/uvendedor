@@ -224,8 +224,6 @@ function SearchPage() {
     const storeUrl = `${base}/${slug}?skus=${encodeURIComponent(skus.join(","))}`;
     try {
       await navigator.clipboard.writeText(storeUrl);
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2000);
       toast.success("Link copiado! Compartilhe com seus clientes.");
     } catch {
       toast.error("Não foi possível copiar o link.");

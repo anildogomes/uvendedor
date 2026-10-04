@@ -220,7 +220,7 @@ function AdminPage() {
                             <Button variant="ghost" size="sm" onClick={() => copyLink(c.slug)} title="Copiar link">
                               <Copy className="h-4 w-4" />
                             </Button>
-                            <Link to="/store/$slug" params={{ slug: c.slug }}>
+                            <Link to="/store/$slug" params={{ slug: c.slug }} search={{ q: "", brand: "__all", stock: "all" }}>
                               <Button variant="ghost" size="sm" title="Abrir loja">
                                 <ExternalLink className="h-4 w-4" />
                               </Button>

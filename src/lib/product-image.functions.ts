@@ -112,7 +112,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
         action: "product.image.upload",
         entity_type: "product",
         entity_id: product.id,
-        entity_name: product.name ?? "Produto",
+        entity_name: (product as { name?: string | null }).name ?? "Produto",
         metadata: { image_url: publicUrl },
       });
     } catch (auditErr) {

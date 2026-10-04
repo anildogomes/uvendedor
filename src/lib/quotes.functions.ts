@@ -30,8 +30,7 @@ export const createQuote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => createSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, session } = context;
-    const userId = session.user.id;
+    const { supabase, userId } = context as unknown as { supabase: typeof context.supabase; userId: string };
 
     // Confirma membro ativo (RLS reforça, mas validamos cedo)
     const { data: mem } = await supabase

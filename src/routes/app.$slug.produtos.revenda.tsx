@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { importResaleProducts, listResaleCompanies, searchResaleProducts } from "@/lib/resale.functions";
+import { importResaleProducts, listResaleCompanies, listResaleBrands, searchResaleProducts } from "@/lib/resale.functions";
 
 export const Route = createFileRoute("/app/$slug/produtos/revenda")({
   head: () => ({ meta: [{ title: "Revender produtos — Uvendedor" }] }),
@@ -33,6 +33,8 @@ function RevendaPage() {
   const doImport = useServerFn(importResaleProducts);
 
   const [companies, setCompanies] = useState<Company[]>([]);
+  const [brands, setBrands] = useState<string[]>([]);
+  const [brandFilter, setBrandFilter] = useState("__all");
   const [source, setSource] = useState("");
   const [query, setQuery] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(false);
@@ -62,7 +64,7 @@ function RevendaPage() {
     setSearching(true);
     setSelected(new Set());
     try {
-      setRows(await search({ data: { sourceCompanyId: source, targetCompanyId: currentCompanyId, query, onlyAvailable } }));
+      setRows(await search({ data: { sourceCompanyId: source, targetCompanyId: currentCompanyId, query, onlyAvailable, brandFilter: brandFilter !== "__all" ? brandFilter : null } }));
     } catch (err) {
       toast.error((err as Error).message);
     } finally {
@@ -107,20 +109,31 @@ function RevendaPage() {
         <select
           aria-label="Empresa fornecedora"
           value={source}
-          onChange={(e) => { setSource(e.target.value); setRows([]); setSelected(new Set()); }}
+          onChange={(e) => { setSource(e.target.value); setRows([]); setSelected(new Set()); setBrands([]); setBrandFilter("__all"); listBrands(e.target.value); }}
           className="h-10 rounded-md border border-input bg-background px-3 text-sm"
         >
           <option value="">Escolha a empresa…</option>
           {companies.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, SKU, marca, categoria…" className="h-10 pl-9" />
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Nome, SKU, marca, categoria…" className="h-10 pl-9" />
+          </div>
+          <select
+            aria-label="Filtrar por marca"
+            value={brandFilter}
+            onChange={(e) => setBrandFilter(e.target.value)}
+            className="h-10 w-36 shrink-0 rounded-md border border-input bg-background px-2 text-sm sm:w-44"
+          >
+            <option value="__all">Todas as marcas</option>
+            {brands.map((b) => <option key={b} value={b}>{b}</option>)}
+          </select>
         </div>
         <Button type="submit" disabled={searching || !source} className="h-10">
           {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : "Buscar"}
         </Button>
-        <label className="flex items-center gap-2 text-sm md:col-span-3">
+        <label className="flex items-center gap-2 text-sm md:col-span-4">
           <Switch checked={onlyAvailable} onCheckedChange={setOnlyAvailable} /> Apenas com estoque
         </label>
       </form>

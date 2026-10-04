@@ -953,6 +953,13 @@ function SearchPage() {
           </span>
           <button
             type="button"
+            onClick={toggleSelectAll}
+            className="hidden h-8 items-center rounded-full bg-[#F1F5F9] px-3 text-xs font-medium text-[#334155] transition hover:bg-[#E2E8F0] hover:text-primary sm:inline-flex"
+          >
+            {allVisibleSelected ? "Limpar" : `Selecionar tudo (${sortedProducts.length})`}
+          </button>
+          <button
+            type="button"
             onClick={clearSel}
             className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-destructive"
             aria-label="Cancelar seleção"

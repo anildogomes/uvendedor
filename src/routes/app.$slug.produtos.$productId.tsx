@@ -20,6 +20,7 @@ const productSchema = z.object({
   brand: z.string().trim().max(80, "Marca muito longa").optional(),
   category: z.string().trim().max(80, "Categoria muito longa").optional(),
   price: z.number().finite("Preço inválido").min(0, "Preço não pode ser negativo"),
+  cost_price: z.number().finite("Valor de compra inválido").min(0, "Valor de compra não pode ser negativo").nullable(),
   stock: z.number().int("Estoque deve ser inteiro").min(0, "Estoque não pode ser negativo").nullable(),
 });
 
@@ -34,7 +35,7 @@ interface AuditEntry {
 }
 
 const FIELD_LABEL: Record<string, string> = {
-  name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", stock: "Estoque",
+  name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", cost_price: "Valor de compra", stock: "Estoque",
 };
 
 export const Route = createFileRoute("/app/$slug/produtos/$productId")({
@@ -49,6 +50,7 @@ interface Product {
   brand: string | null;
   category: string | null;
   price: number | string;
+  cost_price?: number | string | null;
   stock: number | null;
   image_url: string | null;
   company_id: string;

@@ -19,6 +19,7 @@ const productSchema = z.object({
   brand: z.string().trim().max(80).optional(),
   category: z.string().trim().max(80).optional(),
   price: z.number().finite().min(0, "Preço não pode ser negativo"),
+  cost_price: z.number().finite("Valor de compra inválido").min(0, "Valor de compra não pode ser negativo").nullable(),
   stock: z.number().int("Estoque deve ser inteiro").min(0, "Estoque não pode ser negativo").nullable(),
 });
 
@@ -29,6 +30,7 @@ interface Product {
   brand: string | null;
   category: string | null;
   price: number | string;
+  cost_price?: number | string | null;
   stock: number | null;
   image_url: string | null;
   company_id: string;
@@ -89,7 +91,7 @@ export function ProductDetailDialog({
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", sku: "", brand: "", category: "", price: "", stock: "" });
+  const [form, setForm] = useState({ name: "", sku: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "" });
   const [newBrand, setNewBrand] = useState("");
   const [newSku, setNewSku] = useState("");
   const [loading, setLoading] = useState(true);
@@ -118,7 +120,7 @@ export function ProductDetailDialog({
     (async () => {
       const { data: p } = await supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle();
@@ -331,22 +333,63 @@ export function ProductDetailDialog({
     setConversions((prev) => prev.filter((c) => c.id !== id));
   };
 
+  const parseMoney = (v: string): number | null => {
+    const n = Number(v.replace(/\./g, "").replace(",", "."));
+    return v.trim() === "" || isNaN(n) ? null : n;
+  };
+  const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
+  const deriveProfitMargin = (cost: number | null, price: number | null) => {
+    if (cost == null || price == null) return { profit: "", margin: "" };
+    const profit = price - cost;
+    return { profit: fmtMoney(profit), margin: price ? fmtMoney((profit / price) * 100) : "" };
+  };
+
   const startEdit = () => {
     if (!product) return;
+    const cost = product.cost_price != null ? Number(product.cost_price) : null;
+    const price = product.price != null ? Number(product.price) : null;
+    const { profit, margin } = deriveProfitMargin(cost, price);
     setForm({
       name: product.name ?? "",
       sku: product.sku ?? "",
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
+      cost_price: product.cost_price == null ? "" : String(product.cost_price),
+      profit,
+      margin,
       stock: product.stock == null ? "" : String(product.stock),
     });
     setEditing(true);
   };
 
+  const updCost = (v: string) => setForm((f) => {
+    const cost = parseMoney(v), price = parseMoney(f.price);
+    const { profit, margin } = deriveProfitMargin(cost, price);
+    return { ...f, cost_price: v, profit, margin };
+  });
+  const updPrice = (v: string) => setForm((f) => {
+    const cost = parseMoney(f.cost_price), price = parseMoney(v);
+    const { profit, margin } = deriveProfitMargin(cost, price);
+    return { ...f, price: v, profit, margin };
+  });
+  const updMargin = (v: string) => setForm((f) => {
+    const cost = parseMoney(f.cost_price), m = parseMoney(v);
+    if (cost == null || m == null || m >= 100) return { ...f, margin: v };
+    const price = cost / (1 - m / 100);
+    return { ...f, margin: v, price: fmtMoney(price), profit: fmtMoney(price - cost) };
+  });
+  const updProfit = (v: string) => setForm((f) => {
+    const cost = parseMoney(f.cost_price), p = parseMoney(v);
+    if (cost == null || p == null) return { ...f, profit: v };
+    const price = cost + p;
+    return { ...f, profit: v, price: fmtMoney(price), margin: price ? fmtMoney((p / price) * 100) : "" };
+  });
+
   const saveEdit = async () => {
     if (!product || !currentCompanyId) return;
     const priceNum = Number(String(form.price).replace(",", "."));
+    const costNum = parseMoney(form.cost_price);
     const stockNum = form.stock === "" ? null : Number(form.stock);
     const parsed = productSchema.safeParse({
       name: form.name,
@@ -354,6 +397,7 @@ export function ProductDetailDialog({
       brand: form.brand.trim() || undefined,
       category: form.category.trim() || undefined,
       price: priceNum,
+      cost_price: costNum,
       stock: stockNum,
     });
     if (!parsed.success) return toast.error(parsed.error.issues[0]?.message ?? "Dados inválidos");
@@ -370,22 +414,22 @@ export function ProductDetailDialog({
     const before = {
       name: product.name ?? "", sku: product.sku ?? "",
       brand: product.brand ?? "", category: product.category ?? "",
-      price: Number(product.price), stock: product.stock,
+      price: Number(product.price), cost_price: product.cost_price != null ? Number(product.cost_price) : null, stock: product.stock,
     };
     const after = {
       name: v.name, sku: v.sku,
       brand: v.brand ?? "", category: v.category ?? "",
-      price: v.price, stock: v.stock,
+      price: v.price, cost_price: v.cost_price, stock: v.stock,
     };
     const { data, error } = await supabase
       .from("products")
       .update({
         name: after.name, sku: after.sku,
         brand: after.brand || null, category: after.category || null,
-        price: after.price, stock: after.stock,
+        price: after.price, cost_price: after.cost_price, stock: after.stock,
       })
       .eq("id", product.id).eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -488,13 +532,25 @@ export function ProductDetailDialog({
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <Label className="text-xs">Preço (R$) *</Label>
-                          <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                          <Label className="text-xs">Preço de venda (R$) *</Label>
+                          <Input inputMode="decimal" value={form.price} onChange={(e) => updPrice(e.target.value)} />
                         </div>
                         <div>
-                          <Label className="text-xs">Estoque</Label>
-                          <Input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="Vazio = não controlar" />
+                          <Label className="text-xs">Valor de compra (R$)</Label>
+                          <Input inputMode="decimal" value={form.cost_price} onChange={(e) => updCost(e.target.value)} placeholder="Opcional" />
                         </div>
+                        <div>
+                          <Label className="text-xs">Lucro (R$)</Label>
+                          <Input inputMode="decimal" value={form.profit} onChange={(e) => updProfit(e.target.value)} />
+                        </div>
+                        <div>
+                          <Label className="text-xs">Margem (%)</Label>
+                          <Input inputMode="decimal" value={form.margin} onChange={(e) => updMargin(e.target.value)} />
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Estoque</Label>
+                        <Input inputMode="numeric" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="Vazio = não controlar" />
                       </div>
                       <div className="mt-2 flex gap-2">
                         <Button size="sm" onClick={saveEdit} disabled={saving}>

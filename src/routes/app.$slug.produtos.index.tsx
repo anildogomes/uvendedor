@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Package, Plus, EyeOff } from "lucide-react";
+import { Package, Plus, EyeOff, Store } from "lucide-react";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),
@@ -8,6 +9,7 @@ export const Route = createFileRoute("/app/$slug/produtos/")({
 
 function ProdutosPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/" });
+  const { profile } = useAuth();
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">
@@ -50,6 +52,22 @@ function ProdutosPage() {
             <p className="text-xs text-muted-foreground">Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.</p>
           </div>
         </Link>
+
+        {profile?.role === "admin" && (
+          <Link
+            to="/app/$slug/produtos/revenda"
+            params={{ slug }}
+            className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+          >
+            <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Store className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-medium">Revender produtos</p>
+              <p className="text-xs text-muted-foreground">Importe produtos de outras empresas com imagem e preço, sempre sincronizados.</p>
+            </div>
+          </Link>
+        )}
       </div>
     </div>
   );

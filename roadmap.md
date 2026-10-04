@@ -1,0 +1,3 @@
+- [ ] Relatórios de vendas, lucro estimado e recebimentos previstos dos pedidos fechados no CRM-Financeiro.
+- [ ] Crédito "Desenvolvido por AGSistemas" no rodapé de todas as telas do SaaS e loja, sem duplicação.
+- [ ] Verificar interface, cálculos e erros.

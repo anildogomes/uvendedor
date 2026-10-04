@@ -229,6 +229,11 @@ export type Database = {
           slug: string
           store_default_stock_filter: string
           store_display_name: string | null
+          store_enabled: boolean
+          store_maintenance_message: string | null
+          store_search_filter: string
+          store_show_brand_showcase: boolean
+          store_show_stock: boolean
           tax_id: string | null
           updated_at: string
           whatsapp_number: string | null
@@ -251,6 +256,11 @@ export type Database = {
           slug: string
           store_default_stock_filter?: string
           store_display_name?: string | null
+          store_enabled?: boolean
+          store_maintenance_message?: string | null
+          store_search_filter?: string
+          store_show_brand_showcase?: boolean
+          store_show_stock?: boolean
           tax_id?: string | null
           updated_at?: string
           whatsapp_number?: string | null
@@ -273,6 +283,11 @@ export type Database = {
           slug?: string
           store_default_stock_filter?: string
           store_display_name?: string | null
+          store_enabled?: boolean
+          store_maintenance_message?: string | null
+          store_search_filter?: string
+          store_show_brand_showcase?: boolean
+          store_show_stock?: boolean
           tax_id?: string | null
           updated_at?: string
           whatsapp_number?: string | null

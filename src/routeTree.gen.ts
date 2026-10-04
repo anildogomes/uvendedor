@@ -33,6 +33,7 @@ import { Route as AppSlugStorefrontIndexRouteImport } from './routes/app.$slug.s
 import { Route as AppSlugProdutosIndexRouteImport } from './routes/app.$slug.produtos.index'
 import { Route as AppSlugFinanceIndexRouteImport } from './routes/app.$slug.finance.index'
 import { Route as AppSlugQuotesNewRouteImport } from './routes/app.$slug.quotes.new'
+import { Route as AppSlugProdutosRevendaRouteImport } from './routes/app.$slug.produtos.revenda'
 import { Route as AppSlugProdutosOcultosRouteImport } from './routes/app.$slug.produtos.ocultos'
 import { Route as AppSlugProdutosDemandasRouteImport } from './routes/app.$slug.produtos.demandas'
 import { Route as AppSlugProdutosCadastrarRouteImport } from './routes/app.$slug.produtos.cadastrar'
@@ -164,6 +165,11 @@ const AppSlugQuotesNewRoute = AppSlugQuotesNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppSlugQuotesRoute,
 } as any)
+const AppSlugProdutosRevendaRoute = AppSlugProdutosRevendaRouteImport.update({
+  id: '/produtos/revenda',
+  path: '/produtos/revenda',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 const AppSlugProdutosOcultosRoute = AppSlugProdutosOcultosRouteImport.update({
   id: '/produtos/ocultos',
   path: '/produtos/ocultos',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/produtos/cadastrar': typeof AppSlugProdutosCadastrarRoute
   '/app/$slug/produtos/demandas': typeof AppSlugProdutosDemandasRoute
   '/app/$slug/produtos/ocultos': typeof AppSlugProdutosOcultosRoute
+  '/app/$slug/produtos/revenda': typeof AppSlugProdutosRevendaRoute
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/finance/': typeof AppSlugFinanceIndexRoute
   '/app/$slug/produtos/': typeof AppSlugProdutosIndexRoute
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/app/$slug/produtos/cadastrar': typeof AppSlugProdutosCadastrarRoute
   '/app/$slug/produtos/demandas': typeof AppSlugProdutosDemandasRoute
   '/app/$slug/produtos/ocultos': typeof AppSlugProdutosOcultosRoute
+  '/app/$slug/produtos/revenda': typeof AppSlugProdutosRevendaRoute
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/finance': typeof AppSlugFinanceIndexRoute
   '/app/$slug/produtos': typeof AppSlugProdutosIndexRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/app/$slug/produtos/cadastrar': typeof AppSlugProdutosCadastrarRoute
   '/app/$slug/produtos/demandas': typeof AppSlugProdutosDemandasRoute
   '/app/$slug/produtos/ocultos': typeof AppSlugProdutosOcultosRoute
+  '/app/$slug/produtos/revenda': typeof AppSlugProdutosRevendaRoute
   '/app/$slug/quotes/new': typeof AppSlugQuotesNewRoute
   '/app/$slug/finance/': typeof AppSlugFinanceIndexRoute
   '/app/$slug/produtos/': typeof AppSlugProdutosIndexRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/app/$slug/produtos/cadastrar'
     | '/app/$slug/produtos/demandas'
     | '/app/$slug/produtos/ocultos'
+    | '/app/$slug/produtos/revenda'
     | '/app/$slug/quotes/new'
     | '/app/$slug/finance/'
     | '/app/$slug/produtos/'
@@ -399,6 +409,7 @@ export interface FileRouteTypes {
     | '/app/$slug/produtos/cadastrar'
     | '/app/$slug/produtos/demandas'
     | '/app/$slug/produtos/ocultos'
+    | '/app/$slug/produtos/revenda'
     | '/app/$slug/quotes/new'
     | '/app/$slug/finance'
     | '/app/$slug/produtos'
@@ -435,6 +446,7 @@ export interface FileRouteTypes {
     | '/app/$slug/produtos/cadastrar'
     | '/app/$slug/produtos/demandas'
     | '/app/$slug/produtos/ocultos'
+    | '/app/$slug/produtos/revenda'
     | '/app/$slug/quotes/new'
     | '/app/$slug/finance/'
     | '/app/$slug/produtos/'
@@ -626,6 +638,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugQuotesNewRouteImport
       parentRoute: typeof AppSlugQuotesRoute
     }
+    '/app/$slug/produtos/revenda': {
+      id: '/app/$slug/produtos/revenda'
+      path: '/produtos/revenda'
+      fullPath: '/app/$slug/produtos/revenda'
+      preLoaderRoute: typeof AppSlugProdutosRevendaRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
     '/app/$slug/produtos/ocultos': {
       id: '/app/$slug/produtos/ocultos'
       path: '/produtos/ocultos'
@@ -743,6 +762,7 @@ interface AppSlugRouteChildren {
   AppSlugProdutosCadastrarRoute: typeof AppSlugProdutosCadastrarRoute
   AppSlugProdutosDemandasRoute: typeof AppSlugProdutosDemandasRoute
   AppSlugProdutosOcultosRoute: typeof AppSlugProdutosOcultosRoute
+  AppSlugProdutosRevendaRoute: typeof AppSlugProdutosRevendaRoute
   AppSlugFinanceIndexRoute: typeof AppSlugFinanceIndexRoute
   AppSlugProdutosIndexRoute: typeof AppSlugProdutosIndexRoute
   AppSlugStorefrontIndexRoute: typeof AppSlugStorefrontIndexRoute
@@ -766,6 +786,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugProdutosCadastrarRoute: AppSlugProdutosCadastrarRoute,
   AppSlugProdutosDemandasRoute: AppSlugProdutosDemandasRoute,
   AppSlugProdutosOcultosRoute: AppSlugProdutosOcultosRoute,
+  AppSlugProdutosRevendaRoute: AppSlugProdutosRevendaRoute,
   AppSlugFinanceIndexRoute: AppSlugFinanceIndexRoute,
   AppSlugProdutosIndexRoute: AppSlugProdutosIndexRoute,
   AppSlugStorefrontIndexRoute: AppSlugStorefrontIndexRoute,

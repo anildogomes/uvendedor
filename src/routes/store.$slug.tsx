@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -151,7 +151,7 @@ export const Route = createFileRoute("/store/$slug")({
       shareResults = (data as StoreProduct[]) ?? [];
     }
 
-    return { company, featured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
+    return { company, featured, sections, allBrands, allCategories, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
   },
   validateSearch: (search: Record<string, unknown>) => ({
     q: typeof search.q === "string" ? search.q : "",
@@ -187,8 +187,28 @@ export const Route = createFileRoute("/store/$slug")({
   notFoundComponent: () => (
     <div className="flex min-h-screen items-center justify-center text-muted-foreground">Loja não encontrada.</div>
   ),
-  component: StorePage,
+  component: StoreGate,
 });
+
+function StoreGate() {
+  const { company } = Route.useLoaderData() as { company: { name: string; store_display_name: string | null; logo_url: string | null; primary_color: string | null; store_enabled?: boolean | null; store_maintenance_message?: string | null } };
+  if (company.store_enabled === false) {
+    const name = company.store_display_name || company.name;
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-6 text-center">
+        {company.logo_url && <img src={company.logo_url} alt={name} className="mb-6 h-16 w-16 rounded-xl object-cover" />}
+        <Wrench className="mb-4 h-10 w-10 text-muted-foreground" aria-hidden />
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl" style={company.primary_color ? { color: company.primary_color } : undefined}>
+          {name} está em manutenção
+        </h1>
+        <p className="mt-3 max-w-md text-muted-foreground">
+          {company.store_maintenance_message?.trim() || "Estamos atualizando nossa loja para melhor atendê-lo. Voltamos em breve!"}
+        </p>
+      </div>
+    );
+  }
+  return <StorePage />;
+}
 
 function StorePage() {
   const search = Route.useSearch();
@@ -197,6 +217,7 @@ function StorePage() {
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
+    allCategories: string[];
     brandNames: string[];
     brandLogos: Record<string, string>;
     hiddenBrandKeys: string[];
@@ -205,7 +226,11 @@ function StorePage() {
     shareStock: string;
     shareResults: StoreProduct[] | null;
   };
-  const { company, featured: initialFeatured, sections, allBrands, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands, allCategories, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
+  const filterField: "brand" | "category" = company.store_search_filter === "category" ? "category" : "brand";
+  const filterLabel = filterField === "category" ? "Categorias" : "Marcas";
+  const showStock = company.store_show_stock === true;
+  const showBrandShowcase = company.store_show_brand_showcase !== false;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
@@ -250,6 +275,7 @@ function StorePage() {
   const [loading, setLoading] = useState(false);
   // brandOptions reflete apenas as marcas dos produtos que batem com a busca (ou todas se sem busca)
   const [brandOptions, setBrandOptions] = useState<string[]>(() => {
+    if (filterField === "category") return [...allCategories];
     const seed = new Set<string>(allBrands);
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
     return Array.from(seed).sort((a, b) => a.localeCompare(b));
@@ -343,6 +369,7 @@ function StorePage() {
     let cancelled = false;
 
     if (!debounced) {
+      if (filterField === "category") { setBrandOptions([...allCategories]); return; }
       setBrandOptions(Array.from(new Set([...allBrands, ...(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))])).sort((a, b) => a.localeCompare(b)));
       return;
     }
@@ -350,11 +377,11 @@ function StorePage() {
     const tokens = debounced.split(/\s+/).filter(Boolean);
     let req = supabase
       .from("products")
-      .select("brand")
+      .select(filterField)
       .eq("company_id", company.id)
       .eq("hidden" as any, false)
-      .not("brand", "is", null)
-      .not("brand", "eq", "");
+      .not(filterField, "is", null)
+      .not(filterField, "eq", "");
 
     for (const tok of tokens) {
       const safe = tok.replace(/[,()]/g, " ");
@@ -363,12 +390,12 @@ function StorePage() {
 
     void req.then(({ data }) => {
       if (cancelled) return;
-      const brands = Array.from(new Set((data ?? []).map((r: any) => r.brand).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
+      const brands = Array.from(new Set((data ?? []).map((r: any) => r[filterField]).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
       setBrandOptions(brands);
     });
 
     return () => { cancelled = true; };
-  }, [debounced, company.id]);
+  }, [debounced, company.id, filterField]);
 
   // EFEITO 2: Busca por texto E aplica filtro de marca
   useEffect(() => {
@@ -387,7 +414,7 @@ function StorePage() {
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
       }
       if (stockFilter === "available") req = req.gt("stock", 0);
-      if (brand !== "__all") req = req.eq("brand", brand);
+      if (brand !== "__all") req = req.eq(filterField, brand);
       applyOrder(req);
       const { data } = await req;
       if (cancelled) return;
@@ -410,7 +437,7 @@ function StorePage() {
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
-        .eq("brand", brand);
+        .eq(filterField, brand);
       if (stockFilter === "available") req = req.gt("stock", 0);
       applyOrder(req);
       const { data } = await req;
@@ -468,7 +495,7 @@ function StorePage() {
       key={p.id}
       product={p}
       mode="cart"
-      showStock={false}
+      showStock={showStock}
       showPrice={effectiveShowPrice}
       onAdd={(qty) => {
         storeCart.add(company.slug, {
@@ -550,9 +577,9 @@ function StorePage() {
                     }
                   }}
                   className="h-9 shrink-0 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 pr-6 text-xs outline-none sm:h-10 sm:px-2.5 sm:text-sm max-w-[120px] sm:max-w-[160px]"
-                  aria-label="Filtrar por marca"
+                  aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
-                  <option value="__all">Marcas</option>
+                  <option value="__all">{filterLabel}</option>
                   {brandOptions.map((b) => (
                     <option key={b} value={b}>{b}</option>
                   ))}
@@ -680,7 +707,7 @@ function StorePage() {
             </div>
           </div>
 
-          {!hasQuery && !hasBrandFilter && (
+          {showBrandShowcase && !hasQuery && !hasBrandFilter && (
             <BrandShowcase
               primaryColor={primary}
               brands={visibleBrands}
@@ -697,7 +724,7 @@ function StorePage() {
               ) : results && results.length > 0 ? (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">Marca: {brand}</button></span>}
+                    {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {brand}</button></span>}
                   </p>
                   {viewMode === "list" ? (
                     <div className="space-y-2">
@@ -719,7 +746,7 @@ function StorePage() {
                             {effectiveShowPrice && (
                               <p className="text-sm font-semibold">{BRL(Number(p.price))}</p>
                             )}
-                            {p.stock != null && (
+                            {showStock && p.stock != null && (
                               <p className={`text-xs ${Number(p.stock) > 0 ? "text-green-600" : "text-red-500"}`}>
                                 {Number(p.stock) > 0 ? `${p.stock} un.` : "Esgotado"}
                               </p>
@@ -777,7 +804,7 @@ function StorePage() {
               )}
           </div>
 
-          {(hasQuery || hasBrandFilter) && (
+          {showBrandShowcase && (hasQuery || hasBrandFilter) && (
             <BrandShowcase
               primaryColor={primary}
               brands={visibleBrands}

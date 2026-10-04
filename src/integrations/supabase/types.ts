@@ -14,12 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_log: {
+        Row: {
+          action: string
+          company_id: string
+          created_at: string
+          entity_id: string | null
+          entity_name: string | null
+          entity_type: string
+          id: string
+          metadata: Json | null
+          user_id: string | null
+          user_name: string | null
+        }
+        Insert: {
+          action: string
+          company_id: string
+          created_at?: string
+          entity_id?: string | null
+          entity_name?: string | null
+          entity_type: string
+          id?: string
+          metadata?: Json | null
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          action?: string
+          company_id?: string
+          created_at?: string
+          entity_id?: string | null
+          entity_name?: string | null
+          entity_type?: string
+          id?: string
+          metadata?: Json | null
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brand_logos: {
         Row: {
           brand_name: string
           company_id: string
           created_at: string | null
           created_by: string | null
+          hidden_from_store: boolean
           id: string
           logo_url: string | null
           updated_at: string | null
@@ -29,6 +77,7 @@ export type Database = {
           company_id: string
           created_at?: string | null
           created_by?: string | null
+          hidden_from_store?: boolean
           id?: string
           logo_url?: string | null
           updated_at?: string | null
@@ -38,6 +87,7 @@ export type Database = {
           company_id?: string
           created_at?: string | null
           created_by?: string | null
+          hidden_from_store?: boolean
           id?: string
           logo_url?: string | null
           updated_at?: string | null
@@ -170,6 +220,10 @@ export type Database = {
           legal_name: string | null
           logo_url: string | null
           name: string
+          og_description: string | null
+          og_image_url: string | null
+          og_title: string | null
+          og_updated_at: string | null
           primary_color: string | null
           show_prices: boolean
           slug: string
@@ -188,6 +242,10 @@ export type Database = {
           legal_name?: string | null
           logo_url?: string | null
           name: string
+          og_description?: string | null
+          og_image_url?: string | null
+          og_title?: string | null
+          og_updated_at?: string | null
           primary_color?: string | null
           show_prices?: boolean
           slug: string
@@ -206,6 +264,10 @@ export type Database = {
           legal_name?: string | null
           logo_url?: string | null
           name?: string
+          og_description?: string | null
+          og_image_url?: string | null
+          og_title?: string | null
+          og_updated_at?: string | null
           primary_color?: string | null
           show_prices?: boolean
           slug?: string
@@ -763,6 +825,66 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_categories: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          id: string
+          image_url: string | null
+          is_active: boolean
+          name: string
+          parent_id: string | null
+          position: number
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name: string
+          parent_id?: string | null
+          position?: number
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          is_active?: boolean
+          name?: string
+          parent_id?: string | null
+          position?: number
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_categories_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
             referencedColumns: ["id"]
           },
         ]
@@ -1361,6 +1483,7 @@ export type Database = {
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: Json }
       company_has_members: { Args: { _company: string }; Returns: boolean }
+      count_audit_log: { Args: never; Returns: number }
       current_user_companies: { Args: never; Returns: string[] }
       fuzzy_product_search: {
         Args: {
@@ -1419,6 +1542,20 @@ export type Database = {
       next_order_number: { Args: { _company: string }; Returns: number }
       next_quote_number: { Args: { _company: string }; Returns: number }
       purge_deleted_quotes: { Args: never; Returns: number }
+      purge_old_audit_log: { Args: never; Returns: number }
+      read_audit_log: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: {
+          action: string
+          created_at: string
+          entity_id: string
+          entity_name: string
+          entity_type: string
+          id: string
+          metadata: Json
+          user_name: string
+        }[]
+      }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
     }

@@ -4,3 +4,5 @@
 - [x] Colocar acesso à Auditoria dentro de Usuários, remover item do menu lateral e excluir Histórico de Uso das Configurações.
 - [x] Mover Avise-me para Produtos e Atendimentos para Clientes, retirando as entradas laterais e preservando acesso dos vendedores.
 - [x] Adicionar filtros combináveis por usuário, tipo de ação e período à Auditoria em Usuários.
+- [x] Alinhar o título e subtítulo da página Avise-me no CRM aos exibidos em Produtos.
+- [x] Ampliar a logo do cabeçalho da loja virtual sem cortar a imagem.

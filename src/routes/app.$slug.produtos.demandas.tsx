@@ -449,7 +449,7 @@ function DemandsPage() {
           Produtos
         </Link>
         <ChevronRight className="h-3 w-3" />
-        <span className="text-foreground">Demandas</span>
+        <span className="text-foreground">Avise-me</span>
       </nav>
 
       {/* Header */}
@@ -459,9 +459,9 @@ function DemandsPage() {
             <BellRing className="h-5 w-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">Demandas</h1>
-            <p className="hidden text-sm text-muted-foreground sm:block">
-              Centro de decisão de compra e recuperação de vendas perdidas.
+            <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">Avise-me</h1>
+            <p className="text-sm text-muted-foreground">
+              Acompanhe produtos solicitados e clientes aguardando reposição
             </p>
           </div>
         </div>

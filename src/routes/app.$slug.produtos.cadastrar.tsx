@@ -109,6 +109,20 @@ function CadastrarPage() {
 
 /* ------------------------------ MANUAL FORM ----------------------------- */
 
+const parseMoney = (v: string): number | null => {
+  const n = Number(v.replace(/\./g, "").replace(",", "."));
+  return v.trim() === "" || isNaN(n) ? null : n;
+};
+const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
+
+/** Recalcula lucro/margem a partir de custo + venda. */
+function deriveProfitMargin(cost: number | null, price: number | null) {
+  if (cost == null || price == null) return { profit: "", margin: "" };
+  const profit = price - cost;
+  const margin = price > 0 ? (profit / price) * 100 : 0;
+  return { profit: fmtMoney(profit), margin: fmtMoney(margin) };
+}
+
 function ManualForm({
   companyId, product, onSaved,
 }: {

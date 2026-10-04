@@ -256,6 +256,7 @@ function ProductDetailPage() {
   const saveEdit = async () => {
     if (!product || !currentCompanyId) return;
     const priceNum = Number(String(form.price).replace(",", "."));
+    const costNum = parseMoney(form.cost_price);
     const stockNum = form.stock === "" ? null : Number(form.stock);
     const parsed = productSchema.safeParse({
       name: form.name,
@@ -263,6 +264,7 @@ function ProductDetailPage() {
       brand: form.brand.trim() || undefined,
       category: form.category.trim() || undefined,
       price: priceNum,
+      cost_price: costNum,
       stock: stockNum,
     });
     if (!parsed.success) {
@@ -287,12 +289,12 @@ function ProductDetailPage() {
     const before = {
       name: product.name ?? "", sku: product.sku ?? "",
       brand: product.brand ?? "", category: product.category ?? "",
-      price: Number(product.price), stock: product.stock,
+      price: Number(product.price), cost_price: product.cost_price != null ? Number(product.cost_price) : null, stock: product.stock,
     };
     const after = {
       name: v.name, sku: v.sku,
       brand: v.brand ?? "", category: v.category ?? "",
-      price: v.price, stock: v.stock,
+      price: v.price, cost_price: v.cost_price, stock: v.stock,
     };
 
     const { data, error } = await supabase
@@ -303,6 +305,7 @@ function ProductDetailPage() {
         brand: after.brand || null,
         category: after.category || null,
         price: after.price,
+        cost_price: after.cost_price,
         stock: after.stock,
       })
       .eq("id", product.id)

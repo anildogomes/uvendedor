@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Package, Plus, EyeOff, Store } from "lucide-react";
+import { BellRing, Package, Plus, EyeOff, Store } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
@@ -9,7 +9,7 @@ export const Route = createFileRoute("/app/$slug/produtos/")({
 
 function ProdutosPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/" });
-  const { profile } = useAuth();
+  const { profile, isOwner } = useAuth();
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">
@@ -24,6 +24,20 @@ function ProdutosPage() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Link
+          to="/app/$slug/produtos/demandas"
+          params={{ slug }}
+          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+        >
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <BellRing className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-medium">Avise-me</p>
+            <p className="text-xs text-muted-foreground">Acompanhe produtos solicitados e clientes aguardando reposição.</p>
+          </div>
+        </Link>
+        {isOwner && (
+        <Link
           to="/app/$slug/produtos/cadastrar"
           params={{ slug }}
           className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
@@ -36,9 +50,11 @@ function ProdutosPage() {
             <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
           </div>
         </Link>
+        )}
 
 
 
+        {isOwner && (
         <Link
           to="/app/$slug/produtos/ocultos"
           params={{ slug }}
@@ -52,6 +68,7 @@ function ProdutosPage() {
             <p className="text-xs text-muted-foreground">Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.</p>
           </div>
         </Link>
+        )}
 
         {profile?.role === "admin" && (
           <Link

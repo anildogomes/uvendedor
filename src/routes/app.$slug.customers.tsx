@@ -18,7 +18,14 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/app/$slug/customers")({
-  head: () => ({ meta: [{ title: "Clientes — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Clientes — Uvendedor" },
+    { name: "description", content: "Gerencie seus clientes e acompanhe atendimentos, contatos e visitas no CRM Uvendedor." },
+    { property: "og:title", content: "Clientes — Uvendedor" },
+    { property: "og:description", content: "Gestão de clientes e atendimentos no CRM Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: CustomersPage,
 });
 

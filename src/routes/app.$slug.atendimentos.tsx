@@ -26,7 +26,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/atendimentos")({
-  head: () => ({ meta: [{ title: "Atendimentos — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Atendimentos — Uvendedor" },
+    { name: "description", content: "Acompanhe contatos, retornos e visitas dos seus clientes no CRM Uvendedor." },
+    { property: "og:title", content: "Atendimentos — Uvendedor" },
+    { property: "og:description", content: "Acompanhamento de contatos, retornos e visitas no CRM Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: AtendimentosPage,
 });
 

@@ -3,7 +3,14 @@ import { BellRing, Package, Plus, EyeOff, Store } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
-  head: () => ({ meta: [{ title: "Produtos — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Produtos — Uvendedor" },
+    { name: "description", content: "Gerencie seus produtos e acompanhe solicitações de reposição no CRM Uvendedor." },
+    { property: "og:title", content: "Produtos — Uvendedor" },
+    { property: "og:description", content: "Gestão de produtos e solicitações de reposição no CRM Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: ProdutosPage,
 });
 
@@ -37,37 +44,34 @@ function ProdutosPage() {
           </div>
         </Link>
         {isOwner && (
-        <Link
-          to="/app/$slug/produtos/cadastrar"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Plus className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Novo Produto</p>
-            <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
-          </div>
-        </Link>
-        )}
-
-
-
-        {isOwner && (
-        <Link
-          to="/app/$slug/produtos/ocultos"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <EyeOff className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Produtos Ocultos</p>
-            <p className="text-xs text-muted-foreground">Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.</p>
-          </div>
-        </Link>
+          <>
+            <Link
+              to="/app/$slug/produtos/cadastrar"
+              params={{ slug }}
+              className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Plus className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-medium">Novo Produto</p>
+                <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
+              </div>
+            </Link>
+            <Link
+              to="/app/$slug/produtos/ocultos"
+              params={{ slug }}
+              className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+            >
+              <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+                <EyeOff className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="font-medium">Produtos Ocultos</p>
+                <p className="text-xs text-muted-foreground">Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.</p>
+              </div>
+            </Link>
+          </>
         )}
 
         {profile?.role === "admin" && (

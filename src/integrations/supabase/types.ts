@@ -1028,6 +1028,7 @@ export type Database = {
           brand: string | null
           category: string | null
           company_id: string
+          cost_price: number | null
           created_at: string
           description: string | null
           hidden: boolean
@@ -1043,6 +1044,7 @@ export type Database = {
           brand?: string | null
           category?: string | null
           company_id: string
+          cost_price?: number | null
           created_at?: string
           description?: string | null
           hidden?: boolean
@@ -1058,6 +1060,7 @@ export type Database = {
           brand?: string | null
           category?: string | null
           company_id?: string
+          cost_price?: number | null
           created_at?: string
           description?: string | null
           hidden?: boolean

@@ -20,6 +20,7 @@ const productSchema = z.object({
   brand: z.string().trim().max(80, "Marca muito longa").optional(),
   category: z.string().trim().max(80, "Categoria muito longa").optional(),
   price: z.number().finite("Preço inválido").min(0, "Preço não pode ser negativo"),
+  cost_price: z.number().finite("Valor de compra inválido").min(0, "Valor de compra não pode ser negativo").nullable(),
   stock: z.number().int("Estoque deve ser inteiro").min(0, "Estoque não pode ser negativo").nullable(),
 });
 
@@ -34,8 +35,14 @@ interface AuditEntry {
 }
 
 const FIELD_LABEL: Record<string, string> = {
-  name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", stock: "Estoque",
+  name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", cost_price: "Valor de compra", stock: "Estoque",
 };
+
+const parseMoney = (v: string): number | null => {
+  const n = Number(v.replace(/\./g, "").replace(",", "."));
+  return v.trim() === "" || isNaN(n) ? null : n;
+};
+const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
 
 export const Route = createFileRoute("/app/$slug/produtos/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),
@@ -49,6 +56,7 @@ interface Product {
   brand: string | null;
   category: string | null;
   price: number | string;
+  cost_price?: number | string | null;
   stock: number | null;
   image_url: string | null;
   company_id: string;
@@ -86,8 +94,8 @@ function ProductDetailPage() {
   const [removing, setRemoving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; stock: string }>({
-    name: "", sku: "", brand: "", category: "", price: "", stock: "",
+  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; cost_price: string; profit: string; margin: string; stock: string }>({
+    name: "", sku: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "",
   });
 
   const canEdit = isOwner || canEditProducts;
@@ -95,16 +103,51 @@ function ProductDetailPage() {
 
   const startEdit = () => {
     if (!product) return;
+    const price = Number(product.price ?? 0);
+    const cost = product.cost_price != null ? Number(product.cost_price) : null;
+    const profit = cost != null ? price - cost : null;
+    const margin = profit != null && price > 0 ? (profit / price) * 100 : null;
     setForm({
       name: product.name ?? "",
       sku: product.sku ?? "",
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
+      cost_price: product.cost_price == null ? "" : String(product.cost_price),
+      profit: profit != null ? fmtMoney(profit) : "",
+      margin: margin != null ? fmtMoney(margin) : "",
       stock: product.stock == null ? "" : String(product.stock),
     });
     setEditing(true);
   };
+
+  // Preenchimento automático cruzado: custo/venda → lucro + margem; margem → venda + lucro; lucro → venda + margem.
+  const updCost = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(v), price = parseMoney(f.price);
+      const profit = cost != null && price != null ? price - cost : null;
+      return { ...f, cost_price: v, profit: profit != null ? fmtMoney(profit) : "", margin: profit != null && price ? fmtMoney((profit / price) * 100) : "" };
+    });
+  const updPrice = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price), price = parseMoney(v);
+      const profit = cost != null && price != null ? price - cost : null;
+      return { ...f, price: v, profit: profit != null ? fmtMoney(profit) : "", margin: profit != null && price ? fmtMoney((profit / price) * 100) : "" };
+    });
+  const updMargin = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price), m = parseMoney(v);
+      if (cost == null || m == null || m >= 100) return { ...f, margin: v };
+      const price = cost / (1 - m / 100);
+      return { ...f, margin: v, price: fmtMoney(price), profit: fmtMoney(price - cost) };
+    });
+  const updProfit = (v: string) =>
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price), p = parseMoney(v);
+      if (cost == null || p == null) return { ...f, profit: v };
+      const price = cost + p;
+      return { ...f, profit: v, price: fmtMoney(price), margin: fmtMoney(price > 0 ? (p / price) * 100 : 0) };
+    });
 
   const [history, setHistory] = useState<AuditEntry[]>([]);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -213,6 +256,7 @@ function ProductDetailPage() {
   const saveEdit = async () => {
     if (!product || !currentCompanyId) return;
     const priceNum = Number(String(form.price).replace(",", "."));
+    const costNum = parseMoney(form.cost_price);
     const stockNum = form.stock === "" ? null : Number(form.stock);
     const parsed = productSchema.safeParse({
       name: form.name,
@@ -220,6 +264,7 @@ function ProductDetailPage() {
       brand: form.brand.trim() || undefined,
       category: form.category.trim() || undefined,
       price: priceNum,
+      cost_price: costNum,
       stock: stockNum,
     });
     if (!parsed.success) {
@@ -244,12 +289,12 @@ function ProductDetailPage() {
     const before = {
       name: product.name ?? "", sku: product.sku ?? "",
       brand: product.brand ?? "", category: product.category ?? "",
-      price: Number(product.price), stock: product.stock,
+      price: Number(product.price), cost_price: product.cost_price != null ? Number(product.cost_price) : null, stock: product.stock,
     };
     const after = {
       name: v.name, sku: v.sku,
       brand: v.brand ?? "", category: v.category ?? "",
-      price: v.price, stock: v.stock,
+      price: v.price, cost_price: v.cost_price, stock: v.stock,
     };
 
     const { data, error } = await supabase
@@ -260,11 +305,12 @@ function ProductDetailPage() {
         brand: after.brand || null,
         category: after.category || null,
         price: after.price,
+        cost_price: after.cost_price,
         stock: after.stock,
       })
       .eq("id", product.id)
       .eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -363,7 +409,7 @@ function ProductDetailPage() {
     (async () => {
       const { data: p } = await (supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
+        .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id,hidden")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle() as unknown as Promise<{ data: Product | null }>);
@@ -541,8 +587,20 @@ function ProductDetailPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs">Preço (R$) *</Label>
-                  <Input inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                  <Label className="text-xs">Preço de venda (R$) *</Label>
+                  <Input inputMode="decimal" value={form.price} onChange={(e) => updPrice(e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs">Valor de compra (R$)</Label>
+                  <Input inputMode="decimal" value={form.cost_price} onChange={(e) => updCost(e.target.value)} placeholder="Opcional" />
+                </div>
+                <div>
+                  <Label className="text-xs">Lucro (R$)</Label>
+                  <Input inputMode="decimal" value={form.profit} onChange={(e) => updProfit(e.target.value)} placeholder="0,00" />
+                </div>
+                <div>
+                  <Label className="text-xs">Margem (%)</Label>
+                  <Input inputMode="decimal" value={form.margin} onChange={(e) => updMargin(e.target.value)} placeholder="0,00" />
                 </div>
                 <div>
                   <Label className="text-xs">Estoque</Label>

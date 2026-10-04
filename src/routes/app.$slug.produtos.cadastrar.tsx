@@ -40,6 +40,7 @@ type Product = {
   category: string | null;
   description: string | null;
   price: number;
+  cost_price: number | null;
   stock: number | null;
   image_url: string | null;
 };
@@ -108,6 +109,20 @@ function CadastrarPage() {
 
 /* ------------------------------ MANUAL FORM ----------------------------- */
 
+const parseMoney = (v: string): number | null => {
+  const n = Number(v.replace(/\./g, "").replace(",", "."));
+  return v.trim() === "" || isNaN(n) ? null : n;
+};
+const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
+
+/** Recalcula lucro/margem a partir de custo + venda. */
+function deriveProfitMargin(cost: number | null, price: number | null) {
+  if (cost == null || price == null) return { profit: "", margin: "" };
+  const profit = price - cost;
+  const margin = price > 0 ? (profit / price) * 100 : 0;
+  return { profit: fmtMoney(profit), margin: fmtMoney(margin) };
+}
+
 function ManualForm({
   companyId, product, onSaved,
 }: {
@@ -118,15 +133,24 @@ function ManualForm({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const [form, setForm] = useState({
-    name: product?.name ?? "",
-    sku: product?.sku ?? "",
-    brand: product?.brand ?? "",
-    category: product?.category ?? "",
-    description: product?.description ?? "",
-    price: product?.price?.toString() ?? "",
-    stock: product?.stock?.toString() ?? "",
-    image_url: product?.image_url ?? "",
+  const [form, setForm] = useState(() => {
+    const price = product?.price ?? null;
+    const cost = product?.cost_price ?? null;
+    const profit = price != null && cost != null ? price - cost : null;
+    const margin = profit != null && price ? (profit / price) * 100 : null;
+    return {
+      name: product?.name ?? "",
+      sku: product?.sku ?? "",
+      brand: product?.brand ?? "",
+      category: product?.category ?? "",
+      description: product?.description ?? "",
+      price: product?.price?.toString() ?? "",
+      cost_price: product?.cost_price?.toString() ?? "",
+      profit: profit != null ? fmtMoney(profit) : "",
+      margin: margin != null ? fmtMoney(margin) : "",
+      stock: product?.stock?.toString() ?? "",
+      image_url: product?.image_url ?? "",
+    };
   });
   const [conversions, setConversions] = useState<Conversion[]>([]);
 
@@ -141,6 +165,37 @@ function ManualForm({
 
   const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  // Campos financeiros com preenchimento automático cruzado:
+  // custo/venda → lucro + margem; margem → venda + lucro; lucro → venda + margem.
+  const updCost = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => ({ ...f, cost_price: v, ...deriveProfitMargin(parseMoney(v), parseMoney(f.price)) }));
+  };
+  const updPrice = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => ({ ...f, price: v, ...deriveProfitMargin(parseMoney(f.cost_price), parseMoney(v)) }));
+  };
+  const updMargin = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price);
+      const m = parseMoney(v);
+      if (cost == null || m == null || m >= 100) return { ...f, margin: v };
+      const price = cost / (1 - m / 100);
+      return { ...f, margin: v, price: fmtMoney(price), profit: fmtMoney(price - cost) };
+    });
+  };
+  const updProfit = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((f) => {
+      const cost = parseMoney(f.cost_price);
+      const p = parseMoney(v);
+      if (cost == null || p == null) return { ...f, profit: v };
+      const price = cost + p;
+      return { ...f, profit: v, price: fmtMoney(price), margin: fmtMoney(price > 0 ? (p / price) * 100 : 0) };
+    });
+  };
 
   const onPickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -176,7 +231,8 @@ function ManualForm({
       brand: form.brand.trim() || null,
       category: form.category.trim() || null,
       description: form.description.trim() || null,
-      price: Number(form.price.replace(",", ".")) || 0,
+      price: parseMoney(form.price) ?? 0,
+      cost_price: parseMoney(form.cost_price),
       stock: form.stock ? parseInt(form.stock) : null,
       image_url: form.image_url || null,
     };
@@ -244,8 +300,20 @@ function ManualForm({
           <Input value={form.sku} onChange={upd("sku")} />
         </div>
         <div>
-          <Label>Preço (R$) *</Label>
-          <Input value={form.price} onChange={upd("price")} inputMode="decimal" placeholder="0,00" />
+          <Label>Preço de venda (R$) *</Label>
+          <Input value={form.price} onChange={updPrice} inputMode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <Label>Valor de compra (R$) <span className="text-muted-foreground">(opcional)</span></Label>
+          <Input value={form.cost_price} onChange={updCost} inputMode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <Label>Lucro (R$)</Label>
+          <Input value={form.profit} onChange={updProfit} inputMode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <Label>Margem (%)</Label>
+          <Input value={form.margin} onChange={updMargin} inputMode="decimal" placeholder="0,00" />
         </div>
         <div>
           <Label>Marca</Label>

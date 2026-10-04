@@ -300,8 +300,20 @@ function ManualForm({
           <Input value={form.sku} onChange={upd("sku")} />
         </div>
         <div>
-          <Label>Preço (R$) *</Label>
-          <Input value={form.price} onChange={upd("price")} inputMode="decimal" placeholder="0,00" />
+          <Label>Preço de venda (R$) *</Label>
+          <Input value={form.price} onChange={updPrice} inputMode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <Label>Valor de compra (R$) <span className="text-muted-foreground">(opcional)</span></Label>
+          <Input value={form.cost_price} onChange={updCost} inputMode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <Label>Lucro (R$)</Label>
+          <Input value={form.profit} onChange={updProfit} inputMode="decimal" placeholder="0,00" />
+        </div>
+        <div>
+          <Label>Margem (%)</Label>
+          <Input value={form.margin} onChange={updMargin} inputMode="decimal" placeholder="0,00" />
         </div>
         <div>
           <Label>Marca</Label>

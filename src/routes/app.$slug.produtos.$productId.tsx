@@ -88,8 +88,8 @@ function ProductDetailPage() {
   const [removing, setRemoving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; stock: string }>({
-    name: "", sku: "", brand: "", category: "", price: "", stock: "",
+  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; cost_price: string; profit: string; margin: string; stock: string }>({
+    name: "", sku: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "",
   });
 
   const canEdit = isOwner || canEditProducts;
@@ -97,12 +97,19 @@ function ProductDetailPage() {
 
   const startEdit = () => {
     if (!product) return;
+    const price = Number(product.price ?? 0);
+    const cost = product.cost_price != null ? Number(product.cost_price) : null;
+    const profit = cost != null ? price - cost : null;
+    const margin = profit != null && price > 0 ? (profit / price) * 100 : null;
     setForm({
       name: product.name ?? "",
       sku: product.sku ?? "",
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
+      cost_price: product.cost_price == null ? "" : String(product.cost_price),
+      profit: profit != null ? fmtMoney(profit) : "",
+      margin: margin != null ? fmtMoney(margin) : "",
       stock: product.stock == null ? "" : String(product.stock),
     });
     setEditing(true);

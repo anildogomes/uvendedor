@@ -4,4 +4,5 @@
 
 - Cross-company resale: resold products link to the original via products.source_product_id and are synced by a DB trigger; only SaaS admins (profiles.role=admin) import via server functions using the admin client after a role check, because other companies are outside RLS.
 - Keep the audit route directly accessible from the Users page, not as a sidebar entry; this preserves existing links while making Users its navigation home.
+- Filter audit aggregates and timeline in the database before limiting results, so summary counts remain accurate across combined filters.
 - Keep Avise-me linked from the Products hub and Atendimentos linked from Customers, rather than as sidebar entries; Products stays available to sellers for Avise-me while owner-only management links remain hidden.

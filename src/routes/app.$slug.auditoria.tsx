@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { AccessDenied } from "@/components/access-denied";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/app/$slug/auditoria")({
   head: () => ({
@@ -21,9 +23,13 @@ export const Route = createFileRoute("/app/$slug/auditoria")({
   component: AuditPage,
 });
 
-type Period = "today" | "yesterday" | "7d" | "30d" | "90d";
+type Period = "today" | "yesterday" | "7d" | "30d" | "90d" | "custom";
 const PERIODS: Record<Period, string> = {
-  today: "Hoje", yesterday: "Ontem", "7d": "7 dias", "30d": "30 dias", "90d": "90 dias",
+  today: "Hoje", yesterday: "Ontem", "7d": "7 dias", "30d": "30 dias", "90d": "90 dias", custom: "Personalizado",
+};
+type ActionFilter = "all" | "images" | "creates" | "updates" | "deletes" | "other";
+const ACTIONS: Record<ActionFilter, string> = {
+  all: "Todas as ações", images: "Imagens enviadas", creates: "Cadastros", updates: "Edições", deletes: "Exclusões", other: "Outras ações",
 };
 
 interface SummaryRow {
@@ -35,7 +41,22 @@ interface FeedRow {
   entity_type: string | null; entity_name: string | null; created_at: string;
 }
 
-function range(p: Period): { from: Date; to: Date } {
+function localDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+}
+
+function range(p: Period, startDate: string, endDate: string): { from: Date; to: Date } | null {
+  if (p === "custom") {
+    const from = localDate(startDate);
+    const end = localDate(endDate);
+    if (!from || !end || from > end) return null;
+    const to = new Date(end);
+    to.setDate(to.getDate() + 1);
+    return { from, to };
+  }
   const start = new Date(); start.setHours(0, 0, 0, 0);
   const to = new Date(Date.now() + 60_000);
   if (p === "today") return { from: start, to };
@@ -59,37 +80,49 @@ function AuditPage() {
   const { slug } = useParams({ from: "/app/$slug/auditoria" });
   const [period, setPeriod] = useState<Period>("today");
   const [userFilter, setUserFilter] = useState<string | null>(null);
-  const [onlyImages, setOnlyImages] = useState(false);
+  const [actionFilter, setActionFilter] = useState<ActionFilter>("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [summary, setSummary] = useState<SummaryRow[]>([]);
+  const [users, setUsers] = useState<SummaryRow[]>([]);
   const [feed, setFeed] = useState<FeedRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!currentCompanyId || !isOwner) return;
-    const { from, to } = range(period);
+    const selectedRange = range(period, startDate, endDate);
+    if (!selectedRange) { setLoading(false); setSummary([]); setFeed([]); return; }
+    const { from, to } = selectedRange;
     let alive = true;
     setLoading(true);
     Promise.all([
-      supabase.rpc("company_activity_summary" as never, { _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString() } as never),
-      supabase.rpc("company_activity_feed" as never, {
+      supabase.rpc("company_activity_summary_filtered", {
         _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString(),
-        _user: userFilter, _only_images: onlyImages, _limit: 300,
-      } as never),
-    ]).then(([s, f]) => {
+        _user: userFilter, _action: actionFilter === "all" ? null : actionFilter,
+      }),
+      supabase.rpc("company_activity_feed_filtered", {
+        _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString(),
+        _user: userFilter, _action: actionFilter === "all" ? null : actionFilter, _limit: 300,
+      }),
+      supabase.rpc("company_activity_summary_filtered", {
+        _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString(),
+      }),
+    ]).then(([s, f, all]) => {
       if (!alive) return;
-      const err = (s as { error: { message: string } | null }).error ?? (f as { error: { message: string } | null }).error;
+      const err = s.error ?? f.error ?? all.error;
       setError(err ? "Não foi possível carregar a auditoria." : null);
-      const rows = ((s as { data: SummaryRow[] | null }).data ?? []).map((r) => ({
+      const normalize = (data: SummaryRow[] | null) => (data ?? []).map((r) => ({
         ...r, images: Number(r.images), creates: Number(r.creates), updates: Number(r.updates),
         deletes: Number(r.deletes), total: Number(r.total),
-      }));
-      setSummary(rows.sort((a, b) => b.images - a.images || b.total - a.total));
-      setFeed((f as { data: FeedRow[] | null }).data ?? []);
+      })).sort((a, b) => b.images - a.images || b.total - a.total);
+      setSummary(normalize(s.data));
+      setUsers(normalize(all.data));
+      setFeed(f.data ?? []);
       setLoading(false);
-    });
+    }).catch(() => { if (alive) { setError("Não foi possível carregar a auditoria."); setLoading(false); } });
     return () => { alive = false; };
-  }, [currentCompanyId, isOwner, period, userFilter, onlyImages]);
+  }, [currentCompanyId, isOwner, period, startDate, endDate, userFilter, actionFilter]);
 
   const totals = useMemo(() => summary.reduce(
     (acc, r) => ({ images: acc.images + r.images, creates: acc.creates + r.creates, updates: acc.updates + r.updates, deletes: acc.deletes + r.deletes }),
@@ -110,16 +143,37 @@ function AuditPage() {
           </h1>
           <p className="text-sm text-muted-foreground">Veja quanto cada pessoa produziu e o que fez no sistema.</p>
         </div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Período">
-          {(Object.keys(PERIODS) as Period[]).map((p) => (
-            <button
-              key={p} type="button" onClick={() => setPeriod(p)}
-              className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                period === p ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted")}
-            >{PERIODS[p]}</button>
-          ))}
-        </div>
       </header>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Filtros da auditoria">
+        <label className="space-y-1 text-sm font-medium">Usuário
+          <Select value={userFilter ?? "all"} onValueChange={(value) => setUserFilter(value === "all" ? null : value)}>
+            <SelectTrigger aria-label="Filtrar por usuário"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os usuários</SelectItem>
+              {users.map((user) => <SelectItem key={user.user_id} value={user.user_id}>{user.user_name}</SelectItem>)}
+              {userFilter && !users.some((user) => user.user_id === userFilter) && <SelectItem value={userFilter}>Usuário selecionado</SelectItem>}
+            </SelectContent>
+          </Select>
+        </label>
+        <label className="space-y-1 text-sm font-medium">Tipo de ação
+          <Select value={actionFilter} onValueChange={(value) => setActionFilter(value as ActionFilter)}>
+            <SelectTrigger aria-label="Filtrar por tipo de ação"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(ACTIONS) as ActionFilter[]).map((action) => <SelectItem key={action} value={action}>{ACTIONS[action]}</SelectItem>)}</SelectContent>
+          </Select>
+        </label>
+        <label className="space-y-1 text-sm font-medium">Período
+          <Select value={period} onValueChange={(value) => setPeriod(value as Period)}>
+            <SelectTrigger aria-label="Filtrar por período"><SelectValue /></SelectTrigger>
+            <SelectContent>{(Object.keys(PERIODS) as Period[]).map((p) => <SelectItem key={p} value={p}>{PERIODS[p]}</SelectItem>)}</SelectContent>
+          </Select>
+        </label>
+        {period === "custom" && <div className="flex flex-wrap gap-3 sm:col-span-2 lg:col-span-3">
+          <label className="min-w-0 flex-1 space-y-1 text-sm font-medium">De <Input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
+          <label className="min-w-0 flex-1 space-y-1 text-sm font-medium">Até <Input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} /></label>
+          {startDate && endDate && !range(period, startDate, endDate) && <p className="w-full text-sm text-destructive">A data inicial deve ser anterior ou igual à final.</p>}
+        </div>}
+      </div>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi icon={ImageIcon} label="Imagens enviadas" value={totals.images} accent />
@@ -133,12 +187,12 @@ function AuditPage() {
       <section className="rounded-xl border bg-card shadow-sm">
         <div className="border-b p-4">
           <h2 className="font-semibold">Produtividade por usuário</h2>
-          <p className="text-xs text-muted-foreground">Clique em um usuário para ver só as ações dele.</p>
+          <p className="text-xs text-muted-foreground">Totais conforme os filtros selecionados. Clique em um usuário para filtrar.</p>
         </div>
         {loading ? (
           <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
         ) : summary.length === 0 ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">Nenhuma atividade registrada neste período.</p>
+          <p className="p-6 text-center text-sm text-muted-foreground">Nenhuma atividade encontrada para estes filtros.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -178,20 +232,12 @@ function AuditPage() {
           <div>
             <h2 className="font-semibold">Linha do tempo</h2>
             <p className="text-xs text-muted-foreground">
-              {userFilter ? `Filtrando: ${summary.find((s) => s.user_id === userFilter)?.user_name ?? "usuário"}` : "Todos os usuários"} · últimas 300 ações
+              {userFilter ? `Filtrando: ${users.find((s) => s.user_id === userFilter)?.user_name ?? "usuário"}` : "Todos os usuários"} · até 300 ações mais recentes
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <label className="flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={onlyImages} onChange={(e) => setOnlyImages(e.target.checked)} />
-              Só imagens
-            </label>
-            {userFilter && (
-              <button type="button" onClick={() => setUserFilter(null)} className="text-xs text-primary underline">Ver todos</button>
-            )}
-          </div>
+          {userFilter && <Button type="button" size="sm" variant="ghost" onClick={() => setUserFilter(null)}>Ver todos</Button>}
         </div>
-        {!loading && feed.length === 0 ? (
+        {loading ? <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div> : feed.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">Sem ações para mostrar.</p>
         ) : (
           <ul className="divide-y">

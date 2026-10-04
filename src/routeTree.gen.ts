@@ -9,64 +9,44 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as DashboardRouteImport } from './routes/dashboard'
-import { Route as InviteRouteImport } from './routes/invite'
-import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as SelectCompanyRouteImport } from './routes/select-company'
-import { Route as AppSlugRouteImport } from './routes/app.$slug'
+import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as InviteRouteImport } from './routes/invite'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as IndexRouteImport } from './routes/index'
 import { Route as StoreSlugRouteImport } from './routes/store.$slug'
-import { Route as AppSlugAtendimentosRouteImport } from './routes/app.$slug.atendimentos'
-import { Route as AppSlugBrandsRouteImport } from './routes/app.$slug.brands'
-import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
-import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
-import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
-import { Route as AppSlugLixeiraRouteImport } from './routes/app.$slug.lixeira'
-import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
-import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
-import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
-import { Route as AppSlugSuppliersRouteImport } from './routes/app.$slug.suppliers'
+import { Route as AppSlugRouteImport } from './routes/app.$slug'
 import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
-import { Route as ApiPublicHooksCleanupSnapshotsRouteImport } from './routes/api/public/hooks/cleanup-snapshots'
-import { Route as ApiPublicHooksWeeklySnapshotsRouteImport } from './routes/api/public/hooks/weekly-snapshots'
-import { Route as AppSlugFinanceIndexRouteImport } from './routes/app.$slug.finance.index'
-import { Route as AppSlugFinancePaymentRulesRouteImport } from './routes/app.$slug.finance.payment-rules'
-import { Route as AppSlugFinancePriceListsRouteImport } from './routes/app.$slug.finance.price-lists'
-import { Route as AppSlugOrdersNewRouteImport } from './routes/app.$slug.orders.new'
-import { Route as AppSlugProdutosIndexRouteImport } from './routes/app.$slug.produtos.index'
-import { Route as AppSlugProdutosProductIdRouteImport } from './routes/app.$slug.produtos.$productId'
-import { Route as AppSlugProdutosCadastrarRouteImport } from './routes/app.$slug.produtos.cadastrar'
-import { Route as AppSlugProdutosDemandasRouteImport } from './routes/app.$slug.produtos.demandas'
-import { Route as AppSlugProdutosOcultosRouteImport } from './routes/app.$slug.produtos.ocultos'
-import { Route as AppSlugQuotesNewRouteImport } from './routes/app.$slug.quotes.new'
+import { Route as AppSlugSuppliersRouteImport } from './routes/app.$slug.suppliers'
+import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
+import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
+import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
+import { Route as AppSlugLixeiraRouteImport } from './routes/app.$slug.lixeira'
+import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
+import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
+import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
+import { Route as AppSlugBrandsRouteImport } from './routes/app.$slug.brands'
+import { Route as AppSlugAtendimentosRouteImport } from './routes/app.$slug.atendimentos'
 import { Route as AppSlugStorefrontIndexRouteImport } from './routes/app.$slug.storefront.index'
+import { Route as AppSlugProdutosIndexRouteImport } from './routes/app.$slug.produtos.index'
+import { Route as AppSlugFinanceIndexRouteImport } from './routes/app.$slug.finance.index'
+import { Route as AppSlugQuotesNewRouteImport } from './routes/app.$slug.quotes.new'
+import { Route as AppSlugProdutosOcultosRouteImport } from './routes/app.$slug.produtos.ocultos'
+import { Route as AppSlugProdutosDemandasRouteImport } from './routes/app.$slug.produtos.demandas'
+import { Route as AppSlugProdutosCadastrarRouteImport } from './routes/app.$slug.produtos.cadastrar'
+import { Route as AppSlugProdutosProductIdRouteImport } from './routes/app.$slug.produtos.$productId'
+import { Route as AppSlugOrdersNewRouteImport } from './routes/app.$slug.orders.new'
+import { Route as AppSlugFinancePriceListsRouteImport } from './routes/app.$slug.finance.price-lists'
+import { Route as AppSlugFinancePaymentRulesRouteImport } from './routes/app.$slug.finance.payment-rules'
+import { Route as ApiPublicHooksWeeklySnapshotsRouteImport } from './routes/api/public/hooks/weekly-snapshots'
+import { Route as ApiPublicHooksCleanupSnapshotsRouteImport } from './routes/api/public/hooks/cleanup-snapshots'
 import { Route as AppSlugOrdersOrderIdEditRouteImport } from './routes/app.$slug.orders.$orderId.edit'
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DashboardRoute = DashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const InviteRoute = InviteRouteImport.update({
-  id: '/invite',
-  path: '/invite',
+const SelectCompanyRoute = SelectCompanyRouteImport.update({
+  id: '/select-company',
+  path: '/select-company',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -74,14 +54,29 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SelectCompanyRoute = SelectCompanyRouteImport.update({
-  id: '/select-company',
-  path: '/select-company',
+const InviteRoute = InviteRouteImport.update({
+  id: '/invite',
+  path: '/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppSlugRoute = AppSlugRouteImport.update({
-  id: '/app/$slug',
-  path: '/app/$slug',
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StoreSlugRoute = StoreSlugRouteImport.update({
@@ -89,49 +84,14 @@ const StoreSlugRoute = StoreSlugRouteImport.update({
   path: '/store/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppSlugAtendimentosRoute = AppSlugAtendimentosRouteImport.update({
-  id: '/atendimentos',
-  path: '/atendimentos',
-  getParentRoute: () => AppSlugRoute,
+const AppSlugRoute = AppSlugRouteImport.update({
+  id: '/app/$slug',
+  path: '/app/$slug',
+  getParentRoute: () => rootRouteImport,
 } as any)
-const AppSlugBrandsRoute = AppSlugBrandsRouteImport.update({
-  id: '/brands',
-  path: '/brands',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugContactsRoute = AppSlugContactsRouteImport.update({
-  id: '/contacts',
-  path: '/contacts',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugCustomersRoute = AppSlugCustomersRouteImport.update({
-  id: '/customers',
-  path: '/customers',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
-  id: '/dashboard',
-  path: '/dashboard',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugLixeiraRoute = AppSlugLixeiraRouteImport.update({
-  id: '/lixeira',
-  path: '/lixeira',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugOrdersRoute = AppSlugOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugQuotesRoute = AppSlugQuotesRouteImport.update({
-  id: '/quotes',
-  path: '/quotes',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
+const AppSlugTeamRoute = AppSlugTeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugSuppliersRoute = AppSlugSuppliersRouteImport.update({
@@ -139,70 +99,64 @@ const AppSlugSuppliersRoute = AppSlugSuppliersRouteImport.update({
   path: '/suppliers',
   getParentRoute: () => AppSlugRoute,
 } as any)
-const AppSlugTeamRoute = AppSlugTeamRouteImport.update({
-  id: '/team',
-  path: '/team',
+const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppSlugRoute,
 } as any)
-const ApiPublicHooksCleanupSnapshotsRoute =
-  ApiPublicHooksCleanupSnapshotsRouteImport.update({
-    id: '/api/public/hooks/cleanup-snapshots',
-    path: '/api/public/hooks/cleanup-snapshots',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiPublicHooksWeeklySnapshotsRoute =
-  ApiPublicHooksWeeklySnapshotsRouteImport.update({
-    id: '/api/public/hooks/weekly-snapshots',
-    path: '/api/public/hooks/weekly-snapshots',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const AppSlugFinanceIndexRoute = AppSlugFinanceIndexRouteImport.update({
-  id: '/finance/',
-  path: '/finance/',
+const AppSlugQuotesRoute = AppSlugQuotesRouteImport.update({
+  id: '/quotes',
+  path: '/quotes',
   getParentRoute: () => AppSlugRoute,
 } as any)
-const AppSlugFinancePaymentRulesRoute =
-  AppSlugFinancePaymentRulesRouteImport.update({
-    id: '/finance/payment-rules',
-    path: '/finance/payment-rules',
-    getParentRoute: () => AppSlugRoute,
-  } as any)
-const AppSlugFinancePriceListsRoute =
-  AppSlugFinancePriceListsRouteImport.update({
-    id: '/finance/price-lists',
-    path: '/finance/price-lists',
-    getParentRoute: () => AppSlugRoute,
-  } as any)
-const AppSlugOrdersNewRoute = AppSlugOrdersNewRouteImport.update({
-  id: '/new',
-  path: '/new',
-  getParentRoute: () => AppSlugOrdersRoute,
+const AppSlugOrdersRoute = AppSlugOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugLixeiraRoute = AppSlugLixeiraRouteImport.update({
+  id: '/lixeira',
+  path: '/lixeira',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugCustomersRoute = AppSlugCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugContactsRoute = AppSlugContactsRouteImport.update({
+  id: '/contacts',
+  path: '/contacts',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugBrandsRoute = AppSlugBrandsRouteImport.update({
+  id: '/brands',
+  path: '/brands',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugAtendimentosRoute = AppSlugAtendimentosRouteImport.update({
+  id: '/atendimentos',
+  path: '/atendimentos',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugStorefrontIndexRoute = AppSlugStorefrontIndexRouteImport.update({
+  id: '/storefront/',
+  path: '/storefront/',
+  getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugProdutosIndexRoute = AppSlugProdutosIndexRouteImport.update({
   id: '/produtos/',
   path: '/produtos/',
   getParentRoute: () => AppSlugRoute,
 } as any)
-const AppSlugProdutosProductIdRoute =
-  AppSlugProdutosProductIdRouteImport.update({
-    id: '/produtos/$productId',
-    path: '/produtos/$productId',
-    getParentRoute: () => AppSlugRoute,
-  } as any)
-const AppSlugProdutosCadastrarRoute =
-  AppSlugProdutosCadastrarRouteImport.update({
-    id: '/produtos/cadastrar',
-    path: '/produtos/cadastrar',
-    getParentRoute: () => AppSlugRoute,
-  } as any)
-const AppSlugProdutosDemandasRoute = AppSlugProdutosDemandasRouteImport.update({
-  id: '/produtos/demandas',
-  path: '/produtos/demandas',
-  getParentRoute: () => AppSlugRoute,
-} as any)
-const AppSlugProdutosOcultosRoute = AppSlugProdutosOcultosRouteImport.update({
-  id: '/produtos/ocultos',
-  path: '/produtos/ocultos',
+const AppSlugFinanceIndexRoute = AppSlugFinanceIndexRouteImport.update({
+  id: '/finance/',
+  path: '/finance/',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugQuotesNewRoute = AppSlugQuotesNewRouteImport.update({
@@ -210,11 +164,57 @@ const AppSlugQuotesNewRoute = AppSlugQuotesNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AppSlugQuotesRoute,
 } as any)
-const AppSlugStorefrontIndexRoute = AppSlugStorefrontIndexRouteImport.update({
-  id: '/storefront/',
-  path: '/storefront/',
+const AppSlugProdutosOcultosRoute = AppSlugProdutosOcultosRouteImport.update({
+  id: '/produtos/ocultos',
+  path: '/produtos/ocultos',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugProdutosDemandasRoute = AppSlugProdutosDemandasRouteImport.update({
+  id: '/produtos/demandas',
+  path: '/produtos/demandas',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugProdutosCadastrarRoute =
+  AppSlugProdutosCadastrarRouteImport.update({
+    id: '/produtos/cadastrar',
+    path: '/produtos/cadastrar',
+    getParentRoute: () => AppSlugRoute,
+  } as any)
+const AppSlugProdutosProductIdRoute =
+  AppSlugProdutosProductIdRouteImport.update({
+    id: '/produtos/$productId',
+    path: '/produtos/$productId',
+    getParentRoute: () => AppSlugRoute,
+  } as any)
+const AppSlugOrdersNewRoute = AppSlugOrdersNewRouteImport.update({
+  id: '/new',
+  path: '/new',
+  getParentRoute: () => AppSlugOrdersRoute,
+} as any)
+const AppSlugFinancePriceListsRoute =
+  AppSlugFinancePriceListsRouteImport.update({
+    id: '/finance/price-lists',
+    path: '/finance/price-lists',
+    getParentRoute: () => AppSlugRoute,
+  } as any)
+const AppSlugFinancePaymentRulesRoute =
+  AppSlugFinancePaymentRulesRouteImport.update({
+    id: '/finance/payment-rules',
+    path: '/finance/payment-rules',
+    getParentRoute: () => AppSlugRoute,
+  } as any)
+const ApiPublicHooksWeeklySnapshotsRoute =
+  ApiPublicHooksWeeklySnapshotsRouteImport.update({
+    id: '/api/public/hooks/weekly-snapshots',
+    path: '/api/public/hooks/weekly-snapshots',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksCleanupSnapshotsRoute =
+  ApiPublicHooksCleanupSnapshotsRouteImport.update({
+    id: '/api/public/hooks/cleanup-snapshots',
+    path: '/api/public/hooks/cleanup-snapshots',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AppSlugOrdersOrderIdEditRoute =
   AppSlugOrdersOrderIdEditRouteImport.update({
     id: '/$orderId/edit',
@@ -458,39 +458,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/dashboard': {
-      id: '/dashboard'
-      path: '/dashboard'
-      fullPath: '/dashboard'
-      preLoaderRoute: typeof DashboardRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/invite': {
-      id: '/invite'
-      path: '/invite'
-      fullPath: '/invite'
-      preLoaderRoute: typeof InviteRouteImport
+    '/select-company': {
+      id: '/select-company'
+      path: '/select-company'
+      fullPath: '/select-company'
+      preLoaderRoute: typeof SelectCompanyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -500,18 +472,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/select-company': {
-      id: '/select-company'
-      path: '/select-company'
-      fullPath: '/select-company'
-      preLoaderRoute: typeof SelectCompanyRouteImport
+    '/invite': {
+      id: '/invite'
+      path: '/invite'
+      fullPath: '/invite'
+      preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/app/$slug': {
-      id: '/app/$slug'
-      path: '/app/$slug'
-      fullPath: '/app/$slug'
-      preLoaderRoute: typeof AppSlugRouteImport
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/store/$slug': {
@@ -521,67 +514,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StoreSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/app/$slug/atendimentos': {
-      id: '/app/$slug/atendimentos'
-      path: '/atendimentos'
-      fullPath: '/app/$slug/atendimentos'
-      preLoaderRoute: typeof AppSlugAtendimentosRouteImport
-      parentRoute: typeof AppSlugRoute
+    '/app/$slug': {
+      id: '/app/$slug'
+      path: '/app/$slug'
+      fullPath: '/app/$slug'
+      preLoaderRoute: typeof AppSlugRouteImport
+      parentRoute: typeof rootRouteImport
     }
-    '/app/$slug/brands': {
-      id: '/app/$slug/brands'
-      path: '/brands'
-      fullPath: '/app/$slug/brands'
-      preLoaderRoute: typeof AppSlugBrandsRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/contacts': {
-      id: '/app/$slug/contacts'
-      path: '/contacts'
-      fullPath: '/app/$slug/contacts'
-      preLoaderRoute: typeof AppSlugContactsRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/customers': {
-      id: '/app/$slug/customers'
-      path: '/customers'
-      fullPath: '/app/$slug/customers'
-      preLoaderRoute: typeof AppSlugCustomersRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/dashboard': {
-      id: '/app/$slug/dashboard'
-      path: '/dashboard'
-      fullPath: '/app/$slug/dashboard'
-      preLoaderRoute: typeof AppSlugDashboardRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/lixeira': {
-      id: '/app/$slug/lixeira'
-      path: '/lixeira'
-      fullPath: '/app/$slug/lixeira'
-      preLoaderRoute: typeof AppSlugLixeiraRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/orders': {
-      id: '/app/$slug/orders'
-      path: '/orders'
-      fullPath: '/app/$slug/orders'
-      preLoaderRoute: typeof AppSlugOrdersRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/quotes': {
-      id: '/app/$slug/quotes'
-      path: '/quotes'
-      fullPath: '/app/$slug/quotes'
-      preLoaderRoute: typeof AppSlugQuotesRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/settings': {
-      id: '/app/$slug/settings'
-      path: '/settings'
-      fullPath: '/app/$slug/settings'
-      preLoaderRoute: typeof AppSlugSettingsRouteImport
+    '/app/$slug/team': {
+      id: '/app/$slug/team'
+      path: '/team'
+      fullPath: '/app/$slug/team'
+      preLoaderRoute: typeof AppSlugTeamRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/suppliers': {
@@ -591,54 +535,75 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugSuppliersRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/app/$slug/team': {
-      id: '/app/$slug/team'
-      path: '/team'
-      fullPath: '/app/$slug/team'
-      preLoaderRoute: typeof AppSlugTeamRouteImport
+    '/app/$slug/settings': {
+      id: '/app/$slug/settings'
+      path: '/settings'
+      fullPath: '/app/$slug/settings'
+      preLoaderRoute: typeof AppSlugSettingsRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/api/public/hooks/cleanup-snapshots': {
-      id: '/api/public/hooks/cleanup-snapshots'
-      path: '/api/public/hooks/cleanup-snapshots'
-      fullPath: '/api/public/hooks/cleanup-snapshots'
-      preLoaderRoute: typeof ApiPublicHooksCleanupSnapshotsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/public/hooks/weekly-snapshots': {
-      id: '/api/public/hooks/weekly-snapshots'
-      path: '/api/public/hooks/weekly-snapshots'
-      fullPath: '/api/public/hooks/weekly-snapshots'
-      preLoaderRoute: typeof ApiPublicHooksWeeklySnapshotsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/app/$slug/finance/': {
-      id: '/app/$slug/finance/'
-      path: '/finance'
-      fullPath: '/app/$slug/finance/'
-      preLoaderRoute: typeof AppSlugFinanceIndexRouteImport
+    '/app/$slug/quotes': {
+      id: '/app/$slug/quotes'
+      path: '/quotes'
+      fullPath: '/app/$slug/quotes'
+      preLoaderRoute: typeof AppSlugQuotesRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/app/$slug/finance/payment-rules': {
-      id: '/app/$slug/finance/payment-rules'
-      path: '/finance/payment-rules'
-      fullPath: '/app/$slug/finance/payment-rules'
-      preLoaderRoute: typeof AppSlugFinancePaymentRulesRouteImport
+    '/app/$slug/orders': {
+      id: '/app/$slug/orders'
+      path: '/orders'
+      fullPath: '/app/$slug/orders'
+      preLoaderRoute: typeof AppSlugOrdersRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/app/$slug/finance/price-lists': {
-      id: '/app/$slug/finance/price-lists'
-      path: '/finance/price-lists'
-      fullPath: '/app/$slug/finance/price-lists'
-      preLoaderRoute: typeof AppSlugFinancePriceListsRouteImport
+    '/app/$slug/lixeira': {
+      id: '/app/$slug/lixeira'
+      path: '/lixeira'
+      fullPath: '/app/$slug/lixeira'
+      preLoaderRoute: typeof AppSlugLixeiraRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/app/$slug/orders/new': {
-      id: '/app/$slug/orders/new'
-      path: '/new'
-      fullPath: '/app/$slug/orders/new'
-      preLoaderRoute: typeof AppSlugOrdersNewRouteImport
-      parentRoute: typeof AppSlugOrdersRoute
+    '/app/$slug/dashboard': {
+      id: '/app/$slug/dashboard'
+      path: '/dashboard'
+      fullPath: '/app/$slug/dashboard'
+      preLoaderRoute: typeof AppSlugDashboardRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/customers': {
+      id: '/app/$slug/customers'
+      path: '/customers'
+      fullPath: '/app/$slug/customers'
+      preLoaderRoute: typeof AppSlugCustomersRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/contacts': {
+      id: '/app/$slug/contacts'
+      path: '/contacts'
+      fullPath: '/app/$slug/contacts'
+      preLoaderRoute: typeof AppSlugContactsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/brands': {
+      id: '/app/$slug/brands'
+      path: '/brands'
+      fullPath: '/app/$slug/brands'
+      preLoaderRoute: typeof AppSlugBrandsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/atendimentos': {
+      id: '/app/$slug/atendimentos'
+      path: '/atendimentos'
+      fullPath: '/app/$slug/atendimentos'
+      preLoaderRoute: typeof AppSlugAtendimentosRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/storefront/': {
+      id: '/app/$slug/storefront/'
+      path: '/storefront'
+      fullPath: '/app/$slug/storefront/'
+      preLoaderRoute: typeof AppSlugStorefrontIndexRouteImport
+      parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/produtos/': {
       id: '/app/$slug/produtos/'
@@ -647,32 +612,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugProdutosIndexRouteImport
       parentRoute: typeof AppSlugRoute
     }
-    '/app/$slug/produtos/$productId': {
-      id: '/app/$slug/produtos/$productId'
-      path: '/produtos/$productId'
-      fullPath: '/app/$slug/produtos/$productId'
-      preLoaderRoute: typeof AppSlugProdutosProductIdRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/produtos/cadastrar': {
-      id: '/app/$slug/produtos/cadastrar'
-      path: '/produtos/cadastrar'
-      fullPath: '/app/$slug/produtos/cadastrar'
-      preLoaderRoute: typeof AppSlugProdutosCadastrarRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/produtos/demandas': {
-      id: '/app/$slug/produtos/demandas'
-      path: '/produtos/demandas'
-      fullPath: '/app/$slug/produtos/demandas'
-      preLoaderRoute: typeof AppSlugProdutosDemandasRouteImport
-      parentRoute: typeof AppSlugRoute
-    }
-    '/app/$slug/produtos/ocultos': {
-      id: '/app/$slug/produtos/ocultos'
-      path: '/produtos/ocultos'
-      fullPath: '/app/$slug/produtos/ocultos'
-      preLoaderRoute: typeof AppSlugProdutosOcultosRouteImport
+    '/app/$slug/finance/': {
+      id: '/app/$slug/finance/'
+      path: '/finance'
+      fullPath: '/app/$slug/finance/'
+      preLoaderRoute: typeof AppSlugFinanceIndexRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/quotes/new': {
@@ -682,12 +626,68 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugQuotesNewRouteImport
       parentRoute: typeof AppSlugQuotesRoute
     }
-    '/app/$slug/storefront/': {
-      id: '/app/$slug/storefront/'
-      path: '/storefront'
-      fullPath: '/app/$slug/storefront/'
-      preLoaderRoute: typeof AppSlugStorefrontIndexRouteImport
+    '/app/$slug/produtos/ocultos': {
+      id: '/app/$slug/produtos/ocultos'
+      path: '/produtos/ocultos'
+      fullPath: '/app/$slug/produtos/ocultos'
+      preLoaderRoute: typeof AppSlugProdutosOcultosRouteImport
       parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/produtos/demandas': {
+      id: '/app/$slug/produtos/demandas'
+      path: '/produtos/demandas'
+      fullPath: '/app/$slug/produtos/demandas'
+      preLoaderRoute: typeof AppSlugProdutosDemandasRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/produtos/cadastrar': {
+      id: '/app/$slug/produtos/cadastrar'
+      path: '/produtos/cadastrar'
+      fullPath: '/app/$slug/produtos/cadastrar'
+      preLoaderRoute: typeof AppSlugProdutosCadastrarRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/produtos/$productId': {
+      id: '/app/$slug/produtos/$productId'
+      path: '/produtos/$productId'
+      fullPath: '/app/$slug/produtos/$productId'
+      preLoaderRoute: typeof AppSlugProdutosProductIdRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/orders/new': {
+      id: '/app/$slug/orders/new'
+      path: '/new'
+      fullPath: '/app/$slug/orders/new'
+      preLoaderRoute: typeof AppSlugOrdersNewRouteImport
+      parentRoute: typeof AppSlugOrdersRoute
+    }
+    '/app/$slug/finance/price-lists': {
+      id: '/app/$slug/finance/price-lists'
+      path: '/finance/price-lists'
+      fullPath: '/app/$slug/finance/price-lists'
+      preLoaderRoute: typeof AppSlugFinancePriceListsRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/finance/payment-rules': {
+      id: '/app/$slug/finance/payment-rules'
+      path: '/finance/payment-rules'
+      fullPath: '/app/$slug/finance/payment-rules'
+      preLoaderRoute: typeof AppSlugFinancePaymentRulesRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/api/public/hooks/weekly-snapshots': {
+      id: '/api/public/hooks/weekly-snapshots'
+      path: '/api/public/hooks/weekly-snapshots'
+      fullPath: '/api/public/hooks/weekly-snapshots'
+      preLoaderRoute: typeof ApiPublicHooksWeeklySnapshotsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/cleanup-snapshots': {
+      id: '/api/public/hooks/cleanup-snapshots'
+      path: '/api/public/hooks/cleanup-snapshots'
+      fullPath: '/api/public/hooks/cleanup-snapshots'
+      preLoaderRoute: typeof ApiPublicHooksCleanupSnapshotsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/app/$slug/orders/$orderId/edit': {
       id: '/app/$slug/orders/$orderId/edit'

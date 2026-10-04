@@ -38,6 +38,12 @@ const FIELD_LABEL: Record<string, string> = {
   name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", cost_price: "Valor de compra", stock: "Estoque",
 };
 
+const parseMoney = (v: string): number | null => {
+  const n = Number(v.replace(/\./g, "").replace(",", "."));
+  return v.trim() === "" || isNaN(n) ? null : n;
+};
+const fmtMoney = (n: number) => n.toFixed(2).replace(".", ",");
+
 export const Route = createFileRoute("/app/$slug/produtos/$productId")({
   head: () => ({ meta: [{ title: "Detalhes do produto — Uvendedor" }] }),
   component: ProductDetailPage,

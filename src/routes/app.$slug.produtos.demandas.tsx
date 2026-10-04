@@ -49,7 +49,14 @@ import {
 } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/$slug/produtos/demandas")({
-  head: () => ({ meta: [{ title: "Demandas — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Avise-me — Uvendedor" },
+    { name: "description", content: "Acompanhe pedidos de reposição de produtos e clientes aguardando no CRM Uvendedor." },
+    { property: "og:title", content: "Avise-me — Uvendedor" },
+    { property: "og:description", content: "Pedidos de reposição e clientes aguardando no CRM Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: DemandsPage,
 });
 

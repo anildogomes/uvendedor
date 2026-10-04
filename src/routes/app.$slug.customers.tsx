@@ -1,8 +1,8 @@
-import { createFileRoute, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil } from "lucide-react";
+import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, Headphones } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,14 @@ import {
 } from "@/components/ui/select";
 
 export const Route = createFileRoute("/app/$slug/customers")({
-  head: () => ({ meta: [{ title: "Clientes — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Clientes — Uvendedor" },
+    { name: "description", content: "Gerencie seus clientes e acompanhe atendimentos, contatos e visitas no CRM Uvendedor." },
+    { property: "og:title", content: "Clientes — Uvendedor" },
+    { property: "og:description", content: "Gestão de clientes e atendimentos no CRM Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: CustomersPage,
 });
 
@@ -109,7 +116,7 @@ type ContactForm = { name: string; role: string; birth_date: string; whatsapp: s
 const EMPTY_CONTACT: ContactForm = { name: "", role: "", birth_date: "", whatsapp: "" };
 
 function CustomersPage() {
-  useParams({ from: "/app/$slug/customers" });
+  const { slug } = useParams({ from: "/app/$slug/customers" });
   const { currentCompanyId, isOwner } = useAuth();
   const [contacts, setContacts] = useState<CustomerContact[]>([]);
   const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
@@ -489,6 +496,21 @@ function CustomersPage() {
           </Button>
         </div>
       </div>
+
+      <Link
+        to="/app/$slug/atendimentos"
+        params={{ slug }}
+        className="mb-6 flex items-center gap-3 rounded-lg border border-border bg-card p-4 transition hover:border-primary/50 hover:bg-accent/40"
+      >
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+          <Headphones className="h-5 w-5" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">Atendimentos</p>
+          <p className="text-xs text-muted-foreground">Acompanhe contatos, retornos e visitas aos clientes.</p>
+        </div>
+        <span aria-hidden="true" className="text-muted-foreground">→</span>
+      </Link>
 
       <div className="mb-4 relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />

@@ -2,3 +2,4 @@
 - [x] Crédito "Desenvolvido por AGSistemas" no rodapé de todas as telas do SaaS e loja, sem duplicação.
 - [x] Verificar interface, cálculos e erros (testes de cálculo e navegador com dados simulados, desktop e celular).
 - [x] Colocar acesso à Auditoria dentro de Usuários, remover item do menu lateral e excluir Histórico de Uso das Configurações.
+- [x] Mover Avise-me para Produtos e Atendimentos para Clientes, retirando as entradas laterais e preservando acesso dos vendedores.

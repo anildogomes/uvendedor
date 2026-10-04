@@ -234,6 +234,12 @@ function SearchPage() {
   };
   const toggleSel = (id: string) =>
     setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  // "Selecionar tudo" alterna: se já estiverem todos os itens visíveis marcados, limpa; senão marca todos.
+  const allVisibleSelected = sortedProducts.length > 0 && sortedProducts.every((p) => selected.has(p.id));
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) setSelected(new Set());
+    else setSelected(new Set(sortedProducts.map((p) => p.id)));
+  };
   const clearSel = () => { setSelected(new Set()); setSelectMode(false); };
 
   const hideSelected = async () => {

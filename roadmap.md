@@ -3,3 +3,4 @@
 - [x] Verificar interface, cálculos e erros (testes de cálculo e navegador com dados simulados, desktop e celular).
 - [x] Colocar acesso à Auditoria dentro de Usuários, remover item do menu lateral e excluir Histórico de Uso das Configurações.
 - [x] Mover Avise-me para Produtos e Atendimentos para Clientes, retirando as entradas laterais e preservando acesso dos vendedores.
+- [x] Adicionar filtros combináveis por usuário, tipo de ação e período à Auditoria em Usuários.

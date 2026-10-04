@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Rocket, TrendingUp, BarChart3, Package, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { consumeOAuthRedirectTarget, signInWithGoogle } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -134,7 +135,10 @@ function LandingPage() {
   const [name, setName] = useState("");
 
   useEffect(() => {
-    if (!loading && session) navigate({ to: "/dashboard", replace: true });
+    if (!loading && session) {
+      const target = consumeOAuthRedirectTarget();
+      navigate({ to: target ?? "/dashboard", replace: true });
+    }
   }, [session, loading, navigate]);
 
   const signIn = async (e: React.FormEvent) => {
@@ -163,11 +167,11 @@ function LandingPage() {
   };
 
   const signInGoogle = async () => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
-    });
-    if (error) toast.error(error.message);
+    try {
+      await signInWithGoogle("/dashboard");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao entrar com Google");
+    }
   };
 
   const loginProps: LoginCardProps = {

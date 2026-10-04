@@ -1,53 +1,217 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Wallet, Tag, Receipt } from "lucide-react";
+import { useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowDownToLine, ArrowUpRight, CalendarDays, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+import { AccessDenied } from "@/components/access-denied";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { type FinanceOrder, receivablesByMonth, salesByMonth, summarizeFinance } from "@/lib/finance-report";
 
 export const Route = createFileRoute("/app/$slug/finance/")({
-  head: () => ({ meta: [{ title: "Financeiro — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Relatórios financeiros — Uvendedor" },
+    { name: "description", content: "Relatórios de vendas fechadas, lucro estimado e recebimentos previstos do CRM Uvendedor." },
+    { property: "og:title", content: "Relatórios financeiros — Uvendedor" },
+    { property: "og:description", content: "Vendas fechadas, lucro estimado e recebimentos previstos do CRM Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: FinancePage,
 });
 
-function FinancePage() {
-  const { slug } = useParams({ from: "/app/$slug/finance/" });
+type Period = "month" | "quarter" | "year" | "all" | "custom";
+const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const monthLabel = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+const dateLabel = (date: string) => new Date(date).toLocaleDateString("pt-BR");
+
+function periodDates(period: Period, from: string, to: string) {
+  if (period === "all") return { start: null, end: null };
+  if (period === "custom") {
+    return { start: from ? new Date(`${from}T00:00:00`).toISOString() : null, end: to ? new Date(`${to}T23:59:59.999`).toISOString() : null };
+  }
+  const now = new Date();
+  const start = period === "month"
+    ? new Date(now.getFullYear(), now.getMonth(), 1)
+    : period === "quarter"
+      ? new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1)
+      : new Date(now.getFullYear(), 0, 1);
+  return { start: start.toISOString(), end: null };
+}
+
+async function fetchFinance(companyId: string): Promise<{ orders: FinanceOrder[]; costs: Map<string, number | null> }> {
+  const orders: FinanceOrder[] = [];
+  // Supabase limits result pages; fetching all pages avoids silently undercounting large catalogs.
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await supabase.from("quotes")
+      .select("id,number,customer_name,origin,created_at,updated_at,total,discount,installments,interval_days,quote_items(product_id,product_name,quantity,price)")
+      .eq("company_id", companyId).eq("status", "CONVERTED").is("deleted_at", null)
+      .order("created_at", { ascending: false }).order("id", { ascending: true })
+      .range(offset, offset + 499);
+    if (error) throw error;
+    const batch = (data ?? []) as FinanceOrder[];
+    orders.push(...batch);
+    if (batch.length < 500) break;
+  }
+  const ids = [...new Set(orders.flatMap((order) => order.quote_items.map((line) => line.product_id).filter((id): id is string => Boolean(id))))];
+  const costs = new Map<string, number | null>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase.from("products").select("id,cost_price").eq("company_id", companyId).in("id", ids.slice(i, i + 200));
+    if (error) throw error;
+    for (const row of data ?? []) costs.set(row.id, row.cost_price);
+  }
+  return { orders, costs };
+}
+
+function Stat({ title, value, detail, icon: Icon }: { title: string; value: string; detail: string; icon: typeof Wallet }) {
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="mb-6 flex items-center gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-          <Wallet className="h-5 w-5" />
-        </div>
+    <div className="min-w-0 border-b border-border py-5 sm:py-6">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="h-4 w-4" />{title}</div>
+      <p className="mt-2 break-words text-2xl font-semibold text-foreground sm:text-3xl">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+    </div>
+  );
+}
+
+function FinancePage() {
+  const { slug } = Route.useParams();
+  const { currentCompanyId, currentMembership, isOwner } = useAuth();
+  const [period, setPeriod] = useState<Period>("month");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [origin, setOrigin] = useState("all");
+  const { data, isPending, error, refetch } = useQuery({
+    queryKey: ["finance-report", currentCompanyId],
+    queryFn: () => fetchFinance(currentCompanyId ?? ""),
+    enabled: Boolean(currentCompanyId && isOwner),
+    staleTime: 60_000,
+  });
+  const filtered = useMemo(() => {
+    if (!data) return [];
+    const dates = periodDates(period, from, to);
+    return data.orders.filter((order) => {
+      const created = new Date(order.created_at).getTime();
+      return (origin === "all" || order.origin === origin)
+        && (!dates.start || created >= new Date(dates.start).getTime())
+        && (!dates.end || created <= new Date(dates.end).getTime());
+    });
+  }, [data, period, from, to, origin]);
+  const summary = useMemo(() => summarizeFinance(filtered, data?.costs ?? new Map()), [filtered, data]);
+  const trend = useMemo(() => salesByMonth(summary.details), [summary.details]);
+  const schedule = useMemo(() => receivablesByMonth(filtered), [filtered]);
+  const maxRevenue = Math.max(1, ...trend.map((row) => row.revenue));
+
+  if (currentMembership && !isOwner) return <AccessDenied />;
+
+  const downloadCsv = () => {
+    const escape = (value: string | number) => `"${String(value).replace(/^[=+@\-\t\r]/, "'$&").replace(/"/g, '""')}"`;
+    const header = ["Pedido", "Emissão", "Cliente", "Origem", "Venda (R$)", "Custo conhecido (R$)", "Lucro estimado (R$)", "Itens sem custo"];
+    const lines = summary.details.map(({ order, revenue, cost, profit, missingCostLines }) => [
+      order.number ?? "", dateLabel(order.created_at), order.customer_name ?? "", order.origin === "STORE" ? "Loja" : "CRM",
+      revenue.toFixed(2).replace(".", ","), cost.toFixed(2).replace(".", ","),
+      missingCostLines ? "" : profit.toFixed(2).replace(".", ","), missingCostLines,
+    ].map(escape).join(";"));
+    const file = new Blob(["\uFEFF", header.map(escape).join(";"), "\n", lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "relatorio-financeiro.csv";
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold">Financeiro</h1>
-          <p className="text-sm text-muted-foreground">Central de configurações financeiras.</p>
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Wallet className="h-4 w-4" /> Financeiro</div>
+          <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">Relatórios de vendas</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Pedidos fechados da sua empresa, sem recusados, cancelados ou itens na lixeira.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={downloadCsv} disabled={!summary.details.length || isPending}>
+          <ArrowDownToLine className="h-4 w-4" /> Exportar CSV
+        </Button>
+      </div>
+
+      <div className="mt-7 flex flex-wrap items-end gap-3 border-y border-border py-4">
+        <div className="w-44">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Período da emissão</label>
+          <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
+            <SelectTrigger aria-label="Período da emissão"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="month">Este mês</SelectItem><SelectItem value="quarter">Este trimestre</SelectItem>
+              <SelectItem value="year">Este ano</SelectItem><SelectItem value="all">Todo período</SelectItem>
+              <SelectItem value="custom">Personalizado</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {period === "custom" && <>
+          <div><label htmlFor="finance-from" className="mb-1 block text-xs font-medium text-muted-foreground">De</label><Input id="finance-from" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} /></div>
+          <div><label htmlFor="finance-to" className="mb-1 block text-xs font-medium text-muted-foreground">Até</label><Input id="finance-to" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} /></div>
+        </>}
+        <div className="w-40">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">Origem</label>
+          <Select value={origin} onValueChange={setOrigin}>
+            <SelectTrigger aria-label="Origem"><SelectValue /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Todas</SelectItem><SelectItem value="CRM">CRM</SelectItem><SelectItem value="STORE">Loja virtual</SelectItem></SelectContent>
+          </Select>
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link
-          to="/app/$slug/finance/price-lists"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Tag className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Lista de preços</p>
-            <p className="text-xs text-muted-foreground">Tabelas e variações de preço por cliente ou canal.</p>
-          </div>
-        </Link>
+      {error ? <div role="alert" className="py-12 text-sm text-destructive">Não foi possível carregar os relatórios. <Button variant="outline" size="sm" onClick={() => refetch()}>Tentar novamente</Button></div>
+        : isPending ? <div role="status" className="py-16 text-center text-sm text-muted-foreground">Carregando relatórios...</div>
+          : <>
+            <div className="grid grid-cols-2 gap-x-5 border-b border-border md:grid-cols-4 md:gap-x-8">
+              <Stat title="Vendas fechadas" value={brl.format(summary.revenue)} detail={`${filtered.length} pedidos`} icon={ArrowUpRight} />
+              <Stat title="Ticket médio" value={brl.format(summary.averageTicket)} detail="Por pedido fechado" icon={Receipt} />
+              <Stat title="Custo conhecido" value={brl.format(summary.knownCost)} detail="Pelos custos atuais dos produtos" icon={Wallet} />
+              <Stat title="Lucro bruto estimado" value={summary.missingCostLines ? "Incompleto" : brl.format(summary.estimatedProfit)} detail={summary.missingCostLines ? `${summary.missingCostLines} itens sem custo cadastrado` : "Venda menos custo dos produtos"} icon={TrendingUp} />
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Valores por data de emissão, não pela data de fechamento. O lucro usa o custo atual dos produtos e não inclui frete, taxas ou despesas; sem custo em todos os itens, não é exibido como total.</p>
 
-        <Link
-          to="/app/$slug/finance/payment-rules"
-          params={{ slug }}
-          className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
-        >
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <Receipt className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="font-medium">Regras de Pagamento</p>
-            <p className="text-xs text-muted-foreground">Condições, prazos e formas de pagamento aceitos.</p>
-          </div>
-        </Link>
+            {!filtered.length ? <div className="border-b border-border py-20 text-center"><CalendarDays className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><p className="font-medium">Nenhum pedido fechado neste período</p><p className="mt-1 text-sm text-muted-foreground">Escolha outro período ou origem para consultar as vendas.</p></div>
+              : <>
+                <section className="mt-10 grid gap-10 border-b border-border pb-10 lg:grid-cols-2" aria-label="Evolução financeira">
+                  <div>
+                    <h2 className="text-lg font-semibold">Vendas por mês</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">Receita de pedidos emitidos no período</p>
+                    <div className="mt-6 space-y-4">{trend.map((row) => <div key={row.month} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-xs sm:grid-cols-[5rem_1fr_auto]">
+                      <span className="capitalize text-muted-foreground">{monthLabel(row.month)}</span>
+                      <div className="h-3 overflow-hidden rounded-sm bg-muted"><div className="h-full rounded-sm bg-primary" style={{ width: `${Math.max(2, row.revenue / maxRevenue * 100)}%` }} /></div>
+                      <span className="font-medium tabular-nums">{brl.format(row.revenue)}</span>
+                    </div>)}</div>
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-semibold">Recebimentos previstos</h2>
+                    <p className="mt-1 text-xs text-muted-foreground">Parcelas estimadas conforme os prazos dos pedidos</p>
+                    <div className="mt-5 max-h-72 divide-y divide-border overflow-auto">{schedule.map((entry) => <div key={entry.month} className="flex items-center justify-between gap-3 py-3 text-sm">
+                      <span className="capitalize text-muted-foreground">{monthLabel(entry.month)} <span className="text-xs">· {entry.count} {entry.count === 1 ? "parcela" : "parcelas"}</span></span>
+                      <span className="font-medium tabular-nums">{brl.format(entry.amount)}</span>
+                    </div>)}</div>
+                    <p className="mt-3 text-xs text-muted-foreground">Previsão, não saldo em caixa. O sistema não registra pagamentos recebidos nem inadimplência.</p>
+                  </div>
+                </section>
+                <section className="mt-10" aria-label="Vendas detalhadas">
+                  <div className="flex items-baseline justify-between gap-2"><h2 className="text-lg font-semibold">Vendas detalhadas</h2><span className="text-xs text-muted-foreground">{filtered.length} pedidos</span></div>
+                  <div className="mt-4 overflow-x-auto border-y border-border">
+                    <table className="w-full min-w-[700px] text-left text-sm">
+                      <thead className="bg-muted/40 text-xs text-muted-foreground"><tr><th className="px-3 py-3 font-medium">Pedido / Emissão</th><th className="px-3 py-3 font-medium">Cliente</th><th className="px-3 py-3 font-medium">Origem</th><th className="px-3 py-3 text-right font-medium">Venda</th><th className="px-3 py-3 text-right font-medium">Custo conhecido</th><th className="px-3 py-3 text-right font-medium">Lucro estimado</th></tr></thead>
+                      <tbody className="divide-y divide-border">{summary.details.map(({ order, revenue, cost, profit, missingCostLines }) => <tr key={order.id}>
+                        <td className="px-3 py-3"><span className="font-medium">#{order.number ?? "—"}</span><span className="block text-xs text-muted-foreground">{dateLabel(order.created_at)}</span></td>
+                        <td className="max-w-56 truncate px-3 py-3">{order.customer_name || "—"}</td><td className="px-3 py-3 text-muted-foreground">{order.origin === "STORE" ? "Loja" : "CRM"}</td>
+                        <td className="px-3 py-3 text-right font-medium tabular-nums">{brl.format(revenue)}</td><td className="px-3 py-3 text-right tabular-nums">{brl.format(cost)}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{missingCostLines ? <span title={`${missingCostLines} itens sem custo`}>Incompleto</span> : brl.format(profit)}</td>
+                      </tr>)}</tbody>
+                    </table>
+                  </div>
+                </section>
+              </>}
+          </>}
+      <div className="mt-12 flex flex-wrap gap-3 border-t border-border pt-6">
+        <Button variant="outline" asChild><Link to="/app/$slug/finance/price-lists" params={{ slug }}><Tag className="h-4 w-4" /> Listas de preços</Link></Button>
+        <Button variant="outline" asChild><Link to="/app/$slug/finance/payment-rules" params={{ slug }}><Receipt className="h-4 w-4" /> Regras de pagamento</Link></Button>
       </div>
     </div>
   );

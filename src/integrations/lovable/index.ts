@@ -1,4 +1,3 @@
-import { createLovableAuth } from "@lovable.dev/cloud-auth-js";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
@@ -8,7 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
  * full-page fora dela, evitando o erro 403 que ocorria quando a URL da
  * preview não estava na allowlist de Redirect URLs do Supabase.
  */
-export const lovable = { auth: createLovableAuth() };
+
 
 const TARGET_KEY = "oauth_redirect_target";
 
@@ -56,7 +55,7 @@ function clearTarget(): void {
  * OAuth do Supabase sem redirect automático e a abrimos em uma NOVA ABA,
  * onde o fluxo completa fora do iframe e retorna para a origem do app.
  *
- * Fora de iframe, usa o broker da Lovable (redirect full-page normal).
+ * Fora de iframe, usa redirect full-page normal do Supabase.
  *
  * - `target` deve ser um path interno seguro (ex.: "/dashboard"); é salvo em
  *   sessionStorage porque o fluxo full-page navega para o Google e retorna
@@ -88,22 +87,17 @@ export async function signInWithGoogle(target: string): Promise<void> {
     return;
   }
 
-  const { tokens, error, redirected } = await lovable.auth.signInWithOAuth("google", {
-    redirect_uri: window.location.origin,
+  // Site publicado / domínio próprio: redirect full-page direto pelo Supabase.
+  // O broker da Lovable (/~oauth/callback) só funciona com o Google gerenciado
+  // pelo Lovable Cloud; este projeto usa Supabase próprio, cujo cliente Google
+  // só reconhece o callback do Supabase (redirect_uri_mismatch no broker).
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${window.location.origin}${target}` },
   });
 
   if (error) {
     clearTarget();
     throw error;
-  }
-
-  if (redirected) return;
-
-  if (tokens) {
-    const { error: sessionError } = await supabase.auth.setSession(tokens);
-    if (sessionError) {
-      clearTarget();
-      throw sessionError;
-    }
   }
 }

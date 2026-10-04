@@ -231,7 +231,8 @@ function ManualForm({
       brand: form.brand.trim() || null,
       category: form.category.trim() || null,
       description: form.description.trim() || null,
-      price: Number(form.price.replace(",", ".")) || 0,
+      price: parseMoney(form.price) ?? 0,
+      cost_price: parseMoney(form.cost_price),
       stock: form.stock ? parseInt(form.stock) : null,
       image_url: form.image_url || null,
     };

@@ -99,11 +99,11 @@ function AuditPage() {
     Promise.all([
       supabase.rpc("company_activity_summary_filtered", {
         _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString(),
-        _user: userFilter, _action: actionFilter === "all" ? null : actionFilter,
+        _user: userFilter ?? undefined, _action: actionFilter === "all" ? undefined : actionFilter,
       }),
       supabase.rpc("company_activity_feed_filtered", {
         _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString(),
-        _user: userFilter, _action: actionFilter === "all" ? null : actionFilter, _limit: 300,
+        _user: userFilter ?? undefined, _action: actionFilter === "all" ? undefined : actionFilter, _limit: 300,
       }),
       supabase.rpc("company_activity_summary_filtered", {
         _company: currentCompanyId, _from: from.toISOString(), _to: to.toISOString(),

@@ -179,7 +179,7 @@ function FinancePage() {
                     <p className="mt-1 text-xs text-muted-foreground">Receita de pedidos emitidos no período</p>
                     <div className="mt-6 space-y-4">{trend.map((row) => <div key={row.month} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-xs sm:grid-cols-[5rem_1fr_auto]">
                       <span className="capitalize text-muted-foreground">{monthLabel(row.month)}</span>
-                      <div className="h-3 overflow-hidden rounded-sm bg-muted"><div className="h-full rounded-sm bg-primary" style={{ width: `${Math.max(2, row.revenue / maxRevenue * 100)}%` }} /></div>
+                      <progress className="h-3 w-full overflow-hidden rounded-sm accent-primary" value={row.revenue} max={maxRevenue} aria-label={`Vendas em ${monthLabel(row.month)}`} />
                       <span className="font-medium tabular-nums">{brl.format(row.revenue)}</span>
                     </div>)}</div>
                   </div>

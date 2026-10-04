@@ -151,6 +151,7 @@ function AppLayout() {
       { to: "/app/$slug/produtos", label: "Produtos", icon: Package },
       { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
       { to: "/app/$slug/team", label: "Usuários", icon: Users },
+      { to: "/app/$slug/auditoria", label: "Auditoria", icon: Activity },
       { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
     ] : []),
   ];

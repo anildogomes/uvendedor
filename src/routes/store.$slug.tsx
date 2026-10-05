@@ -87,22 +87,27 @@ export const Route = createFileRoute("/store/$slug")({
     }
 
     // Carrega todas as marcas distintas do catálogo para o filtro
-    const { data: brandRows } = await supabase
-      .from("products")
-      .select("brand")
-      .eq("company_id", company.id)
-      .eq("hidden" as any, false)
-      .not("brand", "is", null);
+    const { fetchAllRows } = await import("@/lib/fetch-all-rows");
+    const brandRows = await fetchAllRows(() =>
+      supabase
+        .from("products")
+        .select("id, brand")
+        .eq("company_id", company.id)
+        .eq("hidden" as any, false)
+        .not("brand", "is", null),
+    ).catch(() => []);
     const allBrands = Array.from(
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
 
-    const { data: catRows } = await supabase
-      .from("products")
-      .select("category")
-      .eq("company_id", company.id)
-      .eq("hidden" as any, false)
-      .not("category", "is", null);
+    const catRows = await fetchAllRows(() =>
+      supabase
+        .from("products")
+        .select("id, category")
+        .eq("company_id", company.id)
+        .eq("hidden" as any, false)
+        .not("category", "is", null),
+    ).catch(() => []);
     const allCategories = Array.from(
       new Set((catRows ?? []).map((r: any) => r.category).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));

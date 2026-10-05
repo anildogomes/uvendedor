@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -134,12 +135,14 @@ function SearchPage() {
 
   const openCategoryDialog = async () => {
     if (!currentCompanyId) return;
-    const { data } = await supabase
-      .from("products")
-      .select("category")
-      .eq("company_id", currentCompanyId)
-      .not("category", "is", null)
-      .not("category", "eq", "");
+    const data = await fetchAllRows(() =>
+      supabase
+        .from("products")
+        .select("id, category")
+        .eq("company_id", currentCompanyId)
+        .not("category", "is", null)
+        .not("category", "eq", ""),
+    ).catch(() => []);
     const cats = Array.from(new Set((data ?? []).map((r: any) => r.category).filter(Boolean))).sort() as string[];
     setExistingCategories(cats);
     setCategoryName("");
@@ -354,14 +357,17 @@ function SearchPage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
-    supabase
-      .from("products")
-      .select("brand")
-      .eq("company_id", currentCompanyId)
-      .eq("hidden", false)
-      .not("brand", "is", null)
-      .not("brand", "eq", "")
-      .then(({ data }) => {
+    fetchAllRows(() =>
+      supabase
+        .from("products")
+        .select("id, brand")
+        .eq("company_id", currentCompanyId)
+        .eq("hidden", false)
+        .not("brand", "is", null)
+        .not("brand", "eq", ""),
+    )
+      .catch(() => null)
+      .then((data) => {
         if (cancelled || !data) return;
         const brands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
         setAllBrands(brands);
@@ -425,24 +431,27 @@ function SearchPage() {
     const term = debounced;
     let cancelled = false;
 
-    let req = supabase
-      .from("products")
-      .select("brand")
-      .eq("company_id", currentCompanyId)
-      .eq("hidden", false)
-      .not("brand", "is", null)
-      .not("brand", "eq", "");
+    const build = () => {
+      let req = supabase
+        .from("products")
+        .select("id, brand")
+        .eq("company_id", currentCompanyId)
+        .eq("hidden", false)
+        .not("brand", "is", null)
+        .not("brand", "eq", "");
 
-    // Filtra pelo termo de busca
-    if (term) {
-      const tokens = term.split(/\s+/).filter(Boolean);
-      for (const t of tokens) {
-        const safe = t.replace(/[,()]/g, " ");
-        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+      // Filtra pelo termo de busca
+      if (term) {
+        const tokens = term.split(/\s+/).filter(Boolean);
+        for (const t of tokens) {
+          const safe = t.replace(/[,()]/g, " ");
+          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+        }
       }
-    }
+      return req;
+    };
 
-    req.then(({ data }) => {
+    fetchAllRows(build).catch(() => null).then((data) => {
       if (cancelled || !data) return;
       const filteredBrands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
       setBrandOptions(filteredBrands);

@@ -41,14 +41,16 @@ export const listResaleBrands = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rows, error } = await supabaseAdmin
-      .from("products")
-      .select("brand")
-      .eq("company_id", data.sourceCompanyId)
-      .eq("hidden", false)
-      .not("brand", "is", null)
-      .not("brand", "eq", "");
-    if (error) throw new Error(error.message);
+    const { fetchAllRows } = await import("./fetch-all-rows");
+    const rows = await fetchAllRows<{ brand: string | null }>(() =>
+      supabaseAdmin
+        .from("products")
+        .select("id, brand")
+        .eq("company_id", data.sourceCompanyId)
+        .eq("hidden", false)
+        .not("brand", "is", null)
+        .not("brand", "eq", ""),
+    );
     return Array.from(
       new Set((rows ?? []).map((r: { brand: string | null }) => r.brand).filter((b): b is string => !!b && b.trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));

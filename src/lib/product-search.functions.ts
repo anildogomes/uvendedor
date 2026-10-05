@@ -93,18 +93,17 @@ export async function sharedProductSearch(
  * Usado para popular o dropdown de filtro de marcas.
  */
 export async function loadCompanyBrands(companyId: string, includeHidden = false): Promise<string[]> {
-  let req = supabase
-    .from("products")
-    .select("brand")
-    .eq("company_id", companyId)
-    .not("brand", "is", null)
-    .not("brand", "eq", "");
-
-  if (!includeHidden) {
-    req = req.eq("hidden", false);
-  }
-
-  const { data } = await req;
+  const { fetchAllRows } = await import("./fetch-all-rows");
+  const data = await fetchAllRows<{ brand: string | null }>(() => {
+    let req = supabase
+      .from("products")
+      .select("id, brand")
+      .eq("company_id", companyId)
+      .not("brand", "is", null)
+      .not("brand", "eq", "");
+    if (!includeHidden) req = req.eq("hidden", false);
+    return req;
+  }).catch(() => null);
 
   if (!data) return [];
 

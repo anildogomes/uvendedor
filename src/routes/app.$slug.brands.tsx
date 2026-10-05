@@ -1,3 +1,4 @@
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -139,12 +140,15 @@ function BrandsPage() {
     setLoadError(null);
 
     const [productsResult, logosResult, suppliersResult] = await Promise.all([
-      supabase
-        .from("products")
-        .select("brand, stock")
-        .eq("company_id", currentCompanyId)
-        .not("brand", "is", null)
-        .not("brand", "eq", ""),
+      fetchAllRows(() =>
+        supabase
+          .from("products")
+          .select("id, brand, stock")
+          .eq("company_id", currentCompanyId)
+          .not("brand", "is", null)
+          .not("brand", "eq", ""),
+      ).then((data) => ({ data, error: null as { message: string } | null }))
+        .catch((e: Error) => ({ data: null, error: { message: e.message } })),
       supabase
         .from("brand_logos")
         .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at, hidden_from_store")

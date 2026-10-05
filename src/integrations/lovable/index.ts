@@ -67,11 +67,15 @@ function clearTarget(): void {
 export async function signInWithGoogle(target: string): Promise<void> {
   saveTarget(target);
 
+  // Sempre exigir a tela de seleção de conta do Google: sem `prompt=select_account`
+  // o Google reutiliza a sessão anterior e entra direto, sem chance de trocar de conta.
+  const queryParams = { prompt: "select_account" };
+
   if (isInsideIframe()) {
     const redirectTo = `${window.location.origin}${target}`;
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo, skipBrowserRedirect: true },
+      options: { redirectTo, skipBrowserRedirect: true, queryParams },
     });
 
     if (error || !data?.url) {
@@ -93,7 +97,7 @@ export async function signInWithGoogle(target: string): Promise<void> {
   // só reconhece o callback do Supabase (redirect_uri_mismatch no broker).
   const { error } = await supabase.auth.signInWithOAuth({
     provider: "google",
-    options: { redirectTo: `${window.location.origin}${target}` },
+    options: { redirectTo: `${window.location.origin}${target}`, queryParams },
   });
 
   if (error) {

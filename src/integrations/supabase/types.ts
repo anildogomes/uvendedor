@@ -490,6 +490,8 @@ export type Database = {
           expires_at: string
           id: string
           invited_by: string | null
+          is_manager: boolean
+          job_title: string | null
           role: Database["public"]["Enums"]["membership_role"]
           status: Database["public"]["Enums"]["invite_status"]
           token: string
@@ -501,6 +503,8 @@ export type Database = {
           expires_at?: string
           id?: string
           invited_by?: string | null
+          is_manager?: boolean
+          job_title?: string | null
           role?: Database["public"]["Enums"]["membership_role"]
           status?: Database["public"]["Enums"]["invite_status"]
           token: string
@@ -512,6 +516,8 @@ export type Database = {
           expires_at?: string
           id?: string
           invited_by?: string | null
+          is_manager?: boolean
+          job_title?: string | null
           role?: Database["public"]["Enums"]["membership_role"]
           status?: Database["public"]["Enums"]["invite_status"]
           token?: string
@@ -566,6 +572,8 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
+          is_manager: boolean
+          job_title: string | null
           role: Database["public"]["Enums"]["membership_role"]
           status: Database["public"]["Enums"]["membership_status"]
           updated_at: string
@@ -575,6 +583,8 @@ export type Database = {
           company_id: string
           created_at?: string
           id?: string
+          is_manager?: boolean
+          job_title?: string | null
           role?: Database["public"]["Enums"]["membership_role"]
           status?: Database["public"]["Enums"]["membership_status"]
           updated_at?: string
@@ -584,6 +594,8 @@ export type Database = {
           company_id?: string
           created_at?: string
           id?: string
+          is_manager?: boolean
+          job_title?: string | null
           role?: Database["public"]["Enums"]["membership_role"]
           status?: Database["public"]["Enums"]["membership_status"]
           updated_at?: string

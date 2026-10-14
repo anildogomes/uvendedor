@@ -32,12 +32,26 @@ interface MemberRow {
   user_id: string;
   role: "OWNER" | "SELLER";
   status: string;
+  is_manager: boolean;
+  job_title: string | null;
   profile: { name: string; email: string } | null;
+}
+type RoleChoice = "SELLER" | "MANAGER" | "OWNER";
+/** Gerente = papel OWNER (todas as permissões do dono) marcado como is_manager. */
+function roleLabel(r: { role: "OWNER" | "SELLER"; is_manager: boolean; job_title: string | null }): string {
+  if (r.job_title?.trim()) return r.job_title.trim();
+  if (r.role === "OWNER") return r.is_manager ? "Gerente" : "Proprietário";
+  return "Vendedor";
+}
+function choiceToDb(c: RoleChoice): { role: "OWNER" | "SELLER"; is_manager: boolean } {
+  return c === "SELLER" ? { role: "SELLER", is_manager: false } : { role: "OWNER", is_manager: c === "MANAGER" };
 }
 interface InviteRow {
   id: string;
   email: string;
   role: "OWNER" | "SELLER";
+  is_manager: boolean;
+  job_title: string | null;
   token: string;
   status: string;
   created_at: string;
@@ -51,7 +65,11 @@ function TeamPage() {
   const [invites, setInvites] = useState<InviteRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<"SELLER" | "OWNER">("SELLER");
+  const [role, setRole] = useState<RoleChoice>("SELLER");
+  const [jobTitle, setJobTitle] = useState("");
+  const [editMember, setEditMember] = useState<MemberRow | null>(null);
+  const [editChoice, setEditChoice] = useState<RoleChoice>("SELLER");
+  const [editTitle, setEditTitle] = useState("");
   const [listLoading, setListLoading] = useState(true);
   const [permMember, setPermMember] = useState<MemberRow | null>(null);
   const [perms, setPerms] = useState<Record<string, boolean>>({});
@@ -64,15 +82,15 @@ function TeamPage() {
     const [{ data: ms }, { data: invs }] = await Promise.all([
       supabase
         .from("memberships")
-        .select("id, user_id, role, status")
+        .select("id, user_id, role, status, is_manager, job_title")
         .eq("company_id", companyId),
       supabase
         .from("invites")
-        .select("id, email, role, token, status, created_at, expires_at")
+        .select("id, email, role, is_manager, job_title, token, status, created_at, expires_at")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false }),
     ]);
-    const rows = (ms as { id: string; user_id: string; role: "OWNER" | "SELLER"; status: string }[]) ?? [];
+    const rows = (ms as Omit<MemberRow, "profile">[]) ?? [];
     const ids = rows.map((r) => r.user_id);
     let profileMap = new Map<string, { name: string; email: string }>();
     if (ids.length) {
@@ -97,7 +115,8 @@ function TeamPage() {
     const { error } = await supabase.from("invites").insert({
       email: email.toLowerCase().trim(),
       company_id: companyId,
-      role,
+      ...choiceToDb(role),
+      job_title: jobTitle.trim().slice(0, 60) || null,
       token,
       status: "PENDING",
     });
@@ -108,6 +127,7 @@ function TeamPage() {
     }
     toast.success("Convite criado");
     setEmail("");
+    setJobTitle("");
     await load();
   };
 
@@ -118,16 +138,16 @@ function TeamPage() {
     toast.success("Link do convite copiado");
   };
 
-  const shareWhatsApp = (token: string, email: string, inviteRole: "OWNER" | "SELLER") => {
+  const shareWhatsApp = (token: string, email: string, invite: InviteRow) => {
     const company = currentMembership?.company?.name ?? "nossa empresa";
-    const papel = inviteRole === "OWNER" ? "Proprietário" : "Vendedor";
+    const papel = roleLabel(invite);
     const msg = `Olá! Você foi convidado para entrar em *${company}* como ${papel} no Uvendedor.\n\nAceite o convite aqui: ${inviteUrl(token)}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
-  const shareEmail = (token: string, email: string, inviteRole: "OWNER" | "SELLER") => {
+  const shareEmail = (token: string, email: string, invite: InviteRow) => {
     const company = currentMembership?.company?.name ?? "nossa empresa";
-    const papel = inviteRole === "OWNER" ? "Proprietário" : "Vendedor";
+    const papel = roleLabel(invite);
     const subject = `Convite para ${company} no Uvendedor`;
     const body = `Olá!\n\nVocê foi convidado para entrar em ${company} como ${papel}.\n\nAceite o convite: ${inviteUrl(token)}`;
     window.open(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
@@ -162,6 +182,24 @@ function TeamPage() {
       toast.success(newStatus === "ACTIVE" ? "Acesso liberado" : "Acesso negado");
       await load();
     }
+  };
+
+  const openEdit = (m: MemberRow) => {
+    setEditMember(m);
+    setEditChoice(m.role === "SELLER" ? "SELLER" : "MANAGER");
+    setEditTitle(m.job_title ?? "");
+  };
+
+  const saveEdit = async () => {
+    if (!editMember) return;
+    const { error } = await supabase
+      .from("memberships")
+      .update({ ...choiceToDb(editChoice), job_title: editTitle.trim().slice(0, 60) || null })
+      .eq("id", editMember.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success("Papel atualizado");
+    setEditMember(null);
+    await load();
   };
 
   return (
@@ -201,7 +239,7 @@ function TeamPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge variant={m.role === "OWNER" ? "default" : "secondary"}>
-                        {m.role === "OWNER" ? "Proprietário" : "Vendedor"}
+                        {roleLabel(m)}
                       </Badge>
                       {!isSelf && (
                         <div className="flex items-center gap-1.5" title={active ? "Acesso liberado" : "Acesso negado"}>
@@ -212,6 +250,11 @@ function TeamPage() {
                             aria-label={active ? "Negar acesso" : "Liberar acesso"}
                           />
                         </div>
+                      )}
+                      {!isSelf && (m.role === "SELLER" || m.is_manager) && (
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(m)} title="Editar papel e cargo">
+                          <Pencil className="h-4 w-4" />
+                        </Button>
                       )}
                       {!isSelf && m.role !== "OWNER" && (
                         <Button variant="outline" size="sm" onClick={() => setPermMember(m)} title="Lista de Permissão" className="gap-1.5">
@@ -242,13 +285,19 @@ function TeamPage() {
             </div>
             <div>
               <Label>Papel</Label>
-              <Select value={role} onValueChange={(v) => setRole(v as "SELLER" | "OWNER")}>
+              <Select value={role} onValueChange={(v) => setRole(v as RoleChoice)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="SELLER">Vendedor</SelectItem>
+                  <SelectItem value="MANAGER">Gerente (todas as permissões do dono)</SelectItem>
                   <SelectItem value="OWNER">Proprietário</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div>
+              <Label htmlFor="ijob">Nome do cargo (opcional)</Label>
+              <Input id="ijob" maxLength={60} placeholder="Ex.: Gerente comercial, Estagiária"
+                value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
             </div>
             <Button type="submit" className="w-full" disabled={busy}>
               {busy ? "Criando..." : "Criar convite"}
@@ -270,13 +319,13 @@ function TeamPage() {
                         <p className="flex items-center gap-1.5 truncate text-sm font-medium">
                           <Mail className="h-3.5 w-3.5 text-muted-foreground" /> {i.email}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">{i.role === "OWNER" ? "Proprietário" : "Vendedor"}</p>
+                        <p className="text-[11px] text-muted-foreground">{roleLabel(i)}</p>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => shareWhatsApp(i.token, i.email, i.role)} title="Enviar por WhatsApp">
+                        <Button variant="ghost" size="sm" onClick={() => shareWhatsApp(i.token, i.email, i)} title="Enviar por WhatsApp">
                           <MessageCircle className="h-4 w-4 text-emerald-600" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => shareEmail(i.token, i.email, i.role)} title="Enviar por e-mail">
+                        <Button variant="ghost" size="sm" onClick={() => shareEmail(i.token, i.email, i)} title="Enviar por e-mail">
                           <Mail className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="sm" onClick={() => copyInviteLink(i.token)} title="Copiar link">
@@ -294,6 +343,33 @@ function TeamPage() {
           </div>
         </div>
       </div>
+
+      <Dialog open={!!editMember} onOpenChange={(o) => !o && setEditMember(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Papel e cargo — {editMember?.profile?.name ?? ""}</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <div>
+              <Label>Papel</Label>
+              <Select value={editChoice} onValueChange={(v) => setEditChoice(v as RoleChoice)}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="SELLER">Vendedor</SelectItem>
+                  <SelectItem value="MANAGER">Gerente (todas as permissões do dono)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="ejob">Nome do cargo (opcional)</Label>
+              <Input id="ejob" maxLength={60} placeholder="Ex.: Gerente comercial"
+                value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditMember(null)}>Cancelar</Button>
+            <Button onClick={saveEdit}>Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <PermissionsDialog member={permMember} onClose={() => setPermMember(null)} />
     </>

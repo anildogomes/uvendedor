@@ -2,7 +2,7 @@ import { createFileRoute, Link, Navigate, useParams } from "@tanstack/react-rout
 import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Activity, Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck } from "lucide-react";
+import { Activity, Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck, Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
   Select,

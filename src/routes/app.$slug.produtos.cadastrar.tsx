@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
+import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
+import { AccessDenied } from "@/components/access-denied";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { createCatalogSnapshot } from "@/lib/catalog-snapshot.functions";
@@ -77,12 +79,20 @@ function fileToDataUrl(file: File): Promise<string> {
 function CadastrarPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/cadastrar" });
   const navigate = useNavigate();
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, isOwner, loading: authLoading } = useAuth();
+  const createPerm = usePermission(PERMISSIONS.CREATE_PRODUCTS);
 
   const onSaved = () => {
     toast.success("Pronto!");
     navigate({ to: "/app/$slug/produtos", params: { slug } });
   };
+
+  if (authLoading || !createPerm.ready) {
+    return <div className="p-6 text-sm text-muted-foreground">Carregando...</div>;
+  }
+  if (!isOwner && !createPerm.allowed) {
+    return <AccessDenied description="Você não tem permissão para cadastrar novos produtos. Peça ao gestor para liberar em Usuários → Lista de Permissão." />;
+  }
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">

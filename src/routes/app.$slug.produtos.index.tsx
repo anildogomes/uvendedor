@@ -60,6 +60,8 @@ function ProdutosPage() {
                 <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
               </div>
             </Link>
+        )}
+        {isOwner && (
             <Link
               to="/app/$slug/produtos/ocultos"
               params={{ slug }}
@@ -73,7 +75,6 @@ function ProdutosPage() {
                 <p className="text-xs text-muted-foreground">Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.</p>
               </div>
             </Link>
-          </>
         )}
 
         {profile?.role === "admin" && (

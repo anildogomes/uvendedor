@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/hooks/use-auth";
+import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
+import { AccessDenied } from "@/components/access-denied";
 import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { createCatalogSnapshot } from "@/lib/catalog-snapshot.functions";
@@ -77,7 +79,8 @@ function fileToDataUrl(file: File): Promise<string> {
 function CadastrarPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/cadastrar" });
   const navigate = useNavigate();
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, isOwner, loading: authLoading } = useAuth();
+  const createPerm = usePermission(PERMISSIONS.CREATE_PRODUCTS);
 
   const onSaved = () => {
     toast.success("Pronto!");

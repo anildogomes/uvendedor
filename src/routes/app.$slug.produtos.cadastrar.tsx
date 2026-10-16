@@ -87,6 +87,13 @@ function CadastrarPage() {
     navigate({ to: "/app/$slug/produtos", params: { slug } });
   };
 
+  if (authLoading || !createPerm.ready) {
+    return <div className="p-6 text-sm text-muted-foreground">Carregando...</div>;
+  }
+  if (!isOwner && !createPerm.allowed) {
+    return <AccessDenied description="Você não tem permissão para cadastrar novos produtos. Peça ao gestor para liberar em Usuários → Lista de Permissão." />;
+  }
+
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
       <header className="mb-5">

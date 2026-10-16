@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { BellRing, Package, Plus, EyeOff, Store } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [
@@ -17,6 +18,8 @@ export const Route = createFileRoute("/app/$slug/produtos/")({
 function ProdutosPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/" });
   const { profile, isOwner } = useAuth();
+  const createProducts = usePermission(PERMISSIONS.CREATE_PRODUCTS);
+  const canCreateProducts = isOwner || createProducts.allowed;
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
       <div className="mb-6 flex items-center gap-3">

@@ -1187,7 +1187,6 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    </AlertDialog>
     <ImageLightbox
       open={!!lightboxProduct}
       onOpenChange={(o) => { if (!o) setLightboxProduct(null); }}

@@ -6,3 +6,4 @@
 - Keep the audit route directly accessible from the Users page, not as a sidebar entry; this preserves existing links while making Users its navigation home.
 - Filter audit aggregates and timeline in the database before limiting results, so summary counts remain accurate across combined filters.
 - Keep Avise-me linked from the Products hub and Atendimentos linked from Customers, rather than as sidebar entries; Products stays available to sellers for Avise-me while owner-only management links remain hidden.
+- Enlarged product images open through the shared ImageLightbox component instead of a page-local modal, so store grid and list views behave the same way.

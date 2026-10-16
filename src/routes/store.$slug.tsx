@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { ProductCard } from "@/components/product-card";
+import { ImageLightbox } from "@/components/image-lightbox";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -248,6 +249,7 @@ function StorePage() {
   const [brand, setBrand] = useState<string>("__all");
   const [hidePrice, setHidePrice] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
 
   const applyOrder = (req: any) => {
@@ -538,6 +540,7 @@ function StorePage() {
         if (error) toast.error(error.message);
         else toast.success("Tudo certo! Avisaremos no seu WhatsApp assim que o produto estiver disponível.");
       }}
+      onEdit={() => { if (p.image_url) setLightboxProduct(p); }}
     />
   );
 
@@ -736,7 +739,14 @@ function StorePage() {
                       {results.map((p) => (
                         <div key={p.id} className="flex gap-3 rounded-xl border bg-background p-3">
                           {p.image_url ? (
-                            <img src={p.image_url} alt={p.name} className="h-20 w-20 shrink-0 rounded-lg object-cover" />
+                            <button
+                              type="button"
+                              onClick={() => setLightboxProduct(p)}
+                              aria-label={`Ampliar imagem de ${p.name}`}
+                              className="h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-lg"
+                            >
+                              <img src={p.image_url} alt={p.name} className="h-20 w-20 object-cover" />
+                            </button>
                           ) : (
                             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">
                               <span className="text-xs text-muted-foreground">Sem foto</span>
@@ -819,6 +829,26 @@ function StorePage() {
           )}
         </div>
       </main>
+
+      <ImageLightbox
+        open={!!lightboxProduct}
+        onOpenChange={(o) => { if (!o) setLightboxProduct(null); }}
+        image={
+          lightboxProduct?.image_url
+            ? {
+                src: lightboxProduct.image_url,
+                alt: lightboxProduct.name,
+                title: lightboxProduct.name,
+                subtitle: [
+                  lightboxProduct.sku && `Ref: ${lightboxProduct.sku}`,
+                  lightboxProduct.brand,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              }
+            : null
+        }
+      />
     </div>
   );
 }

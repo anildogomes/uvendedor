@@ -829,6 +829,26 @@ function StorePage() {
           )}
         </div>
       </main>
+
+      <ImageLightbox
+        open={!!lightboxProduct}
+        onOpenChange={(o) => { if (!o) setLightboxProduct(null); }}
+        image={
+          lightboxProduct?.image_url
+            ? {
+                src: lightboxProduct.image_url,
+                alt: lightboxProduct.name,
+                title: lightboxProduct.name,
+                subtitle: [
+                  lightboxProduct.sku && `Ref: ${lightboxProduct.sku}`,
+                  lightboxProduct.brand,
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              }
+            : null
+        }
+      />
     </div>
   );
 }
@@ -1187,22 +1207,6 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
-    <ImageLightbox
-      open={!!lightboxProduct}
-      onOpenChange={(o) => { if (!o) setLightboxProduct(null); }}
-      image={
-        lightboxProduct?.image_url
-          ? {
-              src: lightboxProduct.image_url,
-              alt: lightboxProduct.name,
-              title: lightboxProduct.name,
-              subtitle: [lightboxProduct.sku && `Ref: ${lightboxProduct.sku}`, lightboxProduct.brand]
-                .filter(Boolean)
-                .join(" · "),
-            }
-          : null
-      }
-    />
     </>
   );
 }

@@ -46,9 +46,8 @@ function ProdutosPage() {
             <p className="text-xs text-muted-foreground">Acompanhe produtos solicitados e clientes aguardando reposição.</p>
           </div>
         </Link>
-        {isOwner && (
-          <>
-            <Link
+        {canCreateProducts && (
+          <Link
               to="/app/$slug/produtos/cadastrar"
               params={{ slug }}
               className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"

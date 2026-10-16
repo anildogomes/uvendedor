@@ -6,3 +6,4 @@
 - [x] Adicionar filtros combináveis por usuário, tipo de ação e período à Auditoria em Usuários.
 - [x] Alinhar o título e subtítulo da página Avise-me no CRM aos exibidos em Produtos.
 - [x] Ampliar a logo do cabeçalho da loja virtual sem cortar a imagem.
+- [x] Flutuante com imagem ampliada ao clicar no produto na loja virtual, na grade e na lista.

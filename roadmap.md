@@ -7,3 +7,4 @@
 - [x] Alinhar o título e subtítulo da página Avise-me no CRM aos exibidos em Produtos.
 - [x] Ampliar a logo do cabeçalho da loja virtual sem cortar a imagem.
 - [x] Flutuante com imagem ampliada ao clicar no produto na loja virtual, na grade e na lista.
+- [ ] Simplificar a criação e o compartilhamento de convites em CRM → Usuários, preservando papéis e cargo opcional.

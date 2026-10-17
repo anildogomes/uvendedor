@@ -1,8 +1,8 @@
-import { createFileRoute, Link, Navigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { AccessDenied } from "@/components/access-denied";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Activity, Copy, Mail, MessageCircle, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck, Pencil } from "lucide-react";
+import { Activity, Mail, Send, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck, Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +22,19 @@ import {
 } from "@/components/ui/select";
 
 
+import { TeamInviteDialog } from "@/components/team-invite-dialog";
+import { InviteShare } from "@/components/invite-share";
+import { choiceToDb, roleLabel, type InviteRow, type RoleChoice } from "@/lib/team-invites";
+
 export const Route = createFileRoute("/app/$slug/team")({
-  head: () => ({ meta: [{ title: "Usuários — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Usuários e convites — Uvendedor" },
+    { name: "description", content: "Gerencie a equipe, os papéis, os cargos e os convites da sua empresa no Uvendedor." },
+    { property: "og:title", content: "Usuários e convites — Uvendedor" },
+    { property: "og:description", content: "Gerencie a equipe e compartilhe convites para sua empresa no Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: TeamPage,
 });
 
@@ -36,44 +47,18 @@ interface MemberRow {
   job_title: string | null;
   profile: { name: string; email: string } | null;
 }
-type RoleChoice = "SELLER" | "MANAGER" | "OWNER";
-/** Gerente = papel OWNER (todas as permissões do dono) marcado como is_manager. */
-function roleLabel(r: { role: "OWNER" | "SELLER"; is_manager: boolean; job_title: string | null }): string {
-  if (r.job_title?.trim()) return r.job_title.trim();
-  if (r.role === "OWNER") return r.is_manager ? "Gerente" : "Proprietário";
-  return "Vendedor";
-}
-function choiceToDb(c: RoleChoice): { role: "OWNER" | "SELLER"; is_manager: boolean } {
-  return c === "SELLER" ? { role: "SELLER", is_manager: false } : { role: "OWNER", is_manager: c === "MANAGER" };
-}
-interface InviteRow {
-  id: string;
-  email: string;
-  role: "OWNER" | "SELLER";
-  is_manager: boolean;
-  job_title: string | null;
-  token: string;
-  status: string;
-  created_at: string;
-  expires_at: string;
-}
-
 function TeamPage() {
   const { currentMembership, isOwner, loading } = useAuth();
   const { slug } = useParams({ from: "/app/$slug/team" });
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [invites, setInvites] = useState<InviteRow[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<RoleChoice>("SELLER");
-  const [jobTitle, setJobTitle] = useState("");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [shareInvite, setShareInvite] = useState<InviteRow | null>(null);
   const [editMember, setEditMember] = useState<MemberRow | null>(null);
   const [editChoice, setEditChoice] = useState<RoleChoice>("SELLER");
   const [editTitle, setEditTitle] = useState("");
   const [listLoading, setListLoading] = useState(true);
   const [permMember, setPermMember] = useState<MemberRow | null>(null);
-  const [perms, setPerms] = useState<Record<string, boolean>>({});
-
   const companyId = currentMembership?.company_id;
 
   const load = async () => {
@@ -106,52 +91,6 @@ function TeamPage() {
 
   if (loading) return <div className="text-muted-foreground">Carregando...</div>;
   if (!isOwner) return <AccessDenied description="Apenas o gestor pode gerenciar usuários e convites." />;
-
-  const sendInvite = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!companyId || !email) return;
-    setBusy(true);
-    const token = crypto.randomUUID().replace(/-/g, "") + Math.random().toString(36).slice(2, 10);
-    const { error } = await supabase.from("invites").insert({
-      email: email.toLowerCase().trim(),
-      company_id: companyId,
-      ...choiceToDb(role),
-      job_title: jobTitle.trim().slice(0, 60) || null,
-      token,
-      status: "PENDING",
-    });
-    setBusy(false);
-    if (error) {
-      toast.error(error.message);
-      return;
-    }
-    toast.success("Convite criado");
-    setEmail("");
-    setJobTitle("");
-    await load();
-  };
-
-  const inviteUrl = (token: string) => `${window.location.origin}/invite?token=${token}`;
-
-  const copyInviteLink = (token: string) => {
-    navigator.clipboard.writeText(inviteUrl(token));
-    toast.success("Link do convite copiado");
-  };
-
-  const shareWhatsApp = (token: string, email: string, invite: InviteRow) => {
-    const company = currentMembership?.company?.name ?? "nossa empresa";
-    const papel = roleLabel(invite);
-    const msg = `Olá! Você foi convidado para entrar em *${company}* como ${papel} no Uvendedor.\n\nAceite o convite aqui: ${inviteUrl(token)}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, "_blank");
-  };
-
-  const shareEmail = (token: string, email: string, invite: InviteRow) => {
-    const company = currentMembership?.company?.name ?? "nossa empresa";
-    const papel = roleLabel(invite);
-    const subject = `Convite para ${company} no Uvendedor`;
-    const body = `Olá!\n\nVocê foi convidado para entrar em ${company} como ${papel}.\n\nAceite o convite: ${inviteUrl(token)}`;
-    window.open(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`);
-  };
 
   const revokeInvite = async (id: string) => {
     const { error } = await supabase.from("invites").update({ status: "REVOKED" }).eq("id", id);
@@ -212,7 +151,8 @@ function TeamPage() {
           <h1 className="text-2xl font-bold tracking-tight">Usuários</h1>
           <p className="text-sm text-muted-foreground">Gerencie membros e convites desta empresa</p>
         </div>
-        <Button asChild variant="outline" className="ml-auto gap-2">
+        <Button className="gap-2 sm:ml-auto" onClick={() => setInviteOpen(true)} disabled={!companyId}><UserPlus className="h-4 w-4" /> Convidar pessoa</Button>
+        <Button asChild variant="outline" className="gap-2">
           <Link to="/app/$slug/auditoria" params={{ slug }}>
             <Activity className="h-4 w-4" /> Auditoria de usuários
           </Link>
@@ -232,7 +172,7 @@ function TeamPage() {
                 const active = m.status === "ACTIVE";
                 const isSelf = m.user_id === currentMembership?.user_id;
                 return (
-                  <div key={m.id} className="flex items-center justify-between p-4">
+                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                     <div className="min-w-0">
                       <p className="font-medium">{m.profile?.name ?? "—"}</p>
                       <p className="truncate text-xs text-muted-foreground">{m.profile?.email}</p>
@@ -276,34 +216,6 @@ function TeamPage() {
         </div>
 
         <div className="space-y-6">
-          <form onSubmit={sendInvite} className="space-y-3 rounded-xl border bg-card p-4 shadow-sm">
-            <h2 className="flex items-center gap-2 font-semibold"><UserPlus className="h-4 w-4" /> Convidar pessoa</h2>
-            <div>
-              <Label htmlFor="iemail">E-mail</Label>
-              <Input id="iemail" type="email" placeholder="vendedor@empresa.com"
-                value={email} onChange={(e) => setEmail(e.target.value)} required />
-            </div>
-            <div>
-              <Label>Papel</Label>
-              <Select value={role} onValueChange={(v) => setRole(v as RoleChoice)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="SELLER">Vendedor</SelectItem>
-                  <SelectItem value="MANAGER">Gerente (todas as permissões do dono)</SelectItem>
-                  <SelectItem value="OWNER">Proprietário</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="ijob">Nome do cargo (opcional)</Label>
-              <Input id="ijob" maxLength={60} placeholder="Ex.: Gerente comercial, Estagiária"
-                value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} />
-            </div>
-            <Button type="submit" className="w-full" disabled={busy}>
-              {busy ? "Criando..." : "Criar convite"}
-            </Button>
-          </form>
-
           <div className="rounded-xl border bg-card shadow-sm">
             <div className="border-b p-4">
               <h2 className="font-semibold">Convites pendentes</h2>
@@ -316,22 +228,16 @@ function TeamPage() {
                   <div key={i.id} className="p-3">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-1.5 truncate text-sm font-medium">
-                          <Mail className="h-3.5 w-3.5 text-muted-foreground" /> {i.email}
+                        <p className="flex min-w-0 items-start gap-1.5 break-all text-sm font-medium">
+                          <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" /> {i.email}
                         </p>
                         <p className="text-[11px] text-muted-foreground">{roleLabel(i)}</p>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => shareWhatsApp(i.token, i.email, i)} title="Enviar por WhatsApp">
-                          <MessageCircle className="h-4 w-4 text-emerald-600" />
+                        <Button variant="outline" size="icon" onClick={() => setShareInvite(i)} title="Compartilhar convite" aria-label={`Compartilhar convite para ${i.email}`}>
+                          <Send className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => shareEmail(i.token, i.email, i)} title="Enviar por e-mail">
-                          <Mail className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => copyInviteLink(i.token)} title="Copiar link">
-                          <Copy className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="sm" onClick={() => revokeInvite(i.id)} title="Revogar">
+                        <Button variant="ghost" size="sm" onClick={() => revokeInvite(i.id)} title="Revogar convite" aria-label={`Revogar convite para ${i.email}`}>
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -343,6 +249,15 @@ function TeamPage() {
           </div>
         </div>
       </div>
+
+      {inviteOpen && companyId && <TeamInviteDialog companyId={companyId} companyName={currentMembership?.company?.name ?? "Sua empresa"} onClose={() => setInviteOpen(false)} onCreated={load} />}
+      <Dialog open={!!shareInvite} onOpenChange={(open) => { if (!open) setShareInvite(null); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader><DialogTitle>Compartilhar convite</DialogTitle><DialogDescription>{currentMembership?.company?.name ?? "Sua empresa"}</DialogDescription></DialogHeader>
+          {shareInvite && <InviteShare key={shareInvite.id} invite={shareInvite} companyName={currentMembership?.company?.name ?? "Sua empresa"} />}
+          <DialogFooter><Button onClick={() => setShareInvite(null)}>Concluir</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!editMember} onOpenChange={(o) => !o && setEditMember(null)}>
         <DialogContent>

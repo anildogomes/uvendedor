@@ -41,7 +41,14 @@ import {
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 
 export const Route = createFileRoute("/app/$slug/brands")({
-  head: () => ({ meta: [{ title: "Marcas — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Marcas — Uvendedor" },
+    { name: "description", content: "Gerencie marcas, logos e a visibilidade dos produtos no CRM e na loja virtual." },
+    { property: "og:title", content: "Marcas — Uvendedor" },
+    { property: "og:description", content: "Gestão de marcas e visibilidade do catálogo da empresa." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: BrandsPage,
 });
 
@@ -375,10 +382,12 @@ function BrandsPage() {
     try {
       if (logoUrl && !logoUrl.startsWith("data:")) {
         if (editingBrand?.logo?.id) {
-          await supabase
+          const { error } = await supabase
             .from("brand_logos")
             .update({ hidden_from_store: hiddenFromStore })
-            .eq("id", editingBrand.logo.id);
+            .eq("id", editingBrand.logo.id)
+            .eq("company_id", currentCompanyId);
+          if (error) throw error;
         } else {
           const { error: insertError } = await supabase.from("brand_logos").insert({
             company_id: currentCompanyId,
@@ -386,12 +395,12 @@ function BrandsPage() {
             logo_url: null,
             hidden_from_store: hiddenFromStore,
           });
-          if (insertError) console.error("[BrandsPage] Erro ao criar oculta:", insertError);
+          if (insertError) throw insertError;
         }
         if (hiddenFromStore) {
-          toast.success(`"${normalizedName}" ocultada da loja virtual.`);
+          toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
         } else {
-          toast.success(`"${normalizedName}" voltará a aparecer na loja virtual.`);
+          toast.success(`"${normalizedName}" e seus produtos voltarão a aparecer no CRM e na loja virtual, exceto produtos ocultados individualmente.`);
         }
         closeDialog();
         await loadBrands();
@@ -424,19 +433,21 @@ function BrandsPage() {
           },
         });
         if (hiddenFromStore) {
-          toast.success(`"${normalizedName}" ocultada da loja virtual.`);
+          toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
         } else {
           toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
         }
       } else if (editingBrand?.logo?.id) {
-        await supabase
+        const { error } = await supabase
           .from("brand_logos")
           .update({ hidden_from_store: hiddenFromStore })
-          .eq("id", editingBrand.logo.id);
+          .eq("id", editingBrand.logo.id)
+          .eq("company_id", currentCompanyId);
+        if (error) throw error;
         if (hiddenFromStore) {
-          toast.success(`"${normalizedName}" ocultada da loja virtual.`);
+          toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
         } else {
-          toast.success(`"${normalizedName}" voltará a aparecer na loja virtual.`);
+          toast.success(`"${normalizedName}" e seus produtos voltarão a aparecer no CRM e na loja virtual, exceto produtos ocultados individualmente.`);
         }
       } else if (!editingBrand?.logo?.id && hiddenFromStore) {
         const { error: insertError } = await supabase.from("brand_logos").insert({
@@ -445,8 +456,8 @@ function BrandsPage() {
           logo_url: null,
           hidden_from_store: hiddenFromStore,
         });
-        if (insertError) console.error("[BrandsPage] Erro ao criar oculta:", insertError);
-        toast.success(`"${normalizedName}" ocultada da loja virtual.`);
+        if (insertError) throw insertError;
+        toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
       } else {
         toast.success("Marca atualizada com sucesso.");
       }
@@ -781,13 +792,13 @@ function BrandsPage() {
                 <div className="flex items-start gap-2.5">
                   <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
                   <div>
-                    <p className="text-sm font-medium">Ocultar da loja virtual</p>
+                    <p className="text-sm font-medium">Ocultar marca e produtos</p>
                     <p className="text-xs text-muted-foreground">
-                      Esta marca não aparece na vitrine.
+                      Oculta esta marca das pesquisas e todos os seus produtos no CRM e na loja virtual.
                     </p>
                   </div>
                 </div>
-                <Switch checked={hiddenFromStore} onCheckedChange={(v) => setHiddenFromStore(v)} disabled={busy} />
+                <Switch aria-label="Ocultar marca e produtos" checked={hiddenFromStore} onCheckedChange={(v) => setHiddenFromStore(v)} disabled={busy} />
               </div>
             </div>
 

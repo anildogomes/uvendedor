@@ -249,7 +249,7 @@ function SectionCard({
       return;
     }
     const { data } = await supabase
-      .from("products")
+      .from("visible_products")
       .select("id, name, brand, price, image_url, sku, stock")
       .in("id", section.product_ids);
     const products = (data ?? []) as StoreProduct[];
@@ -547,7 +547,7 @@ function ProductSearchModal({
     const tokens = debounced.split(/\s+/).filter(Boolean);
     (async () => {
       let req = supabase
-        .from("products")
+        .from("visible_products")
         .select("id, name, brand, price, image_url, sku, stock")
         .eq("company_id", companyId)
         .eq("hidden" as any, false);

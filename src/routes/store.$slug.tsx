@@ -79,7 +79,7 @@ export const Route = createFileRoute("/store/$slug")({
     for (let i = 0; i < ids.length; i += 200) {
       const slice = ids.slice(i, i + 200);
       const { data } = await supabase
-        .from("products")
+        .from("visible_products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
@@ -91,7 +91,7 @@ export const Route = createFileRoute("/store/$slug")({
     const { fetchAllRows } = await import("@/lib/fetch-all-rows");
     const brandRows = await fetchAllRows(() =>
       supabase
-        .from("products")
+        .from("visible_products")
         .select("id, brand")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
@@ -103,7 +103,7 @@ export const Route = createFileRoute("/store/$slug")({
 
     const catRows = await fetchAllRows(() =>
       supabase
-        .from("products")
+        .from("visible_products")
         .select("id, category")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
@@ -140,7 +140,7 @@ export const Route = createFileRoute("/store/$slug")({
     let shareResults: StoreProduct[] | null = null;
     if (shareQuery || shareBrand !== "__all") {
       let req = supabase
-        .from("products")
+        .from("visible_products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false);
@@ -322,7 +322,6 @@ function StorePage() {
             .from("brand_logos")
             .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
             .eq("company_id", company.id)
-            .eq("hidden_from_store", false)
             .order("brand_name")
             .then(({ data, error }) => {
               if (requestId !== brandLogosRequestRef.current) return;
@@ -377,13 +376,13 @@ function StorePage() {
 
     if (!debounced) {
       if (filterField === "category") { setBrandOptions([...allCategories]); return; }
-      setBrandOptions(Array.from(new Set([...allBrands, ...(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))])).sort((a, b) => a.localeCompare(b)));
+      setBrandOptions(Array.from(new Set([...allBrands, ...(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))])).filter((name) => !hiddenFromStore.has(normalizeBrandName(name))).sort((a, b) => a.localeCompare(b)));
       return;
     }
 
     const tokens = debounced.split(/\s+/).filter(Boolean);
     let req = supabase
-      .from("products")
+      .from("visible_products")
       .select(filterField)
       .eq("company_id", company.id)
       .eq("hidden" as any, false)
@@ -402,7 +401,7 @@ function StorePage() {
     });
 
     return () => { cancelled = true; };
-  }, [debounced, company.id, filterField]);
+  }, [debounced, company.id, filterField, hiddenFromStore]);
 
   // EFEITO 2: Busca por texto E aplica filtro de marca
   useEffect(() => {
@@ -412,7 +411,7 @@ function StorePage() {
     const tokens = debounced.split(/\s+/).filter(Boolean);
     (async () => {
       let req = supabase
-        .from("products")
+        .from("visible_products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false);
@@ -440,7 +439,7 @@ function StorePage() {
     setLoading(true);
     (async () => {
       let req = supabase
-        .from("products")
+        .from("visible_products")
         .select("id, name, brand, category, description, price, stock, image_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
@@ -458,6 +457,7 @@ function StorePage() {
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
+    if (p.brand && hiddenFromStore.has(normalizeBrandName(p.brand))) return false;
     return true;
   };
 

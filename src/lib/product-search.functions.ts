@@ -16,6 +16,7 @@ export type ProductSearchResult = {
 
 /**
  * Busca produtos por empresa — mesma lógica da loja virtual:
+ * - Exclui produtos e marcas ocultos em todas as pesquisas de seleção.
  * - Cada token gera um OR (name, sku, brand, category, description) acumulado
  * - Tokens são combinados com AND (todos precisam bater)
  * - Busca parcial ou integral em todos os campos
@@ -45,7 +46,7 @@ export async function sharedProductSearch(
     .filter(Boolean);
 
   let req = supabase
-    .from("products")
+    .from("visible_products")
     .select("id, name, sku, brand, category, description, price, stock, image_url, hidden, company_id")
     .eq("company_id", companyId);
 
@@ -96,7 +97,7 @@ export async function loadCompanyBrands(companyId: string, includeHidden = false
   const { fetchAllRows } = await import("./fetch-all-rows");
   const data = await fetchAllRows<{ brand: string | null }>(() => {
     let req = supabase
-      .from("products")
+      .from("visible_products")
       .select("id, brand")
       .eq("company_id", companyId)
       .not("brand", "is", null)
@@ -110,8 +111,8 @@ export async function loadCompanyBrands(companyId: string, includeHidden = false
   return Array.from(
     new Set(
       data
-        .map((r: any) => r.brand)
-        .filter((v: any): v is string => !!v && String(v).trim() !== ""),
+        .map((r) => r.brand)
+        .filter((v): v is string => !!v && String(v).trim() !== ""),
     ),
   ).sort((a, b) => a.localeCompare(b));
 }

@@ -44,7 +44,7 @@ export const listResaleBrands = createServerFn({ method: "POST" })
     const { fetchAllRows } = await import("./fetch-all-rows");
     const rows = await fetchAllRows<{ brand: string | null }>(() =>
       supabaseAdmin
-        .from("products")
+        .from("visible_products")
         .select("id, brand")
         .eq("company_id", data.sourceCompanyId)
         .eq("hidden", false)
@@ -74,7 +74,7 @@ export const searchResaleProducts = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     // Mesma busca do dashboard: AND entre palavras, OR entre campos.
     let req = supabaseAdmin
-      .from("products")
+      .from("visible_products")
       .select("id, name, sku, brand, category, price, stock, image_url")
       .eq("company_id", data.sourceCompanyId)
       .eq("hidden", false);
@@ -127,7 +127,7 @@ export const importResaleProducts = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: src, error } = await supabaseAdmin
-      .from("products")
+      .from("visible_products")
       .select("id, name, sku, brand, category, description, price, stock, image_url")
       .eq("company_id", data.sourceCompanyId)
       .in("id", data.productIds);

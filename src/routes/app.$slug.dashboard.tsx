@@ -137,7 +137,7 @@ function SearchPage() {
     if (!currentCompanyId) return;
     const data = await fetchAllRows(() =>
       supabase
-        .from("products")
+        .from("visible_products")
         .select("id, category")
         .eq("company_id", currentCompanyId)
         .not("category", "is", null)
@@ -359,7 +359,7 @@ function SearchPage() {
     let cancelled = false;
     fetchAllRows(() =>
       supabase
-        .from("products")
+        .from("visible_products")
         .select("id, brand")
         .eq("company_id", currentCompanyId)
         .eq("hidden", false)
@@ -433,7 +433,7 @@ function SearchPage() {
 
     const build = () => {
       let req = supabase
-        .from("products")
+        .from("visible_products")
         .select("id, brand")
         .eq("company_id", currentCompanyId)
         .eq("hidden", false)
@@ -473,7 +473,7 @@ function SearchPage() {
     (async () => {
       try {
         let req = supabase
-          .from("products")
+          .from("visible_products")
           .select("id, name, sku, brand, category, price, stock, image_url")
           .eq("company_id", currentCompanyId)
           .eq("hidden" as any, false);

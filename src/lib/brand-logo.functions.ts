@@ -1,7 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 const BUCKET = "brand-logos";
 
@@ -36,6 +35,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => saveLogoSchema.parse(data))
   .handler(async ({ data, context }) => {
     const input = data;
+    const supabaseAdmin = context.supabase;
     if (!input.logoPath.startsWith(`${input.companyId}/`) || input.logoPath.includes("..")) {
       throw new Error("O caminho da logo é inválido.");
     }
@@ -114,7 +114,8 @@ const deleteLogoSchema = z.object({
 export const deleteBrandLogo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => deleteLogoSchema.parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = context.supabase;
     const { data: logo, error: lookupError } = await supabaseAdmin
       .from("brand_logos")
       .select("id, company_id, logo_url")

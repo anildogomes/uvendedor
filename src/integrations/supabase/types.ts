@@ -492,6 +492,7 @@ export type Database = {
           invited_by: string | null
           is_manager: boolean
           job_title: string | null
+          permissions: string[]
           role: Database["public"]["Enums"]["membership_role"]
           status: Database["public"]["Enums"]["invite_status"]
           token: string
@@ -505,6 +506,7 @@ export type Database = {
           invited_by?: string | null
           is_manager?: boolean
           job_title?: string | null
+          permissions?: string[]
           role?: Database["public"]["Enums"]["membership_role"]
           status?: Database["public"]["Enums"]["invite_status"]
           token: string
@@ -518,6 +520,7 @@ export type Database = {
           invited_by?: string | null
           is_manager?: boolean
           job_title?: string | null
+          permissions?: string[]
           role?: Database["public"]["Enums"]["membership_role"]
           status?: Database["public"]["Enums"]["invite_status"]
           token?: string

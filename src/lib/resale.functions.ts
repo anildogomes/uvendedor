@@ -91,7 +91,9 @@ export const searchResaleProducts = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     // Marca os que já estão na empresa de destino (ligados a este original).
-    const ids = (rows ?? []).map((r) => r.id);
+    const validRows = (rows ?? []).filter((r): r is typeof r & { id: string; name: string; sku: string; price: number } =>
+      r.id !== null && r.name !== null && r.sku !== null && r.price !== null);
+    const ids = validRows.map((r) => r.id);
     let linked = new Set<string>();
     if (ids.length) {
       const { data: mine } = await supabaseAdmin
@@ -101,7 +103,7 @@ export const searchResaleProducts = createServerFn({ method: "POST" })
         .in("source_product_id", ids);
       linked = new Set((mine ?? []).map((m) => m.source_product_id as string));
     }
-    return (rows ?? []).map((r) => ({ ...r, already: linked.has(r.id) }));
+    return validRows.map((r) => ({ ...r, already: linked.has(r.id) }));
   });
 
 export const importResaleProducts = createServerFn({ method: "POST" })
@@ -134,7 +136,9 @@ export const importResaleProducts = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
 
     const factor = 1 - data.marginPercent / 100;
-    const payload = (src ?? []).map((p) => ({
+    const payload = (src ?? []).flatMap((p) => {
+      if (!p.id || p.name === null || p.sku === null || p.price === null) return [];
+      return [{
       company_id: data.targetCompanyId,
       source_product_id: p.id,
       resale_margin: data.marginPercent,
@@ -147,7 +151,8 @@ export const importResaleProducts = createServerFn({ method: "POST" })
       image_url: p.image_url,
       cost_price: p.price,
       price: Math.round((Number(p.price) / factor) * 100) / 100,
-    }));
+      }];
+    });
 
     let done = 0;
     for (let i = 0; i < payload.length; i += 200) {

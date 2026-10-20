@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
+import { ProductImageCoverage } from "@/components/product-image-coverage";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
@@ -33,7 +34,14 @@ import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
-  head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Painel de produtos — Uvendedor" },
+    { name: "description", content: "Pesquise produtos e acompanhe quantidades e porcentagens de imagens por marca no CRM Uvendedor." },
+    { property: "og:title", content: "Painel de produtos — Uvendedor" },
+    { property: "og:description", content: "Pesquisa de produtos e acompanhamento de imagens por marca." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SearchPage,
 });
 
@@ -322,7 +330,7 @@ function SearchPage() {
     });
   };
 
-  useProductsRealtime(currentCompanyId, (payload) => {
+  const productsRevision = useProductsRealtime(currentCompanyId, (payload) => {
     if (payload.eventType === "DELETE") return;
     patchLoadedProduct(payload.new as Partial<Product> & { id: string });
   });
@@ -546,6 +554,7 @@ function SearchPage() {
         </div>
 
         <div className="mt-8 w-full max-w-2xl space-y-3">
+          <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           {/* Barra de Busca Principal */}
           <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
             {/* Seleção de Marca */}

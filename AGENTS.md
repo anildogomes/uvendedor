@@ -8,3 +8,5 @@
 - Keep Avise-me linked from the Products hub and Atendimentos linked from Customers, rather than as sidebar entries; Products stays available to sellers for Avise-me while owner-only management links remain hidden.
 - Enlarged product images open through the shared ImageLightbox component instead of a page-local modal, so store grid and list views behave the same way.
 - Team invitations use a focused creation dialog and shared InviteShare controls for new and pending invites; keep role mapping in team-invites so simplification does not change access semantics.
+- Catalog discovery uses the security-invoker visible_products view; management and historical reads retain products so hiding brands never deletes data or changes financial reports.
+- Dashboard image coverage uses paginated visible-catalog reads scoped to the active company and pure per-brand aggregation, independent of text and stock filters, so totals remain complete.

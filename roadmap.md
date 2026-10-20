@@ -9,4 +9,6 @@
 - [x] Flutuante com imagem ampliada ao clicar no produto na loja virtual, na grade e na lista.
 - [x] Simplificar a criação e o compartilhamento de convites em CRM → Usuários, preservando papéis e cargo opcional; quatro testes aprovados.
 - [ ] Verificar a criação real de convite pela interface — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
-- [ ] Ocultar marcas das pesquisas e todos os seus produtos no CRM e loja, preservando ocultações individuais e históricos.
+- [x] Ocultar marcas das pesquisas e todos os seus produtos no CRM e loja, preservando ocultações individuais e históricos.
+- [x] Mostrar acima da pesquisa do CRM-Dashboard quantidades e percentuais de produtos com e sem imagem por marca; quatro testes de cálculo aprovados.
+- [ ] Verificar o painel de imagens e a ação de ocultar marcas no CRM autenticado — bloqueado pela indisponibilidade de sessão no Supabase externo.

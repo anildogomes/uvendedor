@@ -10,3 +10,4 @@
 - [x] Simplificar a criação e o compartilhamento de convites em CRM → Usuários, preservando papéis e cargo opcional; quatro testes aprovados.
 - [ ] Verificar a criação real de convite pela interface — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
 - [ ] Ocultar marcas das pesquisas e todos os seus produtos no CRM e loja, preservando ocultações individuais e históricos.
+- [ ] Mostrar acima da pesquisa do CRM-Dashboard quantidades e percentuais de produtos com e sem imagem por marca.

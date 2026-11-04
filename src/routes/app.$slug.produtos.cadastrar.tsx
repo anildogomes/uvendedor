@@ -691,10 +691,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     for (let i = 0; i < insertRows.length; i += chunk) {
       const slice = insertRows.slice(i, i + chunk);
       jobs.push(async () => {
-        const { error } = await supabase.from("products").insert(slice);
+        const { data: inserted, error } = await supabase.from("products").insert(slice).select("id");
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
-        } else created += slice.length;
+        } else created += inserted?.length ?? 0;
         done += slice.length;
       });
     }
@@ -703,13 +703,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         if (!entry.existingId) return;
         const row = entry.product;
         const { company_id: _companyId, ...changes } = row;
-        const { error } = await supabase
+        const { data: changed, error } = await supabase
           .from("products")
           .update(changes)
           .eq("company_id", companyId)
-          .eq("id", entry.existingId);
+          .eq("id", entry.existingId).select("id");
         if (error) errors.push({ sku: row.sku, name: row.name, reason: error.message });
-        else updated += 1;
+        else if (changed?.length) updated += changed.length;
+        else errors.push({ sku: row.sku, name: row.name, reason: "Produto não encontrado ou sem acesso para atualizar." });
         done += 1;
       });
     }
@@ -738,14 +739,16 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const toDelete = plan.toDelete;
       for (let i = 0; i < toDelete.length; i += Q) {
         const slice = toDelete.slice(i, i + Q);
-        const { error } = await supabase.from("products").delete()
-          .eq("company_id", companyId).in("id", slice.map((product) => product.id));
+        const { data: removed, error } = await supabase.from("products").delete()
+          .eq("company_id", companyId).in("id", slice.map((product) => product.id)).select("id");
         if (error) {
           errors.push({ sku: "-", name: "-", reason: `Erro ao excluir produtos ausentes: ${error.message}` });
           break;
         }
-        deleted += slice.length;
-        deletedSkus.push(...slice.map((p) => `${p.sku} · ${p.brand ?? "Sem marca"} · ${p.internal_code || "Sem código interno"}`));
+        const removedIds = new Set((removed ?? []).map((product) => product.id));
+        deleted += removedIds.size;
+        deletedSkus.push(...slice.filter((product) => removedIds.has(product.id))
+          .map((p) => `${p.sku} · ${p.brand ?? "Sem marca"} · ${p.internal_code || "Sem código interno"}`));
       }
     }
 

@@ -1,5 +1,4 @@
 import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-router";
-import { dedupeByIdentity, identityLabel, productIdentityKey } from "@/lib/import-identity";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -394,14 +393,13 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-type TargetKey = "name" | "sku" | "price" | "brand" | "internal_code" | "stock" | "cost_price";
+type TargetKey = "name" | "sku" | "price" | "brand" | "stock" | "cost_price";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
   { key: "sku", label: "SKU *", required: true },
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
-  { key: "internal_code", label: "Código interno" },
   { key: "stock", label: "Estoque" },
   { key: "cost_price", label: "Valor de compra" },
 ];
@@ -414,7 +412,6 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
     sku: ["sku", "codigo", "cod", "referencia", "ref", "code"],
     price: ["preco", "valor", "price", "precovenda"],
     brand: ["marca", "brand", "fabricante"],
-    internal_code: ["codigointerno", "outrocodigointerno", "codinterno", "internalcode", "codigoproprio"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
     cost_price: ["custo", "valorcompra", "precocompra", "precocusto", "cost", "costprice"],
   };
@@ -591,16 +588,27 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const built = inputRows.map((r) => buildPayload(r, map));
       const valid = built.filter((p) => p.name && p.sku);
       const invalidRows = built.length - valid.length;
-      const { unique: payloads, duplicates: dupInFile } = dedupeByIdentity(valid);
-      const importedSet = new Set(payloads.map(productIdentityKey));
+      const bySku = new Map<string, (typeof valid)[number]>();
+      for (const p of valid) bySku.set(p.sku, p);
+      const payloads = Array.from(bySku.values());
+      const dupInFile = valid.length - payloads.length;
+      const importedSet = new Set(payloads.map((p) => p.sku));
 
-      const existing = await loadExistingIdentities(companyId);
-      if (!existing) return;
-      let updateCount = 0;
-      for (const p of payloads) if (existing.has(productIdentityKey(p))) updateCount++;
+      const existingSkus = new Set<string>();
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).range(from, from + PAGE - 1);
+        if (error) { toast.error(error.message); return; }
+        const batch = data ?? [];
+        for (const r of batch) existingSkus.add(r.sku);
+        if (batch.length < PAGE) break;
+      }
+      const updateCount = payloads.filter((p) => existingSkus.has(p.sku)).length;
       const insertCount = payloads.length - updateCount;
       const deleteSkus: string[] = [];
-      for (const [k, r] of existing) if (!importedSet.has(k)) deleteSkus.push(identityLabel(r));
+      for (const s of existingSkus) if (!importedSet.has(s)) deleteSkus.push(s);
 
       setConfirmData({
         insertCount, updateCount, deleteSkus, dupInFile, invalidRows,
@@ -651,20 +659,31 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const invalidRows = built.length - valid.length;
     const withCompany = valid.map((p) => ({ ...p, company_id: companyId }));
 
-    const { unique: payloads, duplicates: dupInFile } = dedupeByIdentity(withCompany);
+    const bySku = new Map<string, typeof withCompany[number]>();
+    for (const p of withCompany) bySku.set(p.sku, p);
+    const payloads = Array.from(bySku.values());
+    const dupInFile = withCompany.length - payloads.length;
 
-    const existingMap = await loadExistingIdentities(companyId);
-    if (!existingMap) {
-      setBusy(false);
-      setReport({
-        created: 0, updated: 0, deleted: 0, deletedSkus: [],
-        errors: [{ sku: "-", name: "-", reason: "Falha ao ler o catálogo atual." }],
-        dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId,
-      });
-      setStep(4);
-      return;
-    }
+    const existingMap = new Map<string, { image_url: string | null; stock: number | null }>();
+    const skus = payloads.map((p) => p.sku);
     const Q = 200;
+    for (let i = 0; i < skus.length; i += Q) {
+      const slice = skus.slice(i, i + Q);
+      const { data, error } = await supabase
+        .from("products").select("sku,image_url,stock")
+        .eq("company_id", companyId).in("sku", slice);
+      if (error) {
+        setBusy(false);
+        setReport({
+          created: 0, updated: 0, deleted: 0, deletedSkus: [],
+          errors: [{ sku: "-", name: "-", reason: error.message }],
+          dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId,
+        });
+        setStep(4);
+        return;
+      }
+      for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
+    }
 
     // Nunca mexer em image_url: novos entram sem imagem (null) e existentes preservam a foto atual.
     const prepared = payloads.map((p) => {
@@ -673,7 +692,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       return out;
     });
 
-    const insertCount = prepared.filter((p) => !existingMap.has(productIdentityKey(p))).length;
+    const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;
     const updateCount = prepared.length - insertCount;
 
     let created = 0;
@@ -687,8 +706,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
     const chunk = 1000;
     const CONCURRENCY = 4;
-    const insertRows = prepared.filter((p) => !existingMap.has(productIdentityKey(p)));
-    const updateRows = prepared.filter((p) => existingMap.has(productIdentityKey(p)));
+    const insertRows = prepared.filter((p) => !existingMap.has(p.sku));
+    const updateRows = prepared.filter((p) => existingMap.has(p.sku));
     const jobs: Array<() => Promise<void>> = [];
     for (let i = 0; i < insertRows.length; i += chunk) {
       const slice = insertRows.slice(i, i + chunk);
@@ -707,7 +726,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           .from("products")
           .update(changes)
           .eq("company_id", companyId)
-          .eq("id", existingMap.get(productIdentityKey(row))!.id);
+          .eq("sku", row.sku);
         if (error) errors.push({ sku: row.sku, name: row.name, reason: error.message });
         done += 1;
       });
@@ -733,16 +752,27 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
     // Deleta SKUs ausentes apenas no modo "replace".
     if (modeArg === "replace") {
-      const importedKeys = new Set(prepared.map(productIdentityKey));
-      const toDelete = Array.from(existingMap).filter(([k]) => !importedKeys.has(k)).map(([, r]) => r);
-      deletedSkus = toDelete.map(identityLabel);
+      const importedSkus = new Set(prepared.map((p) => p.sku));
+      const allSkus: string[] = [];
+      const PAGE = 1000;
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase
+          .from("products").select("sku")
+          .eq("company_id", companyId).range(from, from + PAGE - 1);
+        if (error) break;
+        const batch = data ?? [];
+        for (const r of batch) allSkus.push(r.sku);
+        if (batch.length < PAGE) break;
+      }
+      const toDelete = allSkus.filter((s) => !importedSkus.has(s));
+      deletedSkus = toDelete;
       for (let i = 0; i < toDelete.length; i += Q) {
         const slice = toDelete.slice(i, i + Q);
         const { error } = await supabase
           .from("products").delete()
-          .eq("company_id", companyId).in("id", slice.map((r) => r.id));
+          .eq("company_id", companyId).in("sku", slice);
         if (error) {
-          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir produtos ausentes: ${error.message}` });
+          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
           break;
         }
         deleted += slice.length;
@@ -1245,27 +1275,8 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
     name: String(get("name") ?? "").trim(),
     sku: String(get("sku") ?? "").trim(),
     brand: get("brand") != null ? String(get("brand")).trim() : null,
-    internal_code: get("internal_code") != null ? String(get("internal_code")).trim() : "",
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
     ...(costPrice !== undefined ? { cost_price: costPrice } : {}),
   };
-}
-
-type ExistingIdentity = { id: string; sku: string; brand: string | null; internal_code: string };
-
-/** Lê todo o catálogo da empresa (paginado) indexado por referência + marca + código interno. */
-async function loadExistingIdentities(companyId: string): Promise<Map<string, ExistingIdentity> | null> {
-  const map = new Map<string, ExistingIdentity>();
-  const PAGE = 1000;
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase
-      .from("products").select("id,sku,brand,internal_code")
-      .eq("company_id", companyId).order("id").range(from, from + PAGE - 1);
-    if (error) { toast.error(error.message); return null; }
-    const batch = (data ?? []) as ExistingIdentity[];
-    for (const r of batch) map.set(productIdentityKey(r), r);
-    if (batch.length < PAGE) break;
-  }
-  return map;
 }

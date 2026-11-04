@@ -8,6 +8,7 @@ import {
   UploadCloud, FileDown, Sparkles, ListChecks, Rocket, CheckCircle2, AlertTriangle, Trash2, PlusCircle, RefreshCw,
 } from "lucide-react";
 
+import { deduplicateImport, planProductImport, type ExistingImportProduct } from "@/lib/product-import-identity";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
@@ -29,7 +30,14 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/app/$slug/produtos/cadastrar")({
-  head: () => ({ meta: [{ title: "Cadastrar Produto — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Cadastrar e importar produtos — Uvendedor CRM" },
+    { name: "description", content: "Cadastro de produtos e importação XLSX por referência, marca e código interno no Uvendedor CRM." },
+    { property: "og:title", content: "Cadastrar e importar produtos — Uvendedor CRM" },
+    { property: "og:description", content: "Gerencie o cadastro e a importação de produtos da sua empresa." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: CadastrarPage,
 });
 
@@ -393,11 +401,12 @@ function ManualForm({
 
 /* ------------------------------- IMPORT FLOW ----------------------------- */
 
-type TargetKey = "name" | "sku" | "price" | "brand" | "stock" | "cost_price";
+type TargetKey = "name" | "sku" | "price" | "brand" | "stock" | "cost_price" | "internal_code";
 type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
-  { key: "sku", label: "SKU *", required: true },
+  { key: "sku", label: "Referência / SKU *", required: true },
+  { key: "internal_code", label: "Código interno" },
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
   { key: "stock", label: "Estoque" },
@@ -405,18 +414,19 @@ const TARGET_FIELDS: TargetField[] = [
 ];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
-  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const map = {} as Record<TargetKey, string>;
   const aliases: Record<TargetKey, string[]> = {
     name: ["nome", "produto", "descricao", "name", "title"],
-    sku: ["sku", "codigo", "cod", "referencia", "ref", "code"],
+    sku: ["referencia", "ref", "sku", "codigo", "cod", "code"],
+    internal_code: ["codigointerno", "outrocodigointerno", "codinterno", "internalcode", "codigoerp", "idproduto"],
     price: ["preco", "valor", "price", "precovenda"],
     brand: ["marca", "brand", "fabricante"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
     cost_price: ["custo", "valorcompra", "precocompra", "precocusto", "cost", "costprice"],
   };
   for (const f of TARGET_FIELDS) {
-    const found = headers.find((h) => aliases[f.key].includes(norm(h)));
+    const found = aliases[f.key].map((alias) => headers.find((h) => norm(h) === alias)).find(Boolean);
     if (found) map[f.key] = found;
     else map[f.key] = "__none__";
   }
@@ -480,8 +490,8 @@ function Stepper({ current }: { current: 1 | 2 | 3 | 4 }) {
 }
 
 function downloadTemplate() {
-  const headers = ["nome", "sku", "preco", "custo", "marca", "categoria", "estoque", "descricao", "imagem"];
-  const sample = ["Camiseta Básica", "SKU-001", "49,90", "30,00", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
+  const headers = ["nome", "sku", "codigo_interno", "preco", "custo", "marca", "categoria", "estoque", "descricao", "imagem"];
+  const sample = ["Camiseta Básica", "SKU-001", "INT-001", "49,90", "30,00", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
   const csv = headers.join(",") + "\n" + sample.join(",") + "\n";
   const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
@@ -588,32 +598,20 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const built = inputRows.map((r) => buildPayload(r, map));
       const valid = built.filter((p) => p.name && p.sku);
       const invalidRows = built.length - valid.length;
-      const bySku = new Map<string, (typeof valid)[number]>();
-      for (const p of valid) bySku.set(p.sku, p);
-      const payloads = Array.from(bySku.values());
+      const payloads = deduplicateImport(valid);
       const dupInFile = valid.length - payloads.length;
-      const importedSet = new Set(payloads.map((p) => p.sku));
-
-      const existingSkus = new Set<string>();
-      const PAGE = 1000;
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
-          .from("products").select("sku")
-          .eq("company_id", companyId).range(from, from + PAGE - 1);
-        if (error) { toast.error(error.message); return; }
-        const batch = data ?? [];
-        for (const r of batch) existingSkus.add(r.sku);
-        if (batch.length < PAGE) break;
-      }
-      const updateCount = payloads.filter((p) => existingSkus.has(p.sku)).length;
+      const existing = await loadExistingProducts(companyId);
+      const plan = planProductImport(payloads, existing);
+      const updateCount = plan.entries.filter((entry) => entry.existingId).length;
       const insertCount = payloads.length - updateCount;
-      const deleteSkus: string[] = [];
-      for (const s of existingSkus) if (!importedSet.has(s)) deleteSkus.push(s);
+      const deleteSkus = plan.toDelete.map((p) => `${p.sku} · ${p.brand ?? "Sem marca"} · ${p.internal_code || "Sem código interno"}`);
 
       setConfirmData({
         insertCount, updateCount, deleteSkus, dupInFile, invalidRows,
         validCount: payloads.length,
       });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao conferir catálogo.");
     } finally {
       setConfirmLoading(false);
     }
@@ -659,55 +657,36 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const invalidRows = built.length - valid.length;
     const withCompany = valid.map((p) => ({ ...p, company_id: companyId }));
 
-    const bySku = new Map<string, typeof withCompany[number]>();
-    for (const p of withCompany) bySku.set(p.sku, p);
-    const payloads = Array.from(bySku.values());
+    const payloads = deduplicateImport(withCompany);
     const dupInFile = withCompany.length - payloads.length;
-
-    const existingMap = new Map<string, { image_url: string | null; stock: number | null }>();
-    const skus = payloads.map((p) => p.sku);
-    const Q = 200;
-    for (let i = 0; i < skus.length; i += Q) {
-      const slice = skus.slice(i, i + Q);
-      const { data, error } = await supabase
-        .from("products").select("sku,image_url,stock")
-        .eq("company_id", companyId).in("sku", slice);
-      if (error) {
-        setBusy(false);
-        setReport({
-          created: 0, updated: 0, deleted: 0, deletedSkus: [],
-          errors: [{ sku: "-", name: "-", reason: error.message }],
-          dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId,
-        });
-        setStep(4);
-        return;
-      }
-      for (const r of data ?? []) existingMap.set(r.sku, { image_url: r.image_url, stock: r.stock });
+    let existing: ExistingImportProduct[];
+    try {
+      existing = await loadExistingProducts(companyId);
+    } catch (error) {
+      setBusy(false);
+      setReport({ created: 0, updated: 0, deleted: 0, deletedSkus: [],
+        errors: [{ sku: "-", name: "-", reason: error instanceof Error ? error.message : "Falha ao ler catálogo." }],
+        dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId });
+      setStep(4);
+      return;
     }
-
-    // Nunca mexer em image_url: novos entram sem imagem (null) e existentes preservam a foto atual.
-    const prepared = payloads.map((p) => {
-      const out = { ...p };
-      if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
-      return out;
-    });
-
-    const insertCount = prepared.filter((p) => !existingMap.has(p.sku)).length;
-    const updateCount = prepared.length - insertCount;
+    // Stable IDs ensure updates preserve each product's photo and historical links.
+    const plan = planProductImport(payloads, existing);
+    const insertRows = plan.entries.filter((entry) => !entry.existingId).map((entry) => entry.product);
+    const updateRows = plan.entries.filter((entry) => entry.existingId);
+    const total = payloads.length;
+    const Q = 200;
 
     let created = 0;
     let updated = 0;
     let deleted = 0;
     let deletedSkus: string[] = [];
     const errors: ImportReport["errors"] = [];
-    const total = prepared.length;
     setTotalCount(total);
     let done = 0;
 
     const chunk = 1000;
     const CONCURRENCY = 4;
-    const insertRows = prepared.filter((p) => !existingMap.has(p.sku));
-    const updateRows = prepared.filter((p) => existingMap.has(p.sku));
     const jobs: Array<() => Promise<void>> = [];
     for (let i = 0; i < insertRows.length; i += chunk) {
       const slice = insertRows.slice(i, i + chunk);
@@ -715,19 +694,22 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         const { error } = await supabase.from("products").insert(slice);
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
-        }
+        } else created += slice.length;
         done += slice.length;
       });
     }
-    for (const row of updateRows) {
+    for (const entry of updateRows) {
       jobs.push(async () => {
+        if (!entry.existingId) return;
+        const row = entry.product;
         const { company_id: _companyId, ...changes } = row;
         const { error } = await supabase
           .from("products")
           .update(changes)
           .eq("company_id", companyId)
-          .eq("sku", row.sku);
+          .eq("id", entry.existingId);
         if (error) errors.push({ sku: row.sku, name: row.name, reason: error.message });
+        else updated += 1;
         done += 1;
       });
     }
@@ -750,41 +732,21 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
-    // Deleta SKUs ausentes apenas no modo "replace".
-    if (modeArg === "replace") {
-      const importedSkus = new Set(prepared.map((p) => p.sku));
-      const allSkus: string[] = [];
-      const PAGE = 1000;
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
-          .from("products").select("sku")
-          .eq("company_id", companyId).range(from, from + PAGE - 1);
-        if (error) break;
-        const batch = data ?? [];
-        for (const r of batch) allSkus.push(r.sku);
-        if (batch.length < PAGE) break;
-      }
-      const toDelete = allSkus.filter((s) => !importedSkus.has(s));
-      deletedSkus = toDelete;
+    // Never delete by reference: distinct internal codes may share the same SKU.
+    // Any write failure blocks the deletion phase to avoid losing unmatched products.
+    if (modeArg === "replace" && errors.length === 0) {
+      const toDelete = plan.toDelete;
       for (let i = 0; i < toDelete.length; i += Q) {
         const slice = toDelete.slice(i, i + Q);
-        const { error } = await supabase
-          .from("products").delete()
-          .eq("company_id", companyId).in("sku", slice);
+        const { error } = await supabase.from("products").delete()
+          .eq("company_id", companyId).in("id", slice.map((product) => product.id));
         if (error) {
-          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
+          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir produtos ausentes: ${error.message}` });
           break;
         }
         deleted += slice.length;
+        deletedSkus.push(...slice.map((p) => `${p.sku} · ${p.brand ?? "Sem marca"} · ${p.internal_code || "Sem código interno"}`));
       }
-    }
-
-    const okCount = total - errors.length;
-    if (okCount >= total) { created = insertCount; updated = updateCount; }
-    else {
-      const ratio = total ? okCount / total : 0;
-      created = Math.round(insertCount * ratio);
-      updated = okCount - created;
     }
 
     setBusy(false);
@@ -1004,11 +966,11 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>Produtos com SKU novo serão <strong className="text-foreground">criados</strong>.</span>
+              <span>Produtos com referência, marca ou código interno novos serão <strong className="text-foreground">criados</strong>.</span>
             </li>
             <li className="flex gap-2">
               <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>Produtos com SKU existente serão <strong className="text-foreground">atualizados</strong> (preço, estoque, marca, etc.). Estoque 0 ou negativo vira <strong className="text-foreground">Esgotado</strong>.</span>
+              <span>Produtos com a mesma referência, marca e código interno serão <strong className="text-foreground">atualizados</strong> (preço, estoque, marca, etc.). Estoque 0 ou negativo vira <strong className="text-foreground">Esgotado</strong>.</span>
             </li>
             <li className="flex gap-2">
               <Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
@@ -1179,7 +1141,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   }
 
   // step 4 — relatório
-  const r = report!;
+  const r = report;
+  if (!r) return null;
   const okCount = r.created + r.updated;
   return (
     <div className="space-y-4">
@@ -1274,9 +1237,23 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
   return {
     name: String(get("name") ?? "").trim(),
     sku: String(get("sku") ?? "").trim(),
+    internal_code: String(get("internal_code") ?? "").trim(),
     brand: get("brand") != null ? String(get("brand")).trim() : null,
     price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
     stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
     ...(costPrice !== undefined ? { cost_price: costPrice } : {}),
   };
+}
+
+async function loadExistingProducts(companyId: string): Promise<ExistingImportProduct[]> {
+  const products: ExistingImportProduct[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase.from("products")
+      .select("id,sku,brand,internal_code").eq("company_id", companyId)
+      .order("id").range(from, from + pageSize - 1);
+    if (error) throw new Error(error.message);
+    products.push(...(data ?? []));
+    if ((data?.length ?? 0) < pageSize) return products;
+  }
 }

@@ -285,16 +285,7 @@ function ProductDetailPage() {
     const v = parsed.data;
 
     // SKU duplicado na empresa?
-    if (v.sku !== (product.sku ?? "")) {
-      const { data: dup } = await supabase
-        .from("products")
-        .select("id")
-        .eq("company_id", currentCompanyId)
-        .eq("sku", v.sku)
-        .neq("id", product.id)
-        .maybeSingle();
-      if (dup) return toast.error("Já existe outro produto com este SKU.");
-    }
+    // The database validates reference + brand + internal code, not reference alone.
 
     setSaving(true);
     const prevStock = Number(product.stock ?? 0);

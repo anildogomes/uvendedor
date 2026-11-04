@@ -10,3 +10,4 @@
 - Team invitations use a focused creation dialog and shared InviteShare controls for new and pending invites; keep role mapping in team-invites so simplification does not change access semantics.
 - Catalog discovery uses the security-invoker visible_products view; management and historical reads retain products so hiding brands never deletes data or changes financial reports.
 - Dashboard image coverage uses paginated visible-catalog reads scoped to the active company and pure per-brand aggregation, independent of text and stock filters, so totals remain complete.
+- Product import identity is company + reference + brand + internal code; imports and restores update/delete by stable product ID, while resale uses the composite conflict target, so shared references cannot overwrite siblings or their images.

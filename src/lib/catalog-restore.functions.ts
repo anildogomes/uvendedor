@@ -2,6 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+import { productIdentityKey } from "./product-import-identity";
+
+function snapshotIdentity(product: Record<string, unknown>): string {
+  return productIdentityKey({ sku: String(product.sku ?? ""),
+    brand: typeof product.brand === "string" ? product.brand : null,
+    internal_code: typeof product.internal_code === "string" ? product.internal_code : "" });
+}
+
 const BUCKET = "catalog-snapshots";
 
 // Campos do produto que fazem sentido restaurar a partir de um snapshot.
@@ -66,31 +74,24 @@ export const previewCatalogSnapshot = createServerFn({ method: "POST" })
     };
     const products = parsed.products ?? [];
 
-    // Compara com estado atual: quantos SKUs do snapshot ainda existem, quantos sumiram.
-    const skus = products
-      .map((p) => (typeof p.sku === "string" ? p.sku : ""))
-      .filter(Boolean);
-
     const existing = new Set<string>();
-    const Q = 200;
-    for (let i = 0; i < skus.length; i += Q) {
-      const slice = skus.slice(i, i + Q);
-      const { data: rows } = await supabase
-        .from("products")
-        .select("sku")
-        .eq("company_id", data.company_id)
-        .in("sku", slice);
-      for (const r of rows ?? []) existing.add(r.sku as string);
+    const PAGE = 1000;
+    for (let from = 0; ; from += PAGE) {
+      const { data: rows, error: readError } = await supabase.from("products")
+        .select("sku,brand,internal_code").eq("company_id", data.company_id)
+        .order("id").range(from, from + PAGE - 1);
+      if (readError) throw new Error(readError.message);
+      for (const row of rows ?? []) existing.add(snapshotIdentity(row));
+      if ((rows?.length ?? 0) < PAGE) break;
     }
-
-    const missing = skus.filter((s) => !existing.has(s));
+    const missing = products.filter((product) => !existing.has(snapshotIdentity(product)));
 
     return {
       snapshot_created_at: snap.created_at as string,
       total_in_snapshot: products.length,
-      matching_current: skus.length - missing.length,
+      matching_current: products.length - missing.length,
       missing_in_current: missing.length,
-      missing_sample: missing.slice(0, 20),
+      missing_sample: missing.slice(0, 20).map((p) => `${p.sku} · ${p.internal_code ?? ""}`),
     };
   });
 
@@ -147,7 +148,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
           .from("products")
           .select("*")
           .eq("company_id", data.company_id)
-          .order("sku", { ascending: true })
+          .order("id", { ascending: true })
           .range(from, from + PAGE - 1);
         if (rErr) throw new Error(rErr.message);
         const chunk = rows ?? [];
@@ -197,12 +198,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
     };
     const snapshotProducts = parsed.products ?? [];
 
-    // Mapa dos existentes hoje (por SKU).
-    const currentBySku = new Map<string, Record<string, unknown>>();
-    for (const p of nowProducts) {
-      const sku = typeof p.sku === "string" ? p.sku : null;
-      if (sku) currentBySku.set(sku, p);
-    }
+    const currentByIdentity = new Map(nowProducts.map((product) => [snapshotIdentity(product), product]));
 
     let updated = 0;
     let created = 0;
@@ -211,7 +207,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
     for (const snapProd of snapshotProducts) {
       const sku = typeof snapProd.sku === "string" ? snapProd.sku : "";
       if (!sku) continue;
-      const cur = currentBySku.get(sku);
+      const cur = currentByIdentity.get(snapshotIdentity(snapProd));
 
       if (cur) {
         // UPDATE apenas dos campos escolhidos.
@@ -224,7 +220,7 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
           .from("products")
           .update(changes as never)
           .eq("company_id", data.company_id)
-          .eq("sku", sku);
+          .eq("id", String(cur.id));
         if (uErr) errors.push(`${sku}: ${uErr.message}`);
         else updated++;
       } else if (data.recreate_missing) {

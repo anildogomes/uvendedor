@@ -1820,6 +1820,7 @@ export type Database = {
         Returns: string
       }
       brand_visibility_key: { Args: { value: string }; Returns: string }
+      cancel_product_import: { Args: { _job: string }; Returns: undefined }
       company_activity_feed: {
         Args: {
           _company: string

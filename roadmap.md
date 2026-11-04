@@ -17,4 +17,5 @@
 - [x] Processar importações XLSX em segundo plano, com lotes controlados e sem exigir a aba aberta após o envio e confirmação.
 - [x] Mostrar histórico de importações com datas, horários, progresso e resultados.
 - [x] Testes de validação, duplicidade, progresso, datas e privilégios de execução; onze testes aprovados.
+- [x] Leitura no navegador de planilha CSV com 100.001 produtos em processo separado, sem erros (2,2 segundos no ambiente de teste).
 - [ ] Validar envio real, execução da fila e desempenho com 100.000 produtos — bloqueado pela ausência de sessão no Supabase externo.

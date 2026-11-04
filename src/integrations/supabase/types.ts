@@ -1058,6 +1058,165 @@ export type Database = {
           },
         ]
       }
+      product_import_backups: {
+        Row: {
+          created_at: string
+          delete_pending: boolean
+          deleted_at: string | null
+          id: string
+          job_id: string
+          payload: Json
+          product_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          delete_pending?: boolean
+          deleted_at?: string | null
+          id?: string
+          job_id: string
+          payload: Json
+          product_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          delete_pending?: boolean
+          deleted_at?: string | null
+          id?: string
+          job_id?: string
+          payload?: Json
+          product_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_import_backups_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "product_import_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_import_jobs: {
+        Row: {
+          company_id: string
+          completed_at: string | null
+          created_at: string
+          created_by: string
+          created_count: number
+          delete_total: number
+          deleted_at: string | null
+          deleted_count: number
+          duplicate_count: number
+          error_message: string | null
+          file_name: string
+          id: string
+          invalid_count: number
+          processed: number
+          started_at: string | null
+          status: string
+          total: number
+          updated_at: string
+          updated_count: number
+        }
+        Insert: {
+          company_id: string
+          completed_at?: string | null
+          created_at?: string
+          created_by: string
+          created_count?: number
+          delete_total?: number
+          deleted_at?: string | null
+          deleted_count?: number
+          duplicate_count?: number
+          error_message?: string | null
+          file_name: string
+          id?: string
+          invalid_count?: number
+          processed?: number
+          started_at?: string | null
+          status?: string
+          total: number
+          updated_at?: string
+          updated_count?: number
+        }
+        Update: {
+          company_id?: string
+          completed_at?: string | null
+          created_at?: string
+          created_by?: string
+          created_count?: number
+          delete_total?: number
+          deleted_at?: string | null
+          deleted_count?: number
+          duplicate_count?: number
+          error_message?: string | null
+          file_name?: string
+          id?: string
+          invalid_count?: number
+          processed?: number
+          started_at?: string | null
+          status?: string
+          total?: number
+          updated_at?: string
+          updated_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_import_jobs_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_import_rows: {
+        Row: {
+          created_at: string
+          deleted_at: string | null
+          id: string
+          job_id: string
+          payload: Json
+          processed: boolean
+          row_number: number
+          target_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          job_id: string
+          payload: Json
+          processed?: boolean
+          row_number: number
+          target_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          deleted_at?: string | null
+          id?: string
+          job_id?: string
+          payload?: Json
+          processed?: boolean
+          row_number?: number
+          target_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_import_rows_job_id_fkey"
+            columns: ["job_id"]
+            isOneToOne: false
+            referencedRelation: "product_import_jobs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           brand: string | null
@@ -1069,6 +1228,7 @@ export type Database = {
           hidden: boolean
           id: string
           image_url: string | null
+          internal_code: string
           name: string
           price: number
           resale_margin: number | null
@@ -1087,6 +1247,7 @@ export type Database = {
           hidden?: boolean
           id?: string
           image_url?: string | null
+          internal_code?: string
           name: string
           price?: number
           resale_margin?: number | null
@@ -1105,6 +1266,7 @@ export type Database = {
           hidden?: boolean
           id?: string
           image_url?: string | null
+          internal_code?: string
           name?: string
           price?: number
           resale_margin?: number | null
@@ -1569,6 +1731,7 @@ export type Database = {
           hidden: boolean | null
           id: string | null
           image_url: string | null
+          internal_code: string | null
           name: string | null
           price: number | null
           resale_margin: number | null
@@ -1587,6 +1750,7 @@ export type Database = {
           hidden?: boolean | null
           id?: string | null
           image_url?: string | null
+          internal_code?: string | null
           name?: string | null
           price?: number | null
           resale_margin?: number | null
@@ -1605,6 +1769,7 @@ export type Database = {
           hidden?: boolean | null
           id?: string | null
           image_url?: string | null
+          internal_code?: string | null
           name?: string | null
           price?: number | null
           resale_margin?: number | null
@@ -1640,7 +1805,22 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: Json }
+      authorize_product_import: {
+        Args: { _company: string }
+        Returns: undefined
+      }
+      begin_product_import: {
+        Args: {
+          _company: string
+          _duplicates: number
+          _file: string
+          _invalid: number
+          _total: number
+        }
+        Returns: string
+      }
       brand_visibility_key: { Args: { value: string }; Returns: string }
+      cancel_product_import: { Args: { _job: string }; Returns: undefined }
       company_activity_feed: {
         Args: {
           _company: string
@@ -1714,6 +1894,10 @@ export type Database = {
       company_has_members: { Args: { _company: string }; Returns: boolean }
       count_audit_log: { Args: never; Returns: number }
       current_user_companies: { Args: never; Returns: string[] }
+      enqueue_product_import: {
+        Args: { _confirmation: string; _job: string }
+        Returns: undefined
+      }
       fuzzy_product_search: {
         Args: {
           _company: string
@@ -1770,6 +1954,8 @@ export type Database = {
       is_member_of: { Args: { _company: string }; Returns: boolean }
       next_order_number: { Args: { _company: string }; Returns: number }
       next_quote_number: { Args: { _company: string }; Returns: number }
+      prepare_product_import: { Args: { _job: string }; Returns: Json }
+      process_product_import_queue: { Args: never; Returns: undefined }
       purge_deleted_quotes: { Args: never; Returns: number }
       purge_old_audit_log: { Args: never; Returns: number }
       read_audit_log: {
@@ -1787,6 +1973,10 @@ export type Database = {
       }
       show_limit: { Args: never; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      upload_product_import_rows: {
+        Args: { _job: string; _offset: number; _rows: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       entity_type: "PF" | "PJ"

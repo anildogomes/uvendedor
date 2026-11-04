@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Download, Loader2, RefreshCw } from "lucide-react";
-import { listProductImports } from "@/lib/product-import.functions";
+import { ChevronLeft, ChevronRight, Download, Loader2, RefreshCw, X } from "lucide-react";
+import { cancelProductImport, listProductImports } from "@/lib/product-import.functions";
+import { toast } from "sonner";
 import { formatImportDate, importProgress, importStatusLabels, isImportActive } from "@/lib/product-import-jobs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -13,11 +14,19 @@ export interface ProductImportHistoryProps { companyId: string; highlightedId?: 
 export function ProductImportHistory({ companyId, highlightedId }: ProductImportHistoryProps) {
   const [page, setPage] = useState(0);
   const list = useServerFn(listProductImports);
+  const cancel = useServerFn(cancelProductImport);
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const query = useQuery({ queryKey: ["product-imports", companyId, page],
     queryFn: () => list({ data: { companyId, page } }), staleTime: 5000,
     refetchInterval: (q) => q.state.data?.jobs.some((job) => isImportActive(job.status)) ? 10000 : false,
   });
   const jobs = query.data?.jobs ?? [];
+  const cancelJob = async (id: string) => {
+    setCancelling(id);
+    try { await cancel({ data: { jobId: id } }); await query.refetch(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível cancelar."); }
+    finally { setCancelling(null); }
+  };
   const download = (job: (typeof jobs)[number]) => {
     const fields = { Arquivo: job.file_name, Situação: importStatusLabels[job.status],
       Envio: formatImportDate(job.created_at), Início: formatImportDate(job.started_at), Conclusão: formatImportDate(job.completed_at),
@@ -45,7 +54,10 @@ export function ProductImportHistory({ companyId, highlightedId }: ProductImport
           <div className="min-w-0"><h3 className="break-words text-sm font-medium">{job.file_name}</h3>
             <Badge variant={job.status === "failed" ? "destructive" : "secondary"} className="mt-1">{importStatusLabels[job.status] ?? job.status}</Badge>
           </div>
-          <Button variant="outline" size="icon" aria-label={`Baixar relatório de ${job.file_name}`} onClick={() => download(job)}><Download className="h-4 w-4" /></Button>
+          <div className="flex shrink-0 gap-1">
+            {["uploading", "ready", "queued"].includes(job.status) && <Button variant="ghost" size="icon" aria-label={`Cancelar envio de ${job.file_name}`} disabled={cancelling === job.id} onClick={() => cancelJob(job.id)}><X className="h-4 w-4" /></Button>}
+            <Button variant="outline" size="icon" aria-label={`Baixar relatório de ${job.file_name}`} onClick={() => download(job)}><Download className="h-4 w-4" /></Button>
+          </div>
         </div>
         {isImportActive(job.status) && <div className="mt-3 space-y-1"><div className="flex justify-between text-xs text-muted-foreground">
           <span>{job.processed.toLocaleString("pt-BR")} / {job.total.toLocaleString("pt-BR")}</span><span>{importProgress(job.processed, job.total)}%</span>

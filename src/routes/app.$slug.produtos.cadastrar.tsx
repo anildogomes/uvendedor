@@ -2,7 +2,7 @@ import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-r
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
+import { readProductSpreadsheet } from "@/lib/read-product-spreadsheet";
 import {
   Plus, Upload, ImagePlus, X, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check, ArrowLeft,
   UploadCloud, FileDown, Sparkles, ListChecks, Rocket, CheckCircle2, AlertTriangle, Trash2, PlusCircle, RefreshCw,
@@ -527,10 +527,8 @@ function ImportFlow({ companyId }: { companyId: string | null }) {
 
   const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {
     try {
-      const buf = await file.arrayBuffer();
-      const wb = XLSX.read(buf, { type: "array" });
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const json = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: "" });
+      const result = await readProductSpreadsheet(file);
+      const json = result.rows;
       if (json.length === 0) { toast.error("Planilha vazia."); return null; }
       return { json, hs: Object.keys(json[0]) };
     } catch (err: any) {

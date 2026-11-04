@@ -14,6 +14,8 @@
 - [ ] Verificar o painel de imagens e a ação de ocultar marcas no CRM autenticado — bloqueado pela indisponibilidade de sessão no Supabase externo.
 - [x] Importação XLSX: deduplicar referência + marca + código interno iguais e registrar códigos internos diferentes separadamente; preservar imagens e atualização/exclusão por ID.
 - [ ] Verificar a importação real e leitura dos dois produtos pelo CRM — bloqueado pela ausência de sessão autenticada no Supabase externo.
-- [ ] Processar importações XLSX em segundo plano, com lotes controlados e sem exigir a aba aberta após o envio.
-- [ ] Mostrar histórico de importações com datas, horários, progresso e resultados.
-- [ ] Testar processamento, isolamento por empresa, duplicidade e relatórios.
+- [x] Processar importações XLSX em segundo plano, com lotes controlados e sem exigir a aba aberta após o envio e confirmação.
+- [x] Mostrar histórico de importações com datas, horários, progresso e resultados.
+- [x] Testes de validação, duplicidade, progresso, datas e privilégios de execução; onze testes aprovados.
+- [x] Leitura no navegador de planilha CSV com 100.001 produtos em processo separado, sem erros (2,2 segundos no ambiente de teste).
+- [ ] Validar envio real, execução da fila e desempenho com 100.000 produtos — bloqueado pela ausência de sessão no Supabase externo.

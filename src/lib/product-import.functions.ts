@@ -48,6 +48,15 @@ export const enqueueProductImport = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const cancelProductImport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => jobInput.parse(input))
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc("cancel_product_import", { _job: data.jobId });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const listProductImports = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ companyId: z.string().uuid(), page: z.number().int().nonnegative().default(0) }).parse(input))

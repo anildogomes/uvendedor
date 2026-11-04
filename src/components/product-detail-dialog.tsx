@@ -415,7 +415,12 @@ export function ProductDetailDialog({
     if (!parsed.success) return toast.error(parsed.error.issues[0]?.message ?? "Dados inválidos");
     const v = parsed.data;
 
-    // The database validates reference + brand + internal code, not reference alone.
+    if (v.sku !== (product.sku ?? "")) {
+      const { data: dup } = await supabase
+        .from("products").select("id")
+        .eq("company_id", currentCompanyId).eq("sku", v.sku).neq("id", product.id).maybeSingle();
+      if (dup) return toast.error("Já existe outro produto com este SKU.");
+    }
 
     setSaving(true);
     const before = {

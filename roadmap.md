@@ -12,3 +12,5 @@
 - [x] Ocultar marcas das pesquisas e todos os seus produtos no CRM e loja, preservando ocultações individuais e históricos.
 - [x] Mostrar acima da pesquisa do CRM-Dashboard quantidades e percentuais de produtos com e sem imagem por marca; quatro testes de cálculo aprovados.
 - [ ] Verificar o painel de imagens e a ação de ocultar marcas no CRM autenticado — bloqueado pela indisponibilidade de sessão no Supabase externo.
+- [x] Importação XLSX: deduplicar referência + marca + código interno iguais e registrar códigos internos diferentes separadamente; preservar imagens e atualização/exclusão por ID.
+- [ ] Verificar a importação real e leitura dos dois produtos pelo CRM — bloqueado pela ausência de sessão autenticada no Supabase externo.

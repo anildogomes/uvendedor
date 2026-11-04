@@ -1069,6 +1069,7 @@ export type Database = {
           hidden: boolean
           id: string
           image_url: string | null
+          internal_code: string
           name: string
           price: number
           resale_margin: number | null
@@ -1087,6 +1088,7 @@ export type Database = {
           hidden?: boolean
           id?: string
           image_url?: string | null
+          internal_code?: string
           name: string
           price?: number
           resale_margin?: number | null
@@ -1105,6 +1107,7 @@ export type Database = {
           hidden?: boolean
           id?: string
           image_url?: string | null
+          internal_code?: string
           name?: string
           price?: number
           resale_margin?: number | null
@@ -1569,6 +1572,7 @@ export type Database = {
           hidden: boolean | null
           id: string | null
           image_url: string | null
+          internal_code: string | null
           name: string | null
           price: number | null
           resale_margin: number | null
@@ -1587,6 +1591,7 @@ export type Database = {
           hidden?: boolean | null
           id?: string | null
           image_url?: string | null
+          internal_code?: string | null
           name?: string | null
           price?: number | null
           resale_margin?: number | null
@@ -1605,6 +1610,7 @@ export type Database = {
           hidden?: boolean | null
           id?: string | null
           image_url?: string | null
+          internal_code?: string | null
           name?: string | null
           price?: number | null
           resale_margin?: number | null

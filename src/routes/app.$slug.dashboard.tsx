@@ -305,7 +305,7 @@ function SearchPage() {
       if (raw) {
         const p = JSON.parse(raw);
         if (p.brand) setBrand(p.brand);
-        if (p.category) setCategory(p.category);
+        if (typeof p.category === "string" && /^[0-9a-f-]{36}$/i.test(p.category)) setCategory(p.category);
         if (p.priceList) setPriceList(p.priceList);
       }
     } catch {}
@@ -393,6 +393,7 @@ function SearchPage() {
     setQuery("");
     setDebounced("");
     setBrand(null);
+    setCategory(null);
     setResults(null);
   };
 
@@ -765,7 +766,7 @@ function SearchPage() {
             )}
           </div>
 
-          <Select value={category ?? "all"} onValueChange={(value) => setCategory(value === "all" ? null : value)}>
+          <Select value={category ?? "all"} onValueChange={(value) => { setSelected(new Set()); setCategory(value === "all" ? null : value); }}>
             <SelectTrigger className="mt-3 w-full sm:w-80" aria-label="Filtrar por categoria"><SelectValue placeholder="Todas as categorias" /></SelectTrigger>
             <SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{(categories.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{categoryPath(c, categories.data ?? [])}</SelectItem>)}</SelectContent>
           </Select>
@@ -826,7 +827,7 @@ function SearchPage() {
                     className={cn(
                       "transition-colors",
                       viewMode === "list"
-                        ? cn("px-3 py-2", selectMode && "pl-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
+                        ? cn("px-3 py-2", selectMode && "pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
                         : cn("rounded-xl border border-border bg-card p-3", selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20"),
                     )}
                     onClickCapture={(e) => {

@@ -1,6 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
-import { categoriesQuery } from "@/lib/product-categories-query";
-import { categoryDescendants } from "@/lib/product-categories";
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
 import { ProductCategoryDialog } from "@/components/product-category-dialog";
@@ -92,8 +89,7 @@ function SearchPage() {
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchFilter, setSearchFilter] = useState<SearchFilter>({ mode: "brands", value: null });
-  const brand = searchFilter.mode === "brands" ? searchFilter.value : null;
-  const category = searchFilter.mode === "categories" ? searchFilter.value : null;
+  const brand = searchFilter.value;
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [priceList, setPriceList] = useState<string | null>(null);
@@ -111,7 +107,6 @@ function SearchPage() {
     { value: "price_desc", label: "Maior preço" },
   ];
 
-  const categories = useQuery({ ...categoriesQuery(currentCompanyId ?? ""), enabled: Boolean(currentCompanyId) });
   const [categoryProducts, setCategoryProducts] = useState<string[]>([]);
   const [categoryRevision, setCategoryRevision] = useState(0);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
@@ -316,9 +311,9 @@ function SearchPage() {
   // persist filters
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ searchMode: searchFilter.mode, brand, category, priceList }));
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ searchMode: searchFilter.mode, brand, priceList }));
     } catch {}
-  }, [searchFilter.mode, brand, category, priceList]);
+  }, [searchFilter.mode, brand, priceList]);
 
   // debounce
   useEffect(() => {
@@ -436,7 +431,7 @@ function SearchPage() {
   // Busca principal: texto E marca selecionada
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (!debounced && !brand && !category) {
+    if (!debounced && !brand) {
       setResults(null);
       return;
     }
@@ -465,11 +460,6 @@ function SearchPage() {
           req = req.eq("brand", brand);
         }
 
-        if (category) {
-          const ids = categoryDescendants(category, categories.data ?? []);
-          req = req.overlaps("category_ids", ids);
-        }
-
         // Filtro disponibilidade
         if (availability === "available") {
           req = req.gt("stock", 0);
@@ -488,7 +478,7 @@ function SearchPage() {
     })();
     
     return () => { cancelled = true; };
-  }, [debounced, brand, category, categories.data, categoryRevision, availability, currentCompanyId]);
+  }, [debounced, brand, categoryRevision, availability, currentCompanyId]);
 
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
@@ -529,7 +519,7 @@ function SearchPage() {
           {/* Barra de Busca Principal */}
           <div className="group relative flex flex-wrap items-center rounded-lg border border-border bg-background p-2 shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md sm:flex-nowrap">
             <div className="w-full border-b border-border pb-2 sm:w-auto sm:border-b-0 sm:border-r sm:pb-0 sm:pr-2">
-              <DashboardSearchFilter filter={searchFilter} brands={brandOptions} categories={categories.data ?? []} loadingCategories={categories.isPending} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
+              <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             </div>
 
             {/* Campo de Texto */}

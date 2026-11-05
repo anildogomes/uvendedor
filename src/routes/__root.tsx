@@ -16,8 +16,6 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteFooter } from "@/components/site-footer";
-import { installBrowserUsageObserver } from "@/lib/usage/browser-usage-observer";
-import { ingestUsagePacket } from "@/lib/usage/usage.functions";
 
 function NotFoundComponent() {
   return (
@@ -122,15 +120,6 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-
-  // Passive usage measurement (browser side). Installed once; never blocks rendering.
-  useEffect(() => {
-    try {
-      installBrowserUsageObserver((packet) => ingestUsagePacket({ data: { __usage: true, packet } }));
-    } catch {
-      /* measurement must never affect the app */
-    }
-  }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

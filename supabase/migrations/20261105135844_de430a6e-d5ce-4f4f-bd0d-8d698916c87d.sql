@@ -1,2 +1,0 @@
-SELECT public.consolidate_company_traffic(current_date);
-SELECT json_agg(json_build_object('c',c.name,'img_views',d.image_views,'img_bytes',d.image_egress_bytes_estimated,'egress',d.egress_bytes_estimated,'requests',d.requests_count)) FROM company_usage_daily d JOIN companies c ON c.id=d.company_id WHERE d.metric_date=current_date;

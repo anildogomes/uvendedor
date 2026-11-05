@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX product_categories_sibling_name_unique ON public.product_categories (company_id,coalesce(parent_id,'00000000-0000-0000-0000-000000000000'::uuid),lower(btrim(name)));
+ALTER TABLE public.product_categories DROP CONSTRAINT product_categories_parent_id_fkey;
+ALTER TABLE public.product_categories ADD CONSTRAINT product_categories_parent_id_fkey FOREIGN KEY(parent_id) REFERENCES public.product_categories(id) ON DELETE RESTRICT;

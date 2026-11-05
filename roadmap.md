@@ -1,4 +1,4 @@
-- [ ] Categorias e subcategorias com múltiplas associações, alerta de duplicidade, seleção individual/em lote e gestão em CRM → Produtos.
+- [x] Categorias e subcategorias com múltiplas associações, alerta de duplicidade, seleção individual/em lote e gestão em CRM → Produtos; cinco testes passaram e salvamento concorrente protegido no banco.
 - [ ] Verificar organização com conta real — depende de sessão autenticada no Supabase externo.
 - [x] Relatórios de vendas, lucro estimado e recebimentos previstos dos pedidos fechados no CRM-Financeiro.
 - [x] Crédito "Desenvolvido por AGSistemas" no rodapé de todas as telas do SaaS e loja, sem duplicação.

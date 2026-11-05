@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { formatInterval, imageUploaderStats, type ImageUploadEvent } from "@/lib/image-uploader-stats";
+import { imageUploaderStats, type ImageUploadEvent } from "@/lib/image-uploader-stats";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,7 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
     },
   });
   if (!companyId) return null;
-  const stats = data ? imageUploaderStats(data) : [];
+  const stats = data ? imageUploaderStats(data.filter((e) => e.user_id)) : [];
 
   return (
     <section aria-label="Usuários inserindo imagens" className="rounded-lg border border-border bg-card p-3">
@@ -67,7 +67,6 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
               <span className="truncate font-medium text-foreground">{s.name}</span>
               <span className="flex gap-4 text-muted-foreground">
                 <span><strong className="text-foreground">{s.uploads}</strong> imagens</span>
-                <span title="Intervalo médio entre imagens (pausas acima de 30 min não contam)">média {formatInterval(s.avgIntervalMs)}</span>
               </span>
             </li>
           ))}

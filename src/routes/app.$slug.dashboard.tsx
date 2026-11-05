@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
 import { ProductImageCoverage } from "@/components/product-image-coverage";
+import { ImageUploadersPanel } from "@/components/image-uploaders-panel";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
@@ -554,6 +555,7 @@ function SearchPage() {
         </div>
 
         <div className="mt-8 w-full max-w-2xl space-y-3">
+          <ImageUploadersPanel companyId={currentCompanyId ?? null} />
           <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           {/* Barra de Busca Principal */}
           <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">

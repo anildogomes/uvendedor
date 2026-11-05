@@ -1159,6 +1159,41 @@ export type Database = {
           },
         ]
       }
+      product_image_archive: {
+        Row: {
+          brand_key: string
+          company_id: string
+          created_at: string
+          image_url: string
+          sku_key: string
+          updated_at: string
+        }
+        Insert: {
+          brand_key: string
+          company_id: string
+          created_at?: string
+          image_url: string
+          sku_key: string
+          updated_at?: string
+        }
+        Update: {
+          brand_key?: string
+          company_id?: string
+          created_at?: string
+          image_url?: string
+          sku_key?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_image_archive_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_import_backups: {
         Row: {
           created_at: string

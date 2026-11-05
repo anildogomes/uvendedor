@@ -758,6 +758,13 @@ export type Database = {
             foreignKeyName: "order_items_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -1033,6 +1040,69 @@ export type Database = {
           },
         ]
       }
+      product_category_assignments: {
+        Row: {
+          category_id: string
+          company_id: string
+          created_at: string
+          id: string
+          product_id: string
+          updated_at: string
+        }
+        Insert: {
+          category_id: string
+          company_id: string
+          created_at?: string
+          id?: string
+          product_id: string
+          updated_at?: string
+        }
+        Update: {
+          category_id?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_category_assignments_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "product_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_category_assignments_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_category_assignments_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_category_assignments_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_category_assignments_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "visible_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_conversions: {
         Row: {
           brand: string | null
@@ -1141,6 +1211,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_demands_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_categorized_products"
             referencedColumns: ["id"]
           },
           {
@@ -1423,6 +1500,13 @@ export type Database = {
             foreignKeyName: "products_source_product_id_fkey"
             columns: ["source_product_id"]
             isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -1508,6 +1592,13 @@ export type Database = {
           subtotal?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "quote_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "quote_items_product_id_fkey"
             columns: ["product_id"]
@@ -1984,6 +2075,59 @@ export type Database = {
       }
     }
     Views: {
+      crm_categorized_products: {
+        Row: {
+          brand: string | null
+          category: string | null
+          category_ids: string[] | null
+          category_names: string | null
+          company_id: string | null
+          cost_price: number | null
+          created_at: string | null
+          description: string | null
+          hidden: boolean | null
+          id: string | null
+          image_url: string | null
+          internal_code: string | null
+          name: string | null
+          price: number | null
+          resale_margin: number | null
+          sku: string | null
+          source_product_id: string | null
+          stock: number | null
+          updated_at: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "visible_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       visible_products: {
         Row: {
           brand: string | null
@@ -2054,6 +2198,13 @@ export type Database = {
             foreignKeyName: "products_source_product_id_fkey"
             columns: ["source_product_id"]
             isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -2069,6 +2220,10 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: Json }
+      assign_product_categories: {
+        Args: { _categories: string[]; _company: string; _products: string[] }
+        Returns: Json
+      }
       authorize_product_import: {
         Args: { _company: string }
         Returns: undefined

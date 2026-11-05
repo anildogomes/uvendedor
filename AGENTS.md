@@ -1,3 +1,4 @@
+- CRM category organization uses product_categories and unique company-checked product_category_assignments; keep products.category for legacy import compatibility and use crm_categorized_products for Dashboard discovery, so multi-category organization never overwrites products or changes storefront behavior.
 - Financial reporting derives from active CONVERTED quotes and quote items scoped to the active company; use the existing RLS client and owner-only finance access because reports contain sensitive costs.
 - Report gross profit is an estimate based on current product costs, not a historical accounting ledger, because order lines have no cost snapshot or payment settlement record.
 - Shared site footer belongs in the root layout; pages should not duplicate its credit.

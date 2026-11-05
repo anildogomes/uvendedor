@@ -1,3 +1,7 @@
+import { useQuery } from "@tanstack/react-query";
+import { categoriesQuery } from "@/lib/product-categories-query";
+import { categoryPath, categoryDescendants } from "@/lib/product-categories";
+import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -104,7 +108,9 @@ function SearchPage() {
     { value: "price_desc", label: "Maior preço" },
   ];
 
-  const [categoryOptions, setCategoryOptions] = useState<string[]>([]);
+  const categories = useQuery({ ...categoriesQuery(currentCompanyId ?? ""), enabled: Boolean(currentCompanyId) });
+  const [categoryProducts, setCategoryProducts] = useState<string[]>([]);
+  const [categoryRevision, setCategoryRevision] = useState(0);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
   const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
@@ -123,13 +129,13 @@ function SearchPage() {
 
   // Dialogs for submenu actions
   const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
-  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+
   const [sectionName, setSectionName] = useState("");
-  const [categoryName, setCategoryName] = useState("");
+
   const [savingSection, setSavingSection] = useState(false);
-  const [savingCategory, setSavingCategory] = useState(false);
+
   const [existingSections, setExistingSections] = useState<{id: string; title: string}[]>([]);
-  const [existingCategories, setExistingCategories] = useState<string[]>([]);
+
   const openSectionDialog = async () => {
     if (!currentCompanyId) return;
     const { data } = await supabase
@@ -140,22 +146,6 @@ function SearchPage() {
     setExistingSections((data ?? []) as {id: string; title: string}[]);
     setSectionName("");
     setSectionDialogOpen(true);
-  };
-
-  const openCategoryDialog = async () => {
-    if (!currentCompanyId) return;
-    const data = await fetchAllRows(() =>
-      supabase
-        .from("visible_products")
-        .select("id, category")
-        .eq("company_id", currentCompanyId)
-        .not("category", "is", null)
-        .not("category", "eq", ""),
-    ).catch(() => []);
-    const cats = Array.from(new Set((data ?? []).map((r: any) => r.category).filter(Boolean))).sort() as string[];
-    setExistingCategories(cats);
-    setCategoryName("");
-    setCategoryDialogOpen(true);
   };
 
   const handleCreateSection = async () => {
@@ -201,34 +191,6 @@ function SearchPage() {
       .eq("company_id", currentCompanyId);
     if (error) toast.error(error.message);
     else toast.success(`${newIds.length} produto(s) adicionado(s) à seção.`);
-  };
-
-  const handleCreateCategory = async () => {
-    if (!currentCompanyId || !categoryName.trim()) return;
-    setSavingCategory(true);
-    const rows = (results ?? []).filter((p) => selected.has(p.id));
-    const ids = rows.map((p) => p.id);
-    const { error } = await supabase
-      .from("products")
-      .update({ category: categoryName.trim() } as any)
-      .in("id", ids)
-      .eq("company_id", currentCompanyId);
-    setSavingCategory(false);
-    if (error) toast.error(error.message);
-    else { toast.success(`${ids.length} produto(s) categorizado(s) como "${categoryName}".`); setCategoryDialogOpen(false); }
-  };
-
-  const handleAssignExistingCategory = async (cat: string) => {
-    if (!currentCompanyId) return;
-    const rows = (results ?? []).filter((p) => selected.has(p.id));
-    const ids = rows.map((p) => p.id);
-    const { error } = await supabase
-      .from("products")
-      .update({ category: cat } as any)
-      .in("id", ids)
-      .eq("company_id", currentCompanyId);
-    if (error) toast.error(error.message);
-    else toast.success(`${ids.length} produto(s) movido(s) para "${cat}".`);
   };
 
   const handleDirectLink = async () => {
@@ -343,7 +305,7 @@ function SearchPage() {
       if (raw) {
         const p = JSON.parse(raw);
         if (p.brand) setBrand(p.brand);
-        if (p.category) setCategory(p.category);
+        if (typeof p.category === "string" && /^[0-9a-f-]{36}$/i.test(p.category)) setCategory(p.category);
         if (p.priceList) setPriceList(p.priceList);
       }
     } catch {}
@@ -368,7 +330,7 @@ function SearchPage() {
     let cancelled = false;
     fetchAllRows(() =>
       supabase
-        .from("visible_products")
+        .from("crm_categorized_products")
         .select("id, brand")
         .eq("company_id", currentCompanyId)
         .eq("hidden", false)
@@ -431,6 +393,7 @@ function SearchPage() {
     setQuery("");
     setDebounced("");
     setBrand(null);
+    setCategory(null);
     setResults(null);
   };
 
@@ -442,7 +405,7 @@ function SearchPage() {
 
     const build = () => {
       let req = supabase
-        .from("visible_products")
+        .from("crm_categorized_products")
         .select("id, brand")
         .eq("company_id", currentCompanyId)
         .eq("hidden", false)
@@ -454,7 +417,7 @@ function SearchPage() {
         const tokens = term.split(/\s+/).filter(Boolean);
         for (const t of tokens) {
           const safe = t.replace(/[,()]/g, " ");
-          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
         }
       }
       return req;
@@ -472,7 +435,7 @@ function SearchPage() {
   // Busca principal: texto E marca selecionada
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (!debounced && !brand) {
+    if (!debounced && !brand && !category) {
       setResults(null);
       return;
     }
@@ -482,7 +445,7 @@ function SearchPage() {
     (async () => {
       try {
         let req = supabase
-          .from("visible_products")
+          .from("crm_categorized_products")
           .select("id, name, sku, brand, category, price, stock, image_url")
           .eq("company_id", currentCompanyId)
           .eq("hidden" as any, false);
@@ -492,13 +455,18 @@ function SearchPage() {
           const tokens = debounced.split(/\s+/).filter(Boolean);
           for (const t of tokens) {
             const safe = t.replace(/[,()]/g, " ");
-            req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
+            req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
           }
         }
 
         // Filtro por marca
         if (brand) {
           req = req.eq("brand", brand);
+        }
+
+        if (category) {
+          const ids = categoryDescendants(category, categories.data ?? []);
+          req = req.overlaps("category_ids", ids);
         }
 
         // Filtro disponibilidade
@@ -519,7 +487,7 @@ function SearchPage() {
     })();
     
     return () => { cancelled = true; };
-  }, [debounced, brand, availability, currentCompanyId]);
+  }, [debounced, brand, category, categories.data, categoryRevision, availability, currentCompanyId]);
 
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
@@ -769,6 +737,7 @@ function SearchPage() {
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="center" className="w-52">
+                        {isOwner && <DropdownMenuItem disabled={selected.size === 0} onClick={() => setCategoryProducts(Array.from(selected))}><Tag className="mr-2 h-4 w-4" />Organizar categorias</DropdownMenuItem>}
                         <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk || deletingBulk}>
                           <EyeOff className="mr-2 h-4 w-4" />
                           {hidingBulk ? "Ocultando..." : "Ocultar"}
@@ -797,17 +766,10 @@ function SearchPage() {
             )}
           </div>
 
-          {category && (
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              onClick={() => setCategory(null)}
-              className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-xs text-primary transition hover:bg-primary/15"
-            >
-              {category}
-              <X className="h-3 w-3" />
-            </button>
-          </div>
-        )}
+          <Select value={category ?? "all"} onValueChange={(value) => { setSelected(new Set()); setCategory(value === "all" ? null : value); }}>
+            <SelectTrigger className="mt-3 w-full sm:w-80" aria-label="Filtrar por categoria"><SelectValue placeholder="Todas as categorias" /></SelectTrigger>
+            <SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{(categories.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{categoryPath(c, categories.data ?? [])}</SelectItem>)}</SelectContent>
+          </Select>
       </div>
 
       <div className="mt-10 w-full max-w-4xl">
@@ -815,7 +777,7 @@ function SearchPage() {
           <ResultsSkeleton />
         ) : sortedProducts.length > 0 ? (
           <>
-            {canHideProducts && selectMode && (
+            {selectMode && (
               <div className="mb-4 flex items-center gap-3">
                 <span className="text-sm font-medium text-muted-foreground">{selected.size} selecionado(s)</span>
                 <button
@@ -845,6 +807,7 @@ function SearchPage() {
             )}>
               {sortedProducts.map((p) => (
                 <div key={p.id} className="relative group">
+                  {isOwner && !selectMode && <Button size="icon" variant="outline" className="absolute right-2 top-2 z-20 h-7 w-7 bg-background" aria-label={`Organizar categorias de ${p.name}`} title="Organizar categorias" onClick={() => setCategoryProducts([p.id])}><Tag className="h-3.5 w-3.5" /></Button>}
                   {selectMode && (
                     <button
                       type="button"
@@ -864,7 +827,7 @@ function SearchPage() {
                     className={cn(
                       "transition-colors",
                       viewMode === "list"
-                        ? cn("px-3 py-2", selectMode && "pl-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
+                        ? cn("px-3 py-2", selectMode && "pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
                         : cn("rounded-xl border border-border bg-card p-3", selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20"),
                     )}
                     onClickCapture={(e) => {
@@ -975,6 +938,7 @@ function SearchPage() {
           <span className="text-xs font-medium text-muted-foreground sm:text-sm">
             {selected.size} selecionado{selected.size !== 1 ? "s" : ""}
           </span>
+          {isOwner && <Button size="sm" variant="outline" onClick={() => setCategoryProducts(Array.from(selected))}><Tag className="h-4 w-4" /><span className="hidden sm:inline">Categorias</span></Button>}
           <button
             type="button"
             onClick={toggleSelectAll}
@@ -1023,52 +987,8 @@ function SearchPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog: criar/atribuir categoria */}
-      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-        <DialogContent className="max-w-sm rounded-[20px]">
-          <DialogHeader>
-            <DialogTitle>Atribuir categoria</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium">Nome da categoria</label>
-              <Input
-                value={categoryName}
-                onChange={(e) => setCategoryName(e.target.value)}
-                placeholder="Ex.: Bebidas"
-                autoFocus
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {selected.size} produto{selected.size !== 1 ? "s" : ""} será{selected.size === 1 ? "á" : "ão"} atribuído(s) a esta categoria.
-            </p>
-            {existingCategories.length > 0 && (
-              <div>
-                <p className="mb-1.5 block text-sm font-medium">Ou atribuir existente:</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {existingCategories.slice(0, 10).map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => { setCategoryDialogOpen(false); void handleAssignExistingCategory(cat); }}
-                      className="rounded-full border border-border px-2.5 py-1 text-xs transition hover:border-primary hover:bg-primary/5 hover:text-primary"
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCategoryDialogOpen(false)}>Cancelar</Button>
-            <Button onClick={() => void handleCreateCategory()} disabled={savingCategory || !categoryName.trim()}>
-              {savingCategory ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Criar e atribuir
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {currentCompanyId && categoryProducts.length > 0 && <ProductCategoryDialog companyId={currentCompanyId} productIds={categoryProducts} onClose={() => setCategoryProducts([])} onSaved={() => setCategoryRevision((revision) => revision + 1)} />}
+
     </div>
   );
 }

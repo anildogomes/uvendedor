@@ -12,3 +12,5 @@
 - [x] Ocultar marcas das pesquisas e todos os seus produtos no CRM e loja, preservando ocultações individuais e históricos.
 - [x] Mostrar acima da pesquisa do CRM-Dashboard quantidades e percentuais de produtos com e sem imagem por marca; quatro testes de cálculo aprovados.
 - [ ] Verificar o painel de imagens e a ação de ocultar marcas no CRM autenticado — bloqueado pela indisponibilidade de sessão no Supabase externo.
+- [x] Refatorar visualmente o menu lateral conforme referência, preservando navegação, permissões e o verde da marca.
+- [ ] Conferir o menu no CRM com sessão real — bloqueado pela indisponibilidade de sessão no Supabase externo.

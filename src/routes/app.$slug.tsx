@@ -19,6 +19,7 @@ import logoAsset from "@/assets/logo.png.asset.json";
 import { performLogout, isLoggingOut } from "@/lib/logout";
 import { BirthdayBell } from "@/components/birthday-bell";
 import { Button } from "@/components/ui/button";
+import { CrmNavRow } from "@/components/crm-nav-row";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -32,21 +33,42 @@ function AppLayout() {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [expanded, setExpanded] = useState<boolean>(() => {
-    if (typeof window === "undefined") return true;
-    const v = window.localStorage.getItem(SIDEBAR_KEY);
-    return v === null ? true : v === "1";
-  });
+  const [expanded, setExpanded] = useState(true);
+  const [sidebarReady, setSidebarReady] = useState(false);
+  const sidebarExpanded = expanded || mobileOpen;
+
+  useEffect(() => {
+    setExpanded(window.localStorage.getItem(SIDEBAR_KEY) !== "0");
+    setSidebarReady(true);
+  }, []);
+
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen]);
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const [qrCodeOpen, setQrCodeOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    if (sidebarReady) {
       window.localStorage.setItem(SIDEBAR_KEY, expanded ? "1" : "0");
     }
-  }, [expanded]);
+  }, [expanded, sidebarReady]);
 
   const membership = memberships.find((m) => m.company?.slug === slug);
 
@@ -159,82 +181,39 @@ function AppLayout() {
   ];
 
 
-  const sidebarWidth = expanded ? "w-56" : "w-16";
-  const mainPad = expanded ? "md:pl-56" : "md:pl-16";
-
-  const NavRow = ({
-    icon: Icon, label, active, onClick, href, params,
-  }: {
-    icon: typeof Search; label: string; active?: boolean; onClick?: () => void; href?: string; params?: Record<string, string>;
-  }) => {
-    const inner = (
-      <span
-        className={cn(
-          "flex h-10 items-center gap-3 rounded-lg px-3 text-muted-foreground transition hover:bg-accent hover:text-foreground",
-          !expanded && "justify-center px-0",
-          active && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary",
-        )}
-      >
-        <Icon className="h-5 w-5 shrink-0" />
-        {expanded && <span className="truncate text-sm font-medium">{label}</span>}
-      </span>
-    );
-
-    const wrapped = href ? (
-      <Link
-        to={href as never}
-        params={params as never}
-        aria-label={label}
-        className="block"
-        onClick={() => setMobileOpen(false)}
-      >
-        {inner}
-      </Link>
-    ) : (
-      <button onClick={onClick} aria-label={label} className="block w-full text-left">
-        {inner}
-      </button>
-    );
-
-    if (expanded) return wrapped;
-    return (
-      <Tooltip delayDuration={150}>
-        <TooltipTrigger asChild>{wrapped}</TooltipTrigger>
-        <TooltipContent side="right">{label}</TooltipContent>
-      </Tooltip>
-    );
-  };
+  const sidebarWidth = expanded ? "w-60" : "w-60 md:w-20";
+  const mainPad = expanded ? "md:pl-60" : "md:pl-20";
 
   const storeUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/store/${slug}`;
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-screen bg-[#F8F9FB]">
+      <div className="flex min-h-screen bg-background">
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-30 flex flex-col border-r border-border bg-[#F8F9FB] py-3 transition-[width,transform] duration-200 md:translate-x-0",
+            "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar text-sidebar-foreground py-5 transition-[width,transform] duration-200 motion-reduce:transition-none md:translate-x-0",
             sidebarWidth,
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
           aria-label="Navegação principal"
         >
-          <div className={cn("flex items-center px-3", expanded ? "justify-between" : "justify-center px-0")}>
-            {expanded ? (
+          <div className={cn("flex shrink-0 items-center px-4", sidebarExpanded ? "justify-between" : "justify-center px-0")}>
+            {sidebarExpanded ? (
               <>
                 <Link to="/app/$slug/dashboard" params={{ slug }} className="flex items-center gap-2 min-w-0">
-                  <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-xl object-contain" />
-                  <span className="truncate text-sm font-semibold">uVendedor</span>
+                  <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-lg bg-background p-1 object-contain" />
+                  <span className="truncate text-base font-semibold">uVendedor</span>
                 </Link>
                 <Tooltip delayDuration={150}>
                   <TooltipTrigger asChild>
-                    <button
-                      onClick={() => setExpanded(false)}
+                    <Button variant="ghost"
+                      onClick={() => mobileOpen ? setMobileOpen(false) : setExpanded(false)}
                       aria-label="Fechar barra lateral"
-                      className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-md p-0 text-sidebar-foreground/85 transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
                     >
                       <PanelLeftClose className="h-5 w-5" />
-                    </button>
+                    </Button>
                   </TooltipTrigger>
                   <TooltipContent side="right">Fechar barra lateral</TooltipContent>
                 </Tooltip>
@@ -242,33 +221,33 @@ function AppLayout() {
             ) : (
               <Tooltip delayDuration={150}>
                 <TooltipTrigger asChild>
-                  <button
+                  <Button variant="ghost"
                     onClick={() => setExpanded(true)}
                     aria-label="Abrir barra lateral"
-                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition hover:bg-accent"
+                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-lg p-0 transition hover:bg-sidebar-accent"
                   >
                     <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 object-contain transition group-hover:opacity-0" />
-                    <PanelLeftOpen className="absolute h-5 w-5 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
-                  </button>
+                    <PanelLeftOpen className="absolute h-5 w-5 text-sidebar-foreground/85 opacity-0 transition group-hover:opacity-100" />
+                  </Button>
                 </TooltipTrigger>
                 <TooltipContent side="right">Abrir barra lateral</TooltipContent>
               </Tooltip>
             )}
           </div>
 
-          <nav className={cn("mt-4 flex flex-1 flex-col gap-1", expanded ? "px-2" : "px-3")}>
+          <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5", sidebarExpanded ? "pl-3" : "px-3")}>
             {navItems.map(({ to, label, icon, children }) => {
               const active = pathname.startsWith(to.replace("$slug", slug));
               const childActive = children?.some((c) => pathname.startsWith(c.to.replace("$slug", slug)));
               return (
                 <div key={to}>
-                  <NavRow icon={icon} label={label} active={active && !childActive} href={to} params={{ slug }} />
-                  {children && (active || childActive) && expanded && (
-                    <div className="ml-6 mt-1 flex flex-col gap-1 border-l border-border/60 pl-2">
+                  <CrmNavRow expanded={sidebarExpanded} onNavigate={() => setMobileOpen(false)} icon={icon} label={label} active={active && !childActive} href={to} params={{ slug }} />
+                  {children && (active || childActive) && sidebarExpanded && (
+                    <div className="ml-6 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-2">
                       {children.map((c) => {
                         const cActive = pathname.startsWith(c.to.replace("$slug", slug));
                         return (
-                          <NavRow key={c.to} icon={c.icon} label={c.label} active={cActive} href={c.to} params={{ slug }} />
+                          <CrmNavRow expanded={sidebarExpanded} onNavigate={() => setMobileOpen(false)} key={c.to} icon={c.icon} label={c.label} active={cActive} href={c.to} params={{ slug }} />
                         );
                       })}
                     </div>
@@ -276,13 +255,13 @@ function AppLayout() {
                 </div>
               );
             })}
-            <div className="my-2 h-px bg-border/60" />
+            <div className="my-3 mr-4 h-px bg-sidebar-border" />
             {extraItems.map(({ to, label, icon, params }) => (
-              <NavRow key={to} icon={icon} label={label} href={to} params={params} />
+              <CrmNavRow expanded={sidebarExpanded} onNavigate={() => setMobileOpen(false)} key={to} icon={icon} label={label} href={to} params={params} active={pathname.startsWith(to.replace("$slug", slug))} />
             ))}
           </nav>
 
-          <div className={cn("flex flex-col gap-1", expanded ? "px-2" : "px-3")}>
+          <div className={cn("flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-4", sidebarExpanded ? "mx-4" : "mx-3")}>
             <input
               ref={avatarFileRef}
               type="file"
@@ -292,26 +271,26 @@ function AppLayout() {
             />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                {expanded ? (
-                  <button className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition hover:bg-accent">
+                {sidebarExpanded ? (
+                  <Button variant="ghost" className="flex h-auto w-full justify-start items-center gap-2.5 rounded-lg px-0 py-2 text-left transition hover:bg-sidebar-accent">
                     <Avatar className="h-9 w-9 shrink-0">
                       {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
-                      <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                      <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium leading-tight text-foreground">{profile?.name ?? "Usuário"}</p>
-                      <p className="truncate text-xs leading-tight text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</p>
-                      <p className="truncate text-xs leading-tight text-muted-foreground">{company.name}</p>
+                      <p className="truncate text-sm font-medium leading-tight text-sidebar-foreground">{profile?.name ?? "Usuário"}</p>
+                      <p className="truncate text-xs leading-tight text-sidebar-foreground/85">{isOwner ? "Gestor" : "Vendedor"}</p>
+                      <p className="truncate text-xs leading-tight text-sidebar-foreground/85">{company.name}</p>
                     </div>
-                    <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </button>
+                    <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/85" />
+                  </Button>
                 ) : (
-                  <button aria-label="Conta" className="flex w-full justify-center py-2">
+                  <Button variant="ghost" aria-label="Conta" className="flex h-auto w-full justify-center px-0 py-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                     <Avatar className="h-9 w-9 shrink-0">
                       {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
-                      <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                      <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>
                     </Avatar>
-                  </button>
+                  </Button>
                 )}
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={8} className="w-[calc(100vw-1rem)] max-w-xs sm:w-64 max-h-[80vh] overflow-y-auto">
@@ -390,7 +369,7 @@ function AppLayout() {
 
         {/* Backdrop mobile */}
         {mobileOpen && (
-          <div className="fixed inset-0 z-20 bg-black/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
+          <div className="fixed inset-0 z-20 bg-foreground/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
         )}
 
         {/* Content */}
@@ -398,13 +377,16 @@ function AppLayout() {
           {/* Header */}
           <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-border bg-background px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
-              <button
-                className="grid h-9 w-9 place-items-center rounded-md text-muted-foreground hover:bg-accent md:hidden"
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-expanded={mobileOpen}
+                className="text-muted-foreground md:hidden"
                 onClick={() => setMobileOpen(true)}
                 aria-label="Abrir menu"
               >
                 <Menu className="h-5 w-5" />
-              </button>
+              </Button>
               <span className="text-sm font-medium text-foreground">
                 {greeting}, <span className="font-semibold">{firstName}</span>
               </span>

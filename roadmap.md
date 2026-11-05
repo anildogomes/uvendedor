@@ -16,4 +16,4 @@
 - [ ] Conferir o menu no CRM com sessão real — bloqueado pela indisponibilidade de sessão no Supabase externo.
 - [x] Atualizar automaticamente o quadro de usuários inserindo imagens para todos os membros do CRM; quatro testes aprovados, incluindo renovação entre clientes independentes.
 - [ ] Conferir a atualização após uma inserção real com dois usuários no CRM — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
-- [ ] Corrigir usuários ausentes no quadro: filtrar registros sem autor antes do limite e carregar todas as páginas de inserções identificadas.
+- [x] Corrigir usuários ausentes no quadro: registros sem autor filtrados antes da paginação, todas as páginas carregadas e cinco testes aprovados; confirmado no banco que hoje há 17 inserções identificadas, mas o corte anterior trazia apenas uma.

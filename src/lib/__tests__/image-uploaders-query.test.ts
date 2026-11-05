@@ -13,6 +13,7 @@ describe("image uploader refresh", () => {
     environmentManager.setIsServer(() => false);
     focusManager.setFocused(true);
     rpc.mockReset();
+    rpc.mockImplementation(() => ({ range: async () => ({ data: [], error: null }) }));
   });
   afterEach(() => {
     subscriptions.splice(0).forEach((unsubscribe) => unsubscribe());
@@ -24,7 +25,7 @@ describe("image uploader refresh", () => {
 
   it("refreshes independent company members after another user adds an image", async () => {
     let rows = [{ user_id: "uploader", user_name: "Ana", created_at: new Date().toISOString() }];
-    rpc.mockImplementation(async () => ({ data: [...rows], error: null }));
+    rpc.mockImplementation(() => ({ range: async () => ({ data: [...rows], error: null }) }));
     const observers = ["owner", "seller"].map(() => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
       clients.push(client);
@@ -47,5 +48,22 @@ describe("image uploader refresh", () => {
     subscriptions.push(observer.subscribe(() => {}));
     await vi.advanceTimersByTimeAsync(20_000);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("includes uploads beyond the first 1000 rows returned by the API", async () => {
+    const rows = Array.from({ length: 1001 }, (_, index) => ({
+      user_id: index === 1000 ? "second-user" : "first-user",
+      user_name: index === 1000 ? "Bia" : "Ana",
+      created_at: new Date().toISOString(),
+    }));
+    rpc.mockImplementation(() => ({
+      range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
+    }));
+    const options = imageUploadersQueryOptions("company-a", "today");
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    clients.push(client);
+    const result = await client.fetchQuery(options);
+    expect(result).toHaveLength(1001);
+    expect(result[1000].user_id).toBe("second-user");
   });
 });

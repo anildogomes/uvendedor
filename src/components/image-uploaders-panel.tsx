@@ -32,13 +32,12 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
     staleTime: 30_000,
     queryFn: async () => {
       const { from, to } = range(period);
-      return fetchAllRows<ImageUploadEvent & { id: string }>(() => supabase
-        .from("audit_log")
-        .select("id, user_id, user_name, created_at")
-        .eq("company_id", companyId ?? "")
-        .eq("action", "product.image.upload")
-        .gte("created_at", from.toISOString())
-        .lt("created_at", to.toISOString()));
+      // Membership-checked function: every CRM member sees uploader stats without full audit access.
+      const { data: rows, error } = await supabase.rpc("company_image_uploads", {
+        _company: companyId ?? "", _from: from.toISOString(), _to: to.toISOString(),
+      });
+      if (error) throw error;
+      return (rows ?? []) as ImageUploadEvent[];
     },
   });
   if (!companyId) return null;

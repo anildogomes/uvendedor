@@ -1892,6 +1892,14 @@ export type Database = {
         }[]
       }
       company_has_members: { Args: { _company: string }; Returns: boolean }
+      company_image_uploads: {
+        Args: { _company: string; _from: string; _to: string }
+        Returns: {
+          created_at: string
+          user_id: string
+          user_name: string
+        }[]
+      }
       count_audit_log: { Args: never; Returns: number }
       current_user_companies: { Args: never; Returns: string[] }
       enqueue_product_import: {

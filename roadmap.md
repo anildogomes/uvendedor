@@ -19,3 +19,5 @@
 - [x] Atualizar automaticamente o quadro de usuários inserindo imagens para todos os membros do CRM; quatro testes aprovados, incluindo renovação entre clientes independentes.
 - [ ] Conferir a atualização após uma inserção real com dois usuários no CRM — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
 - [x] Corrigir usuários ausentes no quadro: registros sem autor filtrados antes da paginação, todas as páginas carregadas e cinco testes aprovados; confirmado no banco que hoje há 17 inserções identificadas, mas o corte anterior trazia apenas uma.
+- [ ] Arredondar a busca do Dashboard e apresentar sugestões de produtos ao digitar, preservando o filtro de marcas.
+- [ ] Conferir sugestões com produtos reais — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.

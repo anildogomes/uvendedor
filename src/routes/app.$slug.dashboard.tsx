@@ -840,7 +840,7 @@ function SearchPage() {
 
             <div className={cn(
               viewMode === "list"
-                ? "flex flex-col gap-3"
+                ? "flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
                 : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
             )}>
               {sortedProducts.map((p) => (
@@ -862,8 +862,10 @@ function SearchPage() {
                   )}
                   <div
                     className={cn(
-                      "rounded-xl border border-[#E2E8F0] bg-white p-3 transition-all",
-                      selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20",
+                      "transition-colors",
+                      viewMode === "list"
+                        ? cn("px-3 py-2", selectMode && "pl-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
+                        : cn("rounded-xl border border-border bg-card p-3", selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20"),
                     )}
                     onClickCapture={(e) => {
                       if (!selectMode) return;

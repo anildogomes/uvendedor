@@ -519,10 +519,9 @@ function SearchPage() {
           <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           {/* Barra de Busca Principal */}
           <div className="space-y-2">
-            <div className="flex justify-start px-2">
+            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setDetailId} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
-            </div>
-            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setDetailId} tools={
+            } tools={
             <Popover>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon"

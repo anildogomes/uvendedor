@@ -12,9 +12,10 @@ export interface DashboardProductSearchProps extends Omit<ComponentProps<"div">,
   onClear: () => void;
   onSelect: (id: string) => void;
   tools?: ReactNode;
+  filter?: ReactNode;
 }
 
-export function DashboardProductSearch({ query, products, loading, onChange, onClear, onSelect, tools, className, ...props }: DashboardProductSearchProps) {
+export function DashboardProductSearch({ query, products, loading, onChange, onClear, onSelect, tools, filter, className, ...props }: DashboardProductSearchProps) {
   const listId = useId();
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
@@ -27,12 +28,13 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
     <div {...props} className={cn("relative min-w-0", className)} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setActive(-1); }
     }}>
-      <div className="flex min-w-0 items-center gap-1 rounded-full border border-border bg-background px-3 shadow-sm transition-shadow focus-within:border-primary/40 focus-within:shadow-md sm:px-4">
-        <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+      <div className="flex min-w-0 items-center gap-1 rounded-full border border-border bg-background px-2 shadow-sm transition-shadow focus-within:border-primary/40 focus-within:shadow-md sm:px-4">
+        {filter && <div className="min-w-0 shrink-0 border-r border-border pr-1 sm:pr-3">{filter}</div>}
+        <Search className="ml-1 hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" aria-hidden />
         <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
           aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
           autoComplete="off" value={query} placeholder="Buscar produtos..." autoFocus
-          className="h-14 min-w-0 flex-1 bg-transparent px-2 text-base text-foreground outline-none placeholder:text-muted-foreground [&::-webkit-search-cancel-button]:hidden"
+          className="h-14 min-w-0 flex-1 bg-transparent px-1 text-sm text-foreground outline-none placeholder:text-muted-foreground sm:px-2 sm:text-base [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => setFocused(true)} onChange={(event) => { setFocused(true); setActive(-1); onChange(event.target.value); }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;

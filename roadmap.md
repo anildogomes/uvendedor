@@ -14,3 +14,4 @@
 - [ ] Verificar o painel de imagens e a ação de ocultar marcas no CRM autenticado — bloqueado pela indisponibilidade de sessão no Supabase externo.
 - [x] Refatorar visualmente o menu lateral conforme referência, preservando navegação, permissões e o verde da marca.
 - [ ] Conferir o menu no CRM com sessão real — bloqueado pela indisponibilidade de sessão no Supabase externo.
+- [ ] Atualizar automaticamente o quadro de usuários inserindo imagens para todos os membros do CRM e testar a renovação entre clientes independentes.

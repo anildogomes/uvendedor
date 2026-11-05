@@ -1,9 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Users } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { imageUploaderStats, type ImageUploadEvent } from "@/lib/image-uploader-stats";
+import { imageUploaderStats } from "@/lib/image-uploader-stats";
+import { imageUploadersQueryOptions, type ImageUploadPeriod } from "@/lib/image-uploaders-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -13,33 +12,9 @@ const PERIODS = [
   { key: "7d", label: "7 dias" },
   { key: "30d", label: "30 dias" },
 ] as const;
-type PeriodKey = (typeof PERIODS)[number]["key"];
-
-function range(p: PeriodKey): { from: Date; to: Date } {
-  const start = new Date(); start.setHours(0, 0, 0, 0);
-  const day = 86_400_000;
-  if (p === "today") return { from: start, to: new Date(start.getTime() + day) };
-  if (p === "yesterday") return { from: new Date(start.getTime() - day), to: start };
-  const n = p === "7d" ? 6 : 29;
-  return { from: new Date(start.getTime() - n * day), to: new Date(start.getTime() + day) };
-}
-
 export function ImageUploadersPanel({ companyId }: { companyId: string | null }) {
-  const [period, setPeriod] = useState<PeriodKey>("today");
-  const { data, isPending, isError } = useQuery({
-    queryKey: ["image-uploaders", companyId, period],
-    enabled: Boolean(companyId),
-    staleTime: 30_000,
-    queryFn: async () => {
-      const { from, to } = range(period);
-      // Membership-checked function: every CRM member sees uploader stats without full audit access.
-      const { data: rows, error } = await supabase.rpc("company_image_uploads", {
-        _company: companyId ?? "", _from: from.toISOString(), _to: to.toISOString(),
-      });
-      if (error) throw error;
-      return (rows ?? []) as ImageUploadEvent[];
-    },
-  });
+  const [period, setPeriod] = useState<ImageUploadPeriod>("today");
+  const { data, isPending, isError } = useQuery(imageUploadersQueryOptions(companyId, period));
   if (!companyId) return null;
   const stats = data ? imageUploaderStats(data.filter((e) => e.user_id)) : [];
 

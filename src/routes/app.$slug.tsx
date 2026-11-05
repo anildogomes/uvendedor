@@ -235,7 +235,7 @@ function AppLayout() {
             )}
           </div>
 
-          <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5", sidebarExpanded ? "pl-3" : "px-3")}>
+          <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sidebarExpanded ? "pl-3" : "px-3")}>
             {navItems.map(({ to, label, icon, children }) => {
               const active = pathname.startsWith(to.replace("$slug", slug));
               const childActive = children?.some((c) => pathname.startsWith(c.to.replace("$slug", slug)));

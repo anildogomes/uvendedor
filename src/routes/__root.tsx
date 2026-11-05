@@ -16,6 +16,8 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteFooter } from "@/components/site-footer";
+import { installBrowserUsageObserver } from "@/lib/usage/browser-usage-observer";
+import { ingestUsagePacket } from "@/lib/usage/usage.functions";
 
 function NotFoundComponent() {
   return (
@@ -123,9 +125,11 @@ function RootComponent() {
 
   // Passive usage measurement (browser side). Installed once; never blocks rendering.
   useEffect(() => {
-    void Promise.all([import("@/lib/usage/browser-usage-observer"), import("@/lib/usage/usage.functions")])
-      .then(([obs, fns]) => obs.installBrowserUsageObserver((packet) => fns.ingestUsagePacket({ data: { __usage: true, packet } })))
-      .catch(() => {});
+    try {
+      installBrowserUsageObserver((packet) => ingestUsagePacket({ data: { __usage: true, packet } }));
+    } catch {
+      /* measurement must never affect the app */
+    }
   }, []);
 
   return (

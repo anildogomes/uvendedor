@@ -210,7 +210,7 @@ function AppLayout() {
                     <Button variant="ghost"
                       onClick={() => mobileOpen ? setMobileOpen(false) : setExpanded(false)}
                       aria-label="Fechar barra lateral"
-                      className="grid h-9 w-9 place-items-center rounded-md text-sidebar-foreground/85 transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-md p-0 text-sidebar-foreground/85 transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
                     >
                       <PanelLeftClose className="h-5 w-5" />
                     </Button>
@@ -224,7 +224,7 @@ function AppLayout() {
                   <Button variant="ghost"
                     onClick={() => setExpanded(true)}
                     aria-label="Abrir barra lateral"
-                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition hover:bg-sidebar-accent"
+                    className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-lg p-0 transition hover:bg-sidebar-accent"
                   >
                     <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 object-contain transition group-hover:opacity-0" />
                     <PanelLeftOpen className="absolute h-5 w-5 text-sidebar-foreground/85 opacity-0 transition group-hover:opacity-100" />
@@ -285,7 +285,7 @@ function AppLayout() {
                     <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/85" />
                   </Button>
                 ) : (
-                  <Button variant="ghost" aria-label="Conta" className="flex w-full justify-center py-2">
+                  <Button variant="ghost" aria-label="Conta" className="flex h-auto w-full justify-center px-0 py-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
                     <Avatar className="h-9 w-9 shrink-0">
                       {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
                       <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>

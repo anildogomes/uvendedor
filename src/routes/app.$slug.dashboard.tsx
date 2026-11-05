@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { categoriesQuery } from "@/lib/product-categories-query";
-import { categoryPath, categoryDescendants } from "@/lib/product-categories";
+import { categoryDescendants } from "@/lib/product-categories";
+import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
+import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
 import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
@@ -89,10 +91,11 @@ function SearchPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
-  const [brand, setBrand] = useState<string | null>(null);
+  const [searchFilter, setSearchFilter] = useState<SearchFilter>({ mode: "brands", value: null });
+  const brand = searchFilter.mode === "brands" ? searchFilter.value : null;
+  const category = searchFilter.mode === "categories" ? searchFilter.value : null;
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
-  const [category, setCategory] = useState<string | null>(null);
   const [priceList, setPriceList] = useState<string | null>(null);
   const [hidePrice, setHidePrice] = useState(false);
   const [availability, setAvailability] = useState<"available" | "all">("available");
@@ -304,8 +307,7 @@ function SearchPage() {
       const raw = localStorage.getItem(FILTERS_STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
-        if (p.brand) setBrand(p.brand);
-        if (typeof p.category === "string" && /^[0-9a-f-]{36}$/i.test(p.category)) setCategory(p.category);
+        setSearchFilter(restoreDashboardSearchFilter(p));
         if (p.priceList) setPriceList(p.priceList);
       }
     } catch {}
@@ -314,9 +316,9 @@ function SearchPage() {
   // persist filters
   useEffect(() => {
     try {
-      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ brand, category, priceList }));
+      localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ searchMode: searchFilter.mode, brand, category, priceList }));
     } catch {}
-  }, [brand, category, priceList]);
+  }, [searchFilter.mode, brand, category, priceList]);
 
   // debounce
   useEffect(() => {
@@ -392,8 +394,7 @@ function SearchPage() {
   const clearSearch = () => {
     setQuery("");
     setDebounced("");
-    setBrand(null);
-    setCategory(null);
+    setSearchFilter((current) => ({ ...current, value: null }));
     setResults(null);
   };
 
@@ -526,46 +527,22 @@ function SearchPage() {
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
           <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           {/* Barra de Busca Principal */}
-          <div className="group relative flex items-center rounded-full border border-[#E2E8F0] bg-white shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md">
-            {/* Seleção de Marca */}
-            <div className="flex items-center gap-1 rounded-l-full bg-[#EFF6FF] px-3 py-2">
-              <Select
-                value={brand ?? "__all"}
-                onValueChange={(v) => setBrand(v === "__all" ? null : v)}
-              >
-                <SelectTrigger className="w-auto min-w-[130px] border-0 bg-transparent p-0 text-sm font-medium text-[#3B82F6] shadow-none hover:bg-[#DBEAFE] focus:outline-none focus:ring-0">
-                  <SelectValue placeholder="Marcas" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all">Marcas</SelectItem>
-                  {brandOptions.map((b) => (
-                    <SelectItem key={b} value={b}>{b}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {brand && (
-                <button
-                  type="button"
-                  onClick={(e) => { e.preventDefault(); e.stopPropagation(); setBrand(null); }}
-                  className="flex h-5 w-5 items-center justify-center rounded-full bg-[#DBEAFE] text-[#3B82F6] transition hover:bg-[#BFDBFE]"
-                  aria-label="Limpar marca"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
+          <div className="group relative flex flex-wrap items-center rounded-lg border border-border bg-background p-2 shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md sm:flex-nowrap">
+            <div className="w-full border-b border-border pb-2 sm:w-auto sm:border-b-0 sm:border-r sm:pb-0 sm:pr-2">
+              <DashboardSearchFilter filter={searchFilter} brands={brandOptions} categories={categories.data ?? []} loadingCategories={categories.isPending} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             </div>
 
             {/* Campo de Texto */}
-            <Search className="ml-3 h-5 w-5 shrink-0 text-[#94A3B8]" aria-hidden />
+            <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             <input
               id="product-search"
               autoFocus
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={brand ? `Buscar em "${brand}"...` : "BUSCAR PRODUTOS..."}
+              placeholder="Buscar produtos..."
               aria-label="Buscar produtos"
-              className="h-14 w-full bg-transparent px-3 text-sm font-medium uppercase tracking-wide outline-none placeholder:text-[#94A3B8] placeholder:normal-case"
+              className="h-12 min-w-0 flex-1 bg-transparent px-3 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground"
             />
             {/* Botão limpar texto */}
             {query && (
@@ -766,10 +743,6 @@ function SearchPage() {
             )}
           </div>
 
-          <Select value={category ?? "all"} onValueChange={(value) => { setSelected(new Set()); setCategory(value === "all" ? null : value); }}>
-            <SelectTrigger className="mt-3 w-full sm:w-80" aria-label="Filtrar por categoria"><SelectValue placeholder="Todas as categorias" /></SelectTrigger>
-            <SelectContent><SelectItem value="all">Todas as categorias</SelectItem>{(categories.data ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{categoryPath(c, categories.data ?? [])}</SelectItem>)}</SelectContent>
-          </Select>
       </div>
 
       <div className="mt-10 w-full max-w-4xl">

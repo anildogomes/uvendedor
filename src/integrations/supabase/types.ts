@@ -300,6 +300,80 @@ export type Database = {
         }
         Relationships: []
       }
+      company_usage_daily: {
+        Row: {
+          collected_at: string
+          collection_error: string | null
+          collection_status: string
+          company_id: string
+          created_at: string
+          customers_count: number
+          database_bytes_estimated: number
+          egress_bytes_estimated: number | null
+          id: string
+          metric_date: string
+          orders_count: number
+          products_count: number
+          quotes_count: number
+          requests_count: number | null
+          storage_by_bucket: Json
+          storage_bytes: number
+          storage_files_count: number
+          updated_at: string
+          users_count: number
+        }
+        Insert: {
+          collected_at?: string
+          collection_error?: string | null
+          collection_status?: string
+          company_id: string
+          created_at?: string
+          customers_count?: number
+          database_bytes_estimated?: number
+          egress_bytes_estimated?: number | null
+          id?: string
+          metric_date: string
+          orders_count?: number
+          products_count?: number
+          quotes_count?: number
+          requests_count?: number | null
+          storage_by_bucket?: Json
+          storage_bytes?: number
+          storage_files_count?: number
+          updated_at?: string
+          users_count?: number
+        }
+        Update: {
+          collected_at?: string
+          collection_error?: string | null
+          collection_status?: string
+          company_id?: string
+          created_at?: string
+          customers_count?: number
+          database_bytes_estimated?: number
+          egress_bytes_estimated?: number | null
+          id?: string
+          metric_date?: string
+          orders_count?: number
+          products_count?: number
+          quotes_count?: number
+          requests_count?: number | null
+          storage_by_bucket?: Json
+          storage_bytes?: number
+          storage_files_count?: number
+          updated_at?: string
+          users_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_usage_daily_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       customer_contacts: {
         Row: {
           birth_date: string | null
@@ -1820,7 +1894,9 @@ export type Database = {
         Returns: string
       }
       brand_visibility_key: { Args: { value: string }; Returns: string }
+      can_view_company_usage: { Args: { _company: string }; Returns: boolean }
       cancel_product_import: { Args: { _job: string }; Returns: undefined }
+      collect_company_usage: { Args: { _date?: string }; Returns: Json }
       company_activity_feed: {
         Args: {
           _company: string
@@ -1984,6 +2060,25 @@ export type Database = {
       upload_product_import_rows: {
         Args: { _job: string; _offset: number; _rows: Json }
         Returns: undefined
+      }
+      usage_company_data: { Args: { _company: string }; Returns: Json }
+      usage_storage_by_company: {
+        Args: never
+        Returns: {
+          bucket_id: string
+          company_id: string
+          files_count: number
+          total_bytes: number
+        }[]
+      }
+      usage_storage_orphans: {
+        Args: never
+        Returns: {
+          bucket_id: string
+          files_count: number
+          path_prefix: string
+          total_bytes: number
+        }[]
       }
     }
     Enums: {

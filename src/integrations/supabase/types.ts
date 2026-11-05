@@ -302,6 +302,9 @@ export type Database = {
       }
       company_usage_daily: {
         Row: {
+          browser_egress_bytes_estimated: number
+          browser_ingress_bytes_estimated: number
+          browser_requests: number
           collected_at: string
           collection_error: string | null
           collection_status: string
@@ -311,18 +314,27 @@ export type Database = {
           database_bytes_estimated: number
           egress_bytes_estimated: number | null
           id: string
+          image_egress_bytes_estimated: number
+          image_views: number
           metric_date: string
           orders_count: number
           products_count: number
           quotes_count: number
           requests_count: number | null
+          server_egress_bytes: number
+          server_ingress_bytes: number
+          server_requests: number
           storage_by_bucket: Json
           storage_bytes: number
           storage_files_count: number
+          traffic_consolidated_at: string | null
           updated_at: string
           users_count: number
         }
         Insert: {
+          browser_egress_bytes_estimated?: number
+          browser_ingress_bytes_estimated?: number
+          browser_requests?: number
           collected_at?: string
           collection_error?: string | null
           collection_status?: string
@@ -332,18 +344,27 @@ export type Database = {
           database_bytes_estimated?: number
           egress_bytes_estimated?: number | null
           id?: string
+          image_egress_bytes_estimated?: number
+          image_views?: number
           metric_date: string
           orders_count?: number
           products_count?: number
           quotes_count?: number
           requests_count?: number | null
+          server_egress_bytes?: number
+          server_ingress_bytes?: number
+          server_requests?: number
           storage_by_bucket?: Json
           storage_bytes?: number
           storage_files_count?: number
+          traffic_consolidated_at?: string | null
           updated_at?: string
           users_count?: number
         }
         Update: {
+          browser_egress_bytes_estimated?: number
+          browser_ingress_bytes_estimated?: number
+          browser_requests?: number
           collected_at?: string
           collection_error?: string | null
           collection_status?: string
@@ -353,14 +374,20 @@ export type Database = {
           database_bytes_estimated?: number
           egress_bytes_estimated?: number | null
           id?: string
+          image_egress_bytes_estimated?: number
+          image_views?: number
           metric_date?: string
           orders_count?: number
           products_count?: number
           quotes_count?: number
           requests_count?: number | null
+          server_egress_bytes?: number
+          server_ingress_bytes?: number
+          server_requests?: number
           storage_by_bucket?: Json
           storage_bytes?: number
           storage_files_count?: number
+          traffic_consolidated_at?: string | null
           updated_at?: string
           users_count?: number
         }
@@ -1792,6 +1819,134 @@ export type Database = {
           },
         ]
       }
+      usage_events: {
+        Row: {
+          bytes_received: number
+          bytes_sent: number
+          channel: string
+          client_key: string | null
+          company_hint: string | null
+          company_id: string | null
+          created_at: string
+          id: string
+          image_bytes: number
+          image_views: number
+          method: string
+          occurred_at: string
+          packet_id: string
+          requests: number
+          source: string
+          updated_at: string
+        }
+        Insert: {
+          bytes_received?: number
+          bytes_sent?: number
+          channel: string
+          client_key?: string | null
+          company_hint?: string | null
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          image_bytes?: number
+          image_views?: number
+          method: string
+          occurred_at?: string
+          packet_id: string
+          requests?: number
+          source: string
+          updated_at?: string
+        }
+        Update: {
+          bytes_received?: number
+          bytes_sent?: number
+          channel?: string
+          client_key?: string | null
+          company_hint?: string | null
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          image_bytes?: number
+          image_views?: number
+          method?: string
+          occurred_at?: string
+          packet_id?: string
+          requests?: number
+          source?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usage_events_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      usage_rejected_packets: {
+        Row: {
+          client_key: string | null
+          created_at: string
+          id: string
+          reason: string
+          source: string | null
+          updated_at: string
+        }
+        Insert: {
+          client_key?: string | null
+          created_at?: string
+          id?: string
+          reason: string
+          source?: string | null
+          updated_at?: string
+        }
+        Update: {
+          client_key?: string | null
+          created_at?: string
+          id?: string
+          reason?: string
+          source?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      usage_unattributed_daily: {
+        Row: {
+          browser_egress_bytes_estimated: number
+          browser_requests: number
+          created_at: string
+          image_egress_bytes_estimated: number
+          image_views: number
+          metric_date: string
+          server_egress_bytes: number
+          server_requests: number
+          updated_at: string
+        }
+        Insert: {
+          browser_egress_bytes_estimated?: number
+          browser_requests?: number
+          created_at?: string
+          image_egress_bytes_estimated?: number
+          image_views?: number
+          metric_date: string
+          server_egress_bytes?: number
+          server_requests?: number
+          updated_at?: string
+        }
+        Update: {
+          browser_egress_bytes_estimated?: number
+          browser_requests?: number
+          created_at?: string
+          image_egress_bytes_estimated?: number
+          image_views?: number
+          metric_date?: string
+          server_egress_bytes?: number
+          server_requests?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       visible_products: {
@@ -1976,6 +2131,7 @@ export type Database = {
           user_name: string
         }[]
       }
+      consolidate_company_traffic: { Args: { _date?: string }; Returns: Json }
       count_audit_log: { Args: never; Returns: number }
       current_user_companies: { Args: never; Returns: string[] }
       enqueue_product_import: {
@@ -2062,6 +2218,13 @@ export type Database = {
         Returns: undefined
       }
       usage_company_data: { Args: { _company: string }; Returns: Json }
+      usage_object_sizes: {
+        Args: { _paths: string[] }
+        Returns: {
+          path: string
+          size: number
+        }[]
+      }
       usage_storage_by_company: {
         Args: never
         Returns: {
@@ -2080,6 +2243,7 @@ export type Database = {
           total_bytes: number
         }[]
       }
+      usage_traffic_daily_job: { Args: never; Returns: undefined }
     }
     Enums: {
       entity_type: "PF" | "PJ"

@@ -24,7 +24,13 @@ import {
 
 import { TeamInviteDialog } from "@/components/team-invite-dialog";
 import { InviteShare } from "@/components/invite-share";
-import { choiceToDb, roleLabel, type InviteRow, type RoleChoice } from "@/lib/team-invites";
+import { functionToDb, roleLabel, type FunctionChoice, type InviteRow } from "@/lib/team-invites";
+import { cn } from "@/lib/utils";
+
+const fnChip = (on: boolean) => cn(
+  "rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-muted",
+);
 
 export const Route = createFileRoute("/app/$slug/team")({
   head: () => ({ meta: [
@@ -55,8 +61,9 @@ function TeamPage() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [shareInvite, setShareInvite] = useState<InviteRow | null>(null);
   const [editMember, setEditMember] = useState<MemberRow | null>(null);
-  const [editChoice, setEditChoice] = useState<RoleChoice>("SELLER");
-  const [editTitle, setEditTitle] = useState("");
+  const [editFn, setEditFn] = useState<FunctionChoice>({ kind: "base", choice: "SELLER" });
+  const [newFnName, setNewFnName] = useState("");
+  const [extraFns, setExtraFns] = useState<string[]>([]);
   const [listLoading, setListLoading] = useState(true);
   const [permMember, setPermMember] = useState<MemberRow | null>(null);
   const companyId = currentMembership?.company_id;
@@ -125,18 +132,35 @@ function TeamPage() {
 
   const openEdit = (m: MemberRow) => {
     setEditMember(m);
-    setEditChoice(m.role === "SELLER" ? "SELLER" : "MANAGER");
-    setEditTitle(m.job_title ?? "");
+    const t = m.job_title?.trim();
+    setEditFn(t && m.role === "SELLER" ? { kind: "custom", name: t } : { kind: "base", choice: m.role === "SELLER" ? "SELLER" : "MANAGER" });
+    setNewFnName("");
+  };
+
+  // Funções criadas pela empresa = nomes usados por membros e convites.
+  const customFns = Array.from(new Map(
+    [...members.map((m) => m.job_title), ...invites.map((i) => i.job_title), ...extraFns]
+      .map((n) => n?.trim())
+      .filter((n): n is string => !!n && !["vendedor", "gerente", "proprietário"].includes(n.toLowerCase()))
+      .map((n) => [n.toLowerCase(), n] as const),
+  ).values()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  const addFn = () => {
+    const name = newFnName.trim().slice(0, 60);
+    if (!name) return;
+    setExtraFns((l) => [...l, name]);
+    setEditFn({ kind: "custom", name });
+    setNewFnName("");
   };
 
   const saveEdit = async () => {
     if (!editMember) return;
     const { error } = await supabase
       .from("memberships")
-      .update({ ...choiceToDb(editChoice), job_title: editTitle.trim().slice(0, 60) || null })
+      .update(functionToDb(editFn))
       .eq("id", editMember.id);
     if (error) { toast.error(error.message); return; }
-    toast.success("Papel atualizado");
+    toast.success("Função atualizada");
     setEditMember(null);
     await load();
   };
@@ -261,23 +285,31 @@ function TeamPage() {
 
       <Dialog open={!!editMember} onOpenChange={(o) => !o && setEditMember(null)}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Papel e cargo — {editMember?.profile?.name ?? ""}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Função — {editMember?.profile?.name ?? ""}</DialogTitle></DialogHeader>
           <div className="space-y-3">
-            <div>
-              <Label>Papel</Label>
-              <Select value={editChoice} onValueChange={(v) => setEditChoice(v as RoleChoice)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="SELLER">Vendedor</SelectItem>
-                  <SelectItem value="MANAGER">Gerente (todas as permissões do dono)</SelectItem>
-                </SelectContent>
-              </Select>
+            <Label>Função</Label>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Função">
+              {([
+                { kind: "base", choice: "SELLER", label: "Vendedor" },
+                { kind: "base", choice: "MANAGER", label: "Gerente" },
+              ] as const).map((b) => {
+                const on = editFn.kind === "base" && editFn.choice === b.choice;
+                return <button key={b.choice} type="button" role="radio" aria-checked={on} className={fnChip(on)} onClick={() => setEditFn({ kind: "base", choice: b.choice })}>{b.label}</button>;
+              })}
+              {customFns.map((n) => {
+                const on = editFn.kind === "custom" && editFn.name.toLowerCase() === n.toLowerCase();
+                return <button key={n} type="button" role="radio" aria-checked={on} className={fnChip(on)} onClick={() => setEditFn({ kind: "custom", name: n })}>{n}</button>;
+              })}
             </div>
-            <div>
-              <Label htmlFor="ejob">Nome do cargo (opcional)</Label>
-              <Input id="ejob" maxLength={60} placeholder="Ex.: Gerente comercial"
-                value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            <div className="flex gap-2">
+              <Input maxLength={60} placeholder="Nova função (ex.: Estoquista)" value={newFnName}
+                onChange={(e) => setNewFnName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFn(); } }} />
+              <Button type="button" variant="outline" onClick={addFn} disabled={!newFnName.trim()}>Criar</Button>
             </div>
+            {editFn.kind === "base" && editFn.choice === "MANAGER" && (
+              <p className="text-xs text-muted-foreground">Gerente tem todas as permissões do dono.</p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditMember(null)}>Cancelar</Button>

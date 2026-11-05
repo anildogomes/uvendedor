@@ -162,104 +162,68 @@ export function ProductCard({
       <>
         <div
           className={cn(
-            "group relative flex flex-col gap-3 bg-background px-3 py-3 transition hover:bg-slate-50/60 sm:flex-row sm:items-center sm:gap-4 sm:px-4 sm:py-3",
+            "group grid cursor-pointer grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 gap-y-2 py-1 sm:grid-cols-[3.5rem_1fr_7rem_auto] sm:gap-x-4",
             className,
           )}
           onClick={() => onEdit?.()}
         >
-          {/* Imagem */}
-          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-muted">
+          {/* Miniatura */}
+          <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-border bg-muted">
             {product.image_url ? (
               <ProductImage src={product.image_url} alt={product.name} />
             ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <Package className="h-8 w-8 text-muted-foreground" />
-              </div>
-            )}
-            {out && (
-              <div className="absolute inset-0 flex items-center justify-center rounded-xl bg-black/50">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-white">ESG</span>
+              <div className="grid h-full w-full place-items-center">
+                <Package className="h-6 w-6 text-muted-foreground" />
               </div>
             )}
           </div>
 
-          {/* Informações do produto — ocupa todo o espaço restante */}
-          <div className="min-w-0 flex-1">
-            {/* Linha 1: SKU (desktop) + Nome */}
-            <div className="flex items-start gap-2">
-              {product.sku && (
-                <span className="hidden font-mono text-xs font-semibold uppercase tracking-wide text-slate-400 sm:inline">
-                  {product.sku}
-                </span>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-base font-medium leading-tight text-slate-900">
-                  {product.name}
-                </p>
-                {product.brand && (
-                  <p className="mt-0.5 truncate text-sm text-slate-400">{product.brand}</p>
-                )}
-              </div>
-            </div>
-
-            {/* Linha 2: Preço + Estoque — mobile fica visível, desktop é controlado por breakpoint */}
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              {showPrice && (
-                <span className="text-base font-bold text-slate-900 sm:text-lg">
-                  {brl.format(Number(product.price))}
-                </span>
-              )}
-              {showStock && product.stock != null && (
-                <span className={cn(
-                  "inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                  out
-                    ? "bg-red-50 text-red-500"
-                    : "bg-emerald-50 text-emerald-600",
-                )}>
-                  {out ? "Esgotado" : `${product.stock} un`}
-                </span>
-              )}
-            </div>
+          {/* Nome + referência e marca */}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight text-foreground" title={product.name}>
+              {product.name}
+            </p>
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+              {product.sku && <span className="font-mono font-medium uppercase">{product.sku}</span>}
+              {product.sku && product.brand && <span aria-hidden>·</span>}
+              {product.brand && <span className="truncate">{product.brand}</span>}
+            </p>
           </div>
 
-          {/* Ações — agora sem preço nem estoque, só qty + botão */}
-          <div className="flex shrink-0 items-center gap-2" onClick={stop}>
+          {/* Preço + estoque */}
+          <div className="text-right">
+            {showPrice && (
+              <p className="text-sm font-bold tabular-nums text-foreground">{brl.format(Number(product.price))}</p>
+            )}
+            {showStock && product.stock != null && (
+              <p className={cn("mt-0.5 text-xs font-medium", out ? "text-destructive" : "text-muted-foreground")}>
+                {out ? "Esgotado" : `${product.stock} em estoque`}
+              </p>
+            )}
+          </div>
+
+          {/* Ações */}
+          <div className="col-span-3 flex items-center justify-end gap-2 sm:col-span-1" onClick={stop}>
             {mode !== "manage" ? (
               out ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-9 gap-1.5 rounded-xl border-slate-200 px-3 text-xs font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50"
-                  onClick={() => setNotifyOpen(true)}
-                >
-                  <BellRing className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Avise-me</span>
+                <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => setNotifyOpen(true)}>
+                  <BellRing className="h-3.5 w-3.5" /> Avise-me
                 </Button>
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                  <Button
-                    size="sm"
-                    className="h-9 rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-700 active:scale-95"
-                    onClick={() => onAdd?.(qty)}
-                  >
-                    Adicionar
+                  <Button size="sm" className="h-8 px-3 text-xs font-semibold" onClick={() => onAdd?.(qty)}>
+                    <Plus className="h-3.5 w-3.5" /> Adicionar
                   </Button>
                 </>
               )
             ) : onDelete ? (
-              <button
-                onClick={onDelete}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-500"
-                aria-label="Excluir"
-              >
+              <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={onDelete} aria-label="Excluir">
                 <Trash2 className="h-4 w-4" />
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
-
-        <div className="h-px bg-slate-100" />
 
         <NotifyMeDialog
           open={notifyOpen}

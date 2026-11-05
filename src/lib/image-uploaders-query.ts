@@ -31,11 +31,18 @@ export function imageUploadersQueryOptions(companyId: string | null, period: Ima
       if (!companyId) return [];
       // Recalculate on every fetch, including when an open dashboard crosses midnight.
       const { from, to } = range(period);
-      const { data, error } = await supabase.rpc("company_image_uploads", {
-        _company: companyId, _from: from.toISOString(), _to: to.toISOString(),
-      });
-      if (error) throw error;
-      return data ?? [];
+      const events: ImageUploadEvent[] = [];
+      const pageSize = 1000;
+      // PostgREST caps RPC responses too; a SQL LIMIT alone cannot fetch all rows.
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.rpc("company_image_uploads", {
+          _company: companyId, _from: from.toISOString(), _to: to.toISOString(),
+        }).range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const rows = data ?? [];
+        events.push(...rows);
+        if (rows.length < pageSize) return events;
+      }
     },
   });
 }

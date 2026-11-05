@@ -1,4 +1,5 @@
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
+import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
 import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -517,50 +518,26 @@ function SearchPage() {
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
           <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           {/* Barra de Busca Principal */}
-          <div className="group relative flex flex-wrap items-center rounded-lg border border-border bg-background p-2 shadow-sm transition-all focus-within:border-primary/50 focus-within:shadow-md sm:flex-nowrap">
-            <div className="w-full border-b border-border pb-2 sm:w-auto sm:border-b-0 sm:border-r sm:pb-0 sm:pr-2">
+          <div className="space-y-2">
+            <div className="flex justify-start px-2">
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             </div>
-
-            {/* Campo de Texto */}
-            <Search className="ml-2 h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
-            <input
-              id="product-search"
-              autoFocus
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar produtos..."
-              aria-label="Buscar produtos"
-              className="h-12 min-w-0 flex-1 bg-transparent px-3 text-sm font-medium text-foreground outline-none placeholder:text-muted-foreground"
-            />
-            {/* Botão limpar texto */}
-            {query && (
-              <button
-                type="button"
-                onClick={() => clearSearch()}
-                className="mr-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#F1F5F9] text-[#64748B] transition hover:bg-[#E2E8F0] hover:text-[#1E293B]"
-                aria-label="Limpar busca"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-
-            {/* Ícone Olho com Popover */}
+            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setDetailId} tools={
             <Popover>
               <PopoverTrigger asChild>
-                <button
+                <Button variant="ghost" size="icon"
                   type="button"
                   aria-label="Visualização"
-                  className="mr-3 flex h-10 w-10 items-center justify-center rounded-full text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#3B82F6]"
+                  className="shrink-0 rounded-full text-muted-foreground"
+                  title="Visualização"
                 >
                   <div className="relative">
                     <Eye className="h-5 w-5" />
                     {(hidePrice || priceList) && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#3B82F6]" />
+                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />
                     )}
                   </div>
-                </button>
+                </Button>
               </PopoverTrigger>
               <PopoverContent align="end" className="w-64 p-3">
                 <div className="space-y-3">
@@ -586,6 +563,7 @@ function SearchPage() {
                 </div>
               </PopoverContent>
             </Popover>
+            } />
           </div>
 
           {/* Barra de Ações e Filtros */}

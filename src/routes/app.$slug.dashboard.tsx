@@ -563,6 +563,7 @@ function SearchPage() {
                 </div>
               </PopoverContent>
             </Popover>
+            } />
           </div>
 
           {/* Barra de Ações e Filtros */}

@@ -121,6 +121,13 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Passive usage measurement (browser side). Installed once; never blocks rendering.
+  useEffect(() => {
+    void Promise.all([import("@/lib/usage/browser-usage-observer"), import("@/lib/usage/usage.functions")])
+      .then(([obs, fns]) => obs.installBrowserUsageObserver((packet) => fns.ingestUsagePacket({ data: { __usage: true, packet } })))
+      .catch(() => {});
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

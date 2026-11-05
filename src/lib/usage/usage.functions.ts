@@ -10,9 +10,9 @@ import { USAGE_LIMITS, estimateImageBytes, usagePacketSchema } from "./usage-pac
 type IngestResult = { ok: true } | { ok: false; reason: string };
 
 export const ingestUsagePacket = createServerFn({ method: "POST" })
-  .inputValidator((raw: unknown) => {
-    // Marker so the server usage middleware does not measure this call itself.
-    return { __usage: true as const, raw };
+  .inputValidator((input: { __usage: true; packet: unknown }) => {
+    // The `__usage` marker lets the server usage middleware skip this call itself.
+    return { __usage: true as const, raw: input && typeof input === "object" ? input.packet : null };
   })
   .handler(async ({ data }): Promise<IngestResult> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

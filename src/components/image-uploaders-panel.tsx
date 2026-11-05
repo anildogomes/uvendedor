@@ -42,6 +42,9 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
               <span className="truncate font-medium text-foreground">{s.name}</span>
               <span className="flex gap-4 text-muted-foreground">
                 <span><strong className="text-foreground">{s.uploads}</strong> imagens</span>
+                {(period === "today" || period === "yesterday") && (
+                  <span>Última às <strong className="text-foreground">{new Date(s.lastAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</strong></span>
+                )}
               </span>
             </li>
           ))}

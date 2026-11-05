@@ -11,4 +11,4 @@
 - Catalog discovery uses the security-invoker visible_products view; management and historical reads retain products so hiding brands never deletes data or changes financial reports.
 - Dashboard image coverage uses paginated visible-catalog reads scoped to the active company and pure per-brand aggregation, independent of text and stock filters, so totals remain complete.
 - CRM navigation rows live in CrmNavRow and use sidebar tokens; mobile drawer labels remain expanded independently of the saved desktop collapse state so navigation stays readable.
-- Dashboard uploader counts use shared query options with foreground polling of the membership-checked RPC and focus/reconnect refresh; this updates independent users without exposing audit logs to sellers.
+- Dashboard uploader counts use foreground polling and paginated reads of the membership-checked RPC, which filters anonymous events before pagination and sorts deterministically; this updates all members without exposing audit logs or allowing anonymous restoration events to bury actual uploads.

@@ -21,4 +21,4 @@
 - [x] Corrigir usuários ausentes no quadro: registros sem autor filtrados antes da paginação, todas as páginas carregadas e cinco testes aprovados; confirmado no banco que hoje há 17 inserções identificadas, mas o corte anterior trazia apenas uma.
 - [x] Arredondar a busca do Dashboard e apresentar sugestões de produtos ao digitar, preservando o filtro de marcas; dez testes passaram e conferência isolada no navegador validou computador, celular, teclado e clique.
 - [ ] Conferir sugestões com produtos reais — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
-- [ ] Remover imagens das sugestões do Dashboard e permitir escolher buscas com duas, três ou mais palavras; validar correspondência e interação.
+- [x] Remover imagens das sugestões do Dashboard e permitir escolher buscas com duas, três ou mais palavras; dez testes passaram e conferência isolada em computador/celular validou clique, teclado e nenhum download de imagem nas sugestões.

@@ -59,6 +59,8 @@ type Product = {
   price: number;
   stock: number | null;
   image_url: string | null;
+  description?: string | null;
+  category_names?: string | null;
 };
 
 function applySortToList(list: Product[], sortBy: string): Product[] {
@@ -443,7 +445,7 @@ function SearchPage() {
       try {
         let req = supabase
           .from("crm_categorized_products")
-          .select("id, name, sku, brand, category, price, stock, image_url")
+          .select("id, name, sku, brand, category, category_names, description, price, stock, image_url")
           .eq("company_id", currentCompanyId)
           .eq("hidden" as any, false);
 
@@ -519,7 +521,7 @@ function SearchPage() {
           <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           {/* Barra de Busca Principal */}
           <div className="space-y-2">
-            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setDetailId} filter={
+            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             } tools={
             <Popover>

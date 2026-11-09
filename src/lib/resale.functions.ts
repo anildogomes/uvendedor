@@ -130,7 +130,7 @@ export const importResaleProducts = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: src, error } = await supabaseAdmin
       .from("visible_products")
-      .select("id, name, sku, brand, category, description, price, stock, image_url")
+      .select("id, name, sku, brand, category, description, price, stock, image_url, internal_code")
       .eq("company_id", data.sourceCompanyId)
       .in("id", data.productIds);
     if (error) throw new Error(error.message);
@@ -145,6 +145,7 @@ export const importResaleProducts = createServerFn({ method: "POST" })
       name: p.name,
       sku: p.sku,
       brand: p.brand,
+      internal_code: p.internal_code ?? "",
       category: p.category,
       description: p.description,
       stock: p.stock,
@@ -159,7 +160,7 @@ export const importResaleProducts = createServerFn({ method: "POST" })
       const chunk = payload.slice(i, i + 200);
       const { error: upErr } = await supabaseAdmin
         .from("products")
-        .upsert(chunk, { onConflict: "company_id,sku" });
+        .upsert(chunk, { onConflict: "company_id,sku,brand,internal_code" });
       if (upErr) throw new Error(upErr.message);
       done += chunk.length;
     }

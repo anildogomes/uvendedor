@@ -1,3 +1,5 @@
+- [x] Corrigir compatibilidade do envio/recorte de imagens em computadores; seis testes aprovados e recorte real conferido sem Blob.arrayBuffer, com aviso visível para arquivo inválido.
+- [ ] Conferir envio e salvamento de foto com usuário real no computador afetado — sessão autenticada indisponível no Supabase externo e dispositivo não acessível.
 - [x] Categorias e subcategorias com múltiplas associações, alerta de duplicidade, seleção individual/em lote e gestão em CRM → Produtos; cinco testes passaram e salvamento concorrente protegido no banco.
 - [ ] Verificar organização com conta real — depende de sessão autenticada no Supabase externo.
 - [x] Relatórios de vendas, lucro estimado e recebimentos previstos dos pedidos fechados no CRM-Financeiro.

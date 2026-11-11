@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
+import { PRODUCT_IMAGE_ACCEPT, readImageDataUrl, validateProductImage } from "@/lib/product-image-processing";
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120),
@@ -252,23 +253,22 @@ export function ProductDetailDialog({
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = "";
     if (!f) return;
-    if (!f.type.startsWith("image/")) return toast.error("Selecione uma imagem.");
-    if (f.size > 8 * 1024 * 1024) return toast.error("Imagem muito grande (máx. 8MB).");
+    try { validateProductImage(f); } catch (cause) {
+      toast.error(cause instanceof Error ? cause.message : "Imagem inválida.");
+      return;
+    }
     setPickedFile(f);
     setCropOpen(true);
-    e.target.value = "";
   };
 
   const handleCropped = async (blob: Blob) => {
     if (!product) return;
     setUploading(true);
     try {
-      const buf = await blob.arrayBuffer();
-      let bin = "";
-      const bytes = new Uint8Array(buf);
-      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
-      const dataBase64 = btoa(bin);
+      const dataBase64 = (await readImageDataUrl(blob)).split(",")[1];
+      if (!dataBase64) throw new Error("Não foi possível ler a imagem recortada.");
       const res = await uploadFn({
         data: {
           productId: product.id,
@@ -588,7 +588,7 @@ export function ProductDetailDialog({
                     <input
                       ref={fileRef}
                       type="file"
-                      accept="image/jpeg,image/png,image/webp"
+                      accept={PRODUCT_IMAGE_ACCEPT}
                       onChange={onPick}
                       className="hidden"
                     />

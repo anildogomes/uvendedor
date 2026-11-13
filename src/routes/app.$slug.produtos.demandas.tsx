@@ -383,6 +383,9 @@ function DemandsPage() {
   };
 
   const printOrderPDF = (gs: ProductGroup[]) => {
+    // Escapa textos cadastrados para que nunca sejam interpretados como HTML.
+    const esc = (v: unknown) =>
+      String(v ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] as string);
     const w = window.open("", "_blank", "width=900,height=700");
     if (!w) return toast.error("Bloqueio de pop-up impediu a impressão.");
     const byBrand = new Map<string, ProductGroup[]>();
@@ -396,8 +399,8 @@ function DemandsPage() {
     </head><body><h1>Pedido de reposição — ${new Date().toLocaleDateString("pt-BR")}</h1>
     ${Array.from(byBrand.entries())
       .map(
-        ([brand, arr]) => `<h2>${brand}</h2><table><thead><tr><th>SKU</th><th>Produto</th><th>Qtd.</th><th>Clientes</th><th>Valor potencial</th></tr></thead><tbody>
-        ${arr.map((g) => `<tr><td>${g.sku ?? "-"}</td><td>${g.product_name}</td><td>${g.totalQty}</td><td>${g.uniqueClients}</td><td>${fmtBRL(g.potentialValue)}</td></tr>`).join("")}
+        ([brand, arr]) => `<h2>${esc(brand)}</h2><table><thead><tr><th>SKU</th><th>Produto</th><th>Qtd.</th><th>Clientes</th><th>Valor potencial</th></tr></thead><tbody>
+        ${arr.map((g) => `<tr><td>${esc(g.sku ?? "-")}</td><td>${esc(g.product_name)}</td><td>${g.totalQty}</td><td>${g.uniqueClients}</td><td>${fmtBRL(g.potentialValue)}</td></tr>`).join("")}
         </tbody></table>`,
       )
       .join("")}

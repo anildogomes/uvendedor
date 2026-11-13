@@ -44,8 +44,10 @@ function toCsv(rows: Row[]): string {
   const esc = (v: unknown): string => {
     if (v === null || v === undefined) return "";
     if (typeof v === "object") return esc(JSON.stringify(v));
-    const s = String(v);
-    if (/[",\n;]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    let s = String(v);
+    // Neutraliza fórmulas de planilha (=, +, -, @, tab, CR) em textos digitados.
+    if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+    if (/[",\n;']/.test(s)) return `"${s.replace(/"/g, '""')}"`;
     return s;
   };
   const header = cols.join(",");

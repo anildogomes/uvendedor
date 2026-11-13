@@ -9,9 +9,9 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-snapshots")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Autenticação simples via apikey header (chave publishable/anon).
-        const apiKey = request.headers.get("apikey");
-        const expected = process.env.SUPABASE_PUBLISHABLE_KEY;
+        // Autenticação via segredo dedicado do agendador (CRON_SECRET).
+        const apiKey = request.headers.get("x-cron-secret");
+        const expected = process.env.CRON_SECRET;
         if (!apiKey || !expected || apiKey !== expected) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,

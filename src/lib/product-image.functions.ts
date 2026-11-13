@@ -12,6 +12,23 @@ function extractStoragePath(url: string | null | undefined): string | null {
   return url.substring(i + PUBLIC_MARK.length);
 }
 
+
+type AuthCtx = { supabase: import("@supabase/supabase-js").SupabaseClient; userId: string };
+
+/** Confirma, com o cliente do próprio usuário (RLS), que ele pertence à empresa. */
+async function requireCompanyAccess(ctx: AuthCtx, companyId: string, manage: boolean) {
+  const { data, error } = await ctx.supabase
+    .from("memberships")
+    .select("role, is_manager")
+    .eq("user_id", ctx.userId)
+    .eq("company_id", companyId)
+    .eq("status", "ACTIVE")
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível verificar seu acesso.");
+  if (!data) throw new Error("Acesso negado.");
+  if (manage && data.role !== "OWNER" && !data.is_manager) throw new Error("Acesso negado.");
+}
+
 const uploadSchema = z.object({
   productId: z.string().uuid(),
   filename: z.string().min(1).max(120),
@@ -37,6 +54,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
 
     if (prodErr) throw new Error(prodErr.message);
     if (!product) throw new Error("Produto não encontrado.");
+    await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, false);
 
     // Verificar/criar bucket
     const { data: bucket, error: bucketErr } = await supabaseAdmin.storage.getBucket(BUCKET);
@@ -133,11 +151,12 @@ export const removeProductImage = createServerFn({ method: "POST" })
 
     const { data: product, error: prodErr } = await context.supabase
       .from("products")
-      .select("id, image_url")
+      .select("id, company_id, image_url")
       .eq("id", data.productId)
       .maybeSingle();
     if (prodErr) throw new Error(prodErr.message);
     if (!product) throw new Error("Produto não encontrado.");
+    await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, true);
 
     const path = extractStoragePath(product.image_url);
     if (path) {
@@ -147,7 +166,8 @@ export const removeProductImage = createServerFn({ method: "POST" })
     const { error: updErr } = await supabaseAdmin
       .from("products")
       .update({ image_url: null })
-      .eq("id", product.id);
+      .eq("id", product.id)
+      .eq("company_id", product.company_id);
     if (updErr) throw new Error(updErr.message);
 
     return { ok: true };

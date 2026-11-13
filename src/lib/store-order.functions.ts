@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 
 export type StoreOrderInput = {
   slug: string;
@@ -6,25 +7,57 @@ export type StoreOrderInput = {
   items: { product_id: string; name: string; sku?: string | null; price: number; qty: number }[];
 };
 
+const orderSchema = z.object({
+  slug: z.string().trim().min(1).max(120),
+  customer: z.object({
+    name: z.string().trim().min(1, "Nome obrigatório").max(150),
+    phone: z.string().trim().max(40).nullish(),
+    company: z.string().trim().max(150).nullish(),
+    notes: z.string().trim().max(2000).nullish(),
+  }),
+  items: z
+    .array(
+      z.object({
+        product_id: z.string().uuid(),
+        name: z.string().max(500),
+        sku: z.string().max(200).nullish(),
+        price: z.number().optional(),
+        qty: z.number().int().min(1).max(100000),
+      }),
+    )
+    .min(1, "Carrinho vazio")
+    .max(500),
+});
+
 export const submitStoreOrder = createServerFn({ method: "POST" })
-  .inputValidator((data: StoreOrderInput) => {
-    if (!data?.slug) throw new Error("slug obrigatório");
-    if (!data?.customer?.name?.trim()) throw new Error("Nome obrigatório");
-    if (!Array.isArray(data.items) || data.items.length === 0) throw new Error("Carrinho vazio");
-    return data;
-  })
+  .inputValidator((data: StoreOrderInput) => orderSchema.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: company, error: cErr } = await supabaseAdmin
       .from("companies")
-      .select("id, name")
+      .select("id, name, store_enabled, access_blocked")
       .eq("slug", data.slug)
       .maybeSingle();
-    if (cErr) throw new Error(cErr.message);
-    if (!company) throw new Error("Loja não encontrada");
+    if (cErr) throw new Error("Não foi possível enviar o pedido.");
+    if (!company || !company.store_enabled || company.access_blocked) throw new Error("Loja não encontrada");
 
-    const total = data.items.reduce((s, l) => s + Number(l.price) * Number(l.qty), 0);
+    // Preços, nomes e SKUs vêm do catálogo da própria loja, nunca do navegador.
+    const ids = [...new Set(data.items.map((i) => i.product_id))];
+    const { data: products, error: pErr } = await supabaseAdmin
+      .from("visible_products")
+      .select("id, name, sku, price")
+      .eq("company_id", company.id)
+      .in("id", ids);
+    if (pErr) throw new Error("Não foi possível enviar o pedido.");
+    const byId = new Map((products ?? []).map((p) => [p.id as string, p]));
+    if (byId.size !== ids.length) throw new Error("Alguns produtos não estão mais disponíveis.");
+    const lines = data.items.map((l) => {
+      const p = byId.get(l.product_id)!;
+      return { product_id: l.product_id, name: p.name as string, sku: (p.sku as string | null) ?? null, price: Number(p.price), qty: l.qty };
+    });
+
+    const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
     const notesParts = [
       "Pedido da loja virtual",
       `Cliente: ${data.customer.name}`,
@@ -52,7 +85,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       .single();
     if (qErr) throw new Error(qErr.message);
 
-    const itemsPayload = data.items.map((l) => ({
+    const itemsPayload = lines.map((l) => ({
       quote_id: quote.id,
       product_id: l.product_id,
       product_name: l.name,
@@ -77,7 +110,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
         metadata: {
           customer: data.customer.name,
           total,
-          item_count: data.items.length,
+          item_count: lines.length,
         },
       });
     } catch (auditErr) {

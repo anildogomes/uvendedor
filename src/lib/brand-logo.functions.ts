@@ -21,6 +21,21 @@ function extractStoragePath(url: string | null | undefined): string | null {
   return null;
 }
 
+
+/** Só donos ativos da empresa podem gerenciar logos de marcas. */
+async function requireOwner(ctx: { supabase: import("@supabase/supabase-js").SupabaseClient; userId: string }, companyId: string) {
+  const { data, error } = await ctx.supabase
+    .from("memberships")
+    .select("id")
+    .eq("user_id", ctx.userId)
+    .eq("company_id", companyId)
+    .eq("status", "ACTIVE")
+    .eq("role", "OWNER")
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível verificar seu acesso.");
+  if (!data) throw new Error("Acesso negado.");
+}
+
 const saveLogoSchema = z.object({
   companyId: z.string().uuid(),
   brandName: z.string().trim().min(1).max(200),
@@ -39,6 +54,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
     if (!input.logoPath.startsWith(`${input.companyId}/`) || input.logoPath.includes("..")) {
       throw new Error("O caminho da logo é inválido.");
     }
+    await requireOwner(context as never, input.companyId);
 
     const userId = (context as { userId?: string } | undefined)?.userId ?? null;
 
@@ -123,14 +139,18 @@ export const deleteBrandLogo = createServerFn({ method: "POST" })
       .maybeSingle();
 
     if (lookupError) throw new Error(lookupError.message);
+    if (!logo) throw new Error("Logo não encontrada.");
+    await requireOwner(context as never, logo.company_id);
 
     const { error: deleteError } = await supabaseAdmin
       .from("brand_logos")
       .delete()
-      .eq("id", data.logoId);
+      .eq("id", data.logoId)
+      .eq("company_id", logo.company_id);
     if (deleteError) throw new Error(deleteError.message);
 
-    const path = data.logoUrl ? extractStoragePath(data.logoUrl) : null;
+    // Remove apenas o arquivo da própria logo, nunca um caminho enviado pelo navegador.
+    const path = extractStoragePath(logo.logo_url);
     if (path) await supabaseAdmin.storage.from(BUCKET).remove([path]);
 
     return { ok: true, companyId: logo?.company_id };

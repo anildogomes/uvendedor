@@ -14,6 +14,16 @@ describe("imageUploaderStats", () => {
     expect(s.uploads).toBe(4);
     expect(s.avgIntervalMs).toBe(3 * 60000);
   });
+  it("counts replacing the image of the same product only once, keeping the latest time", () => {
+    const [s] = imageUploaderStats([
+      { user_id: "a", user_name: "Ana", created_at: at(0), entity_id: "p1" },
+      { user_id: "a", user_name: "Ana", created_at: at(3), entity_id: "p1" },
+      { user_id: "a", user_name: "Ana", created_at: at(5), entity_id: "p1" },
+      { user_id: "a", user_name: "Ana", created_at: at(8), entity_id: "p2" },
+    ]);
+    expect(s.uploads).toBe(2);
+    expect(s.lastAt).toBe(at(8));
+  });
   it("sorts by uploads and formats intervals", () => {
     const r = imageUploaderStats([
       { user_id: "a", user_name: "Ana", created_at: at(0) },

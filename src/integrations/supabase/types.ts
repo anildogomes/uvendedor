@@ -2317,6 +2317,7 @@ export type Database = {
         Args: { _company: string; _from: string; _to: string }
         Returns: {
           created_at: string
+          entity_id: string
           user_id: string
           user_name: string
         }[]

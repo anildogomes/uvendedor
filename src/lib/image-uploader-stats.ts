@@ -6,10 +6,11 @@ export interface ImageUploaderStat { key: string; name: string; uploads: number;
 
 export function imageUploaderStats(events: ImageUploadEvent[]): ImageUploaderStat[] {
   // Replacing the image of the same product counts once: keep only the latest time per product.
-  const groups = new Map<string, { name: string; byProduct: Map<string, number>; loose: number[] }>();
+  interface Group { name: string; byProduct: Map<string, number>; loose: number[] }
+  const groups = new Map<string, Group>();
   for (const e of events) {
     const key = e.user_id ?? "unknown";
-    const g = groups.get(key) ?? { name: e.user_name?.trim() || "Usuário não identificado", byProduct: new Map(), loose: [] };
+    const g: Group = groups.get(key) ?? { name: e.user_name?.trim() || "Usuário não identificado", byProduct: new Map<string, number>(), loose: [] };
     const time = new Date(e.created_at).getTime();
     if (e.entity_id) g.byProduct.set(e.entity_id, Math.max(g.byProduct.get(e.entity_id) ?? 0, time));
     else g.loose.push(time);

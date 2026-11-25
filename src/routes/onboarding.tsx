@@ -62,23 +62,16 @@ function OnboardingPage() {
       if (pErr) throw pErr;
 
       const slug = await uniqueSlug(slugify(tradeName));
-      const { data: comp, error } = await supabase
-        .from("companies")
-        .insert({
-          name: tradeName.trim(),
-          slug,
-          entity_type: entityType,
-          tax_id: taxIdDigits,
-          legal_name: entityType === "PJ" ? legalName.trim() : null,
-        })
-        .select("id, slug")
-        .maybeSingle();
-      if (error || !comp) throw new Error(error?.message ?? "Erro ao criar empresa");
-
-      const { error: mErr } = await supabase.from("memberships").insert({
-        user_id: user.id, company_id: comp.id, role: "OWNER", status: "ACTIVE",
+      // Criação atômica (empresa + proprietário) via rotina segura no banco.
+      const { data: rows, error } = await supabase.rpc("create_company_with_owner", {
+        _name: tradeName.trim(),
+        _slug: slug,
+        _entity_type: entityType,
+        _tax_id: taxIdDigits,
+        _legal_name: entityType === "PJ" ? legalName.trim() : "",
       });
-      if (mErr) throw mErr;
+      const comp = Array.isArray(rows) ? rows[0] : null;
+      if (error || !comp) throw new Error(error?.message ?? "Erro ao criar empresa");
 
       switchCompany(comp.id);
       await refresh();

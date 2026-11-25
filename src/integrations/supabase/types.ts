@@ -2324,6 +2324,19 @@ export type Database = {
       }
       consolidate_company_traffic: { Args: { _date?: string }; Returns: Json }
       count_audit_log: { Args: never; Returns: number }
+      create_company_with_owner: {
+        Args: {
+          _entity_type: Database["public"]["Enums"]["entity_type"]
+          _legal_name: string
+          _name: string
+          _slug: string
+          _tax_id: string
+        }
+        Returns: {
+          id: string
+          slug: string
+        }[]
+      }
       current_user_companies: { Args: never; Returns: string[] }
       enqueue_product_import: {
         Args: { _confirmation: string; _job: string }

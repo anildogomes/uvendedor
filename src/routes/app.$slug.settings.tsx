@@ -1,9 +1,9 @@
-import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Save, Upload, X, Trash2, Loader2, AlertTriangle, Download, Database, RotateCcw,
-  User, Building2, FileDown, Camera, Shield,
+  User, Building2, FileDown, Camera, Shield, Users,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -248,6 +248,20 @@ function SettingsPage() {
       {/* Content */}
       <main className="flex-1 overflow-auto px-6 py-6">
         <div className="mx-auto max-w-2xl">
+          <Link
+            to="/app/$slug/team"
+            params={{ slug }}
+            className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
+          >
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Users className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-medium">Usuários</p>
+              <p className="text-xs text-muted-foreground">Gerencie membros, funções e convites da equipe.</p>
+            </div>
+          </Link>
+
           {section === "perfil" && (
             <form onSubmit={save} className="space-y-6">
               <div>

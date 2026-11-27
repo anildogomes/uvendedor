@@ -165,11 +165,13 @@ function AppLayout() {
     children?: Array<{ to: string; label: string; icon: typeof Search }>;
   }> = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
-    { to: "/app/$slug/orders", label: "Vendas", icon: FileText },
-    { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
-    { to: "/app/$slug/produtos", label: "Produtos", icon: Package },
+    { to: "/app/$slug/orders", label: "Vendas", icon: FileText, children: [
+      { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
+    ] },
+    { to: "/app/$slug/produtos", label: "Produtos", icon: Package, children: [
+      ...(isOwner ? [{ to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck }] : []),
+    ] },
     ...(isOwner ? [
-      { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
       { to: "/app/$slug/team", label: "Usuários", icon: Users },
       { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
     ] : []),
@@ -240,8 +242,8 @@ function AppLayout() {
               const childActive = children?.some((c) => pathname.startsWith(c.to.replace("$slug", slug)));
               return (
                 <div key={to}>
-                  <CrmNavRow expanded={sidebarExpanded} onNavigate={() => setMobileOpen(false)} icon={icon} label={label} active={active && !childActive} href={to} params={{ slug }} />
-                  {children && (active || childActive) && sidebarExpanded && (
+                  <CrmNavRow expanded={sidebarExpanded} onNavigate={() => setMobileOpen(false)} icon={icon} label={label} active={active || childActive} href={to} params={{ slug }} />
+                  {children && sidebarExpanded && (
                     <div className="ml-6 mt-1 flex flex-col gap-1 border-l border-sidebar-border pl-2">
                       {children.map((c) => {
                         const cActive = pathname.startsWith(c.to.replace("$slug", slug));

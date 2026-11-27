@@ -508,15 +508,6 @@ function SearchPage() {
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">
-        <div className="w-full text-center">
-          <h1 className="text-3xl font-semibold tracking-tight text-[#0F172A] sm:text-4xl">
-            O que você procura?
-          </h1>
-          <p className="mt-3 text-base text-[#64748B]">
-            Busque por código, descrição, marca ou referência
-          </p>
-        </div>
-
         <div className="mt-8 w-full max-w-2xl space-y-3">
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
                   <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />

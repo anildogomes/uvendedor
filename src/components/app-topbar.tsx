@@ -31,7 +31,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6">
-      <span className="hidden shrink-0 truncate text-sm font-medium text-muted-foreground xl:inline">
+      <span className="hidden shrink-0 truncate text-lg font-bold text-foreground xl:inline">
         O que vamos procurar{firstName ? `, ${firstName}` : ""}?
       </span>
 

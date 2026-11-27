@@ -1,13 +1,19 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Plus, Settings, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { useState } from "react";
+import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
+import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
@@ -30,8 +36,30 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const initials = (profile?.name ?? profile?.email ?? "U").split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase();
   const firstName = profile?.name?.split(" ")[0] ?? "";
   const { items: notifications, unread, markAllRead } = useNotifications();
+  const [qrOpen, setQrOpen] = useState(false);
+
+  const storeUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/store/${slug}`;
+
+  const shareStore = async () => {
+    const data = { title: `Loja virtual — ${company?.name ?? "uVendedor"}`, text: "Confira a nossa loja virtual", url: storeUrl };
+    try {
+      if (typeof navigator !== "undefined" && "share" in navigator) {
+        await (navigator as Navigator & { share: (d: ShareData) => Promise<void> }).share(data);
+        return;
+      }
+      throw new Error("share indisponível");
+    } catch {
+      try {
+        await navigator.clipboard.writeText(storeUrl);
+        toast.success("Link da loja copiado!");
+      } catch {
+        toast.error("Não foi possível copiar o link");
+      }
+    }
+  };
 
   return (
+    <>
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6">
       <span className="hidden shrink-0 truncate text-lg font-bold text-foreground xl:inline">
         O que vamos procurar{firstName ? `, ${firstName}` : ""}?
@@ -72,12 +100,29 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               </DropdownMenuItem>
             )}
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="flex items-center gap-2">
                 <Store className="h-4 w-4" /> Loja virtual
-                <ExternalLink className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
-              </a>
-            </DropdownMenuItem>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent align="start" sideOffset={6} className="w-56">
+                <DropdownMenuItem asChild>
+                  <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                    <ExternalLink className="h-4 w-4" /> Abrir link
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
+                  <Share2 className="h-4 w-4" /> Compartilhar
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
+                  <QrCode className="h-4 w-4" /> QR Code
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
+                    <Settings className="h-4 w-4" /> Personalizar loja
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -205,5 +250,66 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         </DropdownMenu>
       </div>
     </header>
+
+    <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+      <DialogContent className="max-w-sm rounded-[20px]">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <QrCode className="h-5 w-5" />
+            QR Code da Loja
+          </DialogTitle>
+        </DialogHeader>
+        <div className="flex flex-col items-center gap-4 py-4">
+          <div className="rounded-2xl border border-border bg-white p-4">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              id="qrcode-download-topbar"
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`}
+              alt="QR Code da loja virtual"
+              className="h-44 w-44"
+            />
+          </div>
+          <p className="text-center text-sm text-muted-foreground">Escaneie para acessar a loja virtual</p>
+          <div className="w-full rounded-xl bg-muted/50 px-4 py-2 text-center">
+            <p className="truncate text-xs font-mono text-muted-foreground">{storeUrl}</p>
+          </div>
+          <div className="flex w-full gap-2">
+            <Button variant="outline" size="sm" className="flex-1 gap-2" onClick={() => void shareStore()}>
+              <Share2 className="h-4 w-4" /> Compartilhar
+            </Button>
+            <Button variant="outline" size="sm" className="flex-1 gap-2" onClick={() => void navigator.clipboard.writeText(storeUrl).then(() => toast.success("Link copiado!")).catch(() => toast.error("Não foi possível copiar o link"))}>
+              <Copy className="h-4 w-4" /> Copiar link
+            </Button>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            onClick={() => {
+              const img = document.getElementById("qrcode-download-topbar") as HTMLImageElement | null;
+              if (!img?.src) return;
+              fetch(img.src)
+                .then((r) => r.blob())
+                .then((blob) => {
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `qrcode-${slug}.png`;
+                  document.body.appendChild(a);
+                  a.click();
+                  document.body.removeChild(a);
+                  URL.revokeObjectURL(url);
+                  toast.success("QR Code salvo!");
+                })
+                .catch(() => toast.error("Erro ao salvar imagem."));
+            }}
+          >
+            <Download className="h-4 w-4" />
+            Salvar imagem
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+    </>
   );
 }

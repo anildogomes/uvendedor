@@ -60,7 +60,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
   return (
     <>
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6">
+    <header className="sticky top-0 z-20 hidden h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6 xl:flex">
       <span className="hidden shrink-0 truncate text-lg font-bold text-foreground xl:inline">
         O que vamos procurar{firstName ? `, ${firstName}` : ""}?
       </span>
@@ -250,6 +250,143 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         </DropdownMenu>
       </div>
     </header>
+
+    <header className="sticky top-0 z-30 flex min-h-28 items-start justify-between bg-[#00D564] px-5 pb-8 pt-5 text-black xl:hidden">
+      <p className="max-w-[190px] pt-2 text-sm font-semibold leading-5 text-black/90">
+        O que vamos procurar{firstName ? `, ${firstName}` : ""}?
+      </p>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu da conta">
+            <Avatar className="h-12 w-12 rounded-full">
+              {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+              <AvatarFallback className="rounded-full bg-black text-xs font-semibold text-white">{initials}</AvatarFallback>
+            </Avatar>
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={10} className="w-72">
+          <div className="flex items-center gap-2.5 px-2 py-2">
+            <Avatar className="h-9 w-9 rounded-full">
+              {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+              <AvatarFallback className="rounded-full bg-muted text-xs font-semibold">{initials}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium">{profile?.name ?? "Usuário"}</p>
+              <p className="truncate text-xs text-muted-foreground">{profile?.email}</p>
+            </div>
+          </div>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-xs text-muted-foreground">Notificações</DropdownMenuLabel>
+          {notifications.length === 0 ? (
+            <DropdownMenuItem disabled className="text-xs text-muted-foreground">Nenhuma notificação por aqui.</DropdownMenuItem>
+          ) : notifications.slice(0, 6).map((n) => (
+            <DropdownMenuItem key={n.id} onSelect={() => navigate({ to: n.to as "/app/$slug/quotes", params: { slug } })} className="flex items-start gap-2">
+              <NotificationIcon kind={n.kind} />
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{n.title}</span>
+                {n.description && <span className="block truncate text-xs text-muted-foreground">{n.description}</span>}
+              </span>
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
+            <Settings className="mr-2 h-4 w-4" /> Configurações
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => performLogout()}>
+            <LogOut className="mr-2 h-4 w-4" /> Sair
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </header>
+
+    <nav className="fixed inset-x-0 bottom-0 z-40 flex items-end justify-center gap-3 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 xl:hidden" aria-label="Navegação principal móvel">
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="h-12 w-12 rounded-xl bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir acesso rápido">
+            <LayoutGrid className="h-6 w-6" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-64">
+          <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <Link to="/app/$slug/orders" params={{ slug }} className="flex items-center gap-2">
+              <FileText className="h-4 w-4" /> Vendas
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/app/$slug/produtos" params={{ slug }} className="flex items-center gap-2">
+              <Package className="h-4 w-4" /> Produtos
+            </Link>
+          </DropdownMenuItem>
+          {isOwner && (
+            <DropdownMenuItem asChild>
+              <Link to="/app/$slug/finance" params={{ slug }} className="flex items-center gap-2">
+                <Wallet className="h-4 w-4" /> Financeiro
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger className="flex items-center gap-2">
+              <Store className="h-4 w-4" /> Loja Virtual
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent align="center" side="top" sideOffset={6} className="w-60">
+              <DropdownMenuItem asChild>
+                <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                  <ExternalLink className="h-4 w-4" /> Abrir link
+                </a>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
+                <Share2 className="h-4 w-4" /> Compartilhar
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
+                <QrCode className="h-4 w-4" /> QR Code
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
+                  <Settings className="h-4 w-4" /> Personalizar loja
+                </Link>
+              </DropdownMenuItem>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Button asChild variant="ghost" className="h-12 w-12 rounded-xl bg-[#00D564] p-0 text-black hover:bg-[#00D564]/90 hover:text-black" aria-label="Ir para o Dashboard">
+        <Link to="/app/$slug/dashboard" params={{ slug }}>
+          <Menu className="h-6 w-6" />
+        </Link>
+      </Button>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" className="h-12 w-12 rounded-xl bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Criar">
+            <Plus className="h-7 w-7" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-64 rounded-xl p-2">
+          <DropdownMenuLabel className="px-2 pb-2 pt-1 text-xs text-muted-foreground">Criar</DropdownMenuLabel>
+          <DropdownMenuItem asChild className="rounded-lg py-2.5">
+            <Link to="/app/$slug/quotes/new" params={{ slug }} className="flex items-center gap-3">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><FileText className="h-4 w-4" /></span>
+              <span className="font-medium">Criar orçamento</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="rounded-lg py-2.5">
+            <Link to="/app/$slug/produtos/cadastrar" params={{ slug }} className="flex items-center gap-3">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Package className="h-4 w-4" /></span>
+              <span className="font-medium">Criar produto</span>
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild className="rounded-lg py-2.5">
+            <Link to="/app/$slug/customers" params={{ slug }} className="flex items-center gap-3">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
+              <span className="font-medium">Criar cliente</span>
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </nav>
 
     <Dialog open={qrOpen} onOpenChange={setQrOpen}>
       <DialogContent className="max-w-sm rounded-[20px]">

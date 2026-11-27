@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { BellRing, Package, Plus, EyeOff, Store } from "lucide-react";
+import { BellRing, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { CategoryManager } from "@/components/category-manager";
@@ -61,6 +61,21 @@ function ProdutosPage() {
                 <p className="text-xs text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
               </div>
             </Link>
+        )}
+        {isOwner && (
+          <Link
+            to="/app/$slug/suppliers"
+            params={{ slug }}
+            className="flex items-start gap-3 rounded-xl border border-border bg-background p-4 text-left transition hover:border-primary/50 hover:bg-accent/40"
+          >
+            <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+              <Truck className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="font-medium">Fornecedores</p>
+              <p className="text-xs text-muted-foreground">Gerencie seus fornecedores e dados de compra.</p>
+            </div>
+          </Link>
         )}
         {isOwner && (
             <Link

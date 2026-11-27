@@ -12,6 +12,7 @@ import {
   Plus,
   Search,
   Trash2,
+  Users,
 } from "lucide-react";
 import {
   Sheet,
@@ -426,6 +427,12 @@ function OrdersPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link to="/app/$slug/customers" params={{ slug }}>
+              <Users className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Clientes</span>
+            </Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link to="/app/$slug/lixeira" params={{ slug }}>
               <Trash2 className="h-4 w-4 sm:mr-1" />

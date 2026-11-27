@@ -33,7 +33,7 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
         <Search className="ml-1 hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" aria-hidden />
         <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
           aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-          autoComplete="off" value={query} placeholder="Buscar produtos..." autoFocus
+          autoComplete="off" value={query} placeholder="Busque por descrição, referencia ou marca" autoFocus
           className="h-14 min-w-0 flex-1 bg-transparent px-1 text-sm text-foreground outline-none placeholder:text-muted-foreground sm:px-2 sm:text-base [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => setFocused(true)} onChange={(event) => { setFocused(true); setActive(-1); onChange(event.target.value); }}
           onKeyDown={(event) => {

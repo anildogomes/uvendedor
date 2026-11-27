@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, ChevronDown, Download, ExternalLink, FileText, Package, QrCode, Share2, Store, Wallet } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink, FileText, Package, QrCode, Share2, Store, Wallet } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const accesses = [
   { title: "Vendas", description: "Pedidos e orçamentos", icon: FileText, to: "/app/$slug/orders" as const, color: "bg-emerald-500/10 text-emerald-700" },
@@ -46,6 +46,11 @@ function QuickAccessPage() {
     }
   };
 
+  const openQrCode = () => {
+    setStoreOptionsOpen(false);
+    window.setTimeout(() => setQrOpen(true), 150);
+  };
+
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
       <div className="mb-7 flex items-center gap-3">
@@ -54,22 +59,23 @@ function QuickAccessPage() {
           size="icon"
           aria-label="Voltar para o Dashboard"
           onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
+          className="shrink-0"
         >
           <ArrowLeft className="h-5 w-5" />
         </Button>
-        <div>
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">Acesso rápido</h1>
           <p className="text-sm text-muted-foreground">Escolha uma área para acessar</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 sm:gap-5">
+      <div className="grid grid-cols-2 gap-3 sm:gap-5">
         {accesses.map(({ title, description, icon: Icon, to, color }) => (
           <button
             key={title}
             type="button"
             onClick={() => navigate({ to, params: { slug } })}
-            className="group flex min-h-40 flex-col items-center justify-center rounded-[28px] border border-border bg-card p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md active:translate-y-0"
+            className="group flex min-h-40 flex-col items-center justify-center rounded-[28px] border border-border bg-card p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md active:translate-y-0 sm:p-5"
           >
             <span className={`mb-3 grid h-14 w-14 place-items-center rounded-2xl ${color}`}>
               <Icon className="h-7 w-7" />
@@ -79,62 +85,70 @@ function QuickAccessPage() {
           </button>
         ))}
 
-        <div className="col-span-2">
-          <button
-            type="button"
-            onClick={() => setStoreOptionsOpen((open) => !open)}
-            aria-expanded={storeOptionsOpen}
-            className="group flex min-h-40 w-full flex-col items-center justify-center rounded-[28px] border border-border bg-card p-5 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md active:translate-y-0"
-          >
-            <span className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-violet-500/10 text-violet-700">
-              <Store className="h-7 w-7" />
-            </span>
-            <span className="flex items-center gap-1 text-base font-semibold">
-              Loja Virtual
-              <ChevronDown className={`h-4 w-4 transition-transform ${storeOptionsOpen ? "rotate-180" : ""}`} />
-            </span>
-            <span className="mt-1 text-xs text-muted-foreground">Sua loja online</span>
-          </button>
-
-          {storeOptionsOpen && (
-            <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card p-2 shadow-sm">
-              <a
-                href={`/store/${slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-muted"
-              >
-                <ExternalLink className="h-4 w-4 text-muted-foreground" />
-                Abrir link
-              </a>
-              <button
-                type="button"
-                onClick={() => void shareStore()}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-muted"
-              >
-                <Share2 className="h-4 w-4 text-muted-foreground" />
-                Compartilhar
-              </button>
-              <button
-                type="button"
-                onClick={() => setQrOpen(true)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-muted"
-              >
-                <QrCode className="h-4 w-4 text-muted-foreground" />
-                QR Code
-              </button>
-              <Link
-                to="/app/$slug/storefront"
-                params={{ slug }}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-muted"
-              >
-                <Store className="h-4 w-4 text-muted-foreground" />
-                Personalizar loja
-              </Link>
-            </div>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => setStoreOptionsOpen(true)}
+          aria-label="Abrir opções da Loja Virtual"
+          className="group flex min-h-40 w-full flex-col items-center justify-center rounded-[28px] border border-border bg-card p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md active:translate-y-0 sm:p-5"
+        >
+          <span className="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-violet-500/10 text-violet-700">
+            <Store className="h-7 w-7" />
+          </span>
+          <span className="text-base font-semibold">Loja Virtual</span>
+          <span className="mt-1 text-xs text-muted-foreground">Sua loja online</span>
+        </button>
       </div>
+
+      <Dialog open={storeOptionsOpen} onOpenChange={setStoreOptionsOpen}>
+        <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-[20px] p-4 sm:p-6">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-500/10 text-violet-700">
+                <Store className="h-5 w-5" />
+              </span>
+              Loja Virtual
+            </DialogTitle>
+            <DialogDescription>Escolha uma ação para a sua loja.</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-1">
+            <a
+              href={`/store/${slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-muted"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
+              Abrir link
+            </a>
+            <button
+              type="button"
+              onClick={() => void shareStore()}
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-muted"
+            >
+              <Share2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+              Compartilhar
+            </button>
+            <button
+              type="button"
+              onClick={openQrCode}
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium transition hover:bg-muted"
+            >
+              <QrCode className="h-4 w-4 shrink-0 text-muted-foreground" />
+              QR Code
+            </button>
+            <Link
+              to="/app/$slug/storefront"
+              params={{ slug }}
+              onClick={() => setStoreOptionsOpen(false)}
+              className="flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition hover:bg-muted"
+            >
+              <Store className="h-4 w-4 shrink-0 text-muted-foreground" />
+              Personalizar loja
+            </Link>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={qrOpen} onOpenChange={setQrOpen}>
         <DialogContent className="max-w-sm rounded-[20px]">

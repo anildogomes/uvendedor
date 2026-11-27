@@ -5,6 +5,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import { PortalSlot } from "@/components/portal-slot";
 import { toast } from "sonner";
 import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -518,9 +519,12 @@ function SearchPage() {
 
         <div className="mt-8 w-full max-w-2xl space-y-3">
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-          <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
-          {/* Barra de Busca Principal */}
-          <div className="space-y-2">
+                  <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
+        {/* Alvo da barra de busca no modo tablet/mobile */}
+        <div id="uv-dashboard-search-slot" className="xl:hidden" />
+        {/* Barra de Busca Principal */}
+        <PortalSlot desktopId="uv-header-search-slot" mobileId="uv-dashboard-search-slot">
+        <div className="space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             } tools={
@@ -566,6 +570,7 @@ function SearchPage() {
             </Popover>
             } />
           </div>
+        </PortalSlot>
 
           {/* Barra de Ações e Filtros */}
           {sortedProducts && (

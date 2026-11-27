@@ -387,6 +387,8 @@ function AppLayout() {
                 {greeting}, <span className="font-semibold">{firstName}</span>
               </span>
             </div>
+            {/* Slot onde a barra de busca e movida no modo PC */}
+            <div id="uv-header-search-slot" className="hidden min-w-0 flex-1 justify-center xl:flex" />
             <div className="flex items-center gap-1">
               <DropdownMenu open={storeMenuOpen} onOpenChange={setStoreMenuOpen}>
                 <DropdownMenuTrigger asChild>

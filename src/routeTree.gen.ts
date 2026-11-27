@@ -24,6 +24,7 @@ import { Route as AppSlugBrandsRouteImport } from './routes/app.$slug.brands'
 import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
 import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
+import { Route as AppSlugAcessoRapidoRouteImport } from './routes/app.$slug.acesso-rapido'
 import { Route as AppSlugLixeiraRouteImport } from './routes/app.$slug.lixeira'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
 import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
@@ -119,6 +120,11 @@ const AppSlugCustomersRoute = AppSlugCustomersRouteImport.update({
 const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugAcessoRapidoRoute = AppSlugAcessoRapidoRouteImport.update({
+  id: '/acesso-rapido',
+  path: '/acesso-rapido',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugLixeiraRoute = AppSlugLixeiraRouteImport.update({
@@ -250,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/acesso-rapido'
     | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
@@ -405,6 +415,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/acesso-rapido'
     | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
@@ -443,6 +454,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/acesso-rapido'
     | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
@@ -581,10 +593,17 @@ declare module '@tanstack/react-router' {
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/dashboard': {
-      id: '/app/$slug/dashboard'
+      id: '/dashboard'
       path: '/dashboard'
       fullPath: '/app/$slug/dashboard'
       preLoaderRoute: typeof AppSlugDashboardRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/acesso-rapido': {
+      id: '/acesso-rapido'
+      path: '/acesso-rapido'
+      fullPath: '/app/$slug/acesso-rapido'
+      preLoaderRoute: typeof AppSlugAcessoRapidoRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/lixeira': {
@@ -770,6 +789,7 @@ interface AppSlugRouteChildren {
   AppSlugContactsRoute: typeof AppSlugContactsRoute
   AppSlugCustomersRoute: typeof AppSlugCustomersRoute
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugAcessoRapidoRoute: typeof AppSlugAcessoRapidoRoute
   AppSlugLixeiraRoute: typeof AppSlugLixeiraRoute
   AppSlugOrdersRoute: typeof AppSlugOrdersRouteWithChildren
   AppSlugQuotesRoute: typeof AppSlugQuotesRouteWithChildren
@@ -795,6 +815,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugContactsRoute: AppSlugContactsRoute,
   AppSlugCustomersRoute: AppSlugCustomersRoute,
   AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugAcessoRapidoRoute: AppSlugAcessoRapidoRoute,
   AppSlugLixeiraRoute: AppSlugLixeiraRoute,
   AppSlugOrdersRoute: AppSlugOrdersRouteWithChildren,
   AppSlugQuotesRoute: AppSlugQuotesRouteWithChildren,

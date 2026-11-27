@@ -165,13 +165,11 @@ function AppLayout() {
     children?: Array<{ to: string; label: string; icon: typeof Search }>;
   }> = [
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
-    { to: "/app/$slug/orders", label: "Vendas", icon: FileText, children: [
-      { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
-    ] },
-    { to: "/app/$slug/produtos", label: "Produtos", icon: Package, children: [
-      ...(isOwner ? [{ to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck }] : []),
-    ] },
+    { to: "/app/$slug/orders", label: "Vendas", icon: FileText },
+    { to: "/app/$slug/customers", label: "Clientes", icon: UserSquare2 },
+    { to: "/app/$slug/produtos", label: "Produtos", icon: Package },
     ...(isOwner ? [
+      { to: "/app/$slug/suppliers", label: "Fornecedores", icon: Truck },
       { to: "/app/$slug/team", label: "Usuários", icon: Users },
       { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
     ] : []),

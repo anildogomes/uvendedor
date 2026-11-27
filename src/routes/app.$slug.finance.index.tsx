@@ -124,11 +124,16 @@ function FinancePage() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl overflow-hidden px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><Wallet className="h-4 w-4" /> Financeiro</div>
-          <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">Relatórios de vendas</h1>
-          <p className="mt-2 text-sm text-muted-foreground">Pedidos fechados da sua empresa, sem recusados, cancelados ou itens na lixeira.</p>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
+            <Wallet className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Financeiro</p>
+            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] text-foreground sm:text-3xl">Relatórios de vendas</h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Pedidos fechados da sua empresa, sem recusados, cancelados ou itens na lixeira.</p>
+          </div>
         </div>
         <Button variant="outline" size="sm" onClick={downloadCsv} disabled={!summary.details.length || isPending}>
           <ArrowDownToLine className="h-4 w-4" /> Exportar CSV

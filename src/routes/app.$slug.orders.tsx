@@ -419,12 +419,16 @@ function OrdersPage() {
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
       {/* Cabeçalho */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Pedidos</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
-            Orçamentos em aberto e pedidos fechados da sua empresa.
-          </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
+            <ClipboardList className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Vendas</p>
+            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">Pedidos</h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Orçamentos em aberto e pedidos fechados da sua empresa.</p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>

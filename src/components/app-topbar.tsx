@@ -306,49 +306,62 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             <LayoutGrid className="h-6 w-6" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-64">
-          <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
-          <DropdownMenuItem asChild>
-            <Link to="/app/$slug/orders" params={{ slug }} className="flex items-center gap-2">
-              <FileText className="h-4 w-4" /> Vendas
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link to="/app/$slug/produtos" params={{ slug }} className="flex items-center gap-2">
-              <Package className="h-4 w-4" /> Produtos
-            </Link>
-          </DropdownMenuItem>
-          {isOwner && (
-            <DropdownMenuItem asChild>
-              <Link to="/app/$slug/finance" params={{ slug }} className="flex items-center gap-2">
-                <Wallet className="h-4 w-4" /> Financeiro
+        <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-[min(22rem,calc(100vw-2rem))] rounded-2xl p-3">
+          <DropdownMenuLabel className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Acesso rápido
+          </DropdownMenuLabel>
+          <div className="grid grid-cols-2 gap-3">
+            <DropdownMenuItem asChild className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
+              <Link to="/app/$slug/orders" params={{ slug }} className="flex w-full flex-col items-center gap-2">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
+                  <FileText className="h-5 w-5" />
+                </span>
+                <span className="font-medium">Vendas</span>
               </Link>
             </DropdownMenuItem>
-          )}
-          <DropdownMenuSeparator />
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger className="flex items-center gap-2">
-              <Store className="h-4 w-4" /> Loja Virtual
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent align="center" side="top" sideOffset={6} className="w-60">
-              <DropdownMenuItem asChild>
-                <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
-                  <ExternalLink className="h-4 w-4" /> Abrir link
-                </a>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
-                <Share2 className="h-4 w-4" /> Compartilhar
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
-                <QrCode className="h-4 w-4" /> QR Code
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
-                  <Settings className="h-4 w-4" /> Personalizar loja
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+            <DropdownMenuItem asChild className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
+              <Link to="/app/$slug/produtos" params={{ slug }} className="flex w-full flex-col items-center gap-2">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
+                  <Package className="h-5 w-5" />
+                </span>
+                <span className="font-medium">Produtos</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
+              <Link to="/app/$slug/finance" params={{ slug }} className="flex w-full flex-col items-center gap-2">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
+                  <Wallet className="h-5 w-5" />
+                </span>
+                <span className="font-medium">Financeiro</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSub>
+              <DropdownMenuSubTrigger className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
+                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
+                  <Store className="h-5 w-5" />
+                </span>
+                <span className="font-medium">Loja Virtual</span>
+              </DropdownMenuSubTrigger>
+              <DropdownMenuSubContent align="center" side="top" sideOffset={6} className="w-64">
+                <DropdownMenuItem asChild>
+                  <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                    <ExternalLink className="h-4 w-4" /> Abrir link
+                  </a>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
+                  <Share2 className="h-4 w-4" /> Compartilhar
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
+                  <QrCode className="h-4 w-4" /> QR Code
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
+                    <Settings className="h-4 w-4" /> Personalizar loja
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuSubContent>
+            </DropdownMenuSub>
+          </div>
         </DropdownMenuContent>
       </DropdownMenu>
 

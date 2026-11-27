@@ -24,3 +24,4 @@
 - [x] Arredondar a busca do Dashboard e apresentar sugestões de produtos ao digitar, preservando o filtro de marcas; dez testes passaram e conferência isolada no navegador validou computador, celular, teclado e clique.
 - [ ] Conferir sugestões com produtos reais — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
 - [x] Remover imagens das sugestões do Dashboard e permitir escolher buscas com duas, três ou mais palavras; dez testes passaram e conferência isolada em computador/celular validou clique, teclado e nenhum download de imagem nas sugestões.
+- [x] Mover Loja Virtual do menu lateral para “Personalizar loja” no ícone de loja do cabeçalho, preservando Ver loja, Copiar link, QR Code e as permissões existentes.

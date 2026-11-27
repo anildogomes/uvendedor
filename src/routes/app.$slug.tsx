@@ -176,7 +176,6 @@ function AppLayout() {
   ];
 
   const extraItems = [
-    { to: "/app/$slug/storefront", label: "Loja Virtual", icon: Store, params: { slug } as Record<string, string> },
     ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin", icon: Shield, params: {} as Record<string, string> }] : []),
   ];
 
@@ -255,7 +254,7 @@ function AppLayout() {
                 </div>
               );
             })}
-            <div className="my-3 mr-4 h-px bg-sidebar-border" />
+            {extraItems.length > 0 && <div className="my-3 mr-4 h-px bg-sidebar-border" />}
             {extraItems.map(({ to, label, icon, params }) => (
               <CrmNavRow expanded={sidebarExpanded} onNavigate={() => setMobileOpen(false)} key={to} icon={icon} label={label} href={to} params={params} active={pathname.startsWith(to.replace("$slug", slug))} />
             ))}
@@ -394,13 +393,14 @@ function AppLayout() {
             <div className="flex items-center gap-1">
               <DropdownMenu open={storeMenuOpen} onOpenChange={setStoreMenuOpen}>
                 <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     aria-label="Loja virtual"
                     className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
                   >
                     <Store className="h-4 w-4" />
-                  </button>
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
                   <DropdownMenuItem
@@ -433,6 +433,13 @@ function AppLayout() {
                   >
                     <QrCode className="h-4 w-4 text-muted-foreground" />
                     QR Code
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem asChild onSelect={() => setStoreMenuOpen(false)}>
+                    <Link to="/app/$slug/storefront" params={{ slug }} className="flex cursor-pointer items-center gap-2">
+                      <Settings className="h-4 w-4 text-muted-foreground" />
+                      Personalizar loja
+                    </Link>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>

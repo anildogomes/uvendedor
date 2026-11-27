@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ExternalLink, FileText, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Plus, Search, Settings, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Plus, Settings, Sparkles, Store, Users, Wallet } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,12 +27,17 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const googlePicture = (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
   const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
   const initials = (profile?.name ?? profile?.email ?? "U").split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase();
+  const firstName = profile?.name?.split(" ")[0] ?? "";
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6">
+      <span className="hidden shrink-0 truncate text-sm font-medium text-muted-foreground xl:inline">
+        O que vamos procurar{firstName ? `, ${firstName}` : ""}?
+      </span>
+
       <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">
         <Link to="/app/$slug/dashboard" params={{ slug }} aria-label="Página inicial">
-          <Search className="h-5 w-5" />
+          <Home className="h-5 w-5" />
         </Link>
       </Button>
 

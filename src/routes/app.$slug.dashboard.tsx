@@ -508,12 +508,15 @@ function SearchPage() {
   return (
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">
-        <div className="mt-8 w-full max-w-2xl space-y-3">
+        <div className="mt-8 w-full space-y-3">
+          <div className="w-full max-w-2xl space-y-3">
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
                   <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
+          </div>
         {/* Alvo da barra de busca no modo tablet/mobile */}
         <div id="uv-dashboard-search-slot" className="xl:hidden" />
         {/* Barra de Busca Principal */}
+        <div className="w-full max-w-4xl">
         <PortalSlot desktopId="uv-header-search-slot" mobileId="uv-dashboard-search-slot">
         <div className="space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
@@ -562,6 +565,7 @@ function SearchPage() {
             } />
           </div>
         </PortalSlot>
+        </div>
 
           {/* Barra de Ações e Filtros */}
           {sortedProducts && (

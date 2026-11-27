@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +26,11 @@ type AppTopbarProps = {
 
 export function AppTopbar({ slug }: AppTopbarProps) {
   const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { memberships, profile, user } = useAuth();
+  const isQuickAccessActive = pathname.includes("/acesso-rapido");
+  const isDashboardActive = pathname.endsWith("/dashboard");
+  const isCreateActive = pathname.includes("/quotes/new") || pathname.includes("/produtos/cadastrar") || pathname.includes("/customers");
   const membership = memberships.find((item) => item.company?.slug === slug);
   const company = membership?.company;
   const isOwner = membership?.role === "OWNER";
@@ -300,72 +304,13 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     </header>
 
     <nav className="fixed inset-x-0 bottom-0 z-40 flex items-end justify-center gap-3 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 xl:hidden" aria-label="Navegação principal móvel">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-12 w-12 rounded-xl bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir acesso rápido">
-            <LayoutGrid className="h-6 w-6" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-[min(22rem,calc(100vw-2rem))] rounded-2xl p-3">
-          <DropdownMenuLabel className="px-1 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Acesso rápido
-          </DropdownMenuLabel>
-          <div className="grid grid-cols-2 gap-3">
-            <DropdownMenuItem asChild className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
-              <Link to="/app/$slug/orders" params={{ slug }} className="flex w-full flex-col items-center gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
-                  <FileText className="h-5 w-5" />
-                </span>
-                <span className="font-medium">Vendas</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
-              <Link to="/app/$slug/produtos" params={{ slug }} className="flex w-full flex-col items-center gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
-                  <Package className="h-5 w-5" />
-                </span>
-                <span className="font-medium">Produtos</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuItem asChild className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
-              <Link to="/app/$slug/finance" params={{ slug }} className="flex w-full flex-col items-center gap-2">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
-                  <Wallet className="h-5 w-5" />
-                </span>
-                <span className="font-medium">Financeiro</span>
-              </Link>
-            </DropdownMenuItem>
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="h-24 flex-col justify-center gap-2 rounded-2xl bg-muted px-2 py-3 text-center">
-                <span className="grid h-10 w-10 place-items-center rounded-xl bg-background text-foreground shadow-sm">
-                  <Store className="h-5 w-5" />
-                </span>
-                <span className="font-medium">Loja Virtual</span>
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent align="center" side="top" sideOffset={6} className="w-64">
-                <DropdownMenuItem asChild>
-                  <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
-                    <ExternalLink className="h-4 w-4" /> Abrir link
-                  </a>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
-                  <Share2 className="h-4 w-4" /> Compartilhar
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
-                  <QrCode className="h-4 w-4" /> QR Code
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
-                    <Settings className="h-4 w-4" /> Personalizar loja
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
-          </div>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <Button asChild variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isQuickAccessActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Abrir página de acesso rápido">
+        <Link to="/app/$slug/acesso-rapido" params={{ slug }}>
+          <LayoutGrid className="h-6 w-6" />
+        </Link>
+      </Button>
 
-      <Button asChild variant="ghost" className="h-12 w-12 rounded-xl bg-[#00D564] p-0 text-black hover:bg-[#00D564]/90 hover:text-black" aria-label="Ir para o Dashboard">
+      <Button asChild variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isDashboardActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Ir para o Dashboard">
         <Link to="/app/$slug/dashboard" params={{ slug }}>
           <Menu className="h-6 w-6" />
         </Link>
@@ -373,7 +318,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-12 w-12 rounded-xl bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Criar">
+          <Button variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isCreateActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Criar">
             <Plus className="h-7 w-7" />
           </Button>
         </DropdownMenuTrigger>

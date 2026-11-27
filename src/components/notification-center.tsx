@@ -1,0 +1,148 @@
+import { useCallback, useEffect, useState } from "react";
+import { Cake, Store } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/use-auth";
+
+/** Destinos possíveis de uma notificação (rotas do app). */
+export type NotificationTarget = "/app/$slug/quotes" | "/app/$slug/customers";
+
+export type AppNotification = {
+  id: string;
+  kind: "pedido" | "aniversario";
+  title: string;
+  description?: string | null;
+  at: string;
+  to: NotificationTarget;
+};
+
+const SEEN_KEY = "uvendedor.notificationsSeenAt";
+
+function isTodayISO(iso: string | null): boolean {
+  if (!iso) return false;
+  const d = new Date(iso + "T00:00:00");
+  const now = new Date();
+  return d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+}
+
+function readSeenAt(): string {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(SEEN_KEY) ?? "";
+}
+
+/**
+ * Carrega os avisos do sistema:
+ * - pedidos enviados pela loja virtual (registrados em audit_log com action = order.submit)
+ * - aniversariantes do dia (clientes PF e contatos)
+ */
+export function useNotifications() {
+  const { currentCompanyId } = useAuth();
+  const [items, setItems] = useState<AppNotification[]>([]);
+  const [seenAt, setSeenAt] = useState<string>(readSeenAt);
+
+  const load = useCallback(async () => {
+    if (!currentCompanyId) {
+      setItems([]);
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const out: AppNotification[] = [];
+
+    const [ordersRes, customersRes, contactsRes] = await Promise.all([
+      supabase
+        .from("audit_log")
+        .select("id, entity_name, created_at, metadata")
+        .eq("company_id", currentCompanyId)
+        .eq("action", "order.submit")
+        .order("created_at", { ascending: false })
+        .limit(20),
+      supabase
+        .from("customers")
+        .select("id, name, birth_date, customer_type")
+        .eq("company_id", currentCompanyId)
+        .eq("customer_type", "PF")
+        .not("birth_date", "is", null),
+      supabase
+        .from("customer_contacts")
+        .select("id, name, birth_date, customer:customers(name)")
+        .eq("company_id", currentCompanyId)
+        .not("birth_date", "is", null),
+    ]);
+
+    for (const row of (ordersRes.data ?? []) as Array<Record<string, any>>) {
+      const meta = (row.metadata ?? {}) as Record<string, any>;
+      out.push({
+        id: `order-${row.id}`,
+        kind: "pedido",
+        title: "Novo pedido da loja virtual",
+        description: [meta.customer, row.entity_name].filter(Boolean).join(" · ") || null,
+        at: row.created_at ?? nowIso,
+        to: "/app/$slug/quotes",
+      });
+    }
+
+    for (const c of (customersRes.data ?? []) as Array<Record<string, any>>) {
+      if (!isTodayISO(c.birth_date)) continue;
+      out.push({
+        id: `customer-${c.id}`,
+        kind: "aniversario",
+        title: `Aniversário de ${c.name}`,
+        description: "Aniversariante do dia",
+        at: nowIso,
+        to: "/app/$slug/customers",
+      });
+    }
+
+    for (const ct of (contactsRes.data ?? []) as Array<Record<string, any>>) {
+      if (!isTodayISO(ct.birth_date)) continue;
+      const customer = ct.customer as { name?: string } | null;
+      out.push({
+        id: `contact-${ct.id}`,
+        kind: "aniversario",
+        title: `Aniversário de ${ct.name}`,
+        description: customer?.name ? `Contato de ${customer.name}` : "Aniversariante do dia",
+        at: nowIso,
+        to: "/app/$slug/customers",
+      });
+    }
+
+    out.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+    setItems(out);
+  }, [currentCompanyId]);
+
+  useEffect(() => {
+    void load();
+    const timer = window.setInterval(() => void load(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const unread = items.filter((item) => {
+    if (!seenAt) return true;
+    return new Date(item.at).getTime() > new Date(seenAt).getTime();
+  }).length;
+
+  const markAllRead = useCallback(() => {
+    const now = new Date().toISOString();
+    setSeenAt(now);
+    if (typeof window !== "undefined") window.localStorage.setItem(SEEN_KEY, now);
+  }, []);
+
+  return { items, unread, markAllRead, reload: load };
+}
+
+/** Bolinha vermelha de não lidos (estilo app da loja). */
+export function NotificationDot({ count }: { count: number }) {
+  if (!count) return null;
+  return (
+    <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-none text-destructive-foreground ring-2 ring-background">
+      {count > 9 ? "9+" : count}
+    </span>
+  );
+}
+
+export function NotificationIcon({ kind }: { kind: AppNotification["kind"] }) {
+  return kind === "pedido" ? (
+    <Store className="h-4 w-4 text-primary" />
+  ) : (
+    <Cake className="h-4 w-4 text-primary" />
+  );
+}

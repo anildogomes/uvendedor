@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/hooks/use-auth";
 import { performLogout } from "@/lib/logout";
+import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
 
 type AppTopbarProps = {
   slug: string;
@@ -28,6 +29,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
   const initials = (profile?.name ?? profile?.email ?? "U").split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase();
   const firstName = profile?.name?.split(" ")[0] ?? "";
+  const { items: notifications, unread, markAllRead } = useNotifications();
 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6">
@@ -110,16 +112,19 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
-        <DropdownMenu>
+        <DropdownMenu onOpenChange={(open) => { if (open) markAllRead(); }}>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground p-0 hover:bg-foreground/90" aria-label="Abrir menu da conta">
-              <Avatar className="h-10 w-10 rounded-full">
-                {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
-                <AvatarFallback className="rounded-full bg-foreground text-xs font-semibold text-background">{initials}</AvatarFallback>
-              </Avatar>
-            </Button>
+            <span className="relative inline-flex">
+              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground p-0 hover:bg-foreground/90" aria-label="Abrir menu da conta">
+                <Avatar className="h-10 w-10 rounded-full">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                  <AvatarFallback className="rounded-full bg-foreground text-xs font-semibold text-background">{initials}</AvatarFallback>
+                </Avatar>
+              </Button>
+              <NotificationDot count={unread} />
+            </span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={10} className="w-64">
+          <DropdownMenuContent align="end" sideOffset={10} className="w-72">
             <div className="flex items-center gap-2.5 px-2 py-2">
               <Avatar className="h-9 w-9 rounded-full">
                 {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
@@ -131,11 +136,35 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               </div>
             </div>
             <DropdownMenuSeparator />
+            <DropdownMenuLabel className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>Notificações</span>
+              {unread > 0 && <span className="text-[10px] font-medium text-destructive">{unread} não lida(s)</span>}
+            </DropdownMenuLabel>
+            {notifications.length === 0 ? (
+              <DropdownMenuItem disabled className="text-xs text-muted-foreground">
+                Nenhuma notificação por aqui.
+              </DropdownMenuItem>
+            ) : (
+              notifications.slice(0, 6).map((n) => (
+                <DropdownMenuItem
+                  key={n.id}
+                  onSelect={() => navigate({ to: n.to as "/app/$slug/quotes", params: { slug } })}
+                  className="flex items-start gap-2"
+                >
+                  <NotificationIcon kind={n.kind} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{n.title}</span>
+                    {n.description && <span className="block truncate text-xs text-muted-foreground">{n.description}</span>}
+                  </span>
+                </DropdownMenuItem>
+              ))
+            )}
+            <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
             <DropdownMenuItem className="flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-muted-foreground" />
               <span className="truncate">{company?.name ?? "Empresa"}</span>
-              <span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</span>
+              <span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</span>
             </DropdownMenuItem>
             {memberships.length > 1 && (
               <>

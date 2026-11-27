@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
+import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Search, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -74,7 +74,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       <div className="hidden shrink-0 items-center gap-2 xl:flex">
         <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">
           <Link to="/app/$slug/dashboard" params={{ slug }} aria-label="Página inicial">
-            <Home className="h-5 w-5" />
+            <Search className="h-5 w-5" />
           </Link>
         </Button>
 
@@ -312,7 +312,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
       <Button asChild variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isDashboardActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Ir para o Dashboard">
         <Link to="/app/$slug/dashboard" params={{ slug }}>
-          <Menu className="h-6 w-6" />
+          <Search className="h-6 w-6" />
         </Link>
       </Button>
 

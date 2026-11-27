@@ -75,7 +75,7 @@ function fileToResizedDataUrl(file: File): Promise<string> {
 }
 
 type EntityType = "PF" | "PJ";
-type Section = "perfil" | "empresa" | "exportar" | "snapshots" | "seguranca";
+type Section = "perfil" | "empresa" | "usuarios" | "exportar" | "snapshots" | "seguranca";
 
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
@@ -217,6 +217,7 @@ function SettingsPage() {
   const sideItems: { id: Section; label: string; icon: typeof User }[] = [
     { id: "perfil", label: "Perfil", icon: User },
     { id: "empresa", label: "Empresa", icon: Building2 },
+    { id: "usuarios", label: "Usuários", icon: Users },
     { id: "exportar", label: "Exportar Dados", icon: FileDown },
     { id: "snapshots", label: "Snapshots", icon: Database },
     { id: "seguranca", label: "Zona de Perigo", icon: Shield },
@@ -248,19 +249,27 @@ function SettingsPage() {
       {/* Content */}
       <main className="flex-1 overflow-auto px-6 py-6">
         <div className="mx-auto max-w-2xl">
-          <Link
-            to="/app/$slug/team"
-            params={{ slug }}
-            className="mb-6 flex items-center gap-3 rounded-xl border border-border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
-          >
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-              <Users className="h-5 w-5" />
+          {section === "usuarios" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-semibold">Usuários</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Gerencie membros, funções, permissões e convites da equipe.</p>
+              </div>
+              <Link
+                to="/app/$slug/team"
+                params={{ slug }}
+                className="flex items-center gap-3 rounded-xl border border-border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
+              >
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                  <Users className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-medium">Ir para Usuários</p>
+                  <p className="text-xs text-muted-foreground">Membros, cargos, lista de permissões e convites pendentes.</p>
+                </div>
+              </Link>
             </div>
-            <div className="min-w-0">
-              <p className="font-medium">Usuários</p>
-              <p className="text-xs text-muted-foreground">Gerencie membros, funções e convites da equipe.</p>
-            </div>
-          </Link>
+          )}
 
           {section === "perfil" && (
             <form onSubmit={save} className="space-y-6">

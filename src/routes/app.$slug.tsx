@@ -20,6 +20,7 @@ import { performLogout, isLoggingOut } from "@/lib/logout";
 import { BirthdayBell } from "@/components/birthday-bell";
 import { Button } from "@/components/ui/button";
 import { CrmNavRow } from "@/components/crm-nav-row";
+import { AppTopbar } from "@/components/app-topbar";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -178,7 +179,7 @@ function AppLayout() {
 
 
   const sidebarWidth = expanded ? "w-60" : "w-60 md:w-20";
-  const mainPad = expanded ? "md:pl-60" : "md:pl-20";
+  const mainPad = "";
 
   const storeUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/store/${slug}`;
 
@@ -188,7 +189,7 @@ function AppLayout() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-30 flex flex-col bg-sidebar text-sidebar-foreground py-5 transition-[width,transform] duration-200 motion-reduce:transition-none md:translate-x-0",
+            "fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar text-sidebar-foreground py-5 transition-[width,transform] duration-200 motion-reduce:transition-none md:translate-x-0",
             sidebarWidth,
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}
@@ -370,81 +371,7 @@ function AppLayout() {
 
         {/* Content */}
         <div className={cn("flex min-w-0 flex-1 flex-col transition-[padding] duration-200", mainPad)}>
-          {/* Header */}
-          <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-3 border-b border-border bg-background px-4 sm:px-6">
-            <div className="flex min-w-0 items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-expanded={mobileOpen}
-                className="text-muted-foreground md:hidden"
-                onClick={() => setMobileOpen(true)}
-                aria-label="Abrir menu"
-              >
-                <Menu className="h-5 w-5" />
-              </Button>
-              <span className="text-sm font-medium text-foreground">
-                {greeting}, <span className="font-semibold">{firstName}</span>
-              </span>
-            </div>
-            {/* Slot onde a barra de busca e movida no modo PC */}
-            <div id="uv-header-search-slot" className="hidden min-w-0 flex-1 justify-center xl:flex" />
-            <div className="flex items-center gap-1">
-              <DropdownMenu open={storeMenuOpen} onOpenChange={setStoreMenuOpen}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Loja virtual"
-                    className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground"
-                  >
-                    <Store className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem
-                    onClick={() => setStoreMenuOpen(false)}
-                    asChild
-                  >
-                    <a
-                      href={`/store/${slug}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex cursor-pointer items-center gap-2"
-                    >
-                      <ExternalLink className="h-4 w-4 text-muted-foreground" />
-                      Ver loja
-                    </a>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      setStoreMenuOpen(false);
-                      void navigator.clipboard.writeText(storeUrl).then(() => toast.success("Link copiado!"));
-                    }}
-                    className="flex cursor-pointer items-center gap-2"
-                  >
-                    <Link2 className="h-4 w-4 text-muted-foreground" />
-                    Copiar link
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => { setStoreMenuOpen(false); setQrCodeOpen(true); }}
-                    className="flex cursor-pointer items-center gap-2"
-                  >
-                    <QrCode className="h-4 w-4 text-muted-foreground" />
-                    QR Code
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem asChild onSelect={() => setStoreMenuOpen(false)}>
-                    <Link to="/app/$slug/storefront" params={{ slug }} className="flex cursor-pointer items-center gap-2">
-                      <Settings className="h-4 w-4 text-muted-foreground" />
-                      Personalizar loja
-                    </Link>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <BirthdayBell companyId={currentCompanyId} />
-            </div>
-          </header>
+          <AppTopbar slug={slug} />
 
           <main className="min-w-0 flex-1">
             <Outlet />

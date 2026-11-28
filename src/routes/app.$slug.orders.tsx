@@ -219,7 +219,7 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   const navigate = useNavigate();
 
   const items = [
-    { label: "Novo pedido", description: "Crie um orçamento ou pedido", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Novo orçamento", description: "Crie um orçamento para o cliente", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
     { label: "Lista de pedidos", description: "Acompanhe vendas e orçamentos", icon: ClipboardList, color: "bg-[#30d158]/14 text-[#16803b]", onClick: onOpenList },
     { label: "Clientes", description: "Consulte cadastros e contatos", icon: Users, color: "bg-[#bf5af2]/14 text-[#8944ab]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
     { label: "Lixeira", description: "Recupere ou exclua pedidos", icon: Trash2, color: "bg-[#ff453a]/12 text-[#d70015]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
@@ -241,7 +241,7 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
           <button
             type="button"
             onClick={() => navigate({ to: "/app/$slug/orders/new", params: { slug } })}
-            aria-label="Criar novo pedido"
+            aria-label="Criar novo orçamento"
             className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_8px_22px_rgba(10,132,255,0.32)] transition active:scale-90"
           >
             <Plus className="h-5 w-5 stroke-[2.5]" />
@@ -534,7 +534,7 @@ function OrdersPage() {
           <Button asChild>
             <Link to="/app/$slug/orders/new" params={{ slug }}>
               <Plus className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Novo pedido</span>
+              <span className="hidden sm:inline">Novo orçamento</span>
             </Link>
           </Button>
         </div>
@@ -883,7 +883,7 @@ function EmptyState({
         {tab === "open" && (
           <Button size="sm" asChild>
             <Link {...newOrderHref}>
-              <Plus className="mr-1 h-4 w-4" /> Novo pedido
+              <Plus className="mr-1 h-4 w-4" /> Novo orçamento
             </Link>
           </Button>
         )}

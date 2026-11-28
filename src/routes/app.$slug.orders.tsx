@@ -214,6 +214,59 @@ function buildWhatsAppText(r: QuoteRow): string {
 const SELECT_COLS =
   "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
 
+function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () => void }) {
+  const navigate = useNavigate();
+
+  const items = [
+    { label: "Novo pedido", icon: Plus, onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Lista de pedidos", icon: ClipboardList, onClick: onOpenList },
+    { label: "Clientes", icon: Users, onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
+    { label: "Lixeira", icon: Trash2, onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+  ];
+
+  return (
+    <div className="min-h-[calc(100vh-7rem)] bg-[#f2f2f7] text-black">
+      <header className="sticky top-0 z-10 border-b border-black/10 bg-[#f2f2f7]/95 backdrop-blur-sm">
+        <div className="grid h-12 grid-cols-3 items-center px-2">
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
+            className="flex items-center gap-1 text-[17px] text-[#007aff]"
+          >
+            <ChevronRight className="h-5 w-5 rotate-180" />
+            Voltar
+          </button>
+          <h1 className="text-center text-[17px] font-semibold">Vendas</h1>
+          <span aria-hidden="true" />
+        </div>
+      </header>
+
+      <main className="px-3 pt-4">
+        <nav
+          className="overflow-hidden rounded-xl border border-black/15 bg-white"
+          aria-label="Menu de vendas"
+        >
+          {items.map(({ label, icon: Icon, onClick }, index) => (
+            <button
+              key={label}
+              type="button"
+              onClick={onClick}
+              className={cn(
+                "flex min-h-14 w-full items-center gap-3 bg-white px-4 text-left text-[17px] text-black transition-colors active:bg-[#d1d1d6]",
+                index > 0 && "border-t border-[#c6c6c8]",
+              )}
+            >
+              <Icon className="h-5 w-5 shrink-0 text-[#8e8e93]" />
+              <span className="min-w-0 flex-1">{label}</span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-[#c7c7cc]" />
+            </button>
+          ))}
+        </nav>
+      </main>
+    </div>
+  );
+}
+
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
   const { slug } = Route.useParams();
@@ -231,6 +284,7 @@ function OrdersPage() {
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
   const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
   const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
+  const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(true);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -417,7 +471,14 @@ function OrdersPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+    <>
+      {mobileSalesMenuOpen && (
+        <div className="lg:hidden">
+          <SalesSectionMenu slug={slug} onOpenList={() => setMobileSalesMenuOpen(false)} />
+        </div>
+      )}
+
+      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8", mobileSalesMenuOpen && "hidden lg:block")}>
       {/* Cabeçalho */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
@@ -710,7 +771,8 @@ function OrdersPage() {
       />
 
       <Outlet />
-    </div>
+      </div>
+    </>
   );
 }
 

@@ -219,71 +219,75 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   const navigate = useNavigate();
 
   const items = [
-    { label: "Novo pedido", icon: Plus, onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
-    { label: "Lista de pedidos", icon: ClipboardList, onClick: onOpenList },
-    { label: "Clientes", icon: Users, onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
-    { label: "Lixeira", icon: Trash2, onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+    { label: "Novo pedido", description: "Crie um orçamento ou pedido", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Lista de pedidos", description: "Acompanhe vendas e orçamentos", icon: ClipboardList, color: "bg-[#30d158]/14 text-[#16803b]", onClick: onOpenList },
+    { label: "Clientes", description: "Consulte cadastros e contatos", icon: Users, color: "bg-[#bf5af2]/14 text-[#8944ab]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
+    { label: "Lixeira", description: "Recupere ou exclua pedidos", icon: Trash2, color: "bg-[#ff453a]/12 text-[#d70015]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
   ];
 
   return (
-    <div className="min-h-[calc(100svh-4rem)] bg-[#f2f2f7] pb-[calc(6rem+env(safe-area-inset-bottom))] text-black">
-      <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-[#f2f2f7]/78 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-2xl backdrop-saturate-150">
-        <div className="mx-auto grid h-11 max-w-3xl grid-cols-3 items-center">
+    <div className="min-h-[calc(100svh-4rem)] bg-[#f2f2f7] pb-[calc(7rem+env(safe-area-inset-bottom))] text-black">
+      <header className="sticky top-0 z-30 border-b border-black/[0.05] bg-[#f7f7f9]/78 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-2xl backdrop-saturate-180">
+        <div className="mx-auto grid h-12 max-w-3xl grid-cols-3 items-center">
           <button
             type="button"
             onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
-            className="flex h-10 min-w-0 items-center gap-0.5 rounded-full px-1 text-[17px] font-medium text-[#007aff] transition-transform active:scale-95"
+            className="flex h-11 min-w-0 items-center gap-0.5 rounded-full px-1 text-[17px] font-medium text-[#007aff] transition-transform active:scale-95"
           >
             <ChevronRight className="h-5 w-5 rotate-180" />
             <span className="truncate">Vendas</span>
           </button>
-          <h1 className="text-center text-[17px] font-semibold tracking-[-0.02em]">Vendas</h1>
+          <h1 className="text-center text-[17px] font-semibold tracking-[-0.03em]">Vendas</h1>
           <button
             type="button"
             onClick={() => navigate({ to: "/app/$slug/orders/new", params: { slug } })}
             aria-label="Criar novo pedido"
-            className="ml-auto grid h-9 w-9 place-items-center rounded-full bg-[#007aff] text-white shadow-sm transition active:scale-95"
+            className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_8px_20px_rgba(10,132,255,0.28)] transition active:scale-90"
           >
-            <Plus className="h-5 w-5" />
+            <Plus className="h-5 w-5 stroke-[2.4]" />
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-3 pb-8 pt-4">
-        <div className="mb-3 px-1">
-          <p className="text-[13px] font-medium uppercase tracking-[0.08em] text-black/45">Organizar</p>
+      <main className="mx-auto max-w-3xl px-4 pb-8 pt-5">
+        <div className="mb-3 flex items-end justify-between px-1">
+          <div>
+            <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-black/42">Organizar</p>
+            <p className="mt-0.5 text-[13px] text-black/48">Escolha uma área para continuar</p>
+          </div>
         </div>
+
         <nav
-          className="overflow-hidden rounded-[22px] border border-black/[0.05] bg-white/80 shadow-[0_1px_12px_rgba(0,0,0,0.06)] backdrop-blur-2xl"
+          className="overflow-hidden rounded-[22px] border border-white/70 bg-white/72 shadow-[0_12px_32px_rgba(0,0,0,0.07)] backdrop-blur-2xl"
           aria-label="Menu de vendas"
         >
-          {items.map(({ label, icon: Icon, onClick }, index) => (
+          {items.map(({ label, description, icon: Icon, color, onClick }) => (
             <button
               key={label}
               type="button"
               onClick={onClick}
-              className={cn(
-                "group flex min-h-[58px] w-full items-center gap-3 bg-white/75 px-4 text-left text-[17px] text-black transition-colors hover:bg-white/95 active:bg-black/[0.06]",
-                index > 0 && "border-t border-black/[0.07]",
-              )}
+              className="group flex min-h-[72px] w-full items-center gap-3.5 bg-white/68 px-4 text-left text-black transition-colors hover:bg-white/95 active:bg-[#0a84ff]/[0.07]"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-[#007aff]/10 text-[#007aff]">
-                <Icon className="h-[18px] w-[18px]" />
+              <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[13px]", color)}>
+                <Icon className="h-5 w-5 stroke-[2.15]" />
               </span>
-              <span className="min-w-0 flex-1">{label}</span>
-              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-black/25 transition-transform group-active:translate-x-0.5" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[17px] font-medium tracking-[-0.02em]">{label}</span>
+                <span className="mt-0.5 block truncate text-[13px] text-black/45">{description}</span>
+              </span>
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-black/24 transition-transform group-active:translate-x-1" />
             </button>
           ))}
         </nav>
 
-        <div className="mt-6 rounded-[22px] border border-black/[0.05] bg-white/75 p-4 shadow-[0_1px_12px_rgba(0,0,0,0.04)] backdrop-blur-2xl">
+        <div className="mt-5 overflow-hidden rounded-[22px] border border-white/70 bg-white/72 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.06)] backdrop-blur-2xl">
           <div className="flex items-start gap-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-[#34c759]/12 text-[#248a3d]">
-              <ClipboardList className="h-[18px] w-[18px]" />
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-[#30d158]/14 text-[#16803b]">
+              <ClipboardList className="h-5 w-5 stroke-[2.15]" />
             </span>
             <div>
-              <p className="text-[15px] font-semibold tracking-[-0.01em]">Vendas em um só lugar</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-black/50">Pedidos, orçamentos, clientes e lixeiraorganized em acessos rápidos e contínuos.</p>
+              <p className="text-[16px] font-semibold tracking-[-0.02em]">Vendas em um só lugar</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-black/48">Pedidos, orçamentos, clientes e lixeira organizados em acessos rápidos e contínuos.</p>
             </div>
           </div>
         </div>
@@ -559,7 +563,7 @@ function OrdersPage() {
       </div>
 
       {/* Barra de filtros */}
-      <div className="mt-4 rounded-xl border border-border bg-background p-3 shadow-sm">
+      <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -640,7 +644,7 @@ function OrdersPage() {
         ) : (
           <>
             {/* Mobile: linha com swipe */}
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:hidden">
+            <ul className="divide-y divide-black/[0.05] overflow-hidden rounded-[20px] border border-white/70 bg-white/72 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl sm:hidden">
               {sorted.map((r) => (
                 <MobileOrderRow
                   key={r.id}
@@ -1119,7 +1123,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        className="relative flex w-full items-center gap-3 bg-background px-3 py-3 text-left transition-transform"
+        className="relative flex w-full items-center gap-3 bg-white/72 px-4 py-3.5 text-left transition-transform active:bg-black/[0.04]"
         style={{ transform: `translateX(${dx}px)`, touchAction: "pan-y" }}
       >
         <div className="min-w-0 flex-1">

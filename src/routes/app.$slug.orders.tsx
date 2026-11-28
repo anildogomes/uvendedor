@@ -251,9 +251,7 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
 
       <main className="mx-auto max-w-3xl px-4 pb-8 pt-6">
         <div className="mb-5 px-1">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-black/38">Central de vendas</p>
-          <h2 className="mt-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em]">Vendas</h2>
-          <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-black/48">Acompanhe pedidos e acesse rapidamente todas as rotinas da sua operação.</p>
+          <h2 className="text-[34px] font-bold leading-[1.08] tracking-[-0.055em]">Vendas</h2>
         </div>
 
         <nav className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150" aria-label="Menu de vendas">

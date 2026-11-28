@@ -376,7 +376,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-all duration-200", isDashboardActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
               <Search className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
             </span>
-            <span className="leading-none">Home</span>
+            <span className="leading-none">Buscar</span>
           </Link>
         </Button>
 

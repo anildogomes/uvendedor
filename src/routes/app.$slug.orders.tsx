@@ -226,68 +226,66 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   ];
 
   return (
-    <div className="min-h-[calc(100svh-4rem)] bg-[#f2f2f7] pb-[calc(7rem+env(safe-area-inset-bottom))] text-black">
-      <header className="sticky top-0 z-30 border-b border-black/[0.05] bg-[#f7f7f9]/78 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-2xl backdrop-saturate-180">
-        <div className="mx-auto grid h-12 max-w-3xl grid-cols-3 items-center">
+    <div className="min-h-[calc(100svh-4rem)] bg-[#f2f2f7] pb-[calc(8rem+env(safe-area-inset-bottom))] text-black">
+      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/62 px-2 pb-2 pt-[max(0.45rem,env(safe-area-inset-top))] shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-2xl backdrop-saturate-180">
+        <div className="mx-auto grid h-12 max-w-3xl grid-cols-[1fr_auto_1fr] items-center">
           <button
             type="button"
             onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
-            className="flex h-11 min-w-0 items-center gap-0.5 rounded-full px-1 text-[17px] font-medium text-[#007aff] transition-transform active:scale-95"
+            className="flex h-11 min-w-0 items-center gap-0.5 rounded-full px-1 text-[17px] font-medium text-[#007aff] transition active:scale-95"
           >
             <ChevronRight className="h-5 w-5 rotate-180" />
-            <span className="truncate">Vendas</span>
+            <span className="truncate">Acesso rápido</span>
           </button>
-          <h1 className="text-center text-[17px] font-semibold tracking-[-0.03em]">Vendas</h1>
+          <h1 className="text-center text-[17px] font-semibold tracking-[-0.04em]">Vendas</h1>
           <button
             type="button"
             onClick={() => navigate({ to: "/app/$slug/orders/new", params: { slug } })}
             aria-label="Criar novo pedido"
-            className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_8px_20px_rgba(10,132,255,0.28)] transition active:scale-90"
+            className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_8px_22px_rgba(10,132,255,0.32)] transition active:scale-90"
           >
-            <Plus className="h-5 w-5 stroke-[2.4]" />
+            <Plus className="h-5 w-5 stroke-[2.5]" />
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-8 pt-5">
-        <div className="mb-3 flex items-end justify-between px-1">
-          <div>
-            <p className="text-[13px] font-semibold uppercase tracking-[0.08em] text-black/42">Organizar</p>
-            <p className="mt-0.5 text-[13px] text-black/48">Escolha uma área para continuar</p>
-          </div>
+      <main className="mx-auto max-w-3xl px-4 pb-8 pt-6">
+        <div className="mb-5 px-1">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-black/38">Central de vendas</p>
+          <h2 className="mt-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em]">Vendas</h2>
+          <p className="mt-2 max-w-sm text-[15px] leading-relaxed text-black/48">Acompanhe pedidos e acesse rapidamente todas as rotinas da sua operação.</p>
         </div>
 
-        <nav
-          className="overflow-hidden rounded-[22px] border border-white/70 bg-white/72 shadow-[0_12px_32px_rgba(0,0,0,0.07)] backdrop-blur-2xl"
-          aria-label="Menu de vendas"
-        >
-          {items.map(({ label, description, icon: Icon, color, onClick }) => (
+        <nav className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150" aria-label="Menu de vendas">
+          {items.map(({ label, description, icon: Icon, color, onClick }, index) => (
             <button
               key={label}
               type="button"
               onClick={onClick}
-              className="group flex min-h-[72px] w-full items-center gap-3.5 bg-white/68 px-4 text-left text-black transition-colors hover:bg-white/95 active:bg-[#0a84ff]/[0.07]"
+              className="group flex min-h-[78px] w-full items-center gap-3.5 bg-white/58 px-4 text-left text-black transition active:bg-[#0a84ff]/[0.09] [&:not(:first-child)]:border-t [&:not(:first-child)]:border-black/[0.055]"
             >
-              <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[13px]", color)}>
-                <Icon className="h-5 w-5 stroke-[2.15]" />
+              <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm", color)}>
+                <Icon className="h-[22px] w-[22px] stroke-[2.1]" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[17px] font-medium tracking-[-0.02em]">{label}</span>
+                <span className="block text-[17px] font-semibold tracking-[-0.025em]">{label}</span>
                 <span className="mt-0.5 block truncate text-[13px] text-black/45">{description}</span>
               </span>
-              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-black/24 transition-transform group-active:translate-x-1" />
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.035] text-black/25 transition-transform group-active:translate-x-0.5">
+                <ChevronRight className="h-[17px] w-[17px]" />
+              </span>
             </button>
           ))}
         </nav>
 
-        <div className="mt-5 overflow-hidden rounded-[22px] border border-white/70 bg-white/72 p-4 shadow-[0_12px_32px_rgba(0,0,0,0.06)] backdrop-blur-2xl">
-          <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-[#30d158]/14 text-[#16803b]">
-              <ClipboardList className="h-5 w-5 stroke-[2.15]" />
+        <div className="mt-5 overflow-hidden rounded-[24px] border border-white/80 bg-white/62 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl">
+          <div className="flex items-start gap-3.5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[15px] bg-[#30d158]/14 text-[#16803b] shadow-sm">
+              <ClipboardList className="h-[22px] w-[22px] stroke-[2.1]" />
             </span>
             <div>
-              <p className="text-[16px] font-semibold tracking-[-0.02em]">Vendas em um só lugar</p>
-              <p className="mt-1 text-[13px] leading-relaxed text-black/48">Pedidos, orçamentos, clientes e lixeira organizados em acessos rápidos e contínuos.</p>
+              <p className="text-[17px] font-semibold tracking-[-0.025em]">Tudo em um só lugar</p>
+              <p className="mt-1 text-[14px] leading-relaxed text-black/48">Pedidos, orçamentos, clientes e lixeira organizados para você seguir mais rápido.</p>
             </div>
           </div>
         </div>

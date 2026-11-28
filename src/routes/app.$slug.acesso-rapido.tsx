@@ -1,6 +1,5 @@
 import { createFileRoute, useNavigate, useParams } from "@tanstack/react-router";
-import { ArrowLeft, FileText, Package, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { FileText, Package, Wallet } from "lucide-react";
 
 const accesses = [
   { title: "Vendas", description: "Pedidos e orçamentos", icon: FileText, to: "/app/$slug/orders" as const, color: "bg-emerald-500/10 text-emerald-700" },
@@ -11,8 +10,8 @@ const accesses = [
 export const Route = createFileRoute("/app/$slug/acesso-rapido")({
   head: () => ({
     meta: [
-      { title: "Acesso rápido — Uvendedor" },
-      { name: "description", content: "Acesse rapidamente Vendas, Produtos e Financeiro." },
+      { title: "Navegar — Uvendedor" },
+      { name: "description", content: "Navegue por Vendas, Produtos e Financeiro." },
     ],
   }),
   component: QuickAccessPage,
@@ -24,19 +23,8 @@ function QuickAccessPage() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 pb-24 pt-6 sm:px-6 sm:pt-8">
-      <div className="mb-7 flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Voltar para o Dashboard"
-          onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
-          className="shrink-0"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">Acesso rápido</h1>
-        </div>
+      <div className="mb-7">
+        <h1 className="text-xl font-semibold tracking-tight">Navegar</h1>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-5">

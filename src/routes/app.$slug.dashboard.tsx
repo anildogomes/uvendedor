@@ -241,11 +241,13 @@ function SearchPage() {
     setDeletingBulk(true);
 
     // Desvincula referências históricas (orçamentos, pedidos, demandas)
-    // para preservar o histórico sem bloquear a exclusão (FKs NO ACTION).
+    // apenas da empresa autenticada para preservar o histórico sem bloquear
+    // a exclusão (FKs NO ACTION) e evitar alterações entre tenants.
     for (const table of ["quote_items", "order_items", "product_demands"] as const) {
       const { error } = await (supabase.from(table) as any)
         .update({ product_id: null })
-        .in("product_id", ids);
+        .in("product_id", ids)
+        .eq("company_id", currentCompanyId);
       if (error) {
         setDeletingBulk(false);
         return toast.error(`Não foi possível desvincular ${table}: ${error.message}`);

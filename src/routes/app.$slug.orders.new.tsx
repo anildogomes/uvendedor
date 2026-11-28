@@ -427,9 +427,9 @@ function NewQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="flex h-[100svh] max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
-        <DialogHeader className="space-y-1 px-4 pb-3 pt-5 sm:px-6 sm:pt-6">
-          <DialogTitle className="text-lg font-semibold sm:text-xl">Novo orçamento</DialogTitle>
+      <DialogContent className="flex h-[100svh] max-w-none flex-col gap-0 rounded-none border-0 bg-[#f2f2f7]/95 p-0 backdrop-blur-xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[22px] sm:border sm:bg-background/95">
+        <DialogHeader className="space-y-1 border-b border-black/[0.06] bg-white/75 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl sm:px-6 sm:pt-5">
+          <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em] sm:text-xl">Novo orçamento</DialogTitle>
           <p className="text-xs text-muted-foreground sm:text-sm">
             Etapa {step} de 3 — {STEP_LABELS[step - 1]}
           </p>
@@ -490,7 +490,7 @@ function NewQuotePage() {
 
           {/* Etapa 1 */}
           {step === 1 && (
-            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4">
+            <div className="space-y-4 rounded-[18px] border border-black/[0.06] bg-white/90 p-4 shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
               <div>
                 <Label className="mb-1.5 block text-sm">Cliente</Label>
                 {customer ? (
@@ -595,7 +595,7 @@ function NewQuotePage() {
           {/* Etapa 2 */}
           {step === 2 && (
             <>
-            <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-4 pb-20 md:pb-4">
+            <div className="space-y-4 rounded-[18px] border border-black/[0.06] bg-white/90 p-4 pb-20 shadow-[0_1px_8px_rgba(0,0,0,0.04)] md:pb-4">
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                 <div className="relative flex-1">
@@ -943,7 +943,7 @@ function NewQuotePage() {
           )}
         </div>
 
-        <DialogFooter className="flex flex-col-reverse gap-2 border-t border-border bg-muted/20 px-4 py-3 sm:flex-row sm:px-6 sm:py-4">
+        <DialogFooter className="flex flex-col-reverse gap-2 border-t border-black/[0.06] bg-white/85 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:flex-row sm:px-6 sm:py-4">
           {step < 3 ? (
             <>
               <Button

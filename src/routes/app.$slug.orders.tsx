@@ -225,25 +225,25 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   ];
 
   return (
-    <div className="min-h-[calc(100vh-7rem)] bg-[#f2f2f7] text-black">
-      <header className="sticky top-0 z-10 border-b border-black/10 bg-[#f2f2f7]/95 backdrop-blur-sm">
-        <div className="grid h-12 grid-cols-3 items-center px-2">
+    <div className="min-h-[calc(100svh-7rem)] bg-[#f2f2f7] pb-24 text-black">
+      <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-[#f2f2f7]/80 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] backdrop-blur-xl backdrop-saturate-150">
+        <div className="mx-auto grid h-11 max-w-3xl grid-cols-3 items-center">
           <button
             type="button"
             onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
-            className="flex items-center gap-1 text-[17px] text-[#007aff]"
+            className="flex h-10 items-center gap-0.5 rounded-full px-1 text-[17px] font-medium text-[#007aff] transition-transform active:scale-95"
           >
             <ChevronRight className="h-5 w-5 rotate-180" />
             Voltar
           </button>
-          <h1 className="text-center text-[17px] font-semibold">Vendas</h1>
+          <h1 className="text-center text-[17px] font-semibold tracking-[-0.02em]">Vendas</h1>
           <span aria-hidden="true" />
         </div>
       </header>
 
-      <main className="px-3 pt-4">
+      <main className="mx-auto max-w-3xl px-3 pb-8 pt-4">
         <nav
-          className="overflow-hidden rounded-xl border border-black/15 bg-white"
+          className="overflow-hidden rounded-[18px] border border-black/[0.06] bg-white/90 shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl"
           aria-label="Menu de vendas"
         >
           {items.map(({ label, icon: Icon, onClick }, index) => (
@@ -252,13 +252,13 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
               type="button"
               onClick={onClick}
               className={cn(
-                "flex min-h-14 w-full items-center gap-3 bg-white px-4 text-left text-[17px] text-black transition-colors active:bg-[#d1d1d6]",
-                index > 0 && "border-t border-[#c6c6c8]",
+                "flex min-h-[54px] w-full items-center gap-3 bg-white/95 px-4 text-left text-[17px] text-black transition-colors hover:bg-white active:bg-[#d1d1d6]",
+                index > 0 && "border-t border-black/[0.08]",
               )}
             >
-              <Icon className="h-5 w-5 shrink-0 text-[#8e8e93]" />
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#f2f2f7] text-[#007aff]"><Icon className="h-[18px] w-[18px]" /></span>
               <span className="min-w-0 flex-1">{label}</span>
-              <ChevronRight className="h-5 w-5 shrink-0 text-[#c7c7cc]" />
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-[#c7c7cc]" />
             </button>
           ))}
         </nav>

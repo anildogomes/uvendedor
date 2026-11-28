@@ -248,9 +248,9 @@ function EditQuotePage() {
 
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-lg">
-        <DialogHeader className="shrink-0 space-y-1 border-b border-border px-4 pb-3 pt-4 sm:px-6 sm:pt-6">
-          <DialogTitle className="text-base font-semibold sm:text-xl">
+      <DialogContent className="flex h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none border-0 bg-[#f2f2f7]/95 p-0 backdrop-blur-xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[22px] sm:border sm:bg-background/95">
+        <DialogHeader className="shrink-0 space-y-1 border-b border-black/[0.06] bg-white/75 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl sm:px-6 sm:pt-5">
+          <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em] sm:text-xl">
             Editar orçamento {quoteNumber ? `#${quoteNumber}` : ""}
           </DialogTitle>
           <p className="truncate text-xs text-muted-foreground sm:text-sm">Cliente: {customerName || "—"}</p>
@@ -263,7 +263,7 @@ function EditQuotePage() {
           ) : (
             <>
               {/* Itens */}
-              <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+              <div className="space-y-3 rounded-[18px] border border-black/[0.06] bg-white/90 p-3 shadow-[0_1px_8px_rgba(0,0,0,0.04)] sm:p-4">
                 {/* Busca de produtos */}
                 <div className="sticky top-0 z-10 -mx-3 -mt-3 space-y-2 rounded-t-xl border-b border-border bg-muted/60 px-3 py-3 backdrop-blur supports-[backdrop-filter]:bg-muted/40 sm:relative sm:top-auto sm:mx-0 sm:mt-0 sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
@@ -489,7 +489,7 @@ function EditQuotePage() {
               </div>
 
               {/* Pagamento / extras */}
-              <div className="space-y-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4">
+              <div className="space-y-4 rounded-[18px] border border-black/[0.06] bg-white/90 p-3 shadow-[0_1px_8px_rgba(0,0,0,0.04)] sm:p-4">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <Label className="mb-1.5 block text-sm">Desconto no orçamento</Label>
@@ -580,7 +580,7 @@ function EditQuotePage() {
           )}
         </div>
 
-        <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border bg-background px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] sm:flex-row sm:justify-stretch sm:bg-muted/20 sm:px-6 sm:py-4">
+        <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-black/[0.06] bg-white/85 px-4 py-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] backdrop-blur-xl sm:flex-row sm:justify-stretch sm:px-6 sm:py-4">
           <Button variant="ghost" onClick={closeAndBack} className="w-full sm:flex-1">Cancelar</Button>
           <Button onClick={handleSave} disabled={saving || loading || cart.length === 0 || !!paymentError}
             className="w-full bg-emerald-600 hover:bg-emerald-700 sm:flex-1">

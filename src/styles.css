@@ -306,6 +306,316 @@
   }
 }
 
+/*
+ * Padronização global do SaaS inspirada no iOS 9.
+ * A classe ios9-page envolve todas as rotas internas; as regras adicionais
+ * cobrem também menus e diálogos renderizados fora da árvore da página.
+ */
+.ios9-page {
+  background: var(--ios9-surface);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+  letter-spacing: -0.01em;
+}
+
+.ios9-page header {
+  min-height: 3.25rem;
+  background: color-mix(in oklch, var(--background) 92%, transparent);
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: 0.75rem;
+  backdrop-filter: saturate(180%) blur(18px);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+}
+
+.ios9-page header h1,
+.ios9-page header h2 {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.ios9-page h1 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+  font-weight: 600;
+}
+
+.ios9-page h2 {
+  font-size: 1.125rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+
+.ios9-page h3 {
+  font-size: 1rem;
+  line-height: 1.3;
+  font-weight: 600;
+}
+
+.ios9-page p {
+  line-height: 1.45;
+}
+
+.ios9-page [class*="rounded-2xl"],
+.ios9-page [class*="rounded-xl"],
+.ios9-page [class*="rounded-lg"] {
+  border-radius: var(--ios9-radius);
+}
+
+.ios9-page [class*="bg-card"],
+.ios9-page [class*="bg-background"],
+.ios9-page [class*="bg-muted"] {
+  background-color: color-mix(in oklch, var(--background) 96%, var(--ios9-separator));
+}
+
+.ios9-page button,
+.ios9-page a,
+.ios9-page [role="button"],
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"],
+[data-slot="dialog-content"],
+[data-slot="sheet-content"] {
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease, transform 120ms ease;
+}
+
+.ios9-page button:active,
+.ios9-page a:active,
+.ios9-page [role="button"]:active,
+[data-slot="dropdown-menu-content"] button:active,
+[data-slot="popover-content"] button:active,
+[data-slot="dialog-content"] button:active {
+  opacity: 0.68;
+  transform: scale(0.985);
+}
+
+.ios9-page button:not(:disabled),
+.ios9-page [role="button"],
+[data-slot="dropdown-menu-content"] button:not(:disabled),
+[data-slot="popover-content"] button:not(:disabled),
+[data-slot="dialog-content"] button:not(:disabled) {
+  cursor: pointer;
+}
+
+.ios9-page button:disabled,
+.ios9-page [role="button"][aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.ios9-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.ios9-page textarea,
+.ios9-page select,
+[data-slot="popover-content"] input:not([type="checkbox"]):not([type="radio"]),
+[data-slot="dialog-content"] input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 2.75rem;
+  border-width: 1px;
+  border-color: var(--ios9-separator);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 1rem;
+  box-shadow: none;
+}
+
+.ios9-page input:focus,
+.ios9-page textarea:focus,
+.ios9-page select:focus,
+[data-slot="popover-content"] input:focus,
+[data-slot="dialog-content"] input:focus {
+  border-color: var(--ios9-blue);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ios9-blue) 18%, transparent);
+  outline: none;
+}
+
+.ios9-page label,
+.ios9-page [role="tablist"] {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.ios9-page table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ios9-page thead {
+  background: color-mix(in oklch, var(--ios9-surface) 88%, var(--ios9-separator));
+}
+
+.ios9-page th {
+  height: 2.75rem;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid var(--ios9-separator);
+  color: var(--ios9-label);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ios9-page td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--ios9-separator);
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+
+.ios9-page tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.ios9-page tbody tr {
+  background: var(--background);
+}
+
+.ios9-page tbody tr:hover {
+  background: color-mix(in oklch, var(--background) 96%, var(--ios9-blue));
+}
+
+.ios9-page [role="tablist"] {
+  display: inline-flex;
+  gap: 0.125rem;
+  border-bottom: 1px solid var(--ios9-separator);
+}
+
+.ios9-page [role="tab"] {
+  min-height: 2.5rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ios9-label);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.ios9-page [role="tab"][data-state="active"] {
+  border-bottom-color: var(--ios9-blue);
+  color: var(--ios9-blue);
+}
+
+.ios9-page [role="dialog"],
+[data-slot="dialog-content"] {
+  border: 1px solid var(--ios9-separator);
+  border-radius: 0.75rem;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 18px 50px oklch(0 0 0 / 0.18);
+}
+
+[data-slot="dropdown-menu-content"],
+[data-slot="popover-content"] {
+  border: 1px solid var(--ios9-separator);
+  border-radius: 0.5rem;
+  background: color-mix(in oklch, var(--background) 97%, transparent);
+  color: var(--foreground);
+  box-shadow: 0 10px 32px oklch(0 0 0 / 0.14);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+[data-slot="dropdown-menu-content"] [role="menuitem"],
+[data-slot="dropdown-menu-content"] [role="menuitemradio"],
+[data-slot="dropdown-menu-content"] [role="menuitemcheckbox"] {
+  min-height: 2.625rem;
+  border-radius: 0.375rem;
+  font-size: 0.875rem;
+}
+
+.ios9-page .rounded-full {
+  border-radius: 999px;
+}
+
+.ios9-page .shadow-lg,
+.ios9-page .shadow-xl,
+.ios9-page .shadow-2xl {
+  box-shadow: 0 1px 3px oklch(0 0 0 / 0.1), 0 8px 24px oklch(0 0 0 / 0.06);
+}
+
+.ios9-page [class*="gap-6"] {
+  gap: 1rem;
+}
+
+.ios9-page [class*="space-y-8"] > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 767px) {
+  .ios9-page {
+    font-size: 15px;
+  }
+
+  .ios9-page > * {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .ios9-page header {
+    min-height: 3rem;
+    padding-top: max(0.875rem, env(safe-area-inset-top));
+    padding-bottom: 0.625rem;
+  }
+
+  .ios9-page header h1,
+  .ios9-page header h2 {
+    font-size: 1.125rem;
+  }
+
+  .ios9-page [class*="grid-cols-2"],
+  .ios9-page [class*="grid-cols-3"],
+  .ios9-page [class*="grid-cols-4"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ios9-page [class*="grid"] > [class*="min-w-0"] {
+    min-width: 0;
+  }
+
+  .ios9-page [class*="truncate"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ios9-page table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ios9-page th,
+  .ios9-page td {
+    padding: 0.6875rem 0.75rem;
+  }
+
+  .ios9-page [role="dialog"] {
+    width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .ios9-page {
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ios9-page *,
+  [data-slot="dropdown-menu-content"] *,
+  [data-slot="popover-content"] *,
+  [data-slot="dialog-content"] * {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
 /* NEXUS-PRO:WATERMARK-HIDE:END */
 /* Overlay do badge oficial ocultado por conflito com UI custom.
    Bloco idempotente gerenciado pela extensão Nexus Pro.

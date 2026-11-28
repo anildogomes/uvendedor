@@ -373,7 +373,7 @@ function AppLayout() {
         <div className={cn("flex min-w-0 flex-1 flex-col transition-[padding] duration-200", mainPad)}>
           <AppTopbar slug={slug} />
 
-          <main className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+          <main className="ios9-page min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
             <Outlet />
           </main>
 

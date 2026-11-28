@@ -191,6 +191,122 @@
 }
 
 /* NEXUS-PRO:WATERMARK-HIDE:START */
+
+/*
+ * Padrão visual inspirado no iOS 9 para todas as páginas internas.
+ * A classe ios9-page é aplicada pelo layout principal e é herdada pelas
+ * páginas aninhadas, mantendo cabeçalhos, listas e cartões consistentes.
+ */
+.ios9-page {
+  --ios9-blue: oklch(0.58 0.16 250);
+  --ios9-separator: oklch(0.84 0.012 250);
+  --ios9-surface: oklch(0.985 0.004 250);
+  --ios9-label: oklch(0.42 0.025 250);
+  --ios9-radius: 0.5rem;
+}
+
+.ios9-page h1,
+.ios9-page h2,
+.ios9-page h3 {
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.ios9-page header {
+  border-bottom-color: var(--ios9-separator);
+}
+
+.ios9-page header h1 {
+  font-weight: 600;
+}
+
+.ios9-page a,
+.ios9-page button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ios9-page main,
+.ios9-page section,
+.ios9-page article {
+  min-width: 0;
+}
+
+.ios9-page [class*="rounded-2xl"],
+.ios9-page [class*="rounded-xl"],
+.ios9-page [class*="rounded-lg"] {
+  border-radius: var(--ios9-radius);
+}
+
+.ios9-page [class*="border-border"] {
+  border-color: var(--ios9-separator);
+}
+
+.ios9-page [class*="text-muted-foreground"] {
+  color: var(--ios9-label);
+}
+
+.ios9-page [class*="shadow"] {
+  box-shadow: 0 1px 2px oklch(0 0 0 / 0.08);
+}
+
+.ios9-page hr,
+.ios9-page [role="separator"] {
+  border-color: var(--ios9-separator);
+}
+
+.ios9-page ul,
+.ios9-page ol {
+  list-style: none;
+}
+
+.ios9-page a:focus-visible,
+.ios9-page button:focus-visible,
+.ios9-page input:focus-visible,
+.ios9-page select:focus-visible,
+.ios9-page textarea:focus-visible {
+  outline: 2px solid var(--ios9-blue);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .ios9-page {
+    font-size: 15px;
+  }
+
+  .ios9-page > * {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .ios9-page header {
+    padding-top: 1.25rem;
+    padding-bottom: 1.25rem;
+  }
+
+  .ios9-page [class*="grid-cols-2"],
+  .ios9-page [class*="grid-cols-3"],
+  .ios9-page [class*="grid-cols-4"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ios9-page [class*="grid"] > [class*="min-w-0"] {
+    min-width: 0;
+  }
+
+  .ios9-page [class*="truncate"] {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1279px) {
+  .ios9-page {
+    max-width: 72rem;
+    margin-inline: auto;
+  }
+}
+
+/* NEXUS-PRO:WATERMARK-HIDE:END */
 /* Overlay do badge oficial ocultado por conflito com UI custom.
    Bloco idempotente gerenciado pela extensão Nexus Pro.
    NÃO EDITAR manualmente — para reverter, remova o bloco inteiro. */

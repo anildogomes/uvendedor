@@ -377,43 +377,6 @@ function AppLayout() {
             <Outlet />
           </main>
 
-          {/* Navegação inferior mobile, no padrão iOS 9 */}
-          <nav
-            className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/90 px-2 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-1.5 shadow-[0_-8px_28px_rgba(0,0,0,0.08)] backdrop-blur-xl md:hidden"
-            aria-label="Navegação principal"
-          >
-            <div className="mx-auto grid max-w-md grid-cols-3 gap-1">
-              {navItems
-                .filter((item) => item.to !== "/app/$slug/finance" || isOwner)
-                .map(({ to, label, icon: Icon }) => {
-                  const active = pathname.startsWith(to.replace("$slug", slug));
-                  return (
-                    <Link
-                      key={to}
-                      to={to}
-                      params={{ slug }}
-                      aria-current={active ? "page" : undefined}
-                      className={cn(
-                        "flex min-h-[3.25rem] flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[10px] font-medium transition-colors",
-                        active
-                          ? "text-primary"
-                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "grid h-7 w-10 place-items-center rounded-full transition-colors",
-                          active && "bg-primary/10",
-                        )}
-                      >
-                        <Icon className={cn("h-[1.15rem] w-[1.15rem]", active && "stroke-[2.4]")} />
-                      </span>
-                      <span className="truncate leading-none">{label}</span>
-                    </Link>
-                  );
-                })}
-            </div>
-          </nav>
         </div>
       </div>
 

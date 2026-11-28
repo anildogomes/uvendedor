@@ -303,47 +303,63 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </DropdownMenu>
     </header>
 
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex items-end justify-center gap-3 bg-background px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 xl:hidden" aria-label="Navegação principal móvel">
-      <Button asChild variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isQuickAccessActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Abrir página de acesso rápido">
-        <Link to="/app/$slug/acesso-rapido" params={{ slug }}>
-          <LayoutGrid className="h-6 w-6" />
-        </Link>
-      </Button>
+    <nav
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-6 xl:hidden"
+      aria-label="Navegação principal móvel"
+    >
+      <div className="pointer-events-auto grid w-full max-w-md grid-cols-3 gap-1 rounded-[1.4rem] border border-white/70 bg-white/80 p-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.2),0_2px_8px_rgba(15,23,42,0.08)] backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-white/70">
+        <Button asChild variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Abrir página de acesso rápido" aria-current={isQuickAccessActive ? "page" : undefined}>
+          <Link to="/app/$slug/acesso-rapido" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
+            <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-all duration-200", isQuickAccessActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
+              <LayoutGrid className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
+            </span>
+            <span className="leading-none">Acesso rápido</span>
+          </Link>
+        </Button>
 
-      <Button asChild variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isDashboardActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Ir para o Dashboard">
-        <Link to="/app/$slug/dashboard" params={{ slug }}>
-          <Search className="h-6 w-6" />
-        </Link>
-      </Button>
+        <Button asChild variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Dashboard" aria-current={isDashboardActive ? "page" : undefined}>
+          <Link to="/app/$slug/dashboard" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
+            <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-all duration-200", isDashboardActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
+              <Search className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
+            </span>
+            <span className="leading-none">Home</span>
+          </Link>
+        </Button>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className={`h-12 w-12 rounded-xl p-0 ${isCreateActive ? "bg-[#00D564] text-black hover:bg-[#00D564]/90 hover:text-black" : "bg-black text-white hover:bg-black/90 hover:text-white"}`} aria-label="Criar">
-            <Plus className="h-7 w-7" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-64 rounded-xl p-2">
-          <DropdownMenuLabel className="px-2 pb-2 pt-1 text-xs text-muted-foreground">Criar</DropdownMenuLabel>
-          <DropdownMenuItem asChild className="rounded-lg py-2.5">
-            <Link to="/app/$slug/quotes/new" params={{ slug }} className="flex items-center gap-3">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><FileText className="h-4 w-4" /></span>
-              <span className="font-medium">Criar orçamento</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="rounded-lg py-2.5">
-            <Link to="/app/$slug/produtos/cadastrar" params={{ slug }} className="flex items-center gap-3">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Package className="h-4 w-4" /></span>
-              <span className="font-medium">Criar produto</span>
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild className="rounded-lg py-2.5">
-            <Link to="/app/$slug/customers" params={{ slug }} className="flex items-center gap-3">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
-              <span className="font-medium">Criar cliente</span>
-            </Link>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Criar">
+              <span className="flex h-full w-full flex-col items-center justify-center gap-1">
+                <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-all duration-200", isCreateActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
+                  <Plus className="h-[1.15rem] w-[1.15rem]" strokeWidth={2.4} />
+                </span>
+                <span className="leading-none">Mais</span>
+              </span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" side="top" sideOffset={12} className="w-64 rounded-2xl p-2">
+            <DropdownMenuLabel className="px-2 pb-2 pt-1 text-xs text-muted-foreground">Criar</DropdownMenuLabel>
+            <DropdownMenuItem asChild className="rounded-xl py-2.5">
+              <Link to="/app/$slug/quotes/new" params={{ slug }} className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><FileText className="h-4 w-4" /></span>
+                <span className="font-medium">Criar orçamento</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="rounded-xl py-2.5">
+              <Link to="/app/$slug/produtos/cadastrar" params={{ slug }} className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Package className="h-4 w-4" /></span>
+                <span className="font-medium">Criar produto</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="rounded-xl py-2.5">
+              <Link to="/app/$slug/customers" params={{ slug }} className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
+                <span className="font-medium">Criar cliente</span>
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </nav>
 
     <Dialog open={qrOpen} onOpenChange={setQrOpen}>

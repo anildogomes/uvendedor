@@ -51,7 +51,8 @@ function QuickAccessPage() {
               <Icon className="h-7 w-7" />
             </span>
             <span className="text-base font-semibold">{title}</span>
-            <span className="mt-1 text-xs text-muted-foreground">{description}</span>
+            {/* Subtítulos ocultos em celular e tablet; exibidos apenas em telas grandes */}
+            <span className="mt-1 hidden text-xs text-muted-foreground lg:block">{description}</span>
           </button>
         ))}
       </div>

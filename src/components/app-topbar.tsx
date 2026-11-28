@@ -162,12 +162,33 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </div>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
-        <Button asChild variant="ghost" size="sm" className="hidden h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted sm:inline-flex">
-          <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" aria-label="Abrir Meu Site">
-            <Store className="h-4 w-4" />
-            Meu Site
-          </a>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="hidden h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted sm:inline-flex" aria-label="Abrir menu do Meu Site">
+              <Store className="h-4 w-4" />
+              Meu Site
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={8} className="w-56">
+            <DropdownMenuLabel>Meu Site</DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+                <ExternalLink className="h-4 w-4" /> Abrir link
+              </a>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
+              <Share2 className="h-4 w-4" /> Compartilhar
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
+              <QrCode className="h-4 w-4" /> QR Code
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
+                <Settings className="h-4 w-4" /> Personalizar loja
+              </Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <DropdownMenu onOpenChange={(open) => { if (open) markAllRead(); }}>
           <DropdownMenuTrigger asChild>
             <span className="relative inline-flex">
@@ -266,11 +287,32 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       <p className="max-w-[190px] pt-2 text-sm font-semibold leading-5 text-black/90">
         O que vamos procurar{firstName ? `, ${firstName}` : ""}?
       </p>
-      <Button asChild variant="ghost" size="sm" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white">
-        <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" aria-label="Abrir Meu Site">
-          <Store className="h-5 w-5" />
-        </a>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site">
+            <Store className="h-5 w-5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={8} className="w-56">
+          <DropdownMenuLabel>Meu Site</DropdownMenuLabel>
+          <DropdownMenuItem asChild>
+            <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
+              <ExternalLink className="h-4 w-4" /> Abrir link
+            </a>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
+            <Share2 className="h-4 w-4" /> Compartilhar
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
+            <QrCode className="h-4 w-4" /> QR Code
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
+              <Settings className="h-4 w-4" /> Personalizar loja
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu da conta">

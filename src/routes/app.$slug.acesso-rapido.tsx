@@ -36,7 +36,6 @@ function QuickAccessPage() {
         </Button>
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">Acesso rápido</h1>
-          <p className="text-sm text-muted-foreground">Escolha uma área para acessar</p>
         </div>
       </div>
 

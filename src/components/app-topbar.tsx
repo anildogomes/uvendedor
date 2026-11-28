@@ -19,6 +19,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { performLogout } from "@/lib/logout";
 import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
+import { cn } from "@/lib/utils";
 
 type AppTopbarProps = {
   slug: string;

@@ -138,7 +138,7 @@ function FinancePage() {
         <Button variant="outline" size="sm" onClick={downloadCsv} disabled={!summary.details.length || isPending}>
           <ArrowDownToLine className="h-4 w-4" /> Exportar CSV
         </Button>
-      </div>
+      </header>
 
       <div className="mt-7 flex flex-wrap items-end gap-3 border-y border-border py-4">
         <div className="w-44">

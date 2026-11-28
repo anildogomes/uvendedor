@@ -517,7 +517,7 @@ function SearchPage() {
         <div id="uv-dashboard-search-slot" className="xl:hidden" />
         {/* Barra de Busca Principal */}
         <div className="mx-auto flex w-full max-w-4xl justify-center">
-        <PortalSlot desktopId="uv-header-search-slot" mobileId="uv-dashboard-search-slot" className="w-full">
+        <PortalSlot desktopId="uv-header-search-slot" mobileId="uv-dashboard-search-slot">
         <div className="space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />

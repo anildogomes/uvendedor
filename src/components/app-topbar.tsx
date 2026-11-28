@@ -108,7 +108,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               <DropdownMenuSubTrigger className="flex items-center gap-2">
                 <Store className="h-4 w-4" /> Loja virtual
               </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent align="start" sideOffset={6} className="w-56">
+              <DropdownMenuSubContent sideOffset={6} className="w-56">
                 <DropdownMenuItem asChild>
                   <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
                     <ExternalLink className="h-4 w-4" /> Abrir link

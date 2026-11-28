@@ -450,7 +450,7 @@ function OrdersPage() {
             </Link>
           </Button>
         </div>
-      </div>
+      </header>
 
       {/* Resumo — cada cartão também funciona como aba */}
       <div className="mt-5 grid grid-cols-2 gap-3">

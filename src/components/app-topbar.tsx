@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Menu, Search, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
+import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Search, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -82,7 +82,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Acesso rápido">
-              <Menu className="h-5 w-5" />
+              <LayoutGrid className="h-5 w-5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
@@ -365,7 +365,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <Button asChild variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
           <Link to="/app/$slug/acesso-rapido" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
             <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-all duration-200", isQuickAccessActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
-              <Menu className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
+              <LayoutGrid className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
             </span>
             <span className="leading-none">Navegar</span>
           </Link>

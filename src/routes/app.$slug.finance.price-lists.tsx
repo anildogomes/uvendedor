@@ -105,11 +105,11 @@ function PriceListsPage() {
           to="/app/$slug/finance"
           params={{ slug }}
           aria-label="Voltar para Financeiro"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3]"
         >
-          <ChevronRight className="h-5 w-5 rotate-180" />
+          <ArrowLeft className="h-6 w-6 stroke-[2.5]" />
         </Link>
-        <h2 className="text-2xl font-bold tracking-tight">Listas de preços</h2>
+        <h2 className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Listas de preços</h2>
       </div>
       <Link to="/app/$slug/finance" params={{ slug }} className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground xl:inline-flex">
         <ArrowLeft className="h-4 w-4" /> Financeiro

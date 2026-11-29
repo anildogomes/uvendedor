@@ -25,3 +25,38 @@ export function assignmentsQuery(companyId: string, productIds: string[]) {
     },
   });
 }
+
+/**
+ * Marcas distintas da loja.
+ * Usa a função SQL store_distinct_brands (SELECT DISTINCT + SECURITY INVOKER),
+ * evitando baixar uma linha por produto. O cache do React Query mantém a lista
+ * por 5 minutos, reduzindo o tráfego repetido para o Supabase.
+ */
+export function distinctBrandsQuery(companyId: string) {
+  return queryOptions({
+    queryKey: ["store-distinct-brands", companyId],
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("store_distinct_brands", { p_company_id: companyId });
+      if (error) throw error;
+      return ((data as string[] | null) ?? []).filter((b) => !!b && b.trim() !== "");
+    },
+  });
+}
+
+/**
+ * Categorias distintas da loja (mesma estratégia das marcas).
+ */
+export function distinctStoreCategoriesQuery(companyId: string) {
+  return queryOptions({
+    queryKey: ["store-distinct-categories", companyId],
+    staleTime: 5 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("store_distinct_categories", { p_company_id: companyId });
+      if (error) throw error;
+      return ((data as string[] | null) ?? []).filter((c) => !!c && c.trim() !== "");
+    },
+  });
+}

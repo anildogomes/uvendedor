@@ -97,7 +97,18 @@ function CadastrarPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-8">
-      <header className="mb-5">
+      <div className="mb-5 flex items-center gap-3 xl:hidden">
+        <Link
+          to="/app/$slug/produtos"
+          params={{ slug }}
+          aria-label="Voltar para Produtos"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Novo produto</h1>
+      </div>
+      <header className="mb-5 hidden xl:block">
         <h1 className="text-2xl font-semibold tracking-tight">Cadastrar Produto</h1>
         <p className="text-sm text-muted-foreground">Cadastre manualmente ou importe uma planilha.</p>
       </header>

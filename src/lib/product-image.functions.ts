@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const BUCKET = "product-images";
 const PUBLIC_MARK = `/storage/v1/object/public/${BUCKET}/`;
+const CACHE_CONTROL = "31536000";
 
 function extractStoragePath(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -11,7 +12,6 @@ function extractStoragePath(url: string | null | undefined): string | null {
   if (i === -1) return null;
   return url.substring(i + PUBLIC_MARK.length);
 }
-
 
 type AuthCtx = { supabase: import("@supabase/supabase-js").SupabaseClient; userId: string };
 
@@ -34,94 +34,120 @@ const uploadSchema = z.object({
   filename: z.string().min(1).max(120),
   contentType: z.string().min(1),
   dataBase64: z.string().min(1),
+  thumbnailDataBase64: z.string().min(1).optional(),
+  thumbnailContentType: z.literal("image/webp").optional(),
+}).superRefine((value, ctx) => {
+  if (Boolean(value.thumbnailDataBase64) !== Boolean(value.thumbnailContentType)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "A miniatura e seu tipo de conteúdo devem ser enviados juntos.",
+      path: ["thumbnailDataBase64"],
+    });
+  }
 });
+
+function safeImageExtension(filename: string, contentType: string): string {
+  const fromType = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+  const fromName = filename.split(".").pop()?.toLowerCase();
+  return fromName && ["jpg", "jpeg", "png", "webp"].includes(fromName) ? fromName : fromType;
+}
 
 export const uploadProductImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => uploadSchema.parse(d))
   .handler(async ({ data, context }) => {
-    console.log("[uploadProductImage] Iniciando upload para productId:", data.productId);
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Usa supabaseAdmin para evitar bloqueios de RLS no servidor
     const { data: product, error: prodErr } = await supabaseAdmin
       .from("products")
-      .select("id, company_id, image_url, name")
+      .select("id, company_id, image_url, image_thumbnail_url, name")
       .eq("id", data.productId)
       .maybeSingle();
-    console.log("[uploadProductImage] Produto buscado:", product, "Erro:", prodErr);
 
     if (prodErr) throw new Error(prodErr.message);
     if (!product) throw new Error("Produto não encontrado.");
     await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, false);
 
-    // Verificar/criar bucket
     const { data: bucket, error: bucketErr } = await supabaseAdmin.storage.getBucket(BUCKET);
-    console.log("[uploadProductImage] Bucket:", bucket, "Erro:", bucketErr);
-
+    if (bucketErr) throw new Error(bucketErr.message);
     if (!bucket) {
       const { error: createErr } = await supabaseAdmin.storage.createBucket(BUCKET, {
         public: true,
         fileSizeLimit: 5 * 1024 * 1024,
         allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"],
       });
-      console.log("[uploadProductImage] Bucket criado:", createErr);
-
       if (createErr && !createErr.message.toLowerCase().includes("already")) {
         throw new Error(createErr.message);
       }
     }
 
-    const ext = (data.filename.split(".").pop() || "jpg").toLowerCase();
-    const safeExt = ["jpg", "jpeg", "png", "webp"].includes(ext) ? ext : "jpg";
-    const path = `${product.company_id}/${product.id}-${Date.now()}.${safeExt}`;
-    console.log("[uploadProductImage] Path:", path);
+    const version = `${Date.now()}-${crypto.randomUUID()}`;
+    const originalPath = `${product.company_id}/${product.id}/${version}/original.${safeImageExtension(data.filename, data.contentType)}`;
+    const originalBuffer = Buffer.from(data.dataBase64, "base64");
 
-    const buffer = Buffer.from(data.dataBase64, "base64");
-    console.log("[uploadProductImage] Buffer size:", buffer.length);
-
-    const { error: upErr } = await supabaseAdmin.storage
+    const { error: originalUploadError } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, buffer, { contentType: data.contentType, upsert: true, cacheControl: "31536000" });
-    console.log("[uploadProductImage] Upload erro:", upErr);
+      .upload(originalPath, originalBuffer, {
+        contentType: data.contentType,
+        upsert: false,
+        cacheControl: CACHE_CONTROL,
+      });
+    if (originalUploadError) throw new Error(originalUploadError.message);
 
-    if (upErr) throw new Error(upErr.message);
+    const { data: originalPublic } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(originalPath);
+    const originalUrl = originalPublic?.publicUrl ?? null;
+    if (!originalUrl) throw new Error("Não foi possível obter a URL pública da imagem original.");
 
-    const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
-    console.log("[uploadProductImage] PublicUrl result:", pub);
-
-    const publicUrl = pub?.publicUrl ?? null;
-    console.log("[uploadProductImage] URL pública:", publicUrl);
-
-    if (!publicUrl) throw new Error("Não foi possível obter URL pública do arquivo.");
-
-    const { error: updErr } = await supabaseAdmin
-      .from("products")
-      .update({ image_url: publicUrl })
-      .eq("id", product.id);
-    console.log("[uploadProductImage] Update erro:", updErr);
-
-    if (updErr) throw new Error(updErr.message);
-
-    // Best-effort: delete previous storage object
-    const oldPath = extractStoragePath(product.image_url);
-    if (oldPath && oldPath !== path) {
-      console.log("[uploadProductImage] Removendo arquivo antigo:", oldPath);
-      await supabaseAdmin.storage.from(BUCKET).remove([oldPath]);
+    let thumbnailUrl: string | null = null;
+    if (data.thumbnailDataBase64 && data.thumbnailContentType) {
+      const thumbnailPath = `${product.company_id}/${product.id}/${version}/thumbnail.webp`;
+      const thumbnailBuffer = Buffer.from(data.thumbnailDataBase64, "base64");
+      const { error: thumbnailUploadError } = await supabaseAdmin.storage
+        .from(BUCKET)
+        .upload(thumbnailPath, thumbnailBuffer, {
+          contentType: data.thumbnailContentType,
+          upsert: false,
+          cacheControl: CACHE_CONTROL,
+        });
+      if (thumbnailUploadError) {
+        await supabaseAdmin.storage.from(BUCKET).remove([originalPath]);
+        throw new Error(thumbnailUploadError.message);
+      }
+      const { data: thumbnailPublic } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(thumbnailPath);
+      thumbnailUrl = thumbnailPublic?.publicUrl ?? null;
+      if (!thumbnailUrl) {
+        await supabaseAdmin.storage.from(BUCKET).remove([originalPath]);
+        throw new Error("Não foi possível obter a URL pública da miniatura.");
+      }
     }
 
-    // Audit log - registro de upload de imagem
+    const changes: { image_url: string; image_thumbnail_url?: string | null } = { image_url: originalUrl };
+    if (thumbnailUrl) changes.image_thumbnail_url = thumbnailUrl;
+
+    const { error: updateError } = await supabaseAdmin
+      .from("products")
+      .update(changes)
+      .eq("id", product.id)
+      .eq("company_id", product.company_id);
+    if (updateError) {
+      const paths = thumbnailUrl
+        ? [originalPath, extractStoragePath(thumbnailUrl)].filter((path): path is string => Boolean(path))
+        : [originalPath];
+      await supabaseAdmin.storage.from(BUCKET).remove(paths);
+      throw new Error(updateError.message);
+    }
+
+    // Os arquivos anteriores são deliberadamente preservados para permitir rollback e conversão controlada.
     try {
       const userId = (context as { userId?: string }).userId ?? null;
       let userName = "Usuário";
       if (userId) {
-        const { data: prof } = await supabaseAdmin
+        const { data: profile } = await supabaseAdmin
           .from("profiles")
           .select("name, email")
           .eq("id", userId)
           .maybeSingle();
-        userName = prof?.name || prof?.email || "Usuário";
+        userName = profile?.name || profile?.email || "Usuário";
       }
       await supabaseAdmin.from("audit_log").insert({
         company_id: product.company_id,
@@ -130,15 +156,14 @@ export const uploadProductImage = createServerFn({ method: "POST" })
         action: "product.image.upload",
         entity_type: "product",
         entity_id: product.id,
-        entity_name: (product as { name?: string | null }).name ?? "Produto",
-        metadata: { image_url: publicUrl },
+        entity_name: product.name ?? "Produto",
+        metadata: { image_url: originalUrl, image_thumbnail_url: thumbnailUrl },
       });
-    } catch (auditErr) {
-      console.error("[uploadProductImage] Falha ao registrar audit_log:", auditErr);
+    } catch (auditError) {
+      console.error("[uploadProductImage] Falha ao registrar audit_log:", auditError);
     }
 
-    console.log("[uploadProductImage] SUCESSO - URL:", publicUrl);
-    return { url: publicUrl };
+    return { url: originalUrl, thumbnailUrl };
   });
 
 const removeSchema = z.object({ productId: z.string().uuid() });
@@ -149,26 +174,25 @@ export const removeProductImage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: product, error: prodErr } = await context.supabase
+    const { data: product, error: productError } = await context.supabase
       .from("products")
-      .select("id, company_id, image_url")
+      .select("id, company_id, image_url, image_thumbnail_url")
       .eq("id", data.productId)
       .maybeSingle();
-    if (prodErr) throw new Error(prodErr.message);
+    if (productError) throw new Error(productError.message);
     if (!product) throw new Error("Produto não encontrado.");
     await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, true);
 
-    const path = extractStoragePath(product.image_url);
-    if (path) {
-      await supabaseAdmin.storage.from(BUCKET).remove([path]);
-    }
+    const paths = [extractStoragePath(product.image_url), extractStoragePath(product.image_thumbnail_url)]
+      .filter((path): path is string => Boolean(path));
+    if (paths.length > 0) await supabaseAdmin.storage.from(BUCKET).remove(paths);
 
-    const { error: updErr } = await supabaseAdmin
+    const { error: updateError } = await context.supabase
       .from("products")
-      .update({ image_url: null })
+      .update({ image_url: null, image_thumbnail_url: null })
       .eq("id", product.id)
       .eq("company_id", product.company_id);
-    if (updErr) throw new Error(updErr.message);
+    if (updateError) throw new Error(updateError.message);
 
     return { ok: true };
   });

@@ -88,9 +88,9 @@ function OcultosPage() {
           to="/app/$slug/produtos"
           params={{ slug }}
           aria-label="Voltar para Produtos"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3]"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft className="h-6 w-6 stroke-[2.5]" />
         </Link>
         <h1 className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Produtos ocultos</h1>
       </div>

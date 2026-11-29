@@ -469,7 +469,7 @@ function OrdersPage() {
         </div>
       )}
 
-      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8", mobileSalesMenuOpen && "hidden lg:block")}>
+      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-6xl lg:py-10", mobileSalesMenuOpen && "hidden lg:block")}>
       {/* Cabeçalho */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
@@ -478,8 +478,8 @@ function OrdersPage() {
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Vendas</p>
-            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">Pedidos</h1>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Orçamentos em aberto e pedidos fechados da sua empresa.</p>
+            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl lg:text-[36px] lg:font-bold lg:tracking-[-0.045em]">Pedidos</h1>
+            
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -525,7 +525,7 @@ function OrdersPage() {
       </div>
 
       {/* Barra de filtros */}
-      <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
+      <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-6 lg:rounded-[24px] lg:p-4 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -623,7 +623,7 @@ function OrdersPage() {
               ))}
             </ul>
             {/* Desktop: linhas expansíveis */}
-            <ul className="hidden divide-y divide-border/60 overflow-hidden rounded-xl border border-border/60 bg-background sm:block">
+            <ul className="hidden divide-y divide-black/[0.06] overflow-hidden rounded-xl border border-white/70 bg-white/80 shadow-[0_14px_40px_rgba(0,0,0,0.06)] backdrop-blur-2xl sm:block lg:rounded-[24px]">
               {sorted.map((r) => {
                 const items = r.quote_items ?? [];
                 const itemCount = items.length;
@@ -631,8 +631,8 @@ function OrdersPage() {
                 const isOpen = expanded[r.id];
                 const isClosed = CLOSED_STATUSES.has(r.status ?? "");
                 return (
-                  <li key={r.id} className="group transition-colors hover:bg-muted/30">
-                    <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
+                  <li key={r.id} className="group transition-colors hover:bg-[#0a84ff]/[0.04]">
+                    <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 lg:px-6 lg:py-4">
                       <button
                         type="button"
                         onClick={() => toggleExpand(r.id)}
@@ -660,7 +660,7 @@ function OrdersPage() {
                             {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
                           </p>
                         </div>
-                        <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base">
+                        <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base lg:text-lg lg:tracking-[-0.02em]">
                           {brl.format(Number(r.total ?? 0))}
                         </span>
                       </button>
@@ -669,7 +669,7 @@ function OrdersPage() {
                         {!isClosed && (
                           <Button
                             size="sm"
-                            className="h-8 gap-1 px-2.5"
+                            className="h-8 gap-1 rounded-full px-3"
                             onClick={() => handleApprove(r)}
                             disabled={busyId === r.id}
                           >
@@ -790,7 +790,7 @@ function StatCard({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-[22px] lg:p-6 lg:shadow-[0_10px_28px_rgba(0,0,0,0.05)] lg:hover:-translate-y-0.5 lg:hover:shadow-[0_16px_36px_rgba(0,0,0,0.08)]",
         active
           ? "border-primary/40 bg-primary/5 ring-1 ring-primary/25"
           : "border-border bg-background hover:bg-muted/40",
@@ -800,7 +800,7 @@ function StatCard({
         {icon}
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums leading-none">{count}</div>
+      <div className="mt-2 text-2xl font-semibold tabular-nums leading-none lg:mt-3 lg:text-4xl lg:font-bold lg:tracking-[-0.04em]">{count}</div>
       <div className="mt-1 text-xs text-muted-foreground tabular-nums">{brl.format(total)}</div>
     </button>
   );

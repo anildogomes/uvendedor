@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Check, Plus, Search, Trash2, MessageCircle } from "lucide-react";
+import { ArrowLeft, Check, Plus, Search, Trash2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
@@ -429,7 +429,17 @@ function NewQuotePage() {
     <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
       <DialogContent className="flex h-[100svh] max-w-none flex-col gap-0 rounded-none border-0 bg-[#f2f2f7]/95 p-0 backdrop-blur-xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[22px] sm:border sm:bg-background/95">
         <DialogHeader className="space-y-1 border-b border-black/[0.06] bg-white/75 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl sm:px-6 sm:pt-5">
-          <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em] sm:text-xl">Novo orçamento</DialogTitle>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={closeAndBack}
+              aria-label="Voltar"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-700 active:scale-95 lg:hidden"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </button>
+            <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em] sm:text-xl">Novo orçamento</DialogTitle>
+          </div>
           <p className="text-xs text-muted-foreground sm:text-sm">
             Etapa {step} de 3 — {STEP_LABELS[step - 1]}
           </p>

@@ -219,10 +219,10 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   const navigate = useNavigate();
 
   const items = [
-    { label: "Novo orçamento", description: "Crie um orçamento para o cliente", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
-    { label: "Lista de pedidos", description: "Acompanhe vendas e orçamentos", icon: ClipboardList, color: "bg-[#30d158]/14 text-[#16803b]", onClick: onOpenList },
-    { label: "Clientes", description: "Consulte cadastros e contatos", icon: Users, color: "bg-[#bf5af2]/14 text-[#8944ab]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
-    { label: "Lixeira", description: "Recupere ou exclua pedidos", icon: Trash2, color: "bg-[#ff453a]/12 text-[#d70015]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+    { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Lista de pedidos", icon: ClipboardList, color: "bg-[#30d158]/14 text-[#16803b]", onClick: onOpenList },
+    { label: "Clientes", icon: Users, color: "bg-[#bf5af2]/14 text-[#8944ab]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
+    { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]/12 text-[#d70015]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
   ];
 
   return (
@@ -233,7 +233,7 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
         </div>
 
         <nav className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150" aria-label="Menu de vendas">
-          {items.map(({ label, description, icon: Icon, color, onClick }, index) => (
+          {items.map(({ label, icon: Icon, color, onClick }) => (
             <button
               key={label}
               type="button"
@@ -245,7 +245,6 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[17px] font-semibold tracking-[-0.025em]">{label}</span>
-                <span className="mt-0.5 block truncate text-[13px] text-black/45">{description}</span>
               </span>
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.035] text-black/25 transition-transform group-active:translate-x-0.5">
                 <ChevronRight className="h-[17px] w-[17px]" />
@@ -254,17 +253,6 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
           ))}
         </nav>
 
-        <div className="mt-5 overflow-hidden rounded-[24px] border border-white/80 bg-white/62 p-4 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl">
-          <div className="flex items-start gap-3.5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[15px] bg-[#30d158]/14 text-[#16803b] shadow-sm">
-              <ClipboardList className="h-[22px] w-[22px] stroke-[2.1]" />
-            </span>
-            <div>
-              <p className="text-[17px] font-semibold tracking-[-0.025em]">Tudo em um só lugar</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-black/48">Pedidos, orçamentos, clientes e lixeira organizados para você seguir mais rápido.</p>
-            </div>
-          </div>
-        </div>
       </main>
     </div>
   );

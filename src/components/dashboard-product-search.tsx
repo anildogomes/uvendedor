@@ -28,8 +28,8 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
     <div {...props} className={cn("relative min-w-0", className)} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setActive(-1); }
     }}>
-      <div className="flex h-[52px] min-w-0 items-center gap-2 rounded-full border-2 border-black bg-white px-3 transition-shadow focus-within:shadow-[0_0_0_3px_rgba(0,0,0,0.12)] sm:h-[62px] sm:gap-3 sm:px-5">
-        {filter && <div className="flex min-w-0 shrink-0 items-center self-stretch border-r border-neutral-800 py-3 pr-2 sm:pr-3">{filter}</div>}
+      <div className="flex h-[52px] min-w-0 items-center gap-2 rounded-full border-2 border-black bg-white px-3 shadow-sm transition-all duration-200 hover:shadow-md focus-within:shadow-[0_0_0_4px_rgba(0,0,0,0.10)] sm:h-[62px] sm:gap-3 sm:px-6">
+        {filter && <div className="flex min-w-0 shrink-0 items-center self-stretch my-3 border-r border-neutral-300 pr-2 sm:pr-4">{filter}</div>}
         <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
           aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
           autoComplete="off" value={query} placeholder="Busque por descrição, referência ou marca" autoFocus
@@ -49,10 +49,10 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
               else { setFocused(false); event.currentTarget.blur(); }
             }
           }} />
-        {query && <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-full text-black" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
-        {tools && <div className="shrink-0 text-black [&_button]:h-11 [&_button]:w-11 [&_button]:text-black [&_svg]:h-[30px] [&_svg]:w-[30px] [&_svg]:stroke-[1.75]">{tools}</div>}
+        {query && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-black" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
+        {tools && <div className="shrink-0 text-black [&_button]:h-11 [&_button]:w-11 [&_button]:rounded-full [&_button]:text-black [&_button]:transition-colors [&_button:hover]:bg-neutral-100 [&_svg]:h-[30px] [&_svg]:w-[30px] [&_svg]:stroke-[1.75]">{tools}</div>}
       </div>
-      {open && <div className="absolute top-full z-40 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
+      {open && <div className="absolute top-full z-40 mt-2 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-popover text-popover-foreground shadow-xl">
         {loading ? <div role="status" className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Buscando produtos…</div>
           : suggestions.length ? <ul id={listId} role="listbox" aria-label="Sugestões de produtos" className="max-h-80 overflow-y-auto py-1">
             {suggestions.map((suggestion, index) => <li key={suggestion} role="option" id={`${listId}-${index}`} aria-selected={index === activeIndex}>

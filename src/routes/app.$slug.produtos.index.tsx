@@ -125,9 +125,9 @@ function ProdutosPage() {
                 type="button"
                 onClick={() => setCategoriesOpen(false)}
                 aria-label="Voltar para Produtos"
-                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.38)] ring-4 ring-[#0a84ff]/15 transition active:scale-90"
               >
-                <ArrowLeft className="h-5 w-5" />
+                <ArrowLeft className="h-6 w-6 stroke-[2.6]" />
               </button>
               <span className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Categorias</span>
             </div>

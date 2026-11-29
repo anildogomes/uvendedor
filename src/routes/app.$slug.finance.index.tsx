@@ -169,8 +169,8 @@ function FinanceReport({ onBack }: { onBack: () => void }) {
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl overflow-hidden px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
       <div className="mb-5 flex items-center gap-3 xl:hidden">
-        <button type="button" onClick={onBack} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-foreground transition active:scale-95">
-          <ChevronLeft className="h-5 w-5" />
+        <button type="button" onClick={onBack} aria-label="Voltar" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.38)] ring-4 ring-[#0a84ff]/15 transition active:scale-90">
+          <ChevronLeft className="h-6 w-6 stroke-[2.6]" />
         </button>
         <h2 className="text-xl font-semibold">Relatórios de vendas</h2>
       </div>

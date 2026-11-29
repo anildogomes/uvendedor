@@ -83,20 +83,31 @@ function OcultosPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
+      <div className="mb-5 flex items-center gap-3 xl:hidden">
+        <Link
+          to="/app/$slug/produtos"
+          params={{ slug }}
+          aria-label="Voltar para Produtos"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Produtos ocultos</h1>
+      </div>
       <Link
         to="/app/$slug/produtos"
         params={{ slug }}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground xl:inline-flex"
       >
         <ArrowLeft className="h-4 w-4" /> Voltar para Produtos
       </Link>
 
       <header className="mb-5 flex items-start gap-3">
-        <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+        <div className="hidden h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary xl:grid">
           <EyeOff className="h-5 w-5" />
         </div>
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold">Produtos Ocultos</h1>
+          <h1 className="hidden text-xl font-semibold xl:block">Produtos Ocultos</h1>
           <p className="text-sm text-muted-foreground">
             Estes produtos não aparecem nas buscas do CRM nem na loja virtual. Clique em
             &quot;Mostrar novamente&quot; para restaurá-los.

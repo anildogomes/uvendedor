@@ -1,5 +1,5 @@
-import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { Truck, Tag } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { Truck, Tag, ArrowLeft } from "lucide-react";
 
 export const Route = createFileRoute("/app/$slug/suppliers")({
   head: () => ({ meta: [{ title: "Fornecedores — Uvendedor" }] }),
@@ -10,7 +10,19 @@ function SuppliersPage() {
   const { slug } = Route.useParams();
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-5 flex items-center gap-3 xl:hidden">
+        <Link
+          to="/app/$slug/produtos"
+          params={{ slug }}
+          aria-label="Voltar para Produtos"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Fornecedores</h1>
+      </div>
+
+      <div className="mb-6 hidden items-center gap-3 xl:flex">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
           <Truck className="h-5 w-5" />
         </div>

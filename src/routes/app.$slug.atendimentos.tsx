@@ -294,14 +294,25 @@ function AtendimentosPage() {
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto">
-      <nav aria-label="breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
-        <Link to="/app/$slug/customers" params={{ slug }} className="hover:text-foreground">Clientes</Link>
+      <div className="flex items-center gap-3 lg:hidden">
+        <Link
+          to="/app/$slug/orders"
+          params={{ slug }}
+          aria-label="Voltar para Vendas"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+        >
+          <ChevronRight className="h-5 w-5 rotate-180" />
+        </Link>
+        <h2 className="text-2xl font-bold tracking-tight">Agendamentos</h2>
+      </div>
+      <nav aria-label="breadcrumb" className="hidden items-center gap-1 text-xs text-muted-foreground lg:flex">
+        <Link to="/app/$slug/orders" params={{ slug }} className="hover:text-foreground">Vendas</Link>
         <ChevronRight className="h-3 w-3" />
         <span className="text-foreground">Agendamentos</span>
       </nav>
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div>
+        <div className="hidden lg:block">
           <h1 className="text-2xl font-bold tracking-tight">Agendamentos</h1>
           <p className="text-sm text-muted-foreground">Centro operacional de contatos, follow-ups e visitas.</p>
         </div>

@@ -27,9 +27,9 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/atendimentos")({
   head: () => ({ meta: [
-    { title: "Atendimentos — Uvendedor" },
+    { title: "Agendamentos — Uvendedor" },
     { name: "description", content: "Acompanhe contatos, retornos e visitas dos seus clientes no CRM Uvendedor." },
-    { property: "og:title", content: "Atendimentos — Uvendedor" },
+    { property: "og:title", content: "Agendamentos — Uvendedor" },
     { property: "og:description", content: "Acompanhamento de contatos, retornos e visitas no CRM Uvendedor." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary" },
@@ -236,7 +236,7 @@ function AtendimentosPage() {
       .update({ status: "concluido", completed_at: new Date().toISOString(), last_contact_at: new Date().toISOString() })
       .eq("id", id);
     if (error) return toast.error(error.message);
-    toast.success("Atendimento concluído.");
+    toast.success("Agendamento concluído.");
     load();
   };
 
@@ -259,13 +259,13 @@ function AtendimentosPage() {
 
   const removeOne = async (id: string) => {
     if (!canDeleteInteractions) {
-      toast.error("Você não tem permissão para excluir atendimentos.");
+      toast.error("Você não tem permissão para excluir agendamentos.");
       return;
     }
-    if (!confirm("Excluir este atendimento? Esta ação não pode ser desfeita.")) return;
+    if (!confirm("Excluir este agendamento? Esta ação não pode ser desfeita.")) return;
     const { error } = await supabase.from("service_interactions" as any).delete().eq("id", id);
     if (error) return toast.error(error.message);
-    toast.success("Atendimento excluído.");
+    toast.success("Agendamento excluído.");
     load();
   };
 
@@ -297,16 +297,16 @@ function AtendimentosPage() {
       <nav aria-label="breadcrumb" className="flex items-center gap-1 text-xs text-muted-foreground">
         <Link to="/app/$slug/customers" params={{ slug }} className="hover:text-foreground">Clientes</Link>
         <ChevronRight className="h-3 w-3" />
-        <span className="text-foreground">Atendimentos</span>
+        <span className="text-foreground">Agendamentos</span>
       </nav>
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Atendimentos</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Agendamentos</h1>
           <p className="text-sm text-muted-foreground">Centro operacional de contatos, follow-ups e visitas.</p>
         </div>
         <Button onClick={() => setOpenNew(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> Novo Atendimento
+          <Plus className="h-4 w-4" /> Novo Agendamento
         </Button>
       </div>
 
@@ -486,7 +486,7 @@ function InteractionList({
     return <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>;
   }
   if (!items.length) {
-    return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Nenhum atendimento.</CardContent></Card>;
+    return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Nenhum agendamento.</CardContent></Card>;
   }
 
   return (
@@ -733,7 +733,7 @@ function TimelineDialog({ customer, items, onClose }: {
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{customer.name}</DialogTitle>
-          <DialogDescription>Histórico completo de atendimentos.</DialogDescription>
+          <DialogDescription>Histórico completo de agendamentos.</DialogDescription>
         </DialogHeader>
         <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
           {list.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Sem registros.</p>}
@@ -833,7 +833,7 @@ function InteractionDialog({
     }
     setBusy(false);
     if (error) return toast.error(error.message);
-    toast.success(editing ? "Atendimento atualizado." : "Atendimento registrado.");
+    toast.success(editing ? "Agendamento atualizado." : "Agendamento registrado.");
     onSaved();
   };
 
@@ -841,7 +841,7 @@ function InteractionDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{editing ? "Editar atendimento" : "Novo atendimento"}</DialogTitle>
+          <DialogTitle>{editing ? "Editar agendamento" : "Novo agendamento"}</DialogTitle>
           <DialogDescription>Registre o contato, agende retornos e acompanhe o pipeline.</DialogDescription>
         </DialogHeader>
 
@@ -881,7 +881,7 @@ function InteractionDialog({
           </div>
 
           <Input placeholder="Assunto" value={subject} onChange={(e) => setSubject(e.target.value)} />
-          <Textarea placeholder="Descrição do atendimento" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
+          <Textarea placeholder="Descrição do agendamento" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
 
           <div className="grid md:grid-cols-2 gap-3">
             <div>
@@ -912,7 +912,7 @@ function InteractionDialog({
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={save} disabled={busy}>
             {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {editing ? "Salvar" : "Criar atendimento"}
+            {editing ? "Salvar" : "Criar agendamento"}
           </Button>
         </DialogFooter>
       </DialogContent>

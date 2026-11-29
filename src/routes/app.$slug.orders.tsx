@@ -507,8 +507,8 @@ function OrdersPage() {
       {/* PC: seletor compacto no lugar dos boxes */}
       <div className="mt-8 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:flex">
         {([
-          { k: "open", label: `Em aberto (${open.length})` },
-          { k: "closed", label: `Fechados (${closed.length})` },
+          { k: "open", label: `Orçamentos (${open.length})` },
+          { k: "closed", label: `Pedidos (${closed.length})` },
         ] as { k: TabKey; label: string }[]).map((t) => (
           <button
             key={t.k}
@@ -529,7 +529,7 @@ function OrdersPage() {
       <div className="mt-5 grid grid-cols-2 gap-3 lg:hidden">
         <StatCard
           icon={<Clock className="h-4 w-4" />}
-          label="Em aberto"
+          label="Orçamentos"
           count={open.length}
           total={openTotal}
           active={tab === "open"}
@@ -537,7 +537,7 @@ function OrdersPage() {
         />
         <StatCard
           icon={<Check className="h-4 w-4" />}
-          label="Fechados"
+          label="Pedidos"
           count={closed.length}
           total={closedTotal}
           active={tab === "closed"}

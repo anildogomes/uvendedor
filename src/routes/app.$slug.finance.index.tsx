@@ -271,10 +271,6 @@ function FinanceReport({ onBack }: { onBack: () => void }) {
                 </section>
               </>}
           </>}
-      <div className="mt-12 flex flex-wrap gap-3 border-t border-border pt-6">
-        <Button variant="outline" asChild><Link to="/app/$slug/finance/price-lists" params={{ slug }}><Tag className="h-4 w-4" /> Listas de preços</Link></Button>
-        <Button variant="outline" asChild><Link to="/app/$slug/finance/payment-rules" params={{ slug }}><Receipt className="h-4 w-4" /> Regras de pagamento</Link></Button>
-      </div>
     </div>
   );
 }

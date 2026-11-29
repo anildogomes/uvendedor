@@ -2,7 +2,7 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, Headphones } from "lucide-react";
+import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, Headphones, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -469,8 +469,19 @@ function CustomersPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mb-5 flex items-center gap-3 lg:hidden">
+        <Link
+          to="/app/$slug/orders"
+          params={{ slug }}
+          aria-label="Voltar"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
+      </div>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
+        <div className="hidden items-center gap-3 lg:flex">
           <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
             <Users className="h-5 w-5" />
           </div>

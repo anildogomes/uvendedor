@@ -124,13 +124,16 @@ function TrashPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <Button variant="ghost" size="sm" asChild>
-          <Link to="/app/$slug/orders" params={{ slug }}>
-            <ArrowLeft className="mr-1 h-4 w-4" /> Pedidos
-          </Link>
-        </Button>
-        <h1 className="text-2xl font-semibold">Lixeira</h1>
+      <div className="mb-4 flex items-center gap-3">
+        <Link
+          to="/app/$slug/orders"
+          params={{ slug }}
+          aria-label="Voltar"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </Link>
+        <h1 className="text-2xl font-bold tracking-tight">Lixeira</h1>
       </div>
       <p className="mb-4 text-sm text-muted-foreground">
         Orçamentos e pedidos excluídos ficam aqui. Você pode recuperá-los ou excluí-los

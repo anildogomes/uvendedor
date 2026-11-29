@@ -277,7 +277,7 @@ function OrdersPage() {
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
   const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
   const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
-  const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(true);
+  const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -475,12 +475,12 @@ function OrdersPage() {
       {/* Cabeçalho */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm lg:h-14 lg:w-14 lg:rounded-[18px] lg:bg-gradient-to-br lg:from-[#0a84ff] lg:to-[#5e5ce6] lg:text-white lg:shadow-[0_10px_24px_rgba(10,132,255,0.35)]">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_10px_24px_rgba(10,132,255,0.35)] lg:h-14 lg:w-14 lg:rounded-[18px]">
             <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary lg:hidden">Vendas</p>
-            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl lg:text-[36px] lg:font-bold lg:tracking-[-0.045em]"><span className="lg:hidden">Pedidos</span><span className="hidden lg:inline">Vendas</span></h1>
+            
+            <h1 className="mt-0.5 text-[1.9rem] font-bold leading-tight tracking-[-0.045em] sm:text-3xl lg:text-[36px]">Vendas</h1>
             
           </div>
         </div>
@@ -513,7 +513,7 @@ function OrdersPage() {
       </header>
 
       {/* PC: seletor compacto no lugar dos boxes */}
-      <div className="mt-8 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:flex">
+      <div className="mt-6 flex w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8">
         {([
           { k: "open", label: `Orçamentos (${open.length})` },
           { k: "closed", label: `Pedidos (${closed.length})` },
@@ -534,7 +534,7 @@ function OrdersPage() {
       </div>
 
       {/* Resumo — cada cartão também funciona como aba (somente celular/tablet) */}
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:hidden">
+      <div className="hidden">
         <StatCard
           icon={<Clock className="h-4 w-4" />}
           label="Orçamentos"
@@ -635,7 +635,7 @@ function OrdersPage() {
         ) : (
           <>
             {/* Mobile: linha com swipe */}
-            <ul className="divide-y divide-black/[0.05] overflow-hidden rounded-[20px] border border-white/70 bg-white/72 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl sm:hidden">
+            <ul className="hidden">
               {sorted.map((r) => (
                 <MobileOrderRow
                   key={r.id}
@@ -652,7 +652,7 @@ function OrdersPage() {
               ))}
             </ul>
             {/* Desktop: linhas expansíveis */}
-            <ul className="hidden divide-y divide-black/[0.05] overflow-hidden rounded-xl border border-black/[0.05] bg-white/90 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl sm:block lg:rounded-[30px]">
+            <ul className="divide-y divide-black/[0.05] overflow-hidden rounded-[24px] border border-black/[0.05] bg-white/90 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl lg:rounded-[30px]">
               {sorted.map((r) => {
                 const items = r.quote_items ?? [];
                 const itemCount = items.length;

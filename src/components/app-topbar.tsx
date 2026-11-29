@@ -290,13 +290,14 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     </header>
 
     <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-emerald-500/45 via-emerald-500/15 to-background/90 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-foreground backdrop-blur-xl xl:hidden">
-      <p className="min-w-0 flex-1 text-xl font-bold leading-6 tracking-tight text-foreground">
+      <p className="min-w-0 flex-1 text-base font-bold leading-5 tracking-tight text-foreground">
         O que vamos procurar{firstName ? `, ${firstName}` : ""}?
       </p>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site">
+          <Button variant="ghost" size="sm" className="h-12 shrink-0 gap-1.5 rounded-full bg-black px-4 text-sm font-semibold text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site">
             <Store className="h-5 w-5" />
+            <span>Meu Site</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} className="w-56">

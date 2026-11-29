@@ -28,12 +28,13 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
     <div {...props} className={cn("relative min-w-0", className)} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setActive(-1); }
     }}>
-      <div className="flex h-[52px] min-w-0 items-center gap-2 rounded-full border-2 border-black bg-white px-3 shadow-sm transition-all duration-200 hover:shadow-md focus-within:shadow-[0_0_0_4px_rgba(0,0,0,0.10)] sm:h-[62px] sm:gap-3 sm:px-6">
-        {filter && <div className="flex min-w-0 shrink-0 items-center self-stretch my-3 border-r border-neutral-300 pr-2 sm:pr-4">{filter}</div>}
+      <div className="group flex h-[52px] min-w-0 items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-100/80 px-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur transition-all duration-200 hover:bg-neutral-100 focus-within:border-primary/60 focus-within:bg-white focus-within:shadow-[0_8px_30px_rgba(0,0,0,0.08)] focus-within:ring-4 focus-within:ring-primary/15 sm:h-[60px] sm:gap-3 sm:px-3">
+        {filter && <div className="flex min-w-0 shrink-0 items-center rounded-full bg-white px-2 shadow-sm ring-1 ring-neutral-200 transition-colors hover:ring-neutral-300 sm:px-3">{filter}</div>}
+        <Search className="ml-1 h-5 w-5 shrink-0 text-neutral-400 transition-colors group-focus-within:text-primary" aria-hidden />
         <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
           aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
           autoComplete="off" value={query} placeholder="Busque por descrição, referência ou marca" autoFocus
-          className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm text-black outline-none placeholder:text-neutral-700 sm:text-base [&::-webkit-search-cancel-button]:hidden"
+          className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 sm:text-base [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => setFocused(true)} onChange={(event) => { setFocused(true); setActive(-1); onChange(event.target.value); }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -49,16 +50,16 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
               else { setFocused(false); event.currentTarget.blur(); }
             }
           }} />
-        {query && <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 rounded-full text-neutral-700 transition-colors hover:bg-neutral-100 hover:text-black" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
-        {tools && <div className="shrink-0 text-black [&_button]:h-11 [&_button]:w-11 [&_button]:rounded-full [&_button]:text-black [&_button]:transition-colors [&_button:hover]:bg-neutral-100 [&_svg]:h-[30px] [&_svg]:w-[30px] [&_svg]:stroke-[1.75]">{tools}</div>}
+        {query && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 rounded-full bg-neutral-200/70 text-neutral-700 transition-colors hover:bg-neutral-300 hover:text-black [&_svg]:h-4 [&_svg]:w-4" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
+        {tools && <div className="shrink-0 text-neutral-800 [&_button]:h-10 [&_button]:w-10 [&_button]:rounded-full [&_button]:text-neutral-800 [&_button]:transition-colors [&_button:hover]:bg-white [&_button:hover]:shadow-sm [&_svg]:h-6 [&_svg]:w-6 [&_svg]:stroke-[1.75]">{tools}</div>}
       </div>
-      {open && <div className="absolute top-full z-40 mt-2 w-full overflow-hidden rounded-2xl border border-neutral-200 bg-popover text-popover-foreground shadow-xl">
+      {open && <div className="absolute top-full z-40 mt-3 w-full overflow-hidden rounded-3xl border border-neutral-200/80 bg-popover p-1.5 text-popover-foreground shadow-[0_20px_50px_rgba(0,0,0,0.12)]">
         {loading ? <div role="status" className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Buscando produtos…</div>
-          : suggestions.length ? <ul id={listId} role="listbox" aria-label="Sugestões de produtos" className="max-h-80 overflow-y-auto py-1">
+          : suggestions.length ? <ul id={listId} role="listbox" aria-label="Sugestões de produtos" className="max-h-80 overflow-y-auto">
             {suggestions.map((suggestion, index) => <li key={suggestion} role="option" id={`${listId}-${index}`} aria-selected={index === activeIndex}>
-              <Button type="button" variant="ghost" className={cn("h-auto min-h-11 w-full justify-start gap-3 rounded-none px-4 py-2 text-left", index === activeIndex && "bg-accent text-accent-foreground")}
+              <Button type="button" variant="ghost" className={cn("h-auto min-h-11 w-full justify-start gap-3 rounded-2xl px-3 py-2 text-left", index === activeIndex && "bg-neutral-100 text-accent-foreground")}
                 tabIndex={-1} onMouseDown={(event) => event.preventDefault()} onMouseEnter={() => setActive(index)} onClick={() => select(suggestion)}>
-                <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-neutral-100"><Search className="h-4 w-4 text-neutral-500" aria-hidden /></span>
                 <span className="min-w-0 flex-1 whitespace-normal break-words text-sm font-medium">{suggestion}</span>
               </Button>
             </li>)}

@@ -745,7 +745,7 @@ function StorePage() {
                               aria-label={`Ampliar imagem de ${p.name}`}
                               className="h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-lg"
                             >
-                              <img src={p.image_url} alt={p.name} className="h-20 w-20 object-cover" />
+                              <img src={p.image_url} alt={p.name} loading="lazy" decoding="async" className="h-20 w-20 object-cover" />
                             </button>
                           ) : (
                             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">
@@ -1131,7 +1131,7 @@ function CartButton({ slug, accent }: { slug: string; accent?: string }) {
               {lines.map((l) => (
                 <li key={l.product_id} className="flex gap-3 rounded-lg border p-2">
                   {l.image_url ? (
-                    <img src={l.image_url} alt={l.name} className="h-14 w-14 rounded object-cover" />
+                    <img src={l.image_url} alt={l.name} loading="lazy" decoding="async" className="h-14 w-14 rounded object-cover" />
                   ) : (
                     <div className="h-14 w-14 rounded bg-muted" />
                   )}

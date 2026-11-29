@@ -506,7 +506,7 @@ function CustomersPage() {
           <Headphones className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-medium">Atendimentos</p>
+          <p className="font-medium">Agendamentos</p>
           <p className="text-xs text-muted-foreground">Acompanhe contatos, retornos e visitas aos clientes.</p>
         </div>
         <span aria-hidden="true" className="text-muted-foreground">→</span>

@@ -227,28 +227,6 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
 
   return (
     <div className="min-h-[calc(100svh-4rem)] bg-[#f2f2f7] pb-[calc(8rem+env(safe-area-inset-bottom))] text-black">
-      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/62 px-2 pb-2 pt-[max(0.45rem,env(safe-area-inset-top))] shadow-[0_1px_0_rgba(0,0,0,0.03)] backdrop-blur-2xl backdrop-saturate-180">
-        <div className="mx-auto grid h-12 max-w-3xl grid-cols-[1fr_auto_1fr] items-center">
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug } })}
-            className="flex h-11 min-w-0 items-center gap-0.5 rounded-full px-1 text-[17px] font-medium text-[#007aff] transition active:scale-95"
-          >
-            <ChevronRight className="h-5 w-5 rotate-180" />
-            <span className="truncate">Acesso rápido</span>
-          </button>
-          <h1 className="text-center text-[17px] font-semibold tracking-[-0.04em]">Vendas</h1>
-          <button
-            type="button"
-            onClick={() => navigate({ to: "/app/$slug/orders/new", params: { slug } })}
-            aria-label="Criar novo orçamento"
-            className="ml-auto grid h-10 w-10 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_8px_22px_rgba(10,132,255,0.32)] transition active:scale-90"
-          >
-            <Plus className="h-5 w-5 stroke-[2.5]" />
-          </button>
-        </div>
-      </header>
-
       <main className="mx-auto max-w-3xl px-4 pb-8 pt-6">
         <div className="mb-5 px-1">
           <h2 className="text-[34px] font-bold leading-[1.08] tracking-[-0.055em]">Vendas</h2>

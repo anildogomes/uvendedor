@@ -83,7 +83,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
 
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .upload(path, buffer, { contentType: data.contentType, upsert: true });
+      .upload(path, buffer, { contentType: data.contentType, upsert: true, cacheControl: "31536000" });
     console.log("[uploadProductImage] Upload erro:", upErr);
 
     if (upErr) throw new Error(upErr.message);

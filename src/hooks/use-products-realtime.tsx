@@ -29,7 +29,9 @@ export function useProductsRealtime(
         "postgres_changes",
         { event: "*", schema: "public", table: "products", filter: `company_id=eq.${companyId}` },
         (payload) => {
-          setTick((t) => t + 1);
+          // Só dispara refetch em INSERT/DELETE ou quando mudam campos de exibição;
+          // atualizações de estoque/preço são aplicadas in-place via onChange.
+          if (payload.eventType !== "UPDATE") setTick((t) => t + 1);
           cbRef.current?.(payload as unknown as Payload);
         },
       )

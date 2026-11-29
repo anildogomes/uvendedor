@@ -289,8 +289,8 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </div>
     </header>
 
-    <header className="sticky top-0 z-30 flex min-h-28 items-start justify-between bg-[#00D564] px-5 pb-8 pt-5 text-black xl:hidden">
-      <p className="max-w-[190px] pt-2 text-sm font-semibold leading-5 text-black/90">
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-emerald-500/45 via-emerald-500/15 to-background/90 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-foreground backdrop-blur-xl xl:hidden">
+      <p className="min-w-0 flex-1 text-xl font-bold leading-6 tracking-tight text-foreground">
         O que vamos procurar{firstName ? `, ${firstName}` : ""}?
       </p>
       <DropdownMenu>
@@ -367,7 +367,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-6 xl:hidden"
       aria-label="Navegação principal móvel"
     >
-      <div className="pointer-events-auto grid w-full max-w-md grid-cols-3 gap-1 rounded-[1.4rem] border border-white/70 bg-white/80 p-1.5 shadow-[0_14px_40px_rgba(15,23,42,0.2),0_2px_8px_rgba(15,23,42,0.08)] backdrop-blur-2xl backdrop-saturate-150 supports-[backdrop-filter]:bg-white/70">
+      <div className="pointer-events-auto grid w-full max-w-lg grid-cols-3 gap-1 rounded-full border border-black/5 bg-background/85 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.28)] backdrop-blur-2xl backdrop-saturate-150">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>

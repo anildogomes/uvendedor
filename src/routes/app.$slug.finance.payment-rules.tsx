@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Receipt, ArrowLeft, DollarSign, CalendarDays, CalendarClock, Save } from "lucide-react";
+import { Receipt, ArrowLeft, ChevronRight, DollarSign, CalendarDays, CalendarClock, Save } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -101,14 +101,25 @@ function PaymentRulesPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <div className="mb-5 flex items-center gap-3 lg:hidden">
+        <Link
+          to="/app/$slug/finance"
+          params={{ slug }}
+          aria-label="Voltar para Financeiro"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+        >
+          <ChevronRight className="h-5 w-5 rotate-180" />
+        </Link>
+        <h2 className="text-2xl font-bold tracking-tight">Regras de Pagamento</h2>
+      </div>
       <Link
         to="/app/$slug/finance"
         params={{ slug }}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground lg:inline-flex"
       >
         <ArrowLeft className="h-4 w-4" /> Financeiro
       </Link>
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 hidden items-center gap-3 lg:flex">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
           <Receipt className="h-5 w-5" />
         </div>

@@ -49,17 +49,27 @@ function ProdutosPage() {
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
       {/* Celular e tablet: lista de acessos estilo Ajustes */}
       <div className="xl:hidden">
-        <h1 className="mb-4 px-1 text-[2rem] font-bold leading-tight tracking-tight">Produtos</h1>
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+        <h1 className="mb-5 px-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em] text-black">Produtos</h1>
+        <div className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150">
           {visible.map((item, index) => {
-            const cls = `flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-muted ${index > 0 ? "border-t border-border/60" : ""}`;
+            const colors: Record<string, string> = {
+              novo: "bg-[#0a84ff]/12 text-[#0064d8]",
+              categorias: "bg-[#30d158]/14 text-[#16803b]",
+              ocultos: "bg-[#bf5af2]/14 text-[#8944ab]",
+              avise: "bg-[#ff9f0a]/14 text-[#b25f00]",
+              fornecedores: "bg-[#ff453a]/12 text-[#d70015]",
+              revenda: "bg-[#5e5ce6]/14 text-[#4240b5]",
+            };
+            const cls = `group flex min-h-[78px] w-full items-center gap-3.5 bg-white/58 px-4 text-left text-black transition active:bg-[#0a84ff]/[0.09] ${index > 0 ? "border-t border-black/[0.055]" : ""}`;
             const inner = (
               <>
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                  <item.icon className="h-4 w-4" />
+                <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm ${colors[item.key] ?? "bg-[#0a84ff]/12 text-[#0064d8]"}`}>
+                  <item.icon className="h-[22px] w-[22px] stroke-[2.1]" />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.title}</span>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.025em]">{item.title}</span>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.035] text-black/25 transition-transform group-active:translate-x-0.5">
+                  <ChevronRight className="h-[17px] w-[17px]" />
+                </span>
               </>
             );
             return item.to ? (

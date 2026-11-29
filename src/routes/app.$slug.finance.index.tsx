@@ -83,29 +83,32 @@ function FinancePage() {
   const rows = [
     { icon: TrendingUp, title: "Relatórios de vendas", onClick: () => setView("report") },
   ];
-  const rowClass = "flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-muted";
-  const iconBox = "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground";
+  const rowClass = "group flex min-h-[78px] w-full items-center gap-3.5 bg-white/58 px-4 text-left text-black transition active:bg-[#0a84ff]/[0.09]";
+  const iconBase = "grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm";
+  const iconBox = `${iconBase} bg-[#0a84ff]/12 text-[#0064d8]`;
+  const chevBox = "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.035] text-black/25 transition-transform group-active:translate-x-0.5";
+  const titleCls = "min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.025em]";
   return (
     <>
-      <div className={view === "menu" ? "mx-auto w-full max-w-6xl px-4 pb-10 pt-5 sm:px-6 xl:hidden" : "hidden"}>
-        <h1 className="mb-4 px-1 text-[2rem] font-bold leading-tight tracking-tight">Financeiro</h1>
-        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+      <div className={view === "menu" ? "mx-auto w-full max-w-3xl px-4 pb-10 pt-6 sm:px-6 xl:hidden" : "hidden"}>
+        <h1 className="mb-5 px-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em] text-black">Financeiro</h1>
+        <div className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150">
           {rows.map((row) => (
             <button key={row.title} type="button" onClick={row.onClick} className={rowClass}>
-              <span className={iconBox}><row.icon className="h-4 w-4" /></span>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{row.title}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className={iconBox}><row.icon className="h-[22px] w-[22px] stroke-[2.1]" /></span>
+              <span className={titleCls}>{row.title}</span>
+              <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
             </button>
           ))}
-          <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={`${rowClass} border-t border-border/60`}>
-            <span className={iconBox}><Tag className="h-4 w-4" /></span>
-            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">Listas de preços</span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
+            <span className={`${iconBase} bg-[#30d158]/14 text-[#16803b]`}><Tag className="h-[22px] w-[22px] stroke-[2.1]" /></span>
+            <span className={titleCls}>Listas de preços</span>
+            <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
           </Link>
-          <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={`${rowClass} border-t border-border/60`}>
-            <span className={iconBox}><Receipt className="h-4 w-4" /></span>
-            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">Regras de pagamento</span>
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
+            <span className={`${iconBase} bg-[#ff9f0a]/14 text-[#b25f00]`}><Receipt className="h-[22px] w-[22px] stroke-[2.1]" /></span>
+            <span className={titleCls}>Regras de pagamento</span>
+            <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
           </Link>
         </div>
       </div>

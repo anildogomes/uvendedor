@@ -406,12 +406,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Button asChild variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Dashboard" aria-current={isDashboardActive ? "page" : undefined}>
+        <Button asChild variant="ghost" className={cn("h-auto min-h-14 flex-col gap-1 rounded-[1.05rem] px-1 py-1.5 text-[10px] font-semibold transition-all duration-200 active:scale-95 sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Início" aria-current={isDashboardActive ? "page" : undefined}>
           <Link to="/app/$slug/dashboard" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
             <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-all duration-200", isDashboardActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
-              <Search className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
+              <Home className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
             </span>
-            <span className="leading-none">Buscar</span>
+            <span className="leading-none">Início</span>
           </Link>
         </Button>
 

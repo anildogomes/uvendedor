@@ -18,22 +18,32 @@ export const Route = createFileRoute("/app/$slug/produtos/")({
   component: ProdutosPage,
 });
 
+type Entry = {
+  key: string;
+  to?: string;
+  icon: typeof Folder;
+  title: string;
+  desc: string;
+  show: boolean;
+};
+
 function ProdutosPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/" });
   const { profile, isOwner, currentCompanyId } = useAuth();
   const createProducts = usePermission(PERMISSIONS.CREATE_PRODUCTS);
   const canCreateProducts = isOwner || createProducts.allowed;
   const [categoriesOpen, setCategoriesOpen] = useState(false);
-
-  const items = [
-    { to: "/app/$slug/produtos/demandas", icon: BellRing, title: "Avise-me", desc: "Acompanhe produtos solicitados e clientes aguardando reposição.", show: true },
-    { to: "/app/$slug/produtos/cadastrar", icon: Plus, title: "Novo produto", desc: "Cadastre manualmente ou importe uma planilha XLSX.", show: canCreateProducts },
-    { to: "/app/$slug/suppliers", icon: Truck, title: "Fornecedores", desc: "Gerencie seus fornecedores e dados de compra.", show: isOwner },
-    { to: "/app/$slug/produtos/ocultos", icon: EyeOff, title: "Produtos ocultos", desc: "Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.", show: isOwner },
-    { to: "/app/$slug/produtos/revenda", icon: Store, title: "Revender produtos", desc: "Importe produtos de outras empresas com imagem e preço, sempre sincronizados.", show: profile?.role === "admin" },
-  ] as const;
-  const visible = items.filter((item) => item.show);
   const showCategories = isOwner && !!currentCompanyId;
+
+  const entries: Entry[] = [
+    { key: "novo", to: "/app/$slug/produtos/cadastrar", icon: Plus, title: "Novo produto", desc: "Cadastre manualmente ou importe uma planilha XLSX.", show: canCreateProducts },
+    { key: "categorias", icon: Folder, title: "Categorias", desc: "Organize categorias e subcategorias dos seus produtos.", show: showCategories },
+    { key: "ocultos", to: "/app/$slug/produtos/ocultos", icon: EyeOff, title: "Produtos ocultos", desc: "Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.", show: isOwner },
+    { key: "avise", to: "/app/$slug/produtos/demandas", icon: BellRing, title: "Avise-me", desc: "Acompanhe produtos solicitados e clientes aguardando reposição.", show: true },
+    { key: "fornecedores", to: "/app/$slug/suppliers", icon: Truck, title: "Fornecedores", desc: "Gerencie seus fornecedores e dados de compra.", show: isOwner },
+    { key: "revenda", to: "/app/$slug/produtos/revenda", icon: Store, title: "Revender produtos", desc: "Importe produtos de outras empresas com imagem e preço, sempre sincronizados.", show: profile?.role === "admin" },
+  ];
+  const visible = entries.filter((item) => item.show);
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
@@ -41,33 +51,23 @@ function ProdutosPage() {
       <div className="xl:hidden">
         <h1 className="mb-4 px-1 text-[2rem] font-bold leading-tight tracking-tight">Produtos</h1>
         <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
-          {visible.map((item, index) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              params={{ slug }}
-              className={`flex items-center gap-3 px-4 py-3 transition active:bg-muted ${index > 0 ? "border-t border-border/60" : ""}`}
-            >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                <item.icon className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.title}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </Link>
-          ))}
-          {showCategories && (
-            <button
-              type="button"
-              onClick={() => setCategoriesOpen(true)}
-              className={`flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-muted ${visible.length > 0 ? "border-t border-border/60" : ""}`}
-            >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
-                <Folder className="h-4 w-4" />
-              </span>
-              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">Categorias</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-            </button>
-          )}
+          {visible.map((item, index) => {
+            const cls = `flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-muted ${index > 0 ? "border-t border-border/60" : ""}`;
+            const inner = (
+              <>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+                  <item.icon className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.title}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </>
+            );
+            return item.to ? (
+              <Link key={item.key} to={item.to} params={{ slug }} className={cls}>{inner}</Link>
+            ) : (
+              <button key={item.key} type="button" onClick={() => setCategoriesOpen(true)} className={cls}>{inner}</button>
+            );
+          })}
         </div>
       </div>
 
@@ -85,37 +85,25 @@ function ProdutosPage() {
         </header>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {visible.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              params={{ slug }}
-              className="group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]"
-            >
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <item.icon className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold">{item.title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
-              </div>
-            </Link>
-          ))}
-          {showCategories && (
-            <button
-              type="button"
-              onClick={() => setCategoriesOpen(true)}
-              className="group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]"
-            >
-              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                <Folder className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="font-semibold">Categorias</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Organize categorias e subcategorias dos seus produtos.</p>
-              </div>
-            </button>
-          )}
+          {visible.map((item) => {
+            const cls = "group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]";
+            const inner = (
+              <>
+                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <item.icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-semibold">{item.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
+                </div>
+              </>
+            );
+            return item.to ? (
+              <Link key={item.key} to={item.to} params={{ slug }} className={cls}>{inner}</Link>
+            ) : (
+              <button key={item.key} type="button" onClick={() => setCategoriesOpen(true)} className={cls}>{inner}</button>
+            );
+          })}
         </div>
       </div>
 

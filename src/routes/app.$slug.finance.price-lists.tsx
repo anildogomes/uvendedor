@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Tag, ArrowLeft, Plus, Trash2, TrendingUp, TrendingDown, Save, Pencil, X } from "lucide-react";
+import { Tag, ArrowLeft, ChevronRight, Plus, Trash2, TrendingUp, TrendingDown, Save, Pencil, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -100,10 +100,21 @@ function PriceListsPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <Link to="/app/$slug/finance" params={{ slug }} className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <div className="mb-5 flex items-center gap-3 xl:hidden">
+        <Link
+          to="/app/$slug/finance"
+          params={{ slug }}
+          aria-label="Voltar para Financeiro"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+        >
+          <ChevronRight className="h-5 w-5 rotate-180" />
+        </Link>
+        <h2 className="text-2xl font-bold tracking-tight">Listas de preços</h2>
+      </div>
+      <Link to="/app/$slug/finance" params={{ slug }} className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground xl:inline-flex">
         <ArrowLeft className="h-4 w-4" /> Financeiro
       </Link>
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 hidden items-center gap-3 xl:flex">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
           <Tag className="h-5 w-5" />
         </div>

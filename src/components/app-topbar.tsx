@@ -39,7 +39,6 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const googlePicture = (meta.avatar_url as string | undefined) ?? (meta.picture as string | undefined) ?? null;
   const avatarUrl = profile?.avatar_url ?? googlePicture ?? null;
   const initials = (profile?.name ?? profile?.email ?? "U").split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase();
-  const firstName = profile?.name?.split(" ")[0] ?? "";
   const { items: notifications, unread, markAllRead } = useNotifications();
   const [qrOpen, setQrOpen] = useState(false);
 
@@ -286,9 +285,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     </header>
 
     <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-emerald-500/45 via-emerald-500/15 to-background/90 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-foreground backdrop-blur-xl xl:hidden">
-      <p className="min-w-0 flex-1 text-base font-bold leading-5 tracking-tight text-foreground">
-        O que vamos procurar{firstName ? `, ${firstName}` : ""}?
-      </p>
+      <div className="min-w-0 flex-1" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" className="h-12 shrink-0 gap-1.5 rounded-full bg-black px-4 text-sm font-semibold text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site">

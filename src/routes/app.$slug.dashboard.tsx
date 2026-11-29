@@ -514,7 +514,7 @@ function SearchPage() {
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
                   <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           </div>
-        <h1 className="mx-auto hidden w-full max-w-4xl text-center text-2xl font-bold text-foreground xl:block">
+        <h1 className="mx-auto w-full max-w-4xl text-center text-lg font-bold text-foreground sm:text-2xl">
           O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
         </h1>
         {/* Barra de Busca Principal */}

@@ -1,5 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
@@ -17,13 +18,6 @@ export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Uvendedor" }] }),
   component: DashboardPage,
 });
-
-function greeting() {
-  const h = new Date().getHours();
-  if (h < 12) return "Bom dia";
-  if (h < 18) return "Boa tarde";
-  return "Boa noite";
-}
 
 function DashboardPage() {
   const { slug } = Route.useParams();
@@ -86,9 +80,15 @@ function DashboardPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-28 pt-6 sm:px-6 xl:pb-10 xl:pt-10">
-      <h1 className="mb-3 text-2xl font-bold tracking-[-0.03em] sm:text-3xl">
-        {greeting()}{firstName ? `, ${firstName}` : ""}
+    <div className="mx-auto w-full max-w-4xl px-4 pb-28 pt-6 sm:px-6 xl:pb-10 xl:pt-10">
+      <div className="mx-auto max-w-3xl">
+        <ImageUploadersPanel companyId={currentCompanyId ?? null} />
+        <div className="my-4 h-px bg-border" />
+        <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={filter.value} revision={0} />
+        <div className="mt-4 h-px bg-border" />
+      </div>
+      <h1 className="mb-4 mt-4 text-center text-2xl font-bold tracking-[-0.03em] sm:text-4xl">
+        O que vamos procurar{firstName ? `, ${firstName}` : ""}?
       </h1>
       <DashboardProductSearch
         query={query}
@@ -98,11 +98,12 @@ function DashboardPage() {
         onClear={() => setQuery("")}
         onSelect={(s) => { setQuery(s); go(s); }}
         filter={<DashboardSearchFilter filter={filter} brands={brands ?? []} onChange={changeFilter} />}
+        tools={
+          <Link to="/app/$slug/produtos/ocultos" params={{ slug }} aria-label="Produtos ocultos" title="Produtos ocultos" className="inline-flex items-center justify-center rounded-full h-10 w-10 hover:bg-neutral-200/60">
+            <Eye />
+          </Link>
+        }
       />
-      <div className="mt-6 grid gap-4 md:grid-cols-2">
-        <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={filter.value} revision={0} />
-        <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-      </div>
     </div>
   );
 }

@@ -28,13 +28,12 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
     <div {...props} className={cn("relative min-w-0", className)} onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setActive(-1); }
     }}>
-      <div className="flex min-w-0 items-center gap-1 rounded-full border border-border bg-background px-2 shadow-sm transition-shadow focus-within:border-primary/40 focus-within:shadow-md sm:px-4">
-        {filter && <div className="min-w-0 shrink-0 border-r border-border pr-1 sm:pr-3">{filter}</div>}
-        <Search className="ml-1 hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" aria-hidden />
+      <div className="flex h-[52px] min-w-0 items-center gap-2 rounded-full border-2 border-black bg-white px-3 transition-shadow focus-within:shadow-[0_0_0_3px_rgba(0,0,0,0.12)] sm:h-[62px] sm:gap-3 sm:px-5">
+        {filter && <div className="flex min-w-0 shrink-0 items-center self-stretch border-r border-neutral-800 py-3 pr-2 sm:pr-3">{filter}</div>}
         <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
           aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-          autoComplete="off" value={query} placeholder="Busque por descrição, referencia ou marca" autoFocus
-          className="h-14 min-w-0 flex-1 bg-transparent px-1 text-sm text-foreground outline-none placeholder:text-muted-foreground sm:px-2 sm:text-base [&::-webkit-search-cancel-button]:hidden"
+          autoComplete="off" value={query} placeholder="Busque por descrição, referência ou marca" autoFocus
+          className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm text-black outline-none placeholder:text-neutral-700 sm:text-base [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => setFocused(true)} onChange={(event) => { setFocused(true); setActive(-1); onChange(event.target.value); }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
@@ -50,8 +49,8 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
               else { setFocused(false); event.currentTarget.blur(); }
             }
           }} />
-        {query && <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-full text-muted-foreground" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
-        {tools}
+        {query && <Button type="button" variant="ghost" size="icon" className="shrink-0 rounded-full text-black" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
+        {tools && <div className="shrink-0 text-black [&_button]:h-11 [&_button]:w-11 [&_button]:text-black [&_svg]:h-[30px] [&_svg]:w-[30px] [&_svg]:stroke-[1.75]">{tools}</div>}
       </div>
       {open && <div className="absolute top-full z-40 mt-2 w-full overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg">
         {loading ? <div role="status" className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Buscando produtos…</div>

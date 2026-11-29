@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import {
   BellRing,
   ChevronRight,
+  ArrowLeft,
   Loader2,
   CheckCircle2,
   PackageCheck,
@@ -447,7 +448,7 @@ function DemandsPage() {
   return (
     <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
       {/* Breadcrumb */}
-      <nav aria-label="breadcrumb" className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
+      <nav aria-label="breadcrumb" className="mb-3 hidden items-center gap-1 text-xs text-muted-foreground xl:flex">
         <Link to="/app/$slug/produtos" params={{ slug }} className="hover:text-foreground">
           Produtos
         </Link>
@@ -458,10 +459,19 @@ function DemandsPage() {
       {/* Header */}
       <header className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Link
+            to="/app/$slug/produtos"
+            params={{ slug }}
+            aria-label="Voltar para Produtos"
+            className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95 xl:hidden"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <span className="truncate text-[26px] font-bold leading-tight tracking-[-0.04em] xl:hidden">Avise-me</span>
+          <div className="hidden h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary xl:grid">
             <BellRing className="h-5 w-5" />
           </div>
-          <div className="min-w-0">
+          <div className="hidden min-w-0 xl:block">
             <h1 className="truncate text-xl font-semibold tracking-tight sm:text-2xl">Avise-me</h1>
             <p className="text-sm text-muted-foreground">
               Acompanhe produtos solicitados e clientes aguardando reposição

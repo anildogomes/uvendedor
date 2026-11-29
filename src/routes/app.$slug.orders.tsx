@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronRight,
   ClipboardList,
+  CalendarClock,
   Clock,
   EllipsisVertical,
   FileText,
@@ -222,6 +223,7 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
     { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
     { label: "Lista de pedidos", icon: ClipboardList, color: "bg-[#30d158]/14 text-[#16803b]", onClick: onOpenList },
     { label: "Clientes", icon: Users, color: "bg-[#bf5af2]/14 text-[#8944ab]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
+    { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]/14 text-[#b25f00]", onClick: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
     { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]/12 text-[#d70015]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
   ];
 
@@ -487,6 +489,12 @@ function OrdersPage() {
             <Link to="/app/$slug/customers" params={{ slug }}>
               <Users className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Clientes</span>
+            </Link>
+          </Button>
+          <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
+            <Link to="/app/$slug/atendimentos" params={{ slug }}>
+              <CalendarClock className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Agendamentos</span>
             </Link>
           </Button>
           <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">

@@ -157,6 +157,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
                 <span className="font-medium">Criar cliente</span>
               </Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild className="rounded-lg py-2.5">
+              <Link to="/app/$slug/atendimentos" params={{ slug }} className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></span>
+                <span className="font-medium">Novo agendamento</span>
+              </Link>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

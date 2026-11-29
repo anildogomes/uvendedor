@@ -29,11 +29,11 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
       if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setActive(-1); }
     }}>
       <div className="group flex h-[52px] min-w-0 items-center gap-2 rounded-full border border-neutral-200/80 bg-neutral-100/80 px-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur transition-all duration-200 hover:bg-neutral-100 focus-within:border-primary/60 focus-within:bg-white focus-within:shadow-[0_8px_30px_rgba(0,0,0,0.08)] focus-within:ring-4 focus-within:ring-primary/15 sm:h-[60px] sm:gap-3 sm:px-3">
-        {filter && <div className="flex min-w-0 shrink-0 items-center rounded-full bg-white px-2 shadow-sm ring-1 ring-neutral-200 transition-colors hover:ring-neutral-300 sm:px-3">{filter}</div>}
+        {filter && <div className="flex min-w-0 shrink-0 items-center px-2 sm:px-3">{filter}</div>}
         <Search className="ml-1 h-5 w-5 shrink-0 text-neutral-400 transition-colors group-focus-within:text-primary" aria-hidden />
         <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
           aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-          autoComplete="off" value={query} placeholder="Busque por descrição, referência ou marca" autoFocus
+          autoComplete="off" style={{ border: 0, boxShadow: "none", outline: "none", background: "transparent", minHeight: 0, borderRadius: 0 }} value={query} placeholder="Busque por descrição, referência ou marca" autoFocus
           className="h-full min-w-0 flex-1 bg-transparent px-1 text-sm text-neutral-900 outline-none placeholder:text-neutral-500 sm:text-base [&::-webkit-search-cancel-button]:hidden"
           onFocus={() => setFocused(true)} onChange={(event) => { setFocused(true); setActive(-1); onChange(event.target.value); }}
           onKeyDown={(event) => {
@@ -51,7 +51,7 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
             }
           }} />
         {query && <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0 rounded-full bg-neutral-200/70 text-neutral-700 transition-colors hover:bg-neutral-300 hover:text-black [&_svg]:h-4 [&_svg]:w-4" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
-        {tools && <div className="shrink-0 text-neutral-800 [&_button]:h-10 [&_button]:w-10 [&_button]:rounded-full [&_button]:text-neutral-800 [&_button]:transition-colors [&_button:hover]:bg-white [&_button:hover]:shadow-sm [&_svg]:h-6 [&_svg]:w-6 [&_svg]:stroke-[1.75]">{tools}</div>}
+        {tools && <div className="shrink-0 text-neutral-800 [&_button]:h-10 [&_button]:w-10 [&_button]:rounded-full [&_button]:text-neutral-800 [&_button]:transition-colors [&_button:hover]:bg-neutral-200/60 [&_svg]:h-6 [&_svg]:w-6 [&_svg]:stroke-[1.75]">{tools}</div>}
       </div>
       {open && <div className="absolute top-full z-40 mt-3 w-full overflow-hidden rounded-3xl border border-neutral-200/80 bg-popover p-1.5 text-popover-foreground shadow-[0_20px_50px_rgba(0,0,0,0.12)]">
         {loading ? <div role="status" className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Buscando produtos…</div>

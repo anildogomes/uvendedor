@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Search, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
+import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -76,7 +76,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       <div className="hidden shrink-0 items-center gap-2 xl:flex">
         <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">
           <Link to="/app/$slug/dashboard" params={{ slug }} aria-label="Página inicial">
-            <Search className="h-5 w-5" />
+            <Home className="h-5 w-5" />
           </Link>
         </Button>
 

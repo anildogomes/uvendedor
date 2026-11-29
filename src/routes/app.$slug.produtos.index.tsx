@@ -1,8 +1,10 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { BellRing, ChevronRight, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
+import { useState } from "react";
+import { BellRing, ChevronRight, Folder, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { CategoryManager } from "@/components/category-manager";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/app/$slug/produtos/")({
   head: () => ({ meta: [
@@ -21,6 +23,7 @@ function ProdutosPage() {
   const { profile, isOwner, currentCompanyId } = useAuth();
   const createProducts = usePermission(PERMISSIONS.CREATE_PRODUCTS);
   const canCreateProducts = isOwner || createProducts.allowed;
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
 
   const items = [
     { to: "/app/$slug/produtos/demandas", icon: BellRing, title: "Avise-me", desc: "Acompanhe produtos solicitados e clientes aguardando reposição.", show: true },
@@ -30,6 +33,7 @@ function ProdutosPage() {
     { to: "/app/$slug/produtos/revenda", icon: Store, title: "Revender produtos", desc: "Importe produtos de outras empresas com imagem e preço, sempre sincronizados.", show: profile?.role === "admin" },
   ] as const;
   const visible = items.filter((item) => item.show);
+  const showCategories = isOwner && !!currentCompanyId;
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
@@ -51,6 +55,19 @@ function ProdutosPage() {
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
             </Link>
           ))}
+          {showCategories && (
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen(true)}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-muted ${visible.length > 0 ? "border-t border-border/60" : ""}`}
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <Folder className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">Categorias</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button>
+          )}
         </div>
       </div>
 
@@ -84,10 +101,34 @@ function ProdutosPage() {
               </div>
             </Link>
           ))}
+          {showCategories && (
+            <button
+              type="button"
+              onClick={() => setCategoriesOpen(true)}
+              className="group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]"
+            >
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Folder className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-semibold">Categorias</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Organize categorias e subcategorias dos seus produtos.</p>
+              </div>
+            </button>
+          )}
         </div>
       </div>
 
-      {isOwner && currentCompanyId && <CategoryManager companyId={currentCompanyId} />}
+      {showCategories && (
+        <Dialog open={categoriesOpen} onOpenChange={setCategoriesOpen}>
+          <DialogContent className="max-h-[88dvh] max-w-2xl overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle>Categorias</DialogTitle>
+            </DialogHeader>
+            <CategoryManager companyId={currentCompanyId!} />
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

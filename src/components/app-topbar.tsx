@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Search, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy } from "lucide-react";
+import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Search, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -434,6 +434,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               <Link to="/app/$slug/customers" params={{ slug }} className="flex items-center gap-3">
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
                 <span className="font-medium">Novo Cliente</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild className="rounded-xl py-2.5">
+              <Link to="/app/$slug/atendimentos" params={{ slug }} className="flex items-center gap-3">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></span>
+                <span className="font-medium">Novo agendamento</span>
               </Link>
             </DropdownMenuItem>
           </DropdownMenuContent>

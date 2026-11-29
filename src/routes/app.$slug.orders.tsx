@@ -506,7 +506,7 @@ function OrdersPage() {
 
       <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12", mobileSalesMenuOpen && "hidden lg:block")}>
       {/* Cabeçalho */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className={cn("flex-wrap items-start justify-between gap-3", mobileListOpen ? "hidden lg:flex" : "flex")}>
         <div className="flex min-w-0 items-start gap-3">
           <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_10px_24px_rgba(10,132,255,0.35)] lg:h-14 lg:w-14 lg:rounded-[18px]">
             <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
@@ -592,9 +592,10 @@ function OrdersPage() {
       <button
         type="button"
         onClick={() => setMobileListOpen(false)}
-        className="mt-5 inline-flex items-center gap-1 text-[17px] text-[#0a84ff] lg:hidden"
+        aria-label="Voltar"
+        className="mt-5 grid h-10 w-10 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06] lg:hidden"
       >
-        <ChevronRight className="h-5 w-5 rotate-180" /> Vendas
+        <ChevronRight className="h-5 w-5 rotate-180" />
       </button>
       <h2 className="mt-2 px-1 text-2xl font-bold tracking-tight lg:hidden">{tab === "open" ? "Orçamentos" : "Pedidos"}</h2>
       {/* Barra de filtros */}

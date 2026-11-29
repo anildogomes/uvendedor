@@ -33,7 +33,7 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
   }, [revision, companyId, queryClient]);
 
   if (!companyId) return null;
-  if (isPending) return <Skeleton className="h-28 w-full rounded-lg" />;
+  if (isPending) return <Skeleton className="h-28 w-full rounded-2xl" />;
   if (isError) return (
     <div role="alert" className="flex items-center justify-between gap-3 border-b border-border py-3 text-sm text-muted-foreground">
       Não foi possível carregar os totais de imagens.
@@ -47,7 +47,7 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
   const brands = imageCoverageByBrand(products);
 
   return (
-    <section aria-label="Imagens dos produtos" className="w-full border-y border-border py-4 text-foreground">
+    <section aria-label="Imagens dos produtos" className="h-full min-w-0 rounded-2xl border border-border/60 bg-card/70 p-3 text-foreground shadow-sm backdrop-blur">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-sm font-semibold">Imagens dos produtos</h2>
         <span className="text-xs text-muted-foreground">{summary.brand} · {count.format(summary.total)} itens</span>

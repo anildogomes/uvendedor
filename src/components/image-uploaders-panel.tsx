@@ -19,7 +19,7 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
   const stats = data ? imageUploaderStats(data.filter((e) => e.user_id)) : [];
 
   return (
-    <section aria-label="Usuários inserindo imagens" className="rounded-lg border border-border bg-card p-3">
+    <section aria-label="Usuários inserindo imagens" className="h-full min-w-0 rounded-2xl border border-border/60 bg-card/70 p-3 shadow-sm backdrop-blur">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground"><Users className="h-4 w-4" /> Quem está inserindo imagens</h2>
         <div role="tablist" className="flex gap-1">

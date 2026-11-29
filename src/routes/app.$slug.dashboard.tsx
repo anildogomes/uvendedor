@@ -510,9 +510,9 @@ function SearchPage() {
     <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
       <div className="flex flex-col items-center">
         <div className="mt-8 w-full space-y-3">
-          <div className="w-full max-w-2xl space-y-3">
-          <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-                  <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
+          <div className="mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-2 sm:grid-cols-2">
+            <ImageUploadersPanel companyId={currentCompanyId ?? null} />
+            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           </div>
         <h1 className="mx-auto w-full max-w-4xl text-center text-lg font-bold text-foreground sm:text-2xl">
           O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?

@@ -469,12 +469,12 @@ function OrdersPage() {
         </div>
       )}
 
-      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-6xl lg:py-10", mobileSalesMenuOpen && "hidden lg:block")}>
+      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12", mobileSalesMenuOpen && "hidden lg:block")}>
       {/* Cabeçalho */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
-          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
-            <ClipboardList className="h-5 w-5" />
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm lg:h-14 lg:w-14 lg:rounded-[18px] lg:bg-gradient-to-br lg:from-[#0a84ff] lg:to-[#5e5ce6] lg:text-white lg:shadow-[0_10px_24px_rgba(10,132,255,0.35)]">
+            <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Vendas</p>
@@ -483,19 +483,19 @@ function OrdersPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" asChild>
+          <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
             <Link to="/app/$slug/customers" params={{ slug }}>
               <Users className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Clientes</span>
             </Link>
           </Button>
-          <Button variant="outline" asChild>
+          <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
             <Link to="/app/$slug/lixeira" params={{ slug }}>
               <Trash2 className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Lixeira</span>
             </Link>
           </Button>
-          <Button asChild>
+          <Button asChild className="lg:h-11 lg:rounded-full lg:bg-[#0a84ff] lg:px-6 lg:shadow-[0_8px_20px_rgba(10,132,255,0.35)] lg:hover:bg-[#0071e3]">
             <Link to="/app/$slug/orders/new" params={{ slug }}>
               <Plus className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Novo orçamento</span>
@@ -505,7 +505,7 @@ function OrdersPage() {
       </header>
 
       {/* Resumo — cada cartão também funciona como aba */}
-      <div className="mt-5 grid grid-cols-2 gap-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:mt-8 lg:gap-5">
         <StatCard
           icon={<Clock className="h-4 w-4" />}
           label="Em aberto"
@@ -525,7 +525,7 @@ function OrdersPage() {
       </div>
 
       {/* Barra de filtros */}
-      <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-6 lg:rounded-[24px] lg:p-4 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
+      <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-8 lg:rounded-[28px] lg:border-black/[0.05] lg:bg-white/90 lg:p-5 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -533,7 +533,7 @@ function OrdersPage() {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Buscar cliente, empresa ou nº do pedido..."
-              className="pl-9"
+              className="pl-9 lg:h-12 lg:rounded-full lg:border-transparent lg:bg-[#f2f2f7] lg:pl-11 lg:text-[15px] lg:shadow-none lg:focus-visible:bg-white lg:focus-visible:ring-2 lg:focus-visible:ring-[#0a84ff]/40"
             />
           </div>
           <div className="grid grid-cols-2 gap-2 lg:w-96 lg:shrink-0">
@@ -573,10 +573,10 @@ function OrdersPage() {
               key={o.k}
               onClick={() => setOriginFilter(o.k)}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                "rounded-full border px-3 py-1 text-xs font-medium transition-colors lg:px-4 lg:py-1.5 lg:text-[13px]",
                 originFilter === o.k
-                  ? "border-primary/30 bg-primary/10 text-primary"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "border-primary/30 bg-primary/10 text-primary lg:border-transparent lg:bg-[#0a84ff] lg:text-white lg:shadow-sm"
+                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground lg:border-transparent lg:bg-[#f2f2f7]",
               )}
             >
               {o.label}
@@ -623,7 +623,7 @@ function OrdersPage() {
               ))}
             </ul>
             {/* Desktop: linhas expansíveis */}
-            <ul className="hidden divide-y divide-black/[0.06] overflow-hidden rounded-xl border border-white/70 bg-white/80 shadow-[0_14px_40px_rgba(0,0,0,0.06)] backdrop-blur-2xl sm:block lg:rounded-[24px]">
+            <ul className="hidden divide-y divide-black/[0.05] overflow-hidden rounded-xl border border-black/[0.05] bg-white/90 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl sm:block lg:rounded-[30px]">
               {sorted.map((r) => {
                 const items = r.quote_items ?? [];
                 const itemCount = items.length;
@@ -632,7 +632,7 @@ function OrdersPage() {
                 const isClosed = CLOSED_STATUSES.has(r.status ?? "");
                 return (
                   <li key={r.id} className="group transition-colors hover:bg-[#0a84ff]/[0.04]">
-                    <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 lg:px-6 lg:py-4">
+                    <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 lg:gap-5 lg:px-8 lg:py-5">
                       <button
                         type="button"
                         onClick={() => toggleExpand(r.id)}
@@ -645,9 +645,12 @@ function OrdersPage() {
                         ) : (
                           <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                         )}
+                        <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0a84ff]/15 to-[#5e5ce6]/15 text-sm font-bold text-[#0a60d0] lg:grid">
+                          {(r.customer_name ?? "?").trim().slice(0, 2).toUpperCase()}
+                        </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="truncate text-sm font-semibold">{r.customer_name ?? "—"}</span>
+                            <span className="truncate text-sm font-semibold lg:text-base lg:tracking-[-0.015em]">{r.customer_name ?? "—"}</span>
                             <StatusBadge status={r.status} />
                             {(r.origin ?? "CRM") === "STORE" && (
                               <span className="shrink-0 rounded-full bg-status-converted/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-status-converted">
@@ -669,7 +672,7 @@ function OrdersPage() {
                         {!isClosed && (
                           <Button
                             size="sm"
-                            className="h-8 gap-1 rounded-full px-3"
+                            className="h-8 gap-1 rounded-full px-3 lg:h-10 lg:bg-[#30d158] lg:px-5 lg:shadow-[0_6px_16px_rgba(48,209,88,0.35)] lg:hover:bg-[#28b84c]"
                             onClick={() => handleApprove(r)}
                             disabled={busyId === r.id}
                           >
@@ -682,7 +685,7 @@ function OrdersPage() {
                             <button
                               type="button"
                               aria-label="Mais ações do pedido"
-                              className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-10 lg:w-10 lg:rounded-full lg:bg-[#f2f2f7]"
                             >
                               <EllipsisVertical className="h-4 w-4" />
                             </button>
@@ -790,10 +793,10 @@ function StatCard({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-[22px] lg:p-6 lg:shadow-[0_10px_28px_rgba(0,0,0,0.05)] lg:hover:-translate-y-0.5 lg:hover:shadow-[0_16px_36px_rgba(0,0,0,0.08)]",
+        "rounded-xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:rounded-[28px] lg:p-8 lg:shadow-[0_12px_34px_rgba(0,0,0,0.06)] lg:hover:-translate-y-1 lg:hover:shadow-[0_20px_44px_rgba(0,0,0,0.1)]",
         active
-          ? "border-primary/40 bg-primary/5 ring-1 ring-primary/25"
-          : "border-border bg-background hover:bg-muted/40",
+          ? "border-primary/40 bg-primary/5 ring-1 ring-primary/25 lg:border-transparent lg:bg-gradient-to-br lg:from-[#0a84ff]/12 lg:to-[#5e5ce6]/10 lg:ring-2 lg:ring-[#0a84ff]/40"
+          : "border-border bg-background hover:bg-muted/40 lg:border-black/[0.05] lg:bg-white/85",
       )}
     >
       <div className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-primary" : "text-muted-foreground")}>

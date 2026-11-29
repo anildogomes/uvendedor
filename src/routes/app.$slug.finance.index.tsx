@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpRight, CalendarDays, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AccessDenied } from "@/components/access-denied";
@@ -77,6 +77,47 @@ function Stat({ title, value, detail, icon: Icon }: { title: string; value: stri
 
 function FinancePage() {
   const { slug } = Route.useParams();
+  const { currentMembership, isOwner } = useAuth();
+  const [view, setView] = useState<"menu" | "report">("menu");
+  if (currentMembership && !isOwner) return <AccessDenied />;
+  const rows = [
+    { icon: TrendingUp, title: "Relatórios de vendas", onClick: () => setView("report") },
+  ];
+  const rowClass = "flex w-full items-center gap-3 px-4 py-3 text-left transition active:bg-muted";
+  const iconBox = "grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground";
+  return (
+    <>
+      <div className={view === "menu" ? "mx-auto w-full max-w-6xl px-4 pb-10 pt-5 sm:px-6 xl:hidden" : "hidden"}>
+        <h1 className="mb-4 px-1 text-[2rem] font-bold leading-tight tracking-tight">Financeiro</h1>
+        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+          {rows.map((row) => (
+            <button key={row.title} type="button" onClick={row.onClick} className={rowClass}>
+              <span className={iconBox}><row.icon className="h-4 w-4" /></span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{row.title}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </button>
+          ))}
+          <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={`${rowClass} border-t border-border/60`}>
+            <span className={iconBox}><Tag className="h-4 w-4" /></span>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">Listas de preços</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+          <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={`${rowClass} border-t border-border/60`}>
+            <span className={iconBox}><Receipt className="h-4 w-4" /></span>
+            <span className="min-w-0 flex-1 truncate text-[15px] font-medium">Regras de pagamento</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Link>
+        </div>
+      </div>
+      <div className={view === "report" ? "" : "hidden xl:block"}>
+        <FinanceReport onBack={() => setView("menu")} />
+      </div>
+    </>
+  );
+}
+
+function FinanceReport({ onBack }: { onBack: () => void }) {
+  const { slug } = Route.useParams();
   const { currentCompanyId, currentMembership, isOwner } = useAuth();
   const [period, setPeriod] = useState<Period>("month");
   const [from, setFrom] = useState("");
@@ -124,6 +165,12 @@ function FinancePage() {
 
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl overflow-hidden px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
+      <div className="mb-5 flex items-center gap-3 xl:hidden">
+        <button type="button" onClick={onBack} aria-label="Voltar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-muted text-foreground transition active:scale-95">
+          <ChevronLeft className="h-5 w-5" />
+        </button>
+        <h2 className="text-xl font-semibold">Relatórios de vendas</h2>
+      </div>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">

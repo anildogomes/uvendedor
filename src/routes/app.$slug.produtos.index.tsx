@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { BellRing, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
+import { BellRing, ChevronRight, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { CategoryManager } from "@/components/category-manager";
@@ -22,97 +22,69 @@ function ProdutosPage() {
   const createProducts = usePermission(PERMISSIONS.CREATE_PRODUCTS);
   const canCreateProducts = isOwner || createProducts.allowed;
 
+  const items = [
+    { to: "/app/$slug/produtos/demandas", icon: BellRing, title: "Avise-me", desc: "Acompanhe produtos solicitados e clientes aguardando reposição.", show: true },
+    { to: "/app/$slug/produtos/cadastrar", icon: Plus, title: "Novo produto", desc: "Cadastre manualmente ou importe uma planilha XLSX.", show: canCreateProducts },
+    { to: "/app/$slug/suppliers", icon: Truck, title: "Fornecedores", desc: "Gerencie seus fornecedores e dados de compra.", show: isOwner },
+    { to: "/app/$slug/produtos/ocultos", icon: EyeOff, title: "Produtos ocultos", desc: "Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.", show: isOwner },
+    { to: "/app/$slug/produtos/revenda", icon: Store, title: "Revender produtos", desc: "Importe produtos de outras empresas com imagem e preço, sempre sincronizados.", show: profile?.role === "admin" },
+  ] as const;
+  const visible = items.filter((item) => item.show);
+
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
-      <header className="mb-5 flex items-start gap-3 sm:mb-6">
-        <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
-          <Package className="h-5 w-5" />
+      {/* Celular e tablet: lista de acessos estilo Ajustes */}
+      <div className="xl:hidden">
+        <h1 className="mb-4 px-1 text-[2rem] font-bold leading-tight tracking-tight">Produtos</h1>
+        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+          {visible.map((item, index) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              params={{ slug }}
+              className={`flex items-center gap-3 px-4 py-3 transition active:bg-muted ${index > 0 ? "border-t border-border/60" : ""}`}
+            >
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
+                <item.icon className="h-4 w-4" />
+              </span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{item.title}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </Link>
+          ))}
         </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Catálogo</p>
-          <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl">Produtos</h1>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Gerencie o catálogo e acompanhe as solicitações do seu time.</p>
+      </div>
+
+      {/* PC */}
+      <div className="hidden xl:block">
+        <header className="mb-6 flex items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
+            <Package className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Catálogo</p>
+            <h1 className="mt-0.5 text-3xl font-semibold leading-tight tracking-[-0.02em]">Produtos</h1>
+            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Gerencie o catálogo e acompanhe as solicitações do seu time.</p>
+          </div>
+        </header>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {visible.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              params={{ slug }}
+              className="group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]"
+            >
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                <item.icon className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="font-semibold">{item.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
+              </div>
+            </Link>
+          ))}
         </div>
-      </header>
-
-      <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3">
-        <Link
-          to="/app/$slug/produtos/demandas"
-          params={{ slug }}
-          className="group flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition active:scale-[0.99] hover:border-primary/40 hover:bg-primary/[0.03] sm:rounded-xl"
-        >
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-            <BellRing className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold">Avise-me</p>
-            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Acompanhe produtos solicitados e clientes aguardando reposição.</p>
-          </div>
-        </Link>
-
-        {canCreateProducts && (
-          <Link
-            to="/app/$slug/produtos/cadastrar"
-            params={{ slug }}
-            className="group flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition active:scale-[0.99] hover:border-primary/40 hover:bg-primary/[0.03] sm:rounded-xl"
-          >
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Plus className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold">Novo produto</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Cadastre manualmente ou importe uma planilha XLSX.</p>
-            </div>
-          </Link>
-        )}
-
-        {isOwner && (
-          <Link
-            to="/app/$slug/suppliers"
-            params={{ slug }}
-            className="group flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition active:scale-[0.99] hover:border-primary/40 hover:bg-primary/[0.03] sm:rounded-xl"
-          >
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Truck className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold">Fornecedores</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Gerencie seus fornecedores e dados de compra.</p>
-            </div>
-          </Link>
-        )}
-
-        {isOwner && (
-          <Link
-            to="/app/$slug/produtos/ocultos"
-            params={{ slug }}
-            className="group flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition active:scale-[0.99] hover:border-primary/40 hover:bg-primary/[0.03] sm:rounded-xl"
-          >
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <EyeOff className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold">Produtos ocultos</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.</p>
-            </div>
-          </Link>
-        )}
-
-        {profile?.role === "admin" && (
-          <Link
-            to="/app/$slug/produtos/revenda"
-            params={{ slug }}
-            className="group flex items-start gap-3 rounded-2xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition active:scale-[0.99] hover:border-primary/40 hover:bg-primary/[0.03] sm:rounded-xl"
-          >
-            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Store className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="font-semibold">Revender produtos</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Importe produtos de outras empresas com imagem e preço, sempre sincronizados.</p>
-            </div>
-          </Link>
-        )}
       </div>
 
       {isOwner && currentCompanyId && <CategoryManager companyId={currentCompanyId} />}

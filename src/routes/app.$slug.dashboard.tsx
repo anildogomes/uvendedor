@@ -5,7 +5,6 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { PortalSlot } from "@/components/portal-slot";
 import { toast } from "sonner";
 import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -515,11 +514,12 @@ function SearchPage() {
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
                   <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           </div>
-        {/* Alvo da barra de busca no modo tablet/mobile */}
-        <div id="uv-dashboard-search-slot" className="xl:hidden" />
+        <h1 className="mx-auto hidden w-full max-w-4xl text-center text-2xl font-bold text-foreground xl:block">
+          O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
+        </h1>
         {/* Barra de Busca Principal */}
         <div className="mx-auto flex w-full max-w-4xl justify-center">
-        <PortalSlot desktopId="uv-header-search-slot" mobileId="uv-dashboard-search-slot">
+        <div className="w-full">
         <div className="space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
@@ -566,7 +566,7 @@ function SearchPage() {
             </Popover>
             } />
           </div>
-        </PortalSlot>
+        </div>
         </div>
 
           {/* Barra de Ações e Filtros */}

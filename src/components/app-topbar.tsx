@@ -66,11 +66,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   return (
     <>
     <header className="sticky top-0 z-20 hidden h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6 xl:flex">
-      <span className="hidden shrink-0 truncate text-lg font-bold text-foreground xl:inline">
-        O que vamos procurar{firstName ? `, ${firstName}` : ""}?
-      </span>
-
-      <div id="uv-header-search-slot" className="hidden min-w-0 flex-1 justify-center xl:flex" />
+      <div className="hidden min-w-0 flex-1 xl:block" />
 
       <div className="hidden shrink-0 items-center gap-2 xl:flex">
         <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">

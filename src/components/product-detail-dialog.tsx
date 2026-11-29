@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
-import { PRODUCT_IMAGE_ACCEPT, readImageDataUrl, validateProductImage } from "@/lib/product-image-processing";
+import { PRODUCT_IMAGE_ACCEPT, readImageDataUrl, validateProductImage, type ProductImageBlob } from "@/lib/product-image-processing";
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120),
@@ -263,21 +263,27 @@ export function ProductDetailDialog({
     setCropOpen(true);
   };
 
-  const handleCropped = async (blob: Blob) => {
+  const handleCropped = async (blob: ProductImageBlob) => {
     if (!product) return;
     setUploading(true);
     try {
       const dataBase64 = (await readImageDataUrl(blob)).split(",")[1];
       if (!dataBase64) throw new Error("Não foi possível ler a imagem recortada.");
+      const thumbnailDataBase64 = blob.thumbnail
+        ? (await readImageDataUrl(blob.thumbnail)).split(",")[1]
+        : undefined;
+      if (blob.thumbnail && !thumbnailDataBase64) throw new Error("Não foi possível ler a miniatura da imagem.");
       const res = await uploadFn({
         data: {
           productId: product.id,
           filename: `${product.id}.jpg`,
           contentType: "image/jpeg",
           dataBase64,
+          thumbnailDataBase64,
+          thumbnailContentType: thumbnailDataBase64 ? "image/webp" : undefined,
         },
       });
-      const updatedProduct = { ...product, image_url: res.url };
+      const updatedProduct = { ...product, image_url: res.url, image_thumbnail_url: res.thumbnailUrl };
       setProduct(updatedProduct);
       setCropOpen(false);
       setPickedFile(null);

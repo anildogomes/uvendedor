@@ -589,15 +589,17 @@ function OrdersPage() {
       </div>
 
       <div className={cn(!mobileListOpen && "hidden lg:block")}>
-      <button
-        type="button"
-        onClick={() => setMobileListOpen(false)}
-        aria-label="Voltar"
-        className="mt-5 grid h-10 w-10 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06] lg:hidden"
-      >
-        <ChevronRight className="h-5 w-5 rotate-180" />
-      </button>
-      <h2 className="mt-2 px-1 text-2xl font-bold tracking-tight lg:hidden">{tab === "open" ? "Orçamentos" : "Pedidos"}</h2>
+      <div className="mt-5 flex items-center gap-3 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileListOpen(false)}
+          aria-label="Voltar"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white text-[#0a84ff] shadow-[0_0_0_0.5px_rgba(0,0,0,0.08),0_2px_8px_rgba(0,0,0,0.08)] transition active:scale-95 active:bg-black/[0.06]"
+        >
+          <ChevronRight className="h-5 w-5 rotate-180" />
+        </button>
+        <h2 className="text-2xl font-bold tracking-tight">{tab === "open" ? "Orçamentos" : "Pedidos"}</h2>
+      </div>
       {/* Barra de filtros */}
       <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-8 lg:rounded-[28px] lg:border-black/[0.05] lg:bg-white/90 lg:p-5 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">

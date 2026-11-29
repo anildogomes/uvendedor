@@ -260,6 +260,36 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   );
 }
 
+function SettingsStyleShortcuts({ slug }: { slug: string }) {
+  const navigate = useNavigate();
+  const rows = [
+    { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]", go: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Clientes", icon: Users, color: "bg-[#bf5af2]", go: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
+    { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]", go: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
+    { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]", go: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+  ];
+  return (
+    <div className="mt-5 overflow-hidden rounded-[12px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)] lg:hidden">
+      {rows.map(({ label, icon: Icon, color, go }, i) => (
+        <button
+          key={label}
+          type="button"
+          onClick={go}
+          className="flex w-full items-center gap-3 bg-white pl-4 text-left active:bg-black/[0.06]"
+        >
+          <span className={cn("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[7px] text-white", color)}>
+            <Icon className="h-[18px] w-[18px]" />
+          </span>
+          <span className={cn("flex min-h-[48px] flex-1 items-center justify-between pr-3 text-[17px]", i > 0 && "border-t border-black/[0.08]")}>
+            {label}
+            <ChevronRight className="h-[18px] w-[18px] text-black/25" />
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function OrdersPage() {
   const { currentCompanyId } = useAuth();
   const { slug } = Route.useParams();
@@ -484,7 +514,7 @@ function OrdersPage() {
             
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="hidden items-center gap-2 lg:flex">
           <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
             <Link to="/app/$slug/customers" params={{ slug }}>
               <Users className="h-4 w-4 sm:mr-1" />
@@ -511,6 +541,8 @@ function OrdersPage() {
           </Button>
         </div>
       </header>
+
+      <SettingsStyleShortcuts slug={slug} />
 
       {/* PC: seletor compacto no lugar dos boxes */}
       <div className="mt-6 flex w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8">

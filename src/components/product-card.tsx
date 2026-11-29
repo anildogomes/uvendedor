@@ -15,17 +15,19 @@ import {
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
-function ProductImage({ src, alt }: { src: string; alt: string }) {
+function ProductImage({ src, fallbackSrc, alt }: { src: string; fallbackSrc?: string | null; alt: string }) {
   const [current, setCurrent] = useState(src);
   const lastGoodRef = useRef<string | null>(null);
   const attemptsRef = useRef(0);
+  const usedFallbackRef = useRef(false);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     attemptsRef.current = 0;
+    usedFallbackRef.current = false;
     setFailed(false);
     setCurrent(src);
-  }, [src]);
+  }, [src, fallbackSrc]);
 
   if (failed && !lastGoodRef.current) {
     return (
@@ -40,13 +42,19 @@ function ProductImage({ src, alt }: { src: string; alt: string }) {
       src={failed && lastGoodRef.current ? lastGoodRef.current : current}
       alt={alt}
       loading="lazy"
+      decoding="async"
       className="h-full w-full object-cover transition group-hover:scale-105"
       onLoad={() => { lastGoodRef.current = current; }}
       onError={() => {
+        if (!usedFallbackRef.current && fallbackSrc && current !== fallbackSrc) {
+          usedFallbackRef.current = true;
+          setCurrent(fallbackSrc);
+          return;
+        }
         if (attemptsRef.current < 2) {
           attemptsRef.current += 1;
-          const sep = src.includes("?") ? "&" : "?";
-          setTimeout(() => setCurrent(`${src}${sep}r=${Date.now()}`), 400 * attemptsRef.current);
+          const sep = current.includes("?") ? "&" : "?";
+          setTimeout(() => setCurrent(`${current}${sep}r=${Date.now()}`), 400 * attemptsRef.current);
         } else {
           setFailed(true);
         }
@@ -77,6 +85,7 @@ export type ProductCardData = {
   price: number | string;
   stock?: number | null;
   image_url?: string | null;
+  image_thumbnail_url?: string | null;
 };
 
 export type ProductCardMode = "quote" | "cart" | "manage";
@@ -169,8 +178,12 @@ export function ProductCard({
         >
           {/* Miniatura */}
           <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-border bg-muted">
-            {product.image_url ? (
-              <ProductImage src={product.image_url} alt={product.name} />
+            {product.image_url || product.image_thumbnail_url ? (
+              <ProductImage
+                src={product.image_thumbnail_url || product.image_url!}
+                fallbackSrc={product.image_url}
+                alt={product.name}
+              />
             ) : (
               <div className="grid h-full w-full place-items-center">
                 <Package className="h-6 w-6 text-muted-foreground" />
@@ -255,8 +268,12 @@ export function ProductCard({
         )}
         onClick={() => onEdit?.()}
       >
-        {product.image_url ? (
-          <ProductImage src={product.image_url} alt={product.name} />
+        {product.image_url || product.image_thumbnail_url ? (
+          <ProductImage
+            src={product.image_thumbnail_url || product.image_url!}
+            fallbackSrc={product.image_url}
+            alt={product.name}
+          />
         ) : (
           <div className="grid h-full w-full place-items-center text-muted-foreground">
             <Package className="h-8 w-8" />

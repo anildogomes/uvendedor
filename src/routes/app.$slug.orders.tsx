@@ -477,8 +477,8 @@ function OrdersPage() {
             <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Vendas</p>
-            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl lg:text-[36px] lg:font-bold lg:tracking-[-0.045em]">Pedidos</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary lg:hidden">Vendas</p>
+            <h1 className="mt-0.5 text-[1.7rem] font-semibold leading-tight tracking-[-0.02em] sm:text-3xl lg:text-[36px] lg:font-bold lg:tracking-[-0.045em]"><span className="lg:hidden">Pedidos</span><span className="hidden lg:inline">Vendas</span></h1>
             
           </div>
         </div>
@@ -504,8 +504,29 @@ function OrdersPage() {
         </div>
       </header>
 
-      {/* Resumo — cada cartão também funciona como aba */}
-      <div className="mt-5 grid grid-cols-2 gap-3 lg:mt-8 lg:gap-5">
+      {/* PC: seletor compacto no lugar dos boxes */}
+      <div className="mt-8 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:flex">
+        {([
+          { k: "open", label: `Em aberto (${open.length})` },
+          { k: "closed", label: `Fechados (${closed.length})` },
+        ] as { k: TabKey; label: string }[]).map((t) => (
+          <button
+            key={t.k}
+            type="button"
+            onClick={() => setTab(t.k)}
+            aria-pressed={tab === t.k}
+            className={cn(
+              "rounded-full px-5 py-2 text-sm font-medium transition-colors",
+              tab === t.k ? "bg-white text-black shadow-sm" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Resumo — cada cartão também funciona como aba (somente celular/tablet) */}
+      <div className="mt-5 grid grid-cols-2 gap-3 lg:hidden">
         <StatCard
           icon={<Clock className="h-4 w-4" />}
           label="Em aberto"

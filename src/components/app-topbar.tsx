@@ -20,6 +20,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { performLogout } from "@/lib/logout";
 import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
 import { cn } from "@/lib/utils";
+import logoAsset from "@/assets/logo.png.asset.json";
 
 type AppTopbarProps = {
   slug: string;
@@ -65,7 +66,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   return (
     <>
     <header className="sticky top-0 z-20 hidden h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6 xl:flex">
-      <div className="hidden min-w-0 flex-1 xl:block" />
+      <div className="hidden min-w-0 flex-1 xl:block">
+        <Link to="/app/$slug/dashboard" params={{ slug }} className="inline-flex items-center gap-2" aria-label="Uvendedor">
+          <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-lg object-contain" />
+          <span className="text-base font-semibold">uVendedor</span>
+        </Link>
+      </div>
 
       <div className="hidden shrink-0 items-center gap-2 xl:flex">
         <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">
@@ -285,7 +291,11 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     </header>
 
     <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-emerald-500/45 via-emerald-500/15 to-background/90 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-foreground backdrop-blur-xl xl:hidden">
-      <div className="min-w-0 flex-1" />
+      <div className="min-w-0 flex-1">
+        <Link to="/app/$slug/dashboard" params={{ slug }} className="inline-flex items-center" aria-label="Uvendedor">
+          <img src={logoAsset.url} alt="Uvendedor" className="h-12 w-12 shrink-0 rounded-xl object-contain" />
+        </Link>
+      </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="ghost" size="sm" className="h-12 shrink-0 gap-1.5 rounded-full bg-black px-4 text-sm font-semibold text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site">

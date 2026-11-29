@@ -465,11 +465,11 @@ function OrdersPage() {
     <>
       {mobileSalesMenuOpen && (
         <div>
-          <SalesSectionMenu slug={slug} onOpenList={() => setMobileSalesMenuOpen(false)} />
+          <div className="lg:hidden"><SalesSectionMenu slug={slug} onOpenList={() => setMobileSalesMenuOpen(false)} /></div>
         </div>
       )}
 
-      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12", mobileSalesMenuOpen && "hidden")}>
+      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12", mobileSalesMenuOpen && "hidden lg:block")}>
       {/* Cabeçalho */}
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">

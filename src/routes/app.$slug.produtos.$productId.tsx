@@ -530,10 +530,21 @@ function ProductDetailPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-3 py-6 sm:px-6">
+      <div className="mb-5 flex items-center gap-3 xl:hidden">
+        <Link
+          to="/app/$slug/produtos"
+          params={{ slug }}
+          aria-label="Voltar para Produtos"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.38)] ring-4 ring-[#0a84ff]/15 transition active:scale-90"
+        >
+          <ArrowLeft className="h-6 w-6 stroke-[2.6]" />
+        </Link>
+        <span className="min-w-0 truncate text-[26px] font-bold leading-tight tracking-[-0.04em]">{product.name}</span>
+      </div>
       <Link
         to="/app/$slug/dashboard"
         params={{ slug }}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground xl:inline-flex"
       >
         <ArrowLeft className="h-4 w-4" /> Buscar produtos
       </Link>

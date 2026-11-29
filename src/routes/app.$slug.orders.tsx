@@ -260,16 +260,18 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
   );
 }
 
-function SettingsStyleShortcuts({ slug }: { slug: string }) {
+function SettingsStyleShortcuts({ slug, hidden, onOpenTab }: { slug: string; hidden?: boolean; onOpenTab: (t: TabKey) => void }) {
   const navigate = useNavigate();
   const rows = [
     { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]", go: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Orçamentos", icon: Clock, color: "bg-[#30d158]", go: () => onOpenTab("open") },
+    { label: "Pedidos", icon: Check, color: "bg-[#5e5ce6]", go: () => onOpenTab("closed") },
     { label: "Clientes", icon: Users, color: "bg-[#bf5af2]", go: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
     { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]", go: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
     { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]", go: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
   ];
   return (
-    <div className="mt-5 overflow-hidden rounded-[12px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)] lg:hidden">
+    <div className={cn("mt-5 overflow-hidden rounded-[12px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)] lg:hidden", hidden && "hidden")}>
       {rows.map(({ label, icon: Icon, color, go }, i) => (
         <button
           key={label}
@@ -308,6 +310,7 @@ function OrdersPage() {
   const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
   const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
   const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(false);
+  const [mobileListOpen, setMobileListOpen] = useState(false);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -542,10 +545,10 @@ function OrdersPage() {
         </div>
       </header>
 
-      <SettingsStyleShortcuts slug={slug} />
+      <SettingsStyleShortcuts slug={slug} hidden={mobileListOpen} onOpenTab={(t) => { setTab(t); setMobileListOpen(true); }} />
 
       {/* PC: seletor compacto no lugar dos boxes */}
-      <div className="mt-6 flex w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8">
+      <div className="mt-6 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8 lg:flex">
         {([
           { k: "open", label: `Orçamentos (${open.length})` },
           { k: "closed", label: `Pedidos (${closed.length})` },
@@ -585,6 +588,15 @@ function OrdersPage() {
         />
       </div>
 
+      <div className={cn(!mobileListOpen && "hidden lg:block")}>
+      <button
+        type="button"
+        onClick={() => setMobileListOpen(false)}
+        className="mt-5 inline-flex items-center gap-1 text-[17px] text-[#0a84ff] lg:hidden"
+      >
+        <ChevronRight className="h-5 w-5 rotate-180" /> Vendas
+      </button>
+      <h2 className="mt-2 px-1 text-2xl font-bold tracking-tight lg:hidden">{tab === "open" ? "Orçamentos" : "Pedidos"}</h2>
       {/* Barra de filtros */}
       <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-8 lg:rounded-[28px] lg:border-black/[0.05] lg:bg-white/90 lg:p-5 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
         <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
@@ -787,6 +799,8 @@ function OrdersPage() {
             </ul>
           </>
         )}
+      </div>
+
       </div>
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>

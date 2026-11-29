@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { BellRing, ChevronRight, Folder, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
+import { ArrowLeft, BellRing, ChevronRight, Folder, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { CategoryManager } from "@/components/category-manager";
@@ -119,8 +119,19 @@ function ProdutosPage() {
 
       {showCategories && (
         <Dialog open={categoriesOpen} onOpenChange={setCategoriesOpen}>
-          <DialogContent className="max-h-[88dvh] max-w-2xl overflow-y-auto">
-            <DialogHeader>
+          <DialogContent className="max-h-[88dvh] max-w-2xl overflow-y-auto max-xl:[&>button.absolute]:hidden">
+            <div className="flex items-center gap-3 xl:hidden">
+              <button
+                type="button"
+                onClick={() => setCategoriesOpen(false)}
+                aria-label="Voltar para Produtos"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/[0.06] bg-white/80 text-black shadow-sm backdrop-blur-xl transition active:scale-95"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+              <span className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Categorias</span>
+            </div>
+            <DialogHeader className="hidden xl:block">
               <DialogTitle>Categorias</DialogTitle>
             </DialogHeader>
             <CategoryManager companyId={currentCompanyId!} />

@@ -584,7 +584,7 @@ function StorePage() {
                       setDebounced("");
                     }
                   }}
-                  className="order-2 h-8 w-auto min-w-0 max-w-[80px] shrink truncate rounded-full border-0 bg-transparent px-1 text-xs outline-none sm:order-1 sm:ml-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
+                  className="order-2 -mr-1 h-8 w-[68px] min-w-0 max-w-[68px] shrink-0 truncate rounded-full border-0 bg-transparent px-0 text-xs sm:mr-0 outline-none sm:order-1 sm:ml-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>

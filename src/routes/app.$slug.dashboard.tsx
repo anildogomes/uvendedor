@@ -124,7 +124,15 @@ function SearchPage() {
     try { localStorage.setItem("uv:dashboard:viewMode", storedViewMode); } catch {}
   }, [storedViewMode]);
   const isMobile = useIsMobile();
-  const viewMode: "grid" | "list" = isMobile ? "grid" : storedViewMode;
+  const [isNarrow, setIsNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const onChange = () => setIsNarrow(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  const viewMode: "grid" | "list" = isMobile || isNarrow ? "grid" : storedViewMode;
 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());

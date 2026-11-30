@@ -784,7 +784,7 @@ function SearchPage() {
                       "transition-colors",
                       viewMode === "list"
                         ? cn("px-3 py-2", selectMode && "pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
-                        : cn("min-w-0 overflow-hidden rounded-xl border border-border bg-card p-2 sm:p-3", selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20"),
+                        : cn("min-w-0", selectMode && "cursor-pointer", selected.has(p.id) && "rounded-2xl ring-2 ring-primary"),
                     )}
                     onClickCapture={(e) => {
                       if (!selectMode) return;

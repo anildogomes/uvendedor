@@ -1,4 +1,5 @@
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
 import { ProductCategoryDialog } from "@/components/product-category-dialog";
@@ -115,13 +116,15 @@ function SearchPage() {
   const [categoryRevision, setCategoryRevision] = useState(0);
   const [priceListOptions, setPriceListOptions] = useState<{ id: string; name: string; adjustment_type: string; adjustment_percent: number }[]>([]);
   const [customers, setCustomers] = useState<{ id: string; name: string; phone: string | null }[]>([]);
-  const [viewMode, setViewMode] = useState<"grid" | "list">(() => {
+  const [storedViewMode, setViewMode] = useState<"grid" | "list">(() => {
     if (typeof window === "undefined") return "grid";
     return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
   });
   useEffect(() => {
-    try { localStorage.setItem("uv:dashboard:viewMode", viewMode); } catch {}
-  }, [viewMode]);
+    try { localStorage.setItem("uv:dashboard:viewMode", storedViewMode); } catch {}
+  }, [storedViewMode]);
+  const isMobile = useIsMobile();
+  const viewMode: "grid" | "list" = isMobile ? "grid" : storedViewMode;
 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());

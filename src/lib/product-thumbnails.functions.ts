@@ -9,6 +9,7 @@ const PUBLIC_MARK = `/storage/v1/object/public/${BUCKET}/`;
 const MAX_THUMB_BYTES = 200 * 1024;
 
 type AuthCtx = { supabase: import("@supabase/supabase-js").SupabaseClient; userId: string };
+type AdminClient = (typeof import("@/integrations/supabase/client.server"))["supabaseAdmin"];
 
 async function requireManager(ctx: AuthCtx, companyId: string) {
   const { data, error } = await ctx.supabase
@@ -217,7 +218,57 @@ export const recordThumbnailFailure = createServerFn({ method: "POST" })
     throw new Error("Não foi possível registrar a falha após várias tentativas (concorrência).");
   });
 
-/** Remove a falha só se o attempt_token ainda for o observado no início da tentativa que deu certo. */
+async function sha1Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function thumbPathFor(companyId: string, imageUrl: string): Promise<string> {
+  const path = `${companyId}/thumbs/${await sha1Hex(imageUrl)}.webp`;
+  if (!path.startsWith(`${companyId}/thumbs/`)) throw new Error("Caminho inválido.");
+  return path;
+}
+
+type Verification =
+  | { state: "orphan" }
+  | { state: "unconfirmed" }
+  | { state: "checked"; linked: number; total: number };
+
+/**
+ * Verificação somente leitura: produtos da empresa com a URL original, arquivo
+ * existente no caminho da empresa (WEBP válido, até 200 KB) e quantos produtos
+ * apontam para a URL pública esperada.
+ */
+async function verifyThumbnail(admin: AdminClient, companyId: string, imageUrl: string): Promise<Verification> {
+  const path = await thumbPathFor(companyId, imageUrl);
+  const { count: total, error: totErr } = await admin
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId)
+    .eq("image_url", imageUrl);
+  if (totErr) return { state: "unconfirmed" };
+  if (!total) return { state: "orphan" };
+  const { data: blob, error: dlErr } = await admin.storage.from(BUCKET).download(path);
+  if (dlErr || !blob) return { state: "unconfirmed" };
+  if (!isValidWebp(new Uint8Array(await blob.arrayBuffer()))) return { state: "unconfirmed" };
+  const { data: pub } = admin.storage.from(BUCKET).getPublicUrl(path);
+  const thumbUrl = pub?.publicUrl;
+  if (!thumbUrl) return { state: "unconfirmed" };
+  const { count: linked, error: linkErr } = await admin
+    .from("products")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId)
+    .eq("image_url", imageUrl)
+    .eq("image_thumbnail_url", thumbUrl);
+  if (linkErr) return { state: "unconfirmed" };
+  return { state: "checked", linked: linked ?? 0, total };
+}
+
+/**
+ * Remove a falha só se: o servidor confirmar miniatura válida vinculada a ao
+ * menos um produto da empresa E o attempt_token ainda for o observado.
+ * O DELETE exige company_id + image_url + attempt_token.
+ */
 export const resolveThumbnailFailure = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -226,17 +277,19 @@ export const resolveThumbnailFailure = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as AuthCtx;
     await requireManager(ctx, data.companyId);
-    const { error } = await failureTable(ctx).delete()
+    if (!data.imageUrl.includes(PUBLIC_MARK)) throw new Error("URL fora do bucket product-images.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const v = await verifyThumbnail(supabaseAdmin, data.companyId, data.imageUrl);
+    if (v.state === "orphan") return { ok: true, removed: 0, state: "orphan" as const };
+    if (v.state === "unconfirmed" || v.linked < 1) return { ok: true, removed: 0, state: "unconfirmed" as const };
+    const { data: del, error } = await failureTable(ctx).delete()
       .eq("company_id", data.companyId).eq("image_url", data.imageUrl)
-      .eq("attempt_token", data.expectedToken);
+      .eq("attempt_token", data.expectedToken)
+      .select("id");
     if (error) throw new Error(error.message);
-    return { ok: true };
+    const removed = del?.length ?? 0;
+    return { ok: true, removed, state: removed > 0 ? ("removed" as const) : ("stale" as const) };
   });
-
-async function sha1Hex(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
-  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 export const saveProductThumbnail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -252,8 +305,7 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
     if (!isValidWebp(new Uint8Array(buffer))) throw new Error("Miniatura inválida: não é um arquivo WebP (RIFF/WEBP).");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const path = `${data.companyId}/thumbs/${await sha1Hex(data.imageUrl)}.webp`;
-    if (!path.startsWith(`${data.companyId}/thumbs/`)) throw new Error("Caminho inválido.");
+    const path = await thumbPathFor(data.companyId, data.imageUrl);
 
     const { data: pending, error: pendErr } = await supabaseAdmin
       .from("products")
@@ -264,18 +316,11 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       .limit(1);
     if (pendErr) throw new Error(pendErr.message);
     if (!pending?.length) {
-      // Nada pendente: só confirma se não há produtos ou se o arquivo existente é válido.
-      const { count, error: cntErr } = await supabaseAdmin
-        .from("products")
-        .select("id", { count: "exact", head: true })
-        .eq("company_id", data.companyId)
-        .eq("image_url", data.imageUrl);
-      if (cntErr) return { updated: 0, skipped: true, confirmed: false };
-      if (!count) return { updated: 0, skipped: true, confirmed: true };
-      const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(path);
-      if (dlErr || !blob) return { updated: 0, skipped: true, confirmed: false };
-      const ok = isValidWebp(new Uint8Array(await blob.arrayBuffer()));
-      return { updated: 0, skipped: true, confirmed: ok };
+      // Nada pendente: confirma só com arquivo válido E todos os produtos vinculados à URL esperada.
+      const v = await verifyThumbnail(supabaseAdmin, data.companyId, data.imageUrl);
+      if (v.state === "orphan") return { updated: 0, skipped: true, confirmed: false, orphan: true };
+      if (v.state === "unconfirmed") return { updated: 0, skipped: true, confirmed: false, orphan: false };
+      return { updated: 0, skipped: true, confirmed: v.linked > 0 && v.linked === v.total, orphan: false };
     }
 
     const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(path, buffer, {
@@ -306,5 +351,5 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       .select("id");
     if (updErr) throw new Error(updErr.message);
     const n = updated?.length ?? 0;
-    return { updated: n, skipped: false, confirmed: n > 0 };
+    return { updated: n, skipped: false, confirmed: n > 0, orphan: false };
   });

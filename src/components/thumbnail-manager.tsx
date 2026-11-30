@@ -123,8 +123,14 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
           const b64 = await buildThumbBase64(url);
           const r = await saveFn({ data: { companyId, imageUrl: url, thumbnailBase64: b64 } });
           ok++; setUrlsDone((n) => n + 1); setProductsUpdated((n) => n + (r.updated ?? 0));
+          if (expected !== undefined && r.orphan) log("URL sem produtos associados: falha mantida.");
           if (expected !== undefined && r.confirmed) {
-            try { await resolveFailFn({ data: { companyId, imageUrl: url, expectedToken: expected } }); } catch { /* falha antiga fica registrada */ }
+            try {
+              const rr = await resolveFailFn({ data: { companyId, imageUrl: url, expectedToken: expected } });
+              if (rr.removed > 0) log("Falha resolvida (validada no servidor).");
+              else if (rr.state === "orphan") log("URL sem produtos associados: falha mantida.");
+              else log("Falha mantida: o servidor não confirmou a miniatura ou há tentativa mais recente.");
+            } catch { /* falha antiga fica registrada */ }
           }
         } catch (e) { bad++; await recordFailure(url, e); }
       }

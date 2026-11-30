@@ -31,6 +31,141 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { getThumbnailStats, listPendingThumbnails, saveProductThumbnail } from "@/lib/product-thumbnails.functions";
+
+async function buildThumbBase64(url: string): Promise<string> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Download falhou (${res.status})`);
+  const bmp = await createImageBitmap(await res.blob());
+  const scale = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width * scale));
+  const h = Math.max(1, Math.round(bmp.height * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas indisponível");
+  ctx.drawImage(bmp, 0, 0, w, h);
+  bmp.close();
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.8));
+  if (!blob || blob.type !== "image/webp") throw new Error("Navegador não gerou WebP");
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(bin);
+}
+
+function ThumbnailManager({ companyId, companyName }: { companyId: string | null; companyName: string }) {
+  const statsFn = useServerFn(getThumbnailStats);
+  const listFn = useServerFn(listPendingThumbnails);
+  const saveFn = useServerFn(saveProductThumbnail);
+  const [stats, setStats] = useState<{ total: number; withImage: number; withThumb: number } | null>(null);
+  const [running, setRunning] = useState(false);
+  const [processed, setProcessed] = useState(0);
+  const [failCount, setFailCount] = useState(0);
+  const [history, setHistory] = useState<string[]>([]);
+  const runningRef = useRef(false);
+  const pauseRef = useRef(false);
+  const cursorRef = useRef<string | null>(null);
+  const failedRef = useRef<Map<string, string>>(new Map());
+
+  const log = (m: string) => setHistory((h) => [`${new Date().toLocaleTimeString("pt-BR")} · ${m}`, ...h].slice(0, 50));
+  const loadStats = useCallback(async () => {
+    if (!companyId) return;
+    try { setStats(await statsFn({ data: { companyId } })); }
+    catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao ler totais."); }
+  }, [companyId, statsFn]);
+  useEffect(() => { void loadStats(); }, [loadStats]);
+
+  async function nextUrls(retry: boolean): Promise<string[]> {
+    if (retry) {
+      const urls = Array.from(failedRef.current.keys()).slice(0, 20);
+      urls.forEach((u) => failedRef.current.delete(u));
+      return urls;
+    }
+    const rows = await listFn({ data: { companyId: companyId!, afterId: cursorRef.current, limit: 200 } });
+    const urls: string[] = [];
+    for (const r of rows) {
+      cursorRef.current = r.id;
+      if (!urls.includes(r.image_url)) urls.push(r.image_url);
+      if (urls.length >= 20) break;
+    }
+    return urls;
+  }
+
+  async function run(opts: { fresh?: boolean; retry?: boolean; maxBatches: number }) {
+    if (!companyId || runningRef.current) return;
+    runningRef.current = true; pauseRef.current = false; setRunning(true);
+    if (opts.fresh) cursorRef.current = null;
+    log(opts.retry ? "Reprocessando falhas" : opts.maxBatches === 1 ? "Piloto iniciado" : "Processamento iniciado");
+    try {
+      for (let b = 0; b < opts.maxBatches && !pauseRef.current; b++) {
+        const urls = await nextUrls(!!opts.retry);
+        if (!urls.length) { log("Nada pendente."); break; }
+        let idx = 0, ok = 0, bad = 0;
+        const worker = async () => {
+          while (idx < urls.length) {
+            const url = urls[idx++];
+            try {
+              await saveFn({ data: { companyId, imageUrl: url, thumbnailBase64: await buildThumbBase64(url) } });
+              ok++; setProcessed((n) => n + 1);
+            } catch (e) {
+              bad++; failedRef.current.set(url, e instanceof Error ? e.message : "Erro");
+              setFailCount(failedRef.current.size);
+            }
+          }
+        };
+        await Promise.all([worker(), worker(), worker()]);
+        log(`Lote: ${ok} ok, ${bad} falha(s)`);
+        setFailCount(failedRef.current.size);
+        await loadStats();
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Falha no processamento.");
+      log(`Erro: ${e instanceof Error ? e.message : "desconhecido"}`);
+    } finally {
+      runningRef.current = false; setRunning(false);
+      log(pauseRef.current ? "Pausado" : "Finalizado");
+    }
+  }
+
+  const pending = stats ? Math.max(0, stats.withImage - stats.withThumb) : 0;
+  const pct = stats && stats.withImage ? Math.round((stats.withThumb / stats.withImage) * 100) : 0;
+  const cell = (label: string, value: string | number) => (
+    <div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="text-lg font-semibold tabular-nums">{value}</p></div>
+  );
+  return (
+    <div className="space-y-4 rounded-xl border border-border bg-background p-4">
+      <p className="text-sm text-muted-foreground">Empresa: <strong className="text-foreground">{companyName}</strong>. Gera miniaturas WebP (até 320px) para produtos com imagem do bucket product-images. As imagens originais nunca são alteradas.</p>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {cell("Com imagem", stats?.withImage ?? "—")}
+        {cell("Miniaturas existentes", stats?.withThumb ?? "—")}
+        {cell("Pendentes", stats ? pending : "—")}
+        {cell("Processadas (sessão)", processed)}
+        {cell("Falhas (sessão)", failCount)}
+        {cell("Progresso", `${pct}%`)}
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={running} onClick={() => run({ fresh: true, maxBatches: 1 })}>Piloto (1 lote de 20)</Button>
+        <Button type="button" disabled={running} onClick={() => run({ fresh: true, maxBatches: 100000 })}>Iniciar</Button>
+        <Button type="button" variant="outline" disabled={!running} onClick={() => { pauseRef.current = true; }}>Pausar</Button>
+        <Button type="button" variant="outline" disabled={running} onClick={() => run({ maxBatches: 100000 })}>Retomar</Button>
+        <Button type="button" variant="outline" disabled={running || failCount === 0} onClick={() => run({ retry: true, maxBatches: 100000 })}>Reprocessar falhas</Button>
+      </div>
+      {failCount > 0 && (
+        <ul className="max-h-32 overflow-auto rounded-md bg-destructive/5 p-2 text-xs text-destructive">
+          {Array.from(failedRef.current.entries()).slice(0, 20).map(([u, m]) => <li key={u} className="truncate">{m} — {u}</li>)}
+        </ul>
+      )}
+      <div>
+        <h3 className="text-sm font-semibold">Histórico da sessão</h3>
+        <ul className="mt-1 max-h-40 overflow-auto text-xs text-muted-foreground">
+          {history.length === 0 ? <li>Nenhuma execução ainda.</li> : history.map((h, i) => <li key={i}>{h}</li>)}
+        </ul>
+      </div>
+    </div>
+  );
+}
 
 
 export const Route = createFileRoute("/app/$slug/settings")({
@@ -75,7 +210,7 @@ function fileToResizedDataUrl(file: File): Promise<string> {
 }
 
 type EntityType = "PF" | "PJ";
-type Section = "perfil" | "empresa" | "usuarios" | "exportar" | "snapshots" | "seguranca";
+type Section = "perfil" | "empresa" | "usuarios" | "exportar" | "snapshots" | "miniaturas" | "seguranca";
 
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
@@ -220,6 +355,7 @@ function SettingsPage() {
     { id: "usuarios", label: "Usuários", icon: Users },
     { id: "exportar", label: "Exportar Dados", icon: FileDown },
     { id: "snapshots", label: "Snapshots", icon: Database },
+    { id: "miniaturas", label: "Miniaturas", icon: Camera },
     { id: "seguranca", label: "Zona de Perigo", icon: Shield },
   ];
 
@@ -437,6 +573,16 @@ function SettingsPage() {
                 <p className="mt-1 text-sm text-muted-foreground">Cópias completas do catálogo para restauração em caso de erro.</p>
               </div>
               <CatalogSnapshots companyId={currentCompanyId} />
+            </div>
+          )}
+
+          {section === "miniaturas" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-semibold">Miniaturas dos produtos</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Gere miniaturas para produtos antigos, em lotes controlados por você.</p>
+              </div>
+              <ThumbnailManager companyId={currentCompanyId} companyName={form.name || slug} />
             </div>
           )}
 

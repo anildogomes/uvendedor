@@ -1,0 +1,118 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const BUCKET = "product-images";
+const PUBLIC_MARK = `/storage/v1/object/public/${BUCKET}/`;
+const MAX_THUMB_BYTES = 200 * 1024;
+
+type AuthCtx = { supabase: import("@supabase/supabase-js").SupabaseClient; userId: string };
+
+async function requireManager(ctx: AuthCtx, companyId: string) {
+  const { data, error } = await ctx.supabase
+    .from("memberships")
+    .select("role, is_manager")
+    .eq("user_id", ctx.userId)
+    .eq("company_id", companyId)
+    .eq("status", "ACTIVE")
+    .maybeSingle();
+  if (error) throw new Error("Não foi possível verificar seu acesso.");
+  if (!data) throw new Error("Acesso negado.");
+  if (data.role !== "OWNER" && !data.is_manager) throw new Error("Acesso negado.");
+}
+
+const companySchema = z.object({ companyId: z.string().uuid() });
+
+export const getThumbnailStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => companySchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    const base = () => ctx.supabase.from("products").select("id", { count: "exact", head: true }).eq("company_id", data.companyId);
+    const [all, withImage, withThumb] = await Promise.all([
+      base(),
+      base().not("image_url", "is", null).neq("image_url", ""),
+      base().not("image_thumbnail_url", "is", null).neq("image_thumbnail_url", ""),
+    ]);
+    const err = all.error ?? withImage.error ?? withThumb.error;
+    if (err) throw new Error(err.message);
+    return { total: all.count ?? 0, withImage: withImage.count ?? 0, withThumb: withThumb.count ?? 0 };
+  });
+
+export const listPendingThumbnails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    companySchema.extend({ afterId: z.string().uuid().nullable(), limit: z.number().int().min(1).max(300) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    let q = ctx.supabase
+      .from("products")
+      .select("id, image_url")
+      .eq("company_id", data.companyId)
+      .not("image_url", "is", null)
+      .ilike("image_url", `%${PUBLIC_MARK}%`)
+      .is("image_thumbnail_url", null)
+      .order("id")
+      .limit(data.limit);
+    if (data.afterId) q = q.gt("id", data.afterId);
+    const { data: rows, error } = await q;
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as { id: string; image_url: string }[];
+  });
+
+async function sha1Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export const saveProductThumbnail = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    companySchema.extend({ imageUrl: z.string().url().max(2000), thumbnailBase64: z.string().min(1) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    if (!data.imageUrl.includes(PUBLIC_MARK)) throw new Error("URL fora do bucket product-images.");
+    const buffer = Buffer.from(data.thumbnailBase64, "base64");
+    if (!buffer.length || buffer.length > MAX_THUMB_BYTES) throw new Error("Miniatura inválida ou grande demais.");
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: pending, error: pendErr } = await supabaseAdmin
+      .from("products")
+      .select("id")
+      .eq("company_id", data.companyId)
+      .eq("image_url", data.imageUrl)
+      .is("image_thumbnail_url", null)
+      .limit(1);
+    if (pendErr) throw new Error(pendErr.message);
+    if (!pending?.length) return { updated: 0, skipped: true };
+
+    const path = `${data.companyId}/thumbs/${await sha1Hex(data.imageUrl)}.webp`;
+    if (!path.startsWith(`${data.companyId}/thumbs/`)) throw new Error("Caminho inválido.");
+
+    const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(path, buffer, {
+      contentType: "image/webp",
+      upsert: false,
+      cacheControl: "31536000",
+    });
+    if (upErr && !/already exists|duplicate/i.test(upErr.message)) throw new Error(upErr.message);
+
+    const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
+    const thumbUrl = pub?.publicUrl;
+    if (!thumbUrl) throw new Error("Não foi possível obter a URL da miniatura.");
+
+    const { data: updated, error: updErr } = await supabaseAdmin
+      .from("products")
+      .update({ image_thumbnail_url: thumbUrl })
+      .eq("company_id", data.companyId)
+      .eq("image_url", data.imageUrl)
+      .is("image_thumbnail_url", null)
+      .select("id");
+    if (updErr) throw new Error(updErr.message);
+    return { updated: updated?.length ?? 0, skipped: false };
+  });

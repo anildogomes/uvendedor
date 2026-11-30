@@ -584,7 +584,7 @@ function StorePage() {
                       setDebounced("");
                     }
                   }}
-                  className="h-9 w-full min-w-0 shrink-0 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-3 pr-6 text-xs outline-none sm:ml-1 sm:h-10 sm:w-auto sm:max-w-[160px] sm:px-2.5 sm:text-sm"
+                  className="order-1 h-9 w-0 min-w-0 flex-1 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-3 pr-6 text-xs outline-none sm:order-1 sm:ml-1 sm:h-10 sm:w-auto sm:max-w-[160px] sm:flex-none sm:shrink-0 sm:px-2.5 sm:text-sm"
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>
@@ -600,14 +600,14 @@ function StorePage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
-                  className="h-11 min-w-0 flex-1 basis-0 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground sm:h-14 sm:px-3 sm:text-base"
+                  className="order-3 h-11 w-full min-w-0 basis-full bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground sm:order-2 sm:h-14 sm:w-auto sm:flex-1 sm:basis-0 sm:px-3 sm:text-base"
                 />
-                <div className="mr-1 flex shrink-0 items-center gap-1 sm:mr-2">
+                <div className="order-2 mr-1 flex shrink-0 items-center gap-1 sm:order-3 sm:mr-2">
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        className="flex h-7 w-7 items-center justify-center rounded-full border border-[#E5E7EB] bg-background text-muted-foreground transition hover:border-primary hover:text-foreground sm:h-8 sm:w-8"
+                        className="flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E7EB] bg-background text-muted-foreground transition hover:border-primary hover:text-foreground sm:h-8 sm:w-8"
                         aria-label="Filtros de visualizacao"
                       >
                         <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -690,7 +690,7 @@ function StorePage() {
                   <button
                     type="button"
                     onClick={() => setHidePrice((v) => !v)}
-                    className={`flex h-7 w-7 items-center justify-center rounded-full text-xs transition-all sm:h-8 sm:w-8 ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-full border border-[#E5E7EB] text-xs transition-all sm:h-8 sm:w-8 sm:border-transparent ${
                       hidePrice
                         ? "bg-primary text-white"
                         : "bg-background text-muted-foreground hover:bg-accent"

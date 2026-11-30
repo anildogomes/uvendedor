@@ -759,10 +759,10 @@ function SearchPage() {
             <div className={cn(
               viewMode === "list"
                 ? "flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-                : "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
+                : "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))]",
             )}>
               {sortedProducts.map((p) => (
-                <div key={p.id} className="relative group">
+                <div key={p.id} className="relative group min-w-0">
                   {isOwner && !selectMode && <Button size="icon" variant="outline" className="absolute right-2 top-2 z-20 h-7 w-7 bg-background" aria-label={`Organizar categorias de ${p.name}`} title="Organizar categorias" onClick={() => setCategoryProducts([p.id])}><Tag className="h-3.5 w-3.5" /></Button>}
                   {selectMode && (
                     <button
@@ -784,7 +784,7 @@ function SearchPage() {
                       "transition-colors",
                       viewMode === "list"
                         ? cn("px-3 py-2", selectMode && "pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
-                        : cn("rounded-xl border border-border bg-card p-3", selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20"),
+                        : cn("min-w-0 overflow-hidden rounded-xl border border-border bg-card p-2 sm:p-3", selectMode ? "cursor-pointer hover:border-primary/30" : "hover:shadow-lg hover:border-primary/20"),
                     )}
                     onClickCapture={(e) => {
                       if (!selectMode) return;

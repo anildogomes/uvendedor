@@ -570,7 +570,7 @@ function StorePage() {
           <div className="mt-6 w-full max-w-2xl px-2 sm:mt-8 sm:px-0">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
-              <div className="group relative flex h-[60px] w-full min-w-0 flex-row flex-nowrap items-center gap-2 overflow-hidden rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition focus-within:ring-1 focus-within:ring-black sm:h-auto sm:gap-0 sm:border sm:border-[#E5E7EB] sm:bg-background sm:p-0 sm:shadow-sm sm:focus-within:shadow-md sm:focus-within:ring-0 sm:focus-within:border-primary">
+              <div role="search" className="group flex h-[60px] w-full min-w-0 flex-nowrap items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition-all focus-within:ring-1 focus-within:ring-black sm:gap-3">
                 <select
                   value={brand}
                   onChange={(e) => {
@@ -584,7 +584,7 @@ function StorePage() {
                       setDebounced("");
                     }
                   }}
-                  className="order-2 h-9 w-[78px] min-w-0 max-w-[78px] shrink-0 truncate rounded-full border-0 bg-transparent px-0 text-sm text-black outline-none sm:mx-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
+                  className="order-1 h-10 w-auto min-w-0 max-w-[8rem] shrink-0 truncate border-0 bg-transparent px-1 text-sm text-black outline-none sm:order-2 sm:max-w-[12rem] sm:px-2 sm:text-base"
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>
@@ -600,17 +600,18 @@ function StorePage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
-                  className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base text-black outline-none placeholder:text-black sm:placeholder:text-muted-foreground sm:h-14 sm:w-auto sm:basis-0 sm:px-3 sm:text-base"
+                  style={{ border: 0, boxShadow: "none", outline: "none", background: "transparent", minHeight: 0, borderRadius: 0, fontFamily: "Quicksand, Nunito, ui-sans-serif, system-ui, sans-serif" }}
+                  className="order-2 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base font-normal text-black outline-none placeholder:text-black sm:order-1 [&::-webkit-search-cancel-button]:hidden"
                 />
-                <div className="order-3 mr-0 flex shrink-0 items-center gap-2 sm:order-3 sm:mr-2 sm:gap-1">
+                <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3">
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-black bg-transparent text-black transition hover:opacity-70 sm:h-8 sm:w-8 sm:border sm:border-[#E5E7EB] sm:bg-background sm:text-muted-foreground sm:hover:border-primary sm:hover:text-foreground sm:hover:opacity-100"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black bg-transparent text-black transition-opacity hover:opacity-70"
                         aria-label="Filtros de visualizacao"
                       >
-                        <SlidersHorizontal className="h-5 w-5 stroke-[1.5] sm:h-4 sm:w-4 sm:stroke-2" />
+                        <SlidersHorizontal className="h-5 w-5 stroke-[1.5]" />
                       </button>
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-56 p-3">
@@ -690,15 +691,15 @@ function StorePage() {
                   <button
                     type="button"
                     onClick={() => setHidePrice((v) => !v)}
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-xs transition-all sm:h-8 sm:w-8 ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-xs transition-all ${
                       hidePrice
                         ? "bg-primary text-white"
-                        : "bg-transparent text-black hover:opacity-70 sm:bg-background sm:text-muted-foreground sm:hover:bg-accent sm:hover:opacity-100"
+                        : "bg-transparent text-black hover:opacity-70"
                     }`}
                     aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                     title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                   >
-                    {hidePrice ? <EyeOff className="h-6 w-6 stroke-[1.5] sm:h-4 sm:w-4 sm:stroke-2" /> : <Eye className="h-6 w-6 stroke-[1.5] sm:h-4 sm:w-4 sm:stroke-2" />}
+                    {hidePrice ? <EyeOff className="h-5 w-5 stroke-[1.5]" /> : <Eye className="h-5 w-5 stroke-[1.5]" />}
                   </button>
                 </div>
               </div>

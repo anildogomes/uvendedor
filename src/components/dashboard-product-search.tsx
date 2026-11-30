@@ -29,6 +29,7 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
       if (!event.currentTarget.contains(event.relatedTarget)) { setFocused(false); setActive(-1); }
     }}>
       <div role="search" className="group flex h-[60px] min-w-0 flex-nowrap items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition-all focus-within:ring-1 focus-within:ring-black sm:gap-3">
+        {filter && <div className="flex shrink-0 items-center">{filter}</div>}
         <div className="flex h-full min-w-0 flex-1 items-center gap-2">
           <input id="product-search" type="search" role="combobox" aria-label="Buscar produtos" aria-autocomplete="list" aria-expanded={open}
             aria-controls={open ? listId : undefined} aria-activedescendant={open && activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
@@ -51,7 +52,6 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
             }} />
           {query && <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 rounded-full text-black hover:opacity-70 [&_svg]:h-4 [&_svg]:w-4" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
         </div>
-        {filter && <div className="flex shrink-0 items-center">{filter}</div>}
         {tools && <div className="flex shrink-0 items-center gap-2 text-black sm:gap-3 [&_button]:h-9 [&_button]:w-9 [&_button]:rounded-full [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-black [&_button]:transition-opacity [&_button:hover]:bg-transparent [&_button:hover]:opacity-70 [&_button:first-child]:border [&_button:first-child]:border-black [&_svg]:h-5 [&_svg]:w-5 [&_svg]:stroke-[1.5]">{tools}</div>}
       </div>
       {open && <div className="absolute top-full z-40 mt-3 w-full overflow-hidden rounded-3xl border border-neutral-200/80 bg-popover p-1.5 text-popover-foreground shadow-[0_20px_50px_rgba(0,0,0,0.12)]">

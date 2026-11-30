@@ -3,18 +3,42 @@ import { createClient } from '@supabase/supabase-js';
 import type { Database } from './types';
 import { brokeredPreviewStorage } from './previewAuthStorage';
 
+type RuntimeEnv = Record<string, string | undefined>;
+
+function readRuntimeEnv(): RuntimeEnv {
+  const viteEnv = (import.meta.env ?? {}) as RuntimeEnv;
+  const nodeEnv = typeof process !== 'undefined' ? (process.env as RuntimeEnv) : {};
+  return { ...nodeEnv, ...viteEnv };
+}
+
+function firstConfiguredValue(...values: Array<string | undefined>) {
+  return values.find((value) => typeof value === 'string' && value.trim().length > 0)?.trim();
+}
+
 function createSupabaseClient() {
-  // Use import.meta.env for client-side (Vite build-time replacement)
-  // Fall back to process.env for SSR (server-side rendering)
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+  const env = readRuntimeEnv();
+
+  // Lovable may expose the project under different key names depending on the
+  // Supabase integration version. Keep the client compatible with both the
+  // newer publishable-key format and the older anon-key format.
+  const SUPABASE_URL = firstConfiguredValue(
+    env.VITE_SUPABASE_URL,
+    env.SUPABASE_URL,
+  );
+  const SUPABASE_PUBLISHABLE_KEY = firstConfiguredValue(
+    env.VITE_SUPABASE_PUBLISHABLE_KEY,
+    env.VITE_SUPABASE_ANON_KEY,
+    env.VITE_SUPABASE_KEY,
+    env.SUPABASE_PUBLISHABLE_KEY,
+    env.SUPABASE_ANON_KEY,
+  );
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     const missing = [
-      ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
-      ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
+      ...(!SUPABASE_URL ? ['VITE_SUPABASE_URL/SUPABASE_URL'] : []),
+      ...(!SUPABASE_PUBLISHABLE_KEY ? ['VITE_SUPABASE_PUBLISHABLE_KEY/VITE_SUPABASE_ANON_KEY'] : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+    const message = `Configuração do Supabase ausente: ${missing.join(', ')}. Conecte o Supabase ao projeto.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }
@@ -24,7 +48,8 @@ function createSupabaseClient() {
       storage: brokeredPreviewStorage(),
       persistSession: true,
       autoRefreshToken: true,
-    }
+      detectSessionInUrl: true,
+    },
   });
 }
 
@@ -38,4 +63,3 @@ export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>,
     return Reflect.get(_supabase, prop, receiver);
   },
 });
-

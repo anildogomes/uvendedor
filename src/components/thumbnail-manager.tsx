@@ -130,7 +130,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
               if (rr.removed > 0) log("Falha resolvida (validada no servidor).");
               else if (rr.state === "orphan") log("URL sem produtos associados: falha mantida.");
               else log("Falha mantida: o servidor não confirmou a miniatura ou há tentativa mais recente.");
-            } catch { /* falha antiga fica registrada */ }
+            } catch (re) { log(`Erro ao resolver falha (mantida): ${re instanceof Error ? re.message.slice(0, 200) : "erro desconhecido"}`); }
           }
         } catch (e) { bad++; await recordFailure(url, e); }
       }

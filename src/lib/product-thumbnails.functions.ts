@@ -234,6 +234,11 @@ type Verification =
   | { state: "unconfirmed" }
   | { state: "checked"; linked: number; total: number };
 
+/** Regra única de vínculo: há produtos e TODOS apontam para a miniatura esperada. */
+function isFullyLinked(v: { linked: number; total: number }): boolean {
+  return v.total > 0 && v.linked === v.total;
+}
+
 /**
  * Verificação somente leitura: produtos da empresa com a URL original, arquivo
  * existente no caminho da empresa (WEBP válido, até 200 KB) e quantos produtos
@@ -266,7 +271,7 @@ async function verifyThumbnail(admin: AdminClient, companyId: string, imageUrl: 
 
 /**
  * Remove a falha só se: o servidor confirmar miniatura válida vinculada a ao
- * menos um produto da empresa E o attempt_token ainda for o observado.
+ * todos os produtos da empresa com a URL E o attempt_token ainda for o observado.
  * O DELETE exige company_id + image_url + attempt_token.
  */
 export const resolveThumbnailFailure = createServerFn({ method: "POST" })
@@ -281,7 +286,7 @@ export const resolveThumbnailFailure = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const v = await verifyThumbnail(supabaseAdmin, data.companyId, data.imageUrl);
     if (v.state === "orphan") return { ok: true, removed: 0, state: "orphan" as const };
-    if (v.state === "unconfirmed" || v.linked < 1) return { ok: true, removed: 0, state: "unconfirmed" as const };
+    if (v.state === "unconfirmed" || !isFullyLinked(v)) return { ok: true, removed: 0, state: "unconfirmed" as const };
     const { data: del, error } = await failureTable(ctx).delete()
       .eq("company_id", data.companyId).eq("image_url", data.imageUrl)
       .eq("attempt_token", data.expectedToken)
@@ -320,7 +325,7 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       const v = await verifyThumbnail(supabaseAdmin, data.companyId, data.imageUrl);
       if (v.state === "orphan") return { updated: 0, skipped: true, confirmed: false, orphan: true };
       if (v.state === "unconfirmed") return { updated: 0, skipped: true, confirmed: false, orphan: false };
-      return { updated: 0, skipped: true, confirmed: v.linked > 0 && v.linked === v.total, orphan: false };
+      return { updated: 0, skipped: true, confirmed: isFullyLinked(v), orphan: false };
     }
 
     const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(path, buffer, {

@@ -15,12 +15,49 @@ function firstConfiguredValue(...values: Array<string | undefined>) {
   return values.find((value) => typeof value === 'string' && value.trim().length > 0)?.trim();
 }
 
+const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
+
+function wait(ms: number) {
+  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+}
+
+async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
+  const maxAttempts = method === 'GET' ? 4 : 1;
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+    const externalSignal = init?.signal;
+    const abortListener = () => controller.abort();
+    externalSignal?.addEventListener('abort', abortListener);
+
+    try {
+      const response = await fetch(input, { ...init, signal: controller.signal });
+      if (!RETRYABLE_STATUS_CODES.has(response.status) || attempt === maxAttempts - 1) {
+        return response;
+      }
+      lastError = new Error(`Temporary Supabase response: ${response.status}`);
+    } catch (error) {
+      lastError = error;
+      if (externalSignal?.aborted || attempt === maxAttempts - 1) {
+        throw error;
+      }
+    } finally {
+      window.clearTimeout(timeoutId);
+      externalSignal?.removeEventListener('abort', abortListener);
+    }
+
+    await wait(500 * (2 ** attempt));
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('Supabase temporarily unavailable');
+}
+
 function createSupabaseClient() {
   const env = readRuntimeEnv();
 
-  // Lovable may expose the project under different key names depending on the
-  // Supabase integration version. Keep the client compatible with both the
-  // newer publishable-key format and the older anon-key format.
   const SUPABASE_URL = firstConfiguredValue(
     env.VITE_SUPABASE_URL,
     env.SUPABASE_URL,
@@ -50,13 +87,14 @@ function createSupabaseClient() {
       autoRefreshToken: true,
       detectSessionInUrl: true,
     },
+    global: {
+      fetch: resilientFetch,
+    },
   });
 }
 
 let _supabase: ReturnType<typeof createSupabaseClient> | undefined;
 
-// Import the supabase client like this:
-// import { supabase } from "@/integrations/supabase/client";
 export const supabase = new Proxy({} as ReturnType<typeof createSupabaseClient>, {
   get(_, prop, receiver) {
     if (!_supabase) _supabase = createSupabaseClient();

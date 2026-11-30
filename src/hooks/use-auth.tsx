@@ -47,6 +47,11 @@ function clearCurrentCompany() {
   if (typeof window !== "undefined") window.localStorage.removeItem(CURRENT_COMPANY_KEY);
 }
 
+function isTemporarySupabaseError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /503|service unavailable|temporar|failed to fetch|network|timeout/i.test(message);
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<AppProfile | null>(null);
@@ -92,9 +97,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (membershipsResult.error) console.error("[AuthProvider] Erro ao carregar empresas:", membershipsResult.error);
 
     if (profileResult.error || membershipsResult.error) {
+      const temporary = isTemporarySupabaseError(profileResult.error) || isTemporarySupabaseError(membershipsResult.error);
       setProfile((profileResult.data as AppProfile | null) ?? null);
       setMemberships((membershipsResult.data as unknown as Membership[]) ?? []);
-      setAuthError("Não foi possível carregar seus dados. Atualize a página para tentar novamente.");
+      setAuthError(temporary
+        ? "O serviço de dados está temporariamente indisponível. Aguarde alguns segundos e tente novamente."
+        : "Não foi possível carregar seus dados. Atualize a página para tentar novamente.");
       return;
     }
 
@@ -179,7 +187,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!session?.user) return;
     const generation = ++authGenerationRef.current;
+    setLoading(true);
     await loadAll(session.user.id, generation);
+    if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
   }, [loadAll, session]);
 
   const switchCompany = useCallback((companyId: string) => {

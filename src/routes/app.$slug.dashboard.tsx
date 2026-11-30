@@ -132,7 +132,7 @@ function SearchPage() {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
-  const viewMode: "grid" | "list" = isMobile || isNarrow ? "grid" : storedViewMode;
+  const viewMode: "grid" | "list" = storedViewMode;
 
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -535,8 +535,44 @@ function SearchPage() {
         <div className="space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
-            } tools={
-            <Popover>
+            }             tools={
+            <>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="icon"
+                    type="button"
+                    aria-label="Filtros e ordenação"
+                    className="shrink-0 rounded-full text-black hover:bg-transparent hover:opacity-70"
+                    title="Filtros e ordenação"
+                  >
+                    <SlidersHorizontal className="h-5 w-5" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-72 space-y-4 p-4">
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[#64748B]">Estoque</p>
+                    <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+                      <button type="button" onClick={() => setAvailability("available")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", availability === "available" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Disponível</button>
+                      <button type="button" onClick={() => setAvailability("all")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", availability === "all" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Todos</button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[#64748B]">Visualização</p>
+                    <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
+                      <button type="button" onClick={() => setViewMode("grid")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "grid" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Grade</button>
+                      <button type="button" onClick={() => setViewMode("list")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "list" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Lista</button>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[#64748B]">Ordenar por</p>
+                    <Select value={sortBy} onValueChange={setSortBy}>
+                      <SelectTrigger className="h-9 w-full rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>{SORT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                    </Select>
+                  </div>
+                </PopoverContent>
+              </Popover>
+              <Popover>
               <PopoverTrigger asChild>
                 <Button variant="ghost" size="icon"
                   type="button"
@@ -575,7 +611,8 @@ function SearchPage() {
                   </div>
                 </div>
               </PopoverContent>
-            </Popover>
+              </Popover>
+            </>
             } />
           </div>
         </div>

@@ -570,7 +570,7 @@ function StorePage() {
           <div className="mt-6 w-full max-w-2xl px-2 sm:mt-8 sm:px-0">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
-              <div className="group relative flex items-center rounded-full border border-[#E5E7EB] bg-background shadow-sm transition focus-within:border-primary focus-within:shadow-md">
+              <div className="group relative flex w-full min-w-0 flex-wrap items-center gap-1 rounded-3xl border border-[#E5E7EB] bg-background p-1 shadow-sm transition focus-within:border-primary focus-within:shadow-md sm:flex-nowrap sm:gap-0 sm:rounded-full sm:p-0">
                 <select
                   value={brand}
                   onChange={(e) => {
@@ -584,7 +584,7 @@ function StorePage() {
                       setDebounced("");
                     }
                   }}
-                  className="h-9 shrink-0 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-2 pr-6 text-xs outline-none sm:h-10 sm:px-2.5 sm:text-sm max-w-[120px] sm:max-w-[160px]"
+                  className="h-9 w-full min-w-0 shrink-0 rounded-full border border-[#E5E7EB] bg-[#F8FAFC] px-3 pr-6 text-xs outline-none sm:ml-1 sm:h-10 sm:w-auto sm:max-w-[160px] sm:px-2.5 sm:text-sm"
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>
@@ -600,9 +600,9 @@ function StorePage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
-                  className="h-12 w-full bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground sm:h-14 sm:px-3 sm:text-base"
+                  className="h-11 min-w-0 flex-1 basis-0 bg-transparent px-3 text-sm outline-none placeholder:text-muted-foreground sm:h-14 sm:px-3 sm:text-base"
                 />
-                <div className="mr-1.5 flex items-center gap-1 sm:mr-2">
+                <div className="mr-1 flex shrink-0 items-center gap-1 sm:mr-2">
                   <Popover>
                     <PopoverTrigger asChild>
                       <button

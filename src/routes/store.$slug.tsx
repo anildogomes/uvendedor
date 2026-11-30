@@ -245,9 +245,13 @@ function StorePage() {
   const [debounced, setDebounced] = useState(shareQuery);
   const [results, setResults] = useState<StoreProduct[] | null>(shareResults ?? null);
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
-    company.store_default_stock_filter === "available" ? "available" : "all",
+    shareStock === "available"
+      ? "available"
+      : company.store_default_stock_filter === "available"
+        ? "available"
+        : "all",
   );
-  const [brand, setBrand] = useState<string>("__all");
+  const [brand, setBrand] = useState<string>(shareBrand || "__all");
   const [hidePrice, setHidePrice] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
@@ -281,7 +285,7 @@ function StorePage() {
     { value: "name_asc", label: "Descrição A-Z" },
     { value: "name_desc", label: "Descrição Z-A" },
     { value: "brand_asc", label: "Marca A-Z" },
-    { value: "brand_desc", label: "Marca Z-Z" },
+    { value: "brand_desc", label: "Marca Z-A" },
     { value: "price_asc", label: "Menor valor" },
     { value: "price_desc", label: "Maior valor" },
   ];

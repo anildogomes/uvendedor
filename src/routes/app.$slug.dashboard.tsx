@@ -61,6 +61,7 @@ type Product = {
   image_url: string | null;
   description?: string | null;
   category_names?: string | null;
+  image_thumbnail_url?: string | null;
 };
 
 function applySortToList(list: Product[], sortBy: string): Product[] {

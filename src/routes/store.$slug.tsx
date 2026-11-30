@@ -745,7 +745,7 @@ function StorePage() {
                               aria-label={`Ampliar imagem de ${p.name}`}
                               className="h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-lg"
                             >
-                              <img src={p.image_url} alt={p.name} loading="lazy" decoding="async" className="h-20 w-20 object-cover" />
+                              <img src={(p as StoreProduct & { image_thumbnail_url?: string | null }).image_thumbnail_url || p.image_url} alt={p.name} loading="lazy" decoding="async" className="h-20 w-20 object-cover" />
                             </button>
                           ) : (
                             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">

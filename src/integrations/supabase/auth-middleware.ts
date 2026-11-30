@@ -4,69 +4,55 @@ import { getRequest } from '@tanstack/react-start/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from './types'
 
-
+function firstConfiguredValue(...values: Array<string | undefined>) {
+  return values.find((value) => typeof value === 'string' && value.trim().length > 0)?.trim()
+}
 
 export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server(
   async ({ next }) => {
-    
-    const SUPABASE_URL = process.env.SUPABASE_URL;
-    const SUPABASE_PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY;
+    const SUPABASE_URL = firstConfiguredValue(
+      process.env.SUPABASE_URL,
+      process.env.VITE_SUPABASE_URL,
+    )
+    const SUPABASE_PUBLISHABLE_KEY = firstConfiguredValue(
+      process.env.SUPABASE_PUBLISHABLE_KEY,
+      process.env.SUPABASE_ANON_KEY,
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      process.env.VITE_SUPABASE_ANON_KEY,
+      process.env.VITE_SUPABASE_KEY,
+    )
 
     if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
-      const missing = [
-        ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
-        ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
-      ];
-      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
-      console.error(`[Supabase] ${message}`);
-      throw new Error(message);
-    }
-    
-    const request = getRequest();
-
-    if (!request?.headers) {
-      throw new Error('Unauthorized: No request headers available');
+      console.error('[Supabase] Configuração de URL ou chave pública não encontrada no servidor.')
+      throw new Error('Supabase não configurado no servidor.')
     }
 
-    const authHeader = request.headers.get('authorization');
+    const request = getRequest()
+    const authHeader = request?.headers?.get('authorization')
 
-    if (!authHeader) {
-      throw new Error('Unauthorized: No authorization header provided');
+    if (!authHeader?.startsWith('Bearer ')) {
+      throw new Error('Unauthorized: token de autenticação ausente.')
     }
 
-    if (!authHeader.startsWith('Bearer ')) {
-      throw new Error('Unauthorized: Only Bearer tokens are supported');
-    }
+    const token = authHeader.slice('Bearer '.length).trim()
+    if (!token) throw new Error('Unauthorized: token de autenticação vazio.')
 
-    const token = authHeader.replace('Bearer ', '');
-    if (!token) {
-      throw new Error('Unauthorized: No token provided');
-    }
-
-    const supabase = createClient<Database>(
-      SUPABASE_URL!,
-      SUPABASE_PUBLISHABLE_KEY!,
-      {
-        global: {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+    const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: {
+        headers: {
+          Authorization: `Bearer ${token}`,
         },
-        auth: {
-          storage: undefined,
-          persistSession: false,
-          autoRefreshToken: false,
-        },
-      }
-    );
+      },
+      auth: {
+        storage: undefined,
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    })
 
-    const { data, error } = await supabase.auth.getClaims(token);
-    if (error || !data?.claims) {
-      throw new Error('Unauthorized: Invalid token');
-    }
-
-    if (!data.claims.sub) {
-      throw new Error('Unauthorized: No user ID found in token');
+    const { data, error } = await supabase.auth.getClaims(token)
+    if (error || !data?.claims?.sub) {
+      throw new Error('Unauthorized: sessão inválida ou expirada.')
     }
 
     return next({
@@ -75,6 +61,6 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
         userId: data.claims.sub,
         claims: data.claims,
       },
-    });
+    })
   },
-);
+)

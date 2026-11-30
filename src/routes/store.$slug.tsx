@@ -80,7 +80,7 @@ export const Route = createFileRoute("/store/$slug")({
       const slice = ids.slice(i, i + 200);
       const { data } = await supabase
         .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
         .in("id", slice);
@@ -141,7 +141,7 @@ export const Route = createFileRoute("/store/$slug")({
     if (shareQuery || shareBrand !== "__all") {
       let req = supabase
         .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false);
       if (shareQuery) {
@@ -412,7 +412,7 @@ function StorePage() {
     (async () => {
       let req = supabase
         .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false);
       for (const tok of tokens) {
@@ -440,7 +440,7 @@ function StorePage() {
     (async () => {
       let req = supabase
         .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, sku")
+        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false)
         .eq(filterField, brand);

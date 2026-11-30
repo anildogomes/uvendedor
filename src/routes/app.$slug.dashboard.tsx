@@ -448,7 +448,7 @@ function SearchPage() {
       try {
         let req = supabase
           .from("crm_categorized_products")
-          .select("id, name, sku, brand, category, category_names, description, price, stock, image_url")
+          .select("id, name, sku, brand, category, category_names, description, price, stock, image_url, image_thumbnail_url")
           .eq("company_id", currentCompanyId)
           .eq("hidden" as any, false);
 

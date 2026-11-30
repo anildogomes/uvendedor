@@ -579,7 +579,7 @@ function StorePage() {
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
               <div role="search" className="group flex h-[60px] w-full min-w-0 flex-nowrap items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition-all focus-within:ring-1 focus-within:ring-black sm:gap-3">
-                <div className="relative order-1 flex h-10 min-w-0 max-w-[8rem] shrink-0 items-center gap-1 text-sm text-black sm:order-2 sm:max-w-[12rem] sm:text-base">
+                <div className="relative order-2 flex h-10 min-w-0 max-w-[8rem] shrink-0 items-center gap-1 text-sm text-black sm:max-w-[12rem] sm:text-base">
                 <span className="truncate">{brand === "__all" ? filterLabel : brand}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 stroke-[1.5]" aria-hidden />
                 <select
@@ -613,7 +613,7 @@ function StorePage() {
                   placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
                   style={{ border: 0, boxShadow: "none", outline: "none", background: "transparent", minHeight: 0, borderRadius: 0, fontFamily: "Quicksand, Nunito, ui-sans-serif, system-ui, sans-serif" }}
-                  className="order-2 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base font-normal text-black outline-none placeholder:text-black sm:order-1 [&::-webkit-search-cancel-button]:hidden"
+                  className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base font-normal text-black outline-none placeholder:text-black [&::-webkit-search-cancel-button]:hidden"
                 />
                 <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3">
                   <Popover>

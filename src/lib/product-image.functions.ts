@@ -121,8 +121,8 @@ export const uploadProductImage = createServerFn({ method: "POST" })
       }
     }
 
-    const changes: { image_url: string; image_thumbnail_url?: string | null } = { image_url: originalUrl };
-    if (thumbnailUrl) changes.image_thumbnail_url = thumbnailUrl;
+    const changes: { image_url: string; image_thumbnail_url: string | null } = { image_url: originalUrl, image_thumbnail_url: thumbnailUrl };
+
 
     const { error: updateError } = await supabaseAdmin
       .from("products")
@@ -185,7 +185,7 @@ export const removeProductImage = createServerFn({ method: "POST" })
 
     const paths = [extractStoragePath(product.image_url), extractStoragePath(product.image_thumbnail_url)]
       .filter((path): path is string => Boolean(path));
-    if (paths.length > 0) await supabaseAdmin.storage.from(BUCKET).remove(paths);
+    void paths;
 
     const { error: updateError } = await context.supabase
       .from("products")
@@ -194,5 +194,31 @@ export const removeProductImage = createServerFn({ method: "POST" })
       .eq("company_id", product.company_id);
     if (updateError) throw new Error(updateError.message);
 
+    // Limpeza best-effort após o banco já estar atualizado. Na dúvida, preserva o arquivo.
+    const isReferenced = async (url: string): Promise<boolean> => {
+      for (const col of ["image_url", "image_thumbnail_url"] as const) {
+        const { count, error } = await supabaseAdmin
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq(col, url)
+          .neq("id", product.id);
+        if (error || (count ?? 0) > 0) return true;
+      }
+      return false;
+    };
+    const toDelete: string[] = [];
+    for (const url of [product.image_url, product.image_thumbnail_url]) {
+      const p = extractStoragePath(url);
+      if (!url || !p) continue;
+      if (!p.startsWith(`${product.company_id}/`)) continue;
+      // Miniaturas compartilhadas (/thumbs/) nunca são apagadas automaticamente.
+      if (p.includes("/thumbs/")) continue;
+      if (await isReferenced(url)) continue;
+      toDelete.push(p);
+    }
+    if (toDelete.length > 0) {
+      const { error: rmErr } = await supabaseAdmin.storage.from(BUCKET).remove(toDelete);
+      if (rmErr) console.error("[removeProductImage] limpeza falhou:", rmErr.message);
+    }
     return { ok: true };
   });

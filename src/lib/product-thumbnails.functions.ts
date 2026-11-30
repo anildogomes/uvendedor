@@ -100,7 +100,17 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       upsert: false,
       cacheControl: "31536000",
     });
-    if (upErr && !/already exists|duplicate/i.test(upErr.message)) throw new Error(upErr.message);
+    if (upErr) {
+      if (!/already exists|duplicate/i.test(upErr.message)) throw new Error(upErr.message);
+      // Já existe (execução simultânea ou falha parcial): valida e reaproveita.
+      const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(path);
+      if (dlErr || !blob) throw new Error("Miniatura existente não pôde ser verificada.");
+      const head = new Uint8Array(await blob.arrayBuffer());
+      const tag = (i: number, n: number) => String.fromCharCode(...head.slice(i, i + n));
+      if (head.length < 12 || head.length > MAX_THUMB_BYTES || tag(0, 4) !== "RIFF" || tag(8, 4) !== "WEBP") {
+        throw new Error("Miniatura existente é inválida; não foi sobrescrita.");
+      }
+    }
 
     const { data: pub } = supabaseAdmin.storage.from(BUCKET).getPublicUrl(path);
     const thumbUrl = pub?.publicUrl;

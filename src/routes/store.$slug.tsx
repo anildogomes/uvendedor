@@ -87,28 +87,29 @@ export const Route = createFileRoute("/store/$slug")({
       if (data) featured.push(...(data as StoreProduct[]));
     }
 
-    // Carrega todas as marcas distintas do catálogo para o filtro
+    // Carrega marcas e categorias em paralelo para não bloquear a montagem da loja.
     const { fetchAllRows } = await import("@/lib/fetch-all-rows");
-    const brandRows = await fetchAllRows(() =>
-      supabase
-        .from("visible_products")
-        .select("id, brand")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false)
-        .not("brand", "is", null),
-    ).catch(() => []);
+    const [brandRows, catRows] = await Promise.all([
+      fetchAllRows(() =>
+        supabase
+          .from("visible_products")
+          .select("id, brand")
+          .eq("company_id", company.id)
+          .eq("hidden" as any, false)
+          .not("brand", "is", null),
+      ).catch(() => []),
+      fetchAllRows(() =>
+        supabase
+          .from("visible_products")
+          .select("id, category")
+          .eq("company_id", company.id)
+          .eq("hidden" as any, false)
+          .not("category", "is", null),
+      ).catch(() => []),
+    ]);
     const allBrands = Array.from(
       new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
-
-    const catRows = await fetchAllRows(() =>
-      supabase
-        .from("visible_products")
-        .select("id, category")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false)
-        .not("category", "is", null),
-    ).catch(() => []);
     const allCategories = Array.from(
       new Set((catRows ?? []).map((r: any) => r.category).filter((v: any): v is string => !!v && String(v).trim() !== "")),
     ).sort((a, b) => a.localeCompare(b));
@@ -796,7 +797,7 @@ function StorePage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-2 auto-rows-fr sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+                    <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 auto-rows-fr sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))]">
                       {results.map((p) => renderCard(p))}
                     </div>
                   )}

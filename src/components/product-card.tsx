@@ -257,13 +257,13 @@ export function ProductCard({
   return (
     <div
       className={cn(
-        "group flex flex-col overflow-hidden rounded-md border border-border bg-background transition hover:-translate-y-0.5 hover:shadow-[0_2px_8px_rgba(0,0,0,0.12)]",
+        "group flex flex-col overflow-hidden rounded-2xl border border-border/70 bg-background shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_8px_24px_rgba(0,0,0,0.10)]",
         className,
       )}
     >
       <div
         className={cn(
-          "relative aspect-square w-full overflow-hidden bg-muted",
+          "relative aspect-square w-full overflow-hidden bg-neutral-50",
           onEdit && "cursor-pointer",
         )}
         onClick={() => onEdit?.()}
@@ -298,7 +298,7 @@ export function ProductCard({
       </div>
 
       <div
-        className={cn("flex flex-1 flex-col gap-1 p-2 sm:gap-1.5 sm:p-2.5", onEdit && "cursor-pointer")}
+        className={cn("flex flex-1 flex-col gap-1.5 p-2.5 sm:gap-2 sm:p-3", onEdit && "cursor-pointer")}
         onClick={() => onEdit?.()}
       >
         {product.sku && (
@@ -310,12 +310,12 @@ export function ProductCard({
             <span className="truncate">{product.sku}</span>
           </span>
         )}
-        <p className="line-clamp-3 h-[4.5rem] break-words text-[12px] font-medium leading-snug text-foreground sm:text-[13px]">
+        <p className="line-clamp-2 h-9 break-words text-[13px] font-semibold leading-[1.15rem] text-foreground sm:h-10 sm:text-sm sm:leading-5">
           {product.name}
         </p>
 
         {mode !== "manage" && !out && showPrice && (
-          <p className="text-[14px] font-semibold text-[#EE4D2D] sm:text-[15px]">{brl.format(Number(product.price))}</p>
+          <p className="text-[16px] font-bold tracking-tight text-[#EE4D2D] sm:text-[18px]">{brl.format(Number(product.price))}</p>
         )}
 
         {(product.brand || (showStock && product.stock != null)) && (

@@ -20,7 +20,28 @@ const uploadSchema = z.object({
 export const uploadCategoryImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => uploadSchema.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
+    // Só quem pertence à empresa (proprietário/gerente, ou membro com permissão de
+    // personalizar a loja) pode gravar arquivos na pasta dela.
+    const { data: membership, error: memberError } = await context.supabase
+      .from("memberships")
+      .select("id, role, is_manager")
+      .eq("user_id", context.userId)
+      .eq("company_id", data.companyId)
+      .eq("status", "ACTIVE")
+      .maybeSingle();
+    if (memberError) throw new Error("Não foi possível verificar seu acesso.");
+    if (!membership) throw new Error("Acesso negado.");
+    if (membership.role !== "OWNER" && !membership.is_manager) {
+      const { data: perm } = await context.supabase
+        .from("member_permissions")
+        .select("allowed")
+        .eq("membership_id", membership.id)
+        .eq("permission_key", "customize_storefront")
+        .maybeSingle();
+      if (!perm?.allowed) throw new Error("Acesso negado.");
+    }
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // Verificar/criar bucket

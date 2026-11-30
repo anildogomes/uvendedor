@@ -367,12 +367,18 @@ function DemandsPage() {
   const deleteGroup = (g: ProductGroup) => deleteDemandIds(g.demands.map((d) => d.id));
   const bulkDelete = () => deleteDemandIds(selectedGroups.flatMap((g) => g.demands.map((d) => d.id)));
 
+  // Neutraliza fórmulas de planilha: textos iniciados por = + - @ (ou tab/CR) viram texto puro.
+  const csvCell = (value: string): string => {
+    const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
   const exportOrderCSV = (gs: ProductGroup[]) => {
     const rows = [
       ["Marca", "SKU", "Produto", "Qtd. sugerida", "Clientes", "Valor potencial"],
       ...gs.map((g) => [g.brand, g.sku ?? "", g.product_name, String(g.totalQty), String(g.uniqueClients), fmtBRL(g.potentialValue)]),
     ];
-    const csv = rows.map((r) => r.map((c) => `"${c.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const csv = rows.map((r) => r.map(csvCell).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

@@ -15,8 +15,27 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       .from("memberships")
       .select("company_id")
       .eq("user_id", userId)
-      .eq("role", "OWNER");
-    const companyIds = (ownerMemberships ?? []).map((m) => m.company_id);
+      .eq("role", "OWNER")
+      .eq("status", "ACTIVE")
+      .eq("is_manager", false);
+    const ownedIds = (ownerMemberships ?? []).map((m) => m.company_id);
+
+    // Só apaga a empresa quando o usuário é o único proprietário ativo dela.
+    // Gerentes, convites pendentes e empresas com outro proprietário ficam intactos.
+    let companyIds: string[] = [];
+    if (ownedIds.length) {
+      const { data: otherOwners, error: otherError } = await supabaseAdmin
+        .from("memberships")
+        .select("company_id")
+        .in("company_id", ownedIds)
+        .eq("role", "OWNER")
+        .eq("status", "ACTIVE")
+        .eq("is_manager", false)
+        .neq("user_id", userId);
+      if (otherError) throw new Error("Não foi possível verificar as empresas da conta.");
+      const shared = new Set((otherOwners ?? []).map((m) => m.company_id));
+      companyIds = ownedIds.filter((id) => !shared.has(id));
+    }
 
     if (companyIds.length) {
       // Tabelas que referenciam company_id

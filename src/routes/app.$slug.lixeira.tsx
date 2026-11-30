@@ -107,6 +107,11 @@ function TrashPage() {
 
   const handlePurge = async () => {
     if (!pendingPurge) return;
+    if (!isOwner) {
+      setPendingPurge(null);
+      toast.error("Apenas o dono da empresa pode excluir definitivamente.");
+      return;
+    }
     const id = pendingPurge.id;
     setPendingPurge(null);
     setBusyId(id);
@@ -184,15 +189,17 @@ function TrashPage() {
                 >
                   <RotateCcw className="mr-1 h-4 w-4" /> Recuperar
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-destructive hover:text-destructive"
-                  disabled={busyId === r.id}
-                  onClick={() => setPendingPurge(r)}
-                >
-                  <Trash2 className="mr-1 h-4 w-4" /> Excluir definitivamente
-                </Button>
+                {isOwner && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="text-destructive hover:text-destructive"
+                    disabled={busyId === r.id}
+                    onClick={() => setPendingPurge(r)}
+                  >
+                    <Trash2 className="mr-1 h-4 w-4" /> Excluir definitivamente
+                  </Button>
+                )}
               </div>
             </li>
           ))}

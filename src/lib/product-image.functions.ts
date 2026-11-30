@@ -15,18 +15,39 @@ function extractStoragePath(url: string | null | undefined): string | null {
 
 type AuthCtx = { supabase: import("@supabase/supabase-js").SupabaseClient; userId: string };
 
-/** Confirma, com o cliente do próprio usuário (RLS), que ele pertence à empresa. */
-async function requireCompanyAccess(ctx: AuthCtx, companyId: string, manage: boolean) {
+/**
+ * Confirma, com o cliente do próprio usuário (RLS), que ele pertence à empresa.
+ * - manage=true: exige proprietário/gerente.
+ * - permissionKey: membros comuns precisam dessa permissão liberada pelo proprietário.
+ */
+async function requireCompanyAccess(
+  ctx: AuthCtx,
+  companyId: string,
+  manage: boolean,
+  permissionKey?: string,
+) {
   const { data, error } = await ctx.supabase
     .from("memberships")
-    .select("role, is_manager")
+    .select("id, role, is_manager")
     .eq("user_id", ctx.userId)
     .eq("company_id", companyId)
     .eq("status", "ACTIVE")
     .maybeSingle();
   if (error) throw new Error("Não foi possível verificar seu acesso.");
   if (!data) throw new Error("Acesso negado.");
-  if (manage && data.role !== "OWNER" && !data.is_manager) throw new Error("Acesso negado.");
+  const isManager = data.role === "OWNER" || Boolean(data.is_manager);
+  if (isManager) return;
+  if (manage) throw new Error("Acesso negado.");
+  if (permissionKey) {
+    const { data: perm, error: permError } = await ctx.supabase
+      .from("member_permissions")
+      .select("allowed")
+      .eq("membership_id", data.id)
+      .eq("permission_key", permissionKey)
+      .maybeSingle();
+    if (permError) throw new Error("Não foi possível verificar sua permissão.");
+    if (!perm?.allowed) throw new Error("Você não tem permissão para adicionar imagens nos produtos.");
+  }
 }
 
 const uploadSchema = z.object({
@@ -66,7 +87,7 @@ export const uploadProductImage = createServerFn({ method: "POST" })
 
     if (prodErr) throw new Error(prodErr.message);
     if (!product) throw new Error("Produto não encontrado.");
-    await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, false);
+    await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, false, "add_product_images");
 
     const { data: bucket, error: bucketErr } = await supabaseAdmin.storage.getBucket(BUCKET);
     if (bucketErr) throw new Error(bucketErr.message);

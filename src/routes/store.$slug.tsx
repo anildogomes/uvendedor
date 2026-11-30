@@ -570,7 +570,7 @@ function StorePage() {
           <div className="mt-6 w-full max-w-2xl px-2 sm:mt-8 sm:px-0">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
-              <div className="group relative flex w-full min-w-0 flex-row flex-nowrap items-center gap-1 overflow-hidden rounded-full border border-black bg-background py-1 pl-3 pr-1 shadow-sm transition focus-within:shadow-md sm:gap-0 sm:border-[#E5E7EB] sm:p-0 sm:focus-within:border-primary">
+              <div className="group relative flex h-[60px] w-full min-w-0 flex-row flex-nowrap items-center gap-2 overflow-hidden rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition focus-within:ring-1 focus-within:ring-black sm:h-auto sm:gap-0 sm:border sm:border-[#E5E7EB] sm:bg-background sm:p-0 sm:shadow-sm sm:focus-within:shadow-md sm:focus-within:ring-0 sm:focus-within:border-primary">
                 <select
                   value={brand}
                   onChange={(e) => {
@@ -584,7 +584,7 @@ function StorePage() {
                       setDebounced("");
                     }
                   }}
-                  className="order-2 -mr-1 h-8 w-[68px] min-w-0 max-w-[68px] shrink-0 truncate rounded-full border-0 bg-transparent px-0 text-xs sm:mr-0 outline-none sm:order-1 sm:ml-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
+                  className="order-2 h-9 w-[78px] min-w-0 max-w-[78px] shrink-0 truncate rounded-full border-0 bg-transparent px-0 text-sm text-black outline-none sm:mr-0 sm:order-1 sm:ml-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>
@@ -600,17 +600,17 @@ function StorePage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
-                  className="order-1 h-10 w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-sm outline-none placeholder:text-muted-foreground sm:order-2 sm:h-14 sm:w-auto sm:basis-0 sm:px-3 sm:text-base"
+                  className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base text-black outline-none placeholder:text-black sm:placeholder:text-muted-foreground sm:order-2 sm:h-14 sm:w-auto sm:basis-0 sm:px-3 sm:text-base"
                 />
-                <div className="order-3 mr-0 flex shrink-0 items-center gap-1 sm:order-3 sm:mr-2">
+                <div className="order-3 mr-0 flex shrink-0 items-center gap-2 sm:order-3 sm:mr-2 sm:gap-1">
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black bg-background text-foreground transition hover:border-primary sm:h-8 sm:w-8 sm:border-[#E5E7EB] sm:text-muted-foreground sm:hover:text-foreground"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-black bg-transparent text-black transition hover:opacity-70 sm:h-8 sm:w-8 sm:border sm:border-[#E5E7EB] sm:bg-background sm:text-muted-foreground sm:hover:border-primary sm:hover:text-foreground sm:hover:opacity-100"
                         aria-label="Filtros de visualizacao"
                       >
-                        <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                        <SlidersHorizontal className="h-5 w-5 stroke-[1.5] sm:h-4 sm:w-4 sm:stroke-2" />
                       </button>
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-56 p-3">
@@ -690,15 +690,15 @@ function StorePage() {
                   <button
                     type="button"
                     onClick={() => setHidePrice((v) => !v)}
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent text-xs transition-all sm:h-8 sm:w-8 ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-xs transition-all sm:h-8 sm:w-8 ${
                       hidePrice
                         ? "bg-primary text-white"
-                        : "bg-background text-muted-foreground hover:bg-accent"
+                        : "bg-transparent text-black hover:opacity-70 sm:bg-background sm:text-muted-foreground sm:hover:bg-accent sm:hover:opacity-100"
                     }`}
                     aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                     title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                   >
-                    {hidePrice ? <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
+                    {hidePrice ? <EyeOff className="h-6 w-6 stroke-[1.5] sm:h-4 sm:w-4 sm:stroke-2" /> : <Eye className="h-6 w-6 stroke-[1.5] sm:h-4 sm:w-4 sm:stroke-2" />}
                   </button>
                 </div>
               </div>

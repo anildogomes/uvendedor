@@ -1441,6 +1441,7 @@ export type Database = {
           hidden: boolean
           id: string
           image_url: string | null
+          image_thumbnail_url: string | null
           internal_code: string
           name: string
           price: number
@@ -1460,6 +1461,7 @@ export type Database = {
           hidden?: boolean
           id?: string
           image_url?: string | null
+          image_thumbnail_url?: string | null
           internal_code?: string
           name: string
           price?: number
@@ -1479,6 +1481,7 @@ export type Database = {
           hidden?: boolean
           id?: string
           image_url?: string | null
+          image_thumbnail_url?: string | null
           internal_code?: string
           name?: string
           price?: number

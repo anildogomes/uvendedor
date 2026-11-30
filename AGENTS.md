@@ -17,3 +17,5 @@
 - CRM navigation rows live in CrmNavRow and use sidebar tokens; mobile drawer labels remain expanded independently of the saved desktop collapse state so navigation stays readable.
 - Storefront customization is linked from the shared CRM header store dropdown, not the sidebar; retain its existing route guard so moving navigation does not change access.
 - Dashboard uploader counts use foreground polling and paginated reads of the membership-checked RPC, which filters anonymous events before pagination and sorts deterministically; this updates all members without exposing audit logs or allowing anonymous restoration events to bury actual uploads.
+- Keep package.json versions identical to bun.lock (TanStack packages pinned exactly) and install with the frozen lockfile; hand-edited ranges broke the install and the type contracts.
+- Membership rows are created only by create_company_with_owner and accept_invite; server functions using the admin client must first check the caller's active membership (and the matching member_permissions key for non-owners) with the caller's own client.

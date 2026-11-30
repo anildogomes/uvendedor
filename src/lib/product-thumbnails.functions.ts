@@ -40,6 +40,49 @@ export const getThumbnailStats = createServerFn({ method: "POST" })
     return { total: all.count ?? 0, withImage: withImage.count ?? 0, withThumb: withThumb.count ?? 0 };
   });
 
+/** Indicadores detalhados (produtos x URLs únicas). Somente leitura, paginado de 1000 em 1000. */
+export const getThumbnailDetailedStats = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => companySchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    const urls = new Map<string, { pending: boolean; bucket: boolean }>();
+    let productsWithImage = 0, productsWithThumb = 0, pendingProducts = 0;
+    for (let from = 0; ; from += 1000) {
+      const { data: rows, error } = await ctx.supabase
+        .from("products")
+        .select("image_url, image_thumbnail_url")
+        .eq("company_id", data.companyId)
+        .not("image_url", "is", null)
+        .neq("image_url", "")
+        .order("id")
+        .range(from, from + 999);
+      if (error) throw new Error(error.message);
+      for (const r of rows ?? []) {
+        const url = r.image_url as string;
+        const hasThumb = !!(r.image_thumbnail_url as string | null);
+        const bucket = url.includes(PUBLIC_MARK);
+        productsWithImage++;
+        if (hasThumb) productsWithThumb++;
+        const cur = urls.get(url) ?? { pending: false, bucket };
+        if (!hasThumb && bucket) { cur.pending = true; pendingProducts++; }
+        urls.set(url, cur);
+      }
+      if (!rows || rows.length < 1000) break;
+    }
+    let pendingUrls = 0;
+    for (const v of urls.values()) if (v.pending) pendingUrls++;
+    return {
+      productsWithImage,
+      uniqueUrls: urls.size,
+      uniqueWithThumb: urls.size - pendingUrls,
+      productsWithThumb,
+      pendingUrls,
+      pendingProducts,
+    };
+  });
+
 export const listPendingThumbnails = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -61,6 +104,49 @@ export const listPendingThumbnails = createServerFn({ method: "POST" })
     const { data: rows, error } = await q;
     if (error) throw new Error(error.message);
     return (rows ?? []) as { id: string; image_url: string }[];
+  });
+
+/**
+ * Devolve até `limit` URLs únicas pendentes. O cursor só avança até a última
+ * linha realmente consumida: linhas além do lote continuam disponíveis.
+ */
+export const listPendingThumbnailUrls = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    companySchema.extend({ afterId: z.string().uuid().nullable(), limit: z.number().int().min(1).max(50) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    const PAGE = 500;
+    const set = new Set<string>();
+    let cursor = data.afterId;
+    let exhausted = false;
+    let full = false;
+    for (let page = 0; page < 10 && !full && !exhausted; page++) {
+      let q = ctx.supabase
+        .from("products")
+        .select("id, image_url")
+        .eq("company_id", data.companyId)
+        .not("image_url", "is", null)
+        .ilike("image_url", `%${PUBLIC_MARK}%`)
+        .is("image_thumbnail_url", null)
+        .order("id")
+        .limit(PAGE);
+      if (cursor) q = q.gt("id", cursor);
+      const { data: rows, error } = await q;
+      if (error) throw new Error(error.message);
+      const list = (rows ?? []) as { id: string; image_url: string }[];
+      for (const r of list) {
+        if (!set.has(r.image_url)) {
+          if (set.size >= data.limit) { full = true; break; }
+          set.add(r.image_url);
+        }
+        cursor = r.id;
+      }
+      if (!full && list.length < PAGE) exhausted = true;
+    }
+    return { urls: Array.from(set), cursor, exhausted };
   });
 
 async function sha1Hex(text: string): Promise<string> {

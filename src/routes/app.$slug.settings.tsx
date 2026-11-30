@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { getThumbnailStats, listPendingThumbnails, saveProductThumbnail } from "@/lib/product-thumbnails.functions";
+import { ThumbnailManager } from "@/components/thumbnail-manager";
 
 async function buildThumbBase64(url: string): Promise<string> {
   const res = await fetch(url);
@@ -54,7 +55,7 @@ async function buildThumbBase64(url: string): Promise<string> {
   return btoa(bin);
 }
 
-function ThumbnailManager({ companyId, companyName }: { companyId: string | null; companyName: string }) {
+export function LegacyThumbnailManager({ companyId, companyName }: { companyId: string | null; companyName: string }) {
   const statsFn = useServerFn(getThumbnailStats);
   const listFn = useServerFn(listPendingThumbnails);
   const saveFn = useServerFn(saveProductThumbnail);

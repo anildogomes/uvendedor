@@ -205,16 +205,14 @@ export const recordThumbnailFailure = createServerFn({ method: "POST" })
 export const resolveThumbnailFailure = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    companySchema.extend({ imageUrl: z.string().url().max(2000), since: z.string().max(40) }).parse(d),
+    companySchema.extend({ imageUrl: z.string().url().max(2000), expectedAttempts: z.number().int().min(1) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as AuthCtx;
     await requireManager(ctx, data.companyId);
-    const since = new Date(data.since);
-    if (Number.isNaN(since.getTime())) throw new Error("Data inválida.");
     const { error } = await failureTable(ctx).delete()
       .eq("company_id", data.companyId).eq("image_url", data.imageUrl)
-      .lte("last_attempt_at", since.toISOString());
+      .eq("attempts", data.expectedAttempts);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

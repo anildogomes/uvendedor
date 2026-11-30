@@ -78,6 +78,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
   const runningRef = useRef(false);
   const pauseRef = useRef(false);
   const cursorRef = useRef<string | null>(null);
+  const failAttemptsRef = useRef<Map<string, number>>(new Map());
 
   const log = (m: string) => setHistory((h) => [`${new Date().toLocaleTimeString("pt-BR")} · ${m}`, ...h].slice(0, 50));
 
@@ -85,6 +86,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
     if (!companyId) return [];
     try {
       const rows = await listFailFn({ data: { companyId } });
+      failAttemptsRef.current = new Map(rows.map((f) => [f.image_url, f.attempts]));
       setFailures(rows);
       return rows;
     } catch (e) {
@@ -116,12 +118,14 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
     const worker = async () => {
       while (idx < urls.length && !pauseRef.current) {
         const url = urls[idx++];
-        const startedAt = new Date().toISOString();
+        const expected = failAttemptsRef.current.get(url);
         try {
           const b64 = await buildThumbBase64(url);
           const r = await saveFn({ data: { companyId, imageUrl: url, thumbnailBase64: b64 } });
           ok++; setUrlsDone((n) => n + 1); setProductsUpdated((n) => n + (r.updated ?? 0));
-          try { await resolveFailFn({ data: { companyId, imageUrl: url, since: startedAt } }); } catch { /* falha antiga fica registrada */ }
+          if (expected !== undefined) {
+            try { await resolveFailFn({ data: { companyId, imageUrl: url, expectedAttempts: expected } }); } catch { /* falha antiga fica registrada */ }
+          }
         } catch (e) { bad++; await recordFailure(url, e); }
       }
     };

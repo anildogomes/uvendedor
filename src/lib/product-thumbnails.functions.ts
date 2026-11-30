@@ -149,6 +149,76 @@ export const listPendingThumbnailUrls = createServerFn({ method: "POST" })
     return { urls: Array.from(set), cursor, exhausted };
   });
 
+const failureTable = (ctx: AuthCtx) => (ctx.supabase as any).from("thumbnail_failures");
+
+export const listThumbnailFailures = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => companySchema.parse(d))
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    const { data: rows, error } = await failureTable(ctx)
+      .select("image_url, kind, message, created_at, last_attempt_at, attempts")
+      .eq("company_id", data.companyId)
+      .order("last_attempt_at", { ascending: false })
+      .limit(500);
+    if (error) throw new Error(error.message);
+    return (rows ?? []) as { image_url: string; kind: string; message: string | null; created_at: string; last_attempt_at: string; attempts: number }[];
+  });
+
+export const recordThumbnailFailure = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    companySchema.extend({
+      imageUrl: z.string().url().max(2000),
+      kind: z.enum(["http400", "http404", "http", "network", "convert", "save"]),
+      message: z.string().max(500),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    if (!data.imageUrl.includes(PUBLIC_MARK)) throw new Error("URL fora do bucket product-images.");
+    const now = new Date().toISOString();
+    const { error: insErr } = await failureTable(ctx).insert({
+      company_id: data.companyId, image_url: data.imageUrl, kind: data.kind, message: data.message,
+      created_at: now, last_attempt_at: now, attempts: 1,
+    });
+    if (!insErr) return { ok: true };
+    if ((insErr as { code?: string }).code !== "23505") throw new Error(insErr.message);
+    for (let i = 0; i < 3; i++) {
+      const { data: cur, error: selErr } = await failureTable(ctx).select("attempts")
+        .eq("company_id", data.companyId).eq("image_url", data.imageUrl).maybeSingle();
+      if (selErr) throw new Error(selErr.message);
+      if (!cur) return { ok: true };
+      const { data: upd, error: updErr } = await failureTable(ctx)
+        .update({ kind: data.kind, message: data.message, last_attempt_at: now, attempts: cur.attempts + 1 })
+        .eq("company_id", data.companyId).eq("image_url", data.imageUrl).eq("attempts", cur.attempts)
+        .select("id");
+      if (updErr) throw new Error(updErr.message);
+      if (upd?.length) return { ok: true };
+    }
+    return { ok: true };
+  });
+
+/** Remove a falha só se ela for anterior ao início da tentativa que deu certo. */
+export const resolveThumbnailFailure = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    companySchema.extend({ imageUrl: z.string().url().max(2000), since: z.string().max(40) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const ctx = context as unknown as AuthCtx;
+    await requireManager(ctx, data.companyId);
+    const since = new Date(data.since);
+    if (Number.isNaN(since.getTime())) throw new Error("Data inválida.");
+    const { error } = await failureTable(ctx).delete()
+      .eq("company_id", data.companyId).eq("image_url", data.imageUrl)
+      .lte("last_attempt_at", since.toISOString());
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 async function sha1Hex(text: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(text));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");

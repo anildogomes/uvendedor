@@ -23,6 +23,13 @@ async function requireManager(ctx: AuthCtx, companyId: string) {
   if (data.role !== "OWNER" && !data.is_manager) throw new Error("Acesso negado.");
 }
 
+/** Confere assinatura RIFF....WEBP e tamanho máximo. */
+function isValidWebp(bytes: Uint8Array): boolean {
+  if (bytes.length < 12 || bytes.length > MAX_THUMB_BYTES) return false;
+  const tag = (i: number, n: number) => String.fromCharCode(...bytes.slice(i, i + n));
+  return tag(0, 4) === "RIFF" && tag(8, 4) === "WEBP";
+}
+
 const companySchema = z.object({ companyId: z.string().uuid() });
 
 export const getThumbnailStats = createServerFn({ method: "POST" })
@@ -161,14 +168,19 @@ export const listThumbnailFailures = createServerFn({ method: "POST" })
     const ctx = context as unknown as AuthCtx;
     await requireManager(ctx, data.companyId);
     const { data: rows, error } = await failureTable(ctx)
-      .select("image_url, kind, message, created_at, last_attempt_at, attempts")
+      .select("image_url, kind, message, created_at, last_attempt_at, attempts, attempt_token")
       .eq("company_id", data.companyId)
       .order("last_attempt_at", { ascending: false })
       .limit(500);
     if (error) throw new Error(error.message);
-    return (rows ?? []) as { image_url: string; kind: string; message: string | null; created_at: string; last_attempt_at: string; attempts: number }[];
+    return rows ?? [];
   });
 
+/**
+ * Registra a falha (insert) ou atualiza a existente (attempts + 1 e novo
+ * attempt_token). Update otimista condicionado ao token lido; se perder a
+ * corrida, relê e tenta de novo. Nunca devolve ok sem ter gravado.
+ */
 export const recordThumbnailFailure = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
@@ -182,40 +194,41 @@ export const recordThumbnailFailure = createServerFn({ method: "POST" })
     const ctx = context as unknown as AuthCtx;
     await requireManager(ctx, data.companyId);
     if (!data.imageUrl.includes(PUBLIC_MARK)) throw new Error("URL fora do bucket product-images.");
-    const now = new Date().toISOString();
-    const { error: insErr } = await failureTable(ctx).insert({
-      company_id: data.companyId, image_url: data.imageUrl, kind: data.kind, message: data.message,
-      created_at: now, last_attempt_at: now, attempts: 1,
-    });
-    if (!insErr) return { ok: true };
-    if ((insErr as { code?: string }).code !== "23505") throw new Error(insErr.message);
-    for (let i = 0; i < 3; i++) {
-      const { data: cur, error: selErr } = await failureTable(ctx).select("attempts")
+    for (let i = 0; i < 5; i++) {
+      const token = crypto.randomUUID();
+      const now = new Date().toISOString();
+      const { error: insErr } = await failureTable(ctx).insert({
+        company_id: data.companyId, image_url: data.imageUrl, kind: data.kind, message: data.message,
+        created_at: now, last_attempt_at: now, attempts: 1, attempt_token: token,
+      });
+      if (!insErr) return { ok: true };
+      if ((insErr as { code?: string }).code !== "23505") throw new Error(insErr.message);
+      const { data: cur, error: selErr } = await failureTable(ctx).select("attempts, attempt_token")
         .eq("company_id", data.companyId).eq("image_url", data.imageUrl).maybeSingle();
       if (selErr) throw new Error(selErr.message);
-      if (!cur) return { ok: true };
+      if (!cur) continue; // sumiu entre insert e select: tenta reinserir
       const { data: upd, error: updErr } = await failureTable(ctx)
-        .update({ kind: data.kind, message: data.message, last_attempt_at: now, attempts: cur.attempts + 1 })
-        .eq("company_id", data.companyId).eq("image_url", data.imageUrl).eq("attempts", cur.attempts)
+        .update({ kind: data.kind, message: data.message, last_attempt_at: now, attempts: cur.attempts + 1, attempt_token: token })
+        .eq("company_id", data.companyId).eq("image_url", data.imageUrl).eq("attempt_token", cur.attempt_token)
         .select("id");
       if (updErr) throw new Error(updErr.message);
       if (upd?.length) return { ok: true };
     }
-    return { ok: true };
+    throw new Error("Não foi possível registrar a falha após várias tentativas (concorrência).");
   });
 
-/** Remove a falha só se ela for anterior ao início da tentativa que deu certo. */
+/** Remove a falha só se o attempt_token ainda for o observado no início da tentativa que deu certo. */
 export const resolveThumbnailFailure = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
-    companySchema.extend({ imageUrl: z.string().url().max(2000), expectedAttempts: z.number().int().min(1) }).parse(d),
+    companySchema.extend({ imageUrl: z.string().url().max(2000), expectedToken: z.string().uuid() }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const ctx = context as unknown as AuthCtx;
     await requireManager(ctx, data.companyId);
     const { error } = await failureTable(ctx).delete()
       .eq("company_id", data.companyId).eq("image_url", data.imageUrl)
-      .eq("attempts", data.expectedAttempts);
+      .eq("attempt_token", data.expectedToken);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -236,8 +249,11 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
     if (!data.imageUrl.includes(PUBLIC_MARK)) throw new Error("URL fora do bucket product-images.");
     const buffer = Buffer.from(data.thumbnailBase64, "base64");
     if (!buffer.length || buffer.length > MAX_THUMB_BYTES) throw new Error("Miniatura inválida ou grande demais.");
+    if (!isValidWebp(new Uint8Array(buffer))) throw new Error("Miniatura inválida: não é um arquivo WebP (RIFF/WEBP).");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const path = `${data.companyId}/thumbs/${await sha1Hex(data.imageUrl)}.webp`;
+    if (!path.startsWith(`${data.companyId}/thumbs/`)) throw new Error("Caminho inválido.");
 
     const { data: pending, error: pendErr } = await supabaseAdmin
       .from("products")
@@ -247,10 +263,20 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       .is("image_thumbnail_url", null)
       .limit(1);
     if (pendErr) throw new Error(pendErr.message);
-    if (!pending?.length) return { updated: 0, skipped: true };
-
-    const path = `${data.companyId}/thumbs/${await sha1Hex(data.imageUrl)}.webp`;
-    if (!path.startsWith(`${data.companyId}/thumbs/`)) throw new Error("Caminho inválido.");
+    if (!pending?.length) {
+      // Nada pendente: só confirma se não há produtos ou se o arquivo existente é válido.
+      const { count, error: cntErr } = await supabaseAdmin
+        .from("products")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", data.companyId)
+        .eq("image_url", data.imageUrl);
+      if (cntErr) return { updated: 0, skipped: true, confirmed: false };
+      if (!count) return { updated: 0, skipped: true, confirmed: true };
+      const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(path);
+      if (dlErr || !blob) return { updated: 0, skipped: true, confirmed: false };
+      const ok = isValidWebp(new Uint8Array(await blob.arrayBuffer()));
+      return { updated: 0, skipped: true, confirmed: ok };
+    }
 
     const { error: upErr } = await supabaseAdmin.storage.from(BUCKET).upload(path, buffer, {
       contentType: "image/webp",
@@ -262,9 +288,7 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       // Já existe (execução simultânea ou falha parcial): valida e reaproveita.
       const { data: blob, error: dlErr } = await supabaseAdmin.storage.from(BUCKET).download(path);
       if (dlErr || !blob) throw new Error("Miniatura existente não pôde ser verificada.");
-      const head = new Uint8Array(await blob.arrayBuffer());
-      const tag = (i: number, n: number) => String.fromCharCode(...head.slice(i, i + n));
-      if (head.length < 12 || head.length > MAX_THUMB_BYTES || tag(0, 4) !== "RIFF" || tag(8, 4) !== "WEBP") {
+      if (!isValidWebp(new Uint8Array(await blob.arrayBuffer()))) {
         throw new Error("Miniatura existente é inválida; não foi sobrescrita.");
       }
     }
@@ -281,5 +305,6 @@ export const saveProductThumbnail = createServerFn({ method: "POST" })
       .is("image_thumbnail_url", null)
       .select("id");
     if (updErr) throw new Error(updErr.message);
-    return { updated: updated?.length ?? 0, skipped: false };
+    const n = updated?.length ?? 0;
+    return { updated: n, skipped: false, confirmed: n > 0 };
   });

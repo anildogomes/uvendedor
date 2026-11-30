@@ -15,7 +15,7 @@ import {
 } from "@/lib/product-thumbnails.functions";
 
 type Kind = "http400" | "http404" | "http" | "network" | "convert" | "save";
-type Failure = { image_url: string; kind: string; message: string | null; created_at: string; last_attempt_at: string; attempts: number };
+type Failure = { image_url: string; attempt_token: string; kind: string; message: string | null; created_at: string; last_attempt_at: string; attempts: number };
 
 const KIND_LABEL: Record<string, string> = {
   http400: "HTTP 400", http404: "HTTP 404", http: "Erro HTTP", network: "Rede", convert: "Conversão", save: "Gravação",
@@ -78,7 +78,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
   const runningRef = useRef(false);
   const pauseRef = useRef(false);
   const cursorRef = useRef<string | null>(null);
-  const failAttemptsRef = useRef<Map<string, number>>(new Map());
+  const failAttemptsRef = useRef<Map<string, string>>(new Map());
 
   const log = (m: string) => setHistory((h) => [`${new Date().toLocaleTimeString("pt-BR")} · ${m}`, ...h].slice(0, 50));
 
@@ -86,7 +86,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
     if (!companyId) return [];
     try {
       const rows = await listFailFn({ data: { companyId } });
-      failAttemptsRef.current = new Map(rows.map((f) => [f.image_url, f.attempts]));
+      failAttemptsRef.current = new Map(rows.map((f) => [f.image_url, f.attempt_token]));
       setFailures(rows);
       return rows;
     } catch (e) {
@@ -123,8 +123,8 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
           const b64 = await buildThumbBase64(url);
           const r = await saveFn({ data: { companyId, imageUrl: url, thumbnailBase64: b64 } });
           ok++; setUrlsDone((n) => n + 1); setProductsUpdated((n) => n + (r.updated ?? 0));
-          if (expected !== undefined) {
-            try { await resolveFailFn({ data: { companyId, imageUrl: url, expectedAttempts: expected } }); } catch { /* falha antiga fica registrada */ }
+          if (expected !== undefined && r.confirmed) {
+            try { await resolveFailFn({ data: { companyId, imageUrl: url, expectedToken: expected } }); } catch { /* falha antiga fica registrada */ }
           }
         } catch (e) { bad++; await recordFailure(url, e); }
       }

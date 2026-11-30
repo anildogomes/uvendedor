@@ -1947,6 +1947,7 @@ export type Database = {
       }
       thumbnail_failures: {
         Row: {
+          attempt_token: string
           attempts: number
           company_id: string
           created_at: string
@@ -1957,6 +1958,7 @@ export type Database = {
           message: string | null
         }
         Insert: {
+          attempt_token?: string
           attempts?: number
           company_id: string
           created_at?: string
@@ -1967,6 +1969,7 @@ export type Database = {
           message?: string | null
         }
         Update: {
+          attempt_token?: string
           attempts?: number
           company_id?: string
           created_at?: string

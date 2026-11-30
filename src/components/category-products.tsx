@@ -17,7 +17,7 @@ export function CategoryProducts({ companyId, categoryId }: CategoryProductsProp
   const products = useQuery({
     queryKey: ["category-products", companyId, categoryId, page, search],
     queryFn: async () => {
-      let request = supabase.from("product_category_assignments").select("id, products!inner(id, name, sku, brand, image_url)", { count: "exact" }).eq("company_id", companyId).eq("category_id", categoryId);
+      let request = supabase.from("product_category_assignments").select("id, products!inner(id, name, sku, brand, image_url, image_thumbnail_url)", { count: "exact" }).eq("company_id", companyId).eq("category_id", categoryId);
       if (search.trim()) request = request.ilike("products.name", `%${search.trim()}%`);
       const { data, count, error } = await request.order("id").range(page * 30, page * 30 + 29);
       if (error) throw new Error(error.message);
@@ -37,7 +37,7 @@ export function CategoryProducts({ companyId, categoryId }: CategoryProductsProp
     {products.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : products.error ? <p role="alert" className="text-sm text-destructive">{products.error.message}</p> : <>
       <p className="text-xs text-muted-foreground">{products.data.count} produto(s)</p>
       <div className="divide-y divide-border">{products.data.rows.map((row) => <div key={row.id} className="flex items-center gap-3 py-2">
-        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded border border-border bg-muted">{row.products.image_url ? <img src={row.products.image_url} alt={row.products.name} className="h-full w-full object-contain" /> : <Package className="h-4 w-4 text-muted-foreground" />}</div>
+        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded border border-border bg-muted">{row.products.image_url || (row as any).products.image_thumbnail_url ? <img src={(row as any).products.image_thumbnail_url || row.products.image_url} alt={row.products.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <Package className="h-4 w-4 text-muted-foreground" />}</div>
         <div className="min-w-0 flex-1"><p className="truncate text-sm">{row.products.name}</p><p className="text-xs text-muted-foreground">{row.products.sku} · {row.products.brand}</p></div>
         <Button size="icon" variant="ghost" title="Remover desta categoria" aria-label={`Remover ${row.products.name} desta categoria`} onClick={() => setRemoveId(row.id)}><Unlink className="h-4 w-4" /></Button>
       </div>)}</div>

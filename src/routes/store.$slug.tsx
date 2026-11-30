@@ -251,6 +251,14 @@ function StorePage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
+  const [isNarrow, setIsNarrow] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const onChange = () => setIsNarrow(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
 
   const applyOrder = (req: any) => {
     switch (sortBy) {
@@ -739,7 +747,7 @@ function StorePage() {
                   <p className="mb-3 text-xs text-muted-foreground">
                     {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {brand}</button></span>}
                   </p>
-                  {viewMode === "list" ? (
+                  {viewMode === "list" && !isNarrow ? (
                     <div className="space-y-2">
                       {results.map((p) => (
                         <div key={p.id} className="flex gap-3 rounded-xl border bg-background p-3">

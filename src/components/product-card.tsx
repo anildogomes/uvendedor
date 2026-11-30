@@ -99,7 +99,7 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="flex h-8 shrink-0 items-center rounded border border-border">
+    <div className="flex h-8 shrink-0 items-center rounded bg-muted/50">
       <button
         type="button"
         aria-label="Diminuir"
@@ -117,7 +117,7 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-full w-10 rounded-none border-x border-y-0 px-0 text-center text-sm"
+        className="h-full w-10 rounded-none border-0 bg-transparent px-0 text-center text-sm shadow-none focus-visible:ring-0"
       />
       <button
         type="button"
@@ -177,7 +177,7 @@ export function ProductCard({
           onClick={() => onEdit?.()}
         >
           {/* Miniatura */}
-          <div className="relative h-14 w-14 overflow-hidden rounded-lg border border-border bg-muted">
+          <div className="relative h-14 w-14 overflow-hidden rounded-lg bg-muted">
             {product.image_url || product.image_thumbnail_url ? (
               <ProductImage
                 src={product.image_thumbnail_url || product.image_url!}

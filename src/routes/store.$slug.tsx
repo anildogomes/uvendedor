@@ -584,7 +584,7 @@ function StorePage() {
                       setDebounced("");
                     }
                   }}
-                  className="order-2 h-9 w-[78px] min-w-0 max-w-[78px] shrink-0 truncate rounded-full border-0 bg-transparent px-0 text-sm text-black outline-none sm:mr-0 sm:order-1 sm:ml-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
+                  className="order-2 h-9 w-[78px] min-w-0 max-w-[78px] shrink-0 truncate rounded-full border-0 bg-transparent px-0 text-sm text-black outline-none sm:mx-1 sm:h-10 sm:max-w-[160px] sm:border sm:border-[#E5E7EB] sm:bg-[#F8FAFC] sm:px-2.5 sm:text-sm"
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>
@@ -600,7 +600,7 @@ function StorePage() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
-                  className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base text-black outline-none placeholder:text-black sm:placeholder:text-muted-foreground sm:order-2 sm:h-14 sm:w-auto sm:basis-0 sm:px-3 sm:text-base"
+                  className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base text-black outline-none placeholder:text-black sm:placeholder:text-muted-foreground sm:h-14 sm:w-auto sm:basis-0 sm:px-3 sm:text-base"
                 />
                 <div className="order-3 mr-0 flex shrink-0 items-center gap-2 sm:order-3 sm:mr-2 sm:gap-1">
                   <Popover>

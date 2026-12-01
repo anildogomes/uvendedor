@@ -16,7 +16,14 @@ function firstConfiguredValue(...values: Array<string | undefined>) {
 }
 
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
-const REQUEST_TIMEOUT_MS = 15_000;
+
+// Per-attempt timeout and the hard ceiling for the whole request (including
+// retries). The sum of both must stay well below the upstream/proxy timeout of
+// the preview and production gateways, otherwise the page hangs with
+// "upstream request timeout" instead of rendering.
+const REQUEST_TIMEOUT_MS = 8_000;
+const TOTAL_REQUEST_TIMEOUT_MS = 12_000;
+const MAX_GET_ATTEMPTS = 2;
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => globalThis.setTimeout(resolve, ms));
@@ -30,12 +37,18 @@ function isRetryableError(error: unknown) {
 
 async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-  const maxAttempts = method === 'GET' ? 4 : 1;
+  const maxAttempts = method === 'GET' ? MAX_GET_ATTEMPTS : 1;
+  const startedAt = Date.now();
   let lastError: unknown;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const elapsed = Date.now() - startedAt;
+    const remaining = TOTAL_REQUEST_TIMEOUT_MS - elapsed;
+    if (remaining <= 0) break;
+
+    const attemptTimeout = Math.min(REQUEST_TIMEOUT_MS, remaining);
     const controller = new AbortController();
-    const timeoutId = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), attemptTimeout);
     const externalSignal = init?.signal;
     const abortListener = () => controller.abort();
     externalSignal?.addEventListener('abort', abortListener, { once: true });
@@ -49,7 +62,11 @@ async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Pro
     } catch (error) {
       lastError = error;
       const wasExternallyAborted = externalSignal?.aborted === true;
-      if (wasExternallyAborted || !isRetryableError(error) || attempt === maxAttempts - 1) {
+      const isTimeout = error instanceof DOMException && error.name === 'AbortError';
+      if (wasExternallyAborted || isTimeout || !isRetryableError(error) || attempt === maxAttempts - 1) {
+        if (isTimeout && !wasExternallyAborted) {
+          throw new Error('Tempo limite da requisição ao Supabase excedido.');
+        }
         throw error;
       }
     } finally {
@@ -57,10 +74,13 @@ async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Pro
       externalSignal?.removeEventListener('abort', abortListener);
     }
 
-    await wait(500 * (2 ** attempt));
+    const backoff = 500 * (2 ** attempt);
+    const remainingAfter = TOTAL_REQUEST_TIMEOUT_MS - (Date.now() - startedAt);
+    if (remainingAfter <= backoff) break;
+    await wait(backoff);
   }
 
-  throw lastError instanceof Error ? lastError : new Error('Supabase temporarily unavailable');
+  throw lastError instanceof Error ? lastError : new Error('Supabase temporariamente indisponível');
 }
 
 function createSupabaseClient() {

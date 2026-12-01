@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Badge } from "@/components/ui/badge";
+import { parseImportedInteger, parseImportedNumber } from "@/lib/import-values";
 
 export const Route = createFileRoute("/app/$slug/produtos/cadastrar")({
   head: () => ({ meta: [{ title: "Cadastrar Produto — Uvendedor" }] }),
@@ -421,7 +422,7 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
   const map = {} as Record<TargetKey, string>;
   const aliases: Record<TargetKey, string[]> = {
-    name: ["nome", "produto", "descricao", "name", "title"],
+    name: ["nome", "produto", "name", "title"],
     sku: ["sku", "codigo", "cod", "referencia", "ref", "code"],
     price: ["preco", "valor", "price", "precovenda"],
     brand: ["marca", "brand", "fabricante"],
@@ -807,7 +808,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     setStep(4);
     if (errors.length === 0) toast.success(`${created + updated} processado(s) · ${deleted} excluído(s).`);
     else toast.warning(`${created + updated} ok · ${deleted} excluído(s) · ${errors.length} com erro.`);
-    onSaved();
+    if (errors.length === 0) onSaved();
   };
 
 
@@ -1279,16 +1280,14 @@ function buildPayload(row: Record<string, any>, mapping: Record<TargetKey, strin
   const costRaw = get("cost_price");
   // Custo só entra no payload quando mapeado e preenchido: undefined é omitido
   // na serialização, então updates sem coluna de custo preservam o valor atual.
-  const costPrice = costRaw != null
-    ? Number(String(costRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0
-    : undefined;
+  const costPrice = costRaw != null ? parseImportedNumber(costRaw) : undefined;
   return {
     name: String(get("name") ?? "").trim(),
     sku: String(get("sku") ?? "").trim(),
     brand: get("brand") != null && String(get("brand")).trim() ? String(get("brand")).trim() : null,
     internal_code: get("internal_code") != null ? String(get("internal_code")).trim() : "",
-    price: priceRaw != null ? Number(String(priceRaw).replace(/[^\d,.-]/g, "").replace(",", ".")) || 0 : 0,
-    stock: stockRaw != null ? Math.max(0, parseInt(String(stockRaw).replace(/[^\d-]/g, ""), 10) || 0) : null,
+    price: priceRaw != null ? parseImportedNumber(priceRaw) ?? 0 : 0,
+    stock: stockRaw != null ? Math.max(0, parseImportedInteger(stockRaw) ?? 0) : null,
     ...(costPrice !== undefined ? { cost_price: costPrice } : {}),
   };
 }

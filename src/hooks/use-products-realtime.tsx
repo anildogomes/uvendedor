@@ -10,7 +10,7 @@ type Payload = {
 
 type RealtimeBatch = Payload[];
 
-const REALTIME_BATCH_DELAY_MS = 100;\n
+const REALTIME_BATCH_DELAY_MS = 100;
 /**
  * Realtime de produtos por empresa (multi-tenant via filter company_id).
  * Eventos são acumulados por uma janela curta e entregues em lote, evitando

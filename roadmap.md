@@ -25,3 +25,5 @@
 - [ ] Conferir sugestões com produtos reais — bloqueado pela indisponibilidade de sessão autenticada no Supabase externo.
 - [x] Remover imagens das sugestões do Dashboard e permitir escolher buscas com duas, três ou mais palavras; dez testes passaram e conferência isolada em computador/celular validou clique, teclado e nenhum download de imagem nas sugestões.
 - [x] Mover Loja Virtual do menu lateral para “Personalizar loja” no ícone de loja do cabeçalho, preservando Ver loja, Copiar link, QR Code e as permissões existentes.
+- [x] Corrigir somente os alertas selecionados de limpeza de auditoria e listagem de logos: rotina antiga removida do Supabase, duas regras públicas substituídas por leitura do proprietário da empresa, testes de isolamento executados na migração.
+- [ ] Corrigir o alerta selecionado de acesso financeiro — depende de autorização para restringir custos e pedidos fechados, pois isso afeta cadastro, importação e trabalho da equipe em Pedidos.

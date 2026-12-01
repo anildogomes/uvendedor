@@ -625,7 +625,7 @@ function StorePage() {
                     <PopoverTrigger asChild>
                       <button
                         type="button"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-black bg-transparent text-black transition-opacity hover:opacity-70"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-transparent text-black transition-opacity hover:opacity-70"
                         aria-label="Filtros de visualizacao"
                       >
                         <SlidersHorizontal className="h-5 w-5 stroke-[1.5]" />

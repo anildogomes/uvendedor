@@ -49,7 +49,7 @@ function clearCurrentCompany() {
 
 function isTemporarySupabaseError(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
-  return /503|service unavailable|temporar|failed to fetch|network|timeout/i.test(message);
+  return /503|service unavailable|temporar|failed to fetch|network|timeout|ECONNRESET|ECONNREFUSED/i.test(message);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -61,8 +61,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return window.localStorage.getItem(CURRENT_COMPANY_KEY);
   });
   const [loading, setLoading] = useState(true);
-  const loadedUserIdRef = useRef<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const loadedUserIdRef = useRef<string | null>(null);
   const authGenerationRef = useRef(0);
   const initializedRef = useRef(false);
   const mountedRef = useRef(true);
@@ -77,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const loadAll = useCallback(async (userId: string, generation: number) => {
-    if (!mountedRef.current || generation !== authGenerationRef.current) return;
+    if (!mountedRef.current || generation !== authGenerationRef.current) return false;
 
     const [profileResult, membershipsResult] = await Promise.all([
       supabase
@@ -92,36 +93,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .eq("status", "ACTIVE"),
     ]);
 
-    if (!mountedRef.current || generation !== authGenerationRef.current) return;
+    if (!mountedRef.current || generation !== authGenerationRef.current) return false;
 
     if (profileResult.error) console.error("[AuthProvider] Erro ao carregar perfil:", profileResult.error);
     if (membershipsResult.error) console.error("[AuthProvider] Erro ao carregar empresas:", membershipsResult.error);
 
     if (profileResult.error || membershipsResult.error) {
       const temporary = isTemporarySupabaseError(profileResult.error) || isTemporarySupabaseError(membershipsResult.error);
-      setProfile((profileResult.data as AppProfile | null) ?? null);
-      setMemberships((membershipsResult.data as unknown as Membership[]) ?? []);
+      setProfile(null);
+      setMemberships([]);
+      setCurrentCompanyId(null);
+      clearCurrentCompany();
       setAuthError(temporary
         ? "O serviço de dados está temporariamente indisponível. Aguarde alguns segundos e tente novamente."
         : "Não foi possível carregar seus dados. Atualize a página para tentar novamente.");
-      return;
+      return false;
     }
 
     const nextProfile = (profileResult.data as AppProfile | null) ?? null;
     const list = (membershipsResult.data as unknown as Membership[]) ?? [];
+
     setProfile(nextProfile);
     setMemberships(list);
     setAuthError(null);
-
     setCurrentCompanyId((previous) => {
       const valid = previous !== null && list.some((item) => item.company_id === previous);
       const next = valid ? previous : list.length === 1 ? list[0].company_id : null;
+
       if (typeof window !== "undefined") {
         if (next) window.localStorage.setItem(CURRENT_COMPANY_KEY, next);
         else window.localStorage.removeItem(CURRENT_COMPANY_KEY);
       }
+
       return next;
     });
+
+    return true;
   }, []);
 
   useEffect(() => {
@@ -132,27 +139,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!mountedRef.current) return;
 
       setSession(nextSession);
+
       if (event === "TOKEN_REFRESHED") return;
 
-      if (nextSession?.user) {
-        const generation = ++authGenerationRef.current;
-        const userId = nextSession.user.id;
-        // Só bloqueia a tela quando o usuário muda. Para o mesmo usuário (ex.: a aba voltou a ter foco)
-        // os dados são atualizados em segundo plano, senão as páginas seriam desmontadas e perderiam
-        // o que está aberto (janelas, buscas, formulários).
-        if (loadedUserIdRef.current !== userId) setLoading(true);
-        void loadAll(userId, generation).finally(() => {
-          if (mountedRef.current && generation === authGenerationRef.current) {
-            loadedUserIdRef.current = userId;
-            setLoading(false);
-          }
-        });
-      } else {
+      if (!nextSession?.user) {
         loadedUserIdRef.current = null;
         resetAuthState();
         setLoading(false);
         initializedRef.current = true;
+        return;
       }
+
+      const userId = nextSession.user.id;
+      const isSameUser = loadedUserIdRef.current === userId;
+      const shouldRefreshProfile = event === "SIGNED_IN" || event === "USER_UPDATED" || !isSameUser;
+
+      if (!isSameUser) setLoading(true);
+
+      if (!shouldRefreshProfile) return;
+
+      const generation = ++authGenerationRef.current;
+      void loadAll(userId, generation).finally(() => {
+        if (!mountedRef.current || generation !== authGenerationRef.current) return;
+        loadedUserIdRef.current = userId;
+        setLoading(false);
+      });
     });
 
     void supabase.auth.getSession().then(async ({ data, error }) => {
@@ -174,13 +185,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      const generation = ++authGenerationRef.current;
       const userId = data.session.user.id;
+      const generation = ++authGenerationRef.current;
       await loadAll(userId, generation);
-      if (mountedRef.current && generation === authGenerationRef.current) {
-        loadedUserIdRef.current = userId;
-        setLoading(false);
-      }
+
+      if (!mountedRef.current || generation !== authGenerationRef.current) return;
+      loadedUserIdRef.current = userId;
+      setLoading(false);
     });
 
     return () => {
@@ -194,16 +205,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loadedUserIdRef.current = null;
     resetAuthState();
     setLoading(false);
+
     const { error } = await supabase.auth.signOut();
-    if (error) console.error("[AuthProvider] Erro ao encerrar sessão:", error);
+    if (error) {
+      console.error("[AuthProvider] Erro ao encerrar sessão:", error);
+      setAuthError("Não foi possível encerrar a sessão. Tente novamente.");
+    }
   }, [resetAuthState]);
 
   const refresh = useCallback(async () => {
     if (!session?.user) return;
-    // Atualização em segundo plano: não liga o "Carregando..." global, que desmontaria a página
-    // atual e fecharia qualquer janela aberta (ex.: detalhes do produto no Dashboard).
+
     const generation = ++authGenerationRef.current;
     await loadAll(session.user.id, generation);
+
     if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
   }, [loadAll, session]);
 

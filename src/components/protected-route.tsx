@@ -10,29 +10,33 @@ interface Props {
 export function ProtectedRoute({ children, roles }: Props) {
   const { session, profile, loading } = useAuth();
   const navigate = useNavigate();
+  const requiresRole = Boolean(roles?.length);
+  const roleAllowed = !requiresRole || (profile !== null && roles!.includes(profile.role));
 
   useEffect(() => {
     if (loading) return;
+
     if (!session) {
       navigate({ to: "/auth", replace: true });
       return;
     }
-    if (roles && profile && !roles.includes(profile.role)) {
+
+    if (requiresRole && !roleAllowed) {
       navigate({ to: "/dashboard", replace: true });
     }
-  }, [session, profile, loading, roles, navigate]);
+  }, [loading, session, requiresRole, roleAllowed, navigate]);
 
   if (loading || !session) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center" role="status" aria-live="polite">
         <p className="text-sm text-muted-foreground">Carregando...</p>
       </div>
     );
   }
 
-  if (roles && profile && !roles.includes(profile.role)) {
+  if (requiresRole && !roleAllowed) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center" role="alert">
         <p className="text-sm text-muted-foreground">Acesso negado.</p>
       </div>
     );

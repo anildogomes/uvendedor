@@ -7,14 +7,14 @@ type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
 
-const SERVER_ENTRY_MODULE = "@tanstack/react-start/server-entry";
 const HTML_CONTENT_TYPE = "text/html; charset=utf-8";
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
 function getServerEntry(): Promise<ServerEntry> {
   if (!serverEntryPromise) {
-    serverEntryPromise = import(SERVER_ENTRY_MODULE).then((module) => {
+    // Keep the specifier literal: the bundler must see it to resolve the framework's virtual entries.
+    serverEntryPromise = import("@tanstack/react-start/server-entry").then((module) => {
       const entry = module.default ?? module;
       return entry as ServerEntry;
     });

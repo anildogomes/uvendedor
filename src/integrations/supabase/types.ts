@@ -1981,6 +1981,51 @@ export type Database = {
           },
         ]
       }
+      thumbnail_failures: {
+        Row: {
+          attempt_token: string
+          attempts: number
+          company_id: string
+          created_at: string
+          id: string
+          image_url: string
+          kind: string
+          last_attempt_at: string
+          message: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_token?: string
+          attempts?: number
+          company_id: string
+          created_at?: string
+          id?: string
+          image_url: string
+          kind: string
+          last_attempt_at?: string
+          message?: string | null
+        }
+        Update: {
+          attempt_token?: string
+          attempts?: number
+          company_id?: string
+          created_at?: string
+          id?: string
+          image_url?: string
+          kind?: string
+          last_attempt_at?: string
+          message?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "thumbnail_failures_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       usage_events: {
         Row: {
           bytes_received: number

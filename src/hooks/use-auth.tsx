@@ -61,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return window.localStorage.getItem(CURRENT_COMPANY_KEY);
   });
   const [loading, setLoading] = useState(true);
+  const loadedUserIdRef = useRef<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const authGenerationRef = useRef(0);
   const initializedRef = useRef(false);
@@ -135,11 +136,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (nextSession?.user) {
         const generation = ++authGenerationRef.current;
-        setLoading(true);
-        void loadAll(nextSession.user.id, generation).finally(() => {
-          if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
+        const userId = nextSession.user.id;
+        // Só bloqueia a tela quando o usuário muda. Para o mesmo usuário (ex.: a aba voltou a ter foco)
+        // os dados são atualizados em segundo plano, senão as páginas seriam desmontadas e perderiam
+        // o que está aberto (janelas, buscas, formulários).
+        if (loadedUserIdRef.current !== userId) setLoading(true);
+        void loadAll(userId, generation).finally(() => {
+          if (mountedRef.current && generation === authGenerationRef.current) {
+            loadedUserIdRef.current = userId;
+            setLoading(false);
+          }
         });
       } else {
+        loadedUserIdRef.current = null;
         resetAuthState();
         setLoading(false);
         initializedRef.current = true;
@@ -166,8 +175,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const generation = ++authGenerationRef.current;
-      await loadAll(data.session.user.id, generation);
-      if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
+      const userId = data.session.user.id;
+      await loadAll(userId, generation);
+      if (mountedRef.current && generation === authGenerationRef.current) {
+        loadedUserIdRef.current = userId;
+        setLoading(false);
+      }
     });
 
     return () => {
@@ -178,6 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadAll, resetAuthState]);
 
   const signOut = useCallback(async () => {
+    loadedUserIdRef.current = null;
     resetAuthState();
     setLoading(false);
     const { error } = await supabase.auth.signOut();
@@ -186,8 +200,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     if (!session?.user) return;
+    // Atualização em segundo plano: não liga o "Carregando..." global, que desmontaria a página
+    // atual e fecharia qualquer janela aberta (ex.: detalhes do produto no Dashboard).
     const generation = ++authGenerationRef.current;
-    setLoading(true);
     await loadAll(session.user.id, generation);
     if (mountedRef.current && generation === authGenerationRef.current) setLoading(false);
   }, [loadAll, session]);

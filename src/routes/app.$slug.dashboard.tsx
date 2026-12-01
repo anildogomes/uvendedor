@@ -533,24 +533,7 @@ function SearchPage() {
         <div className="mx-auto flex w-full max-w-4xl justify-center">
         <div className="w-full">
         <div className="space-y-2">
-            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={(search) => {
-              const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
-              const product = (results ?? []).find((item) => {
-                const normalizedName = item.name.trim().toLocaleLowerCase("pt-BR");
-                const normalizedSku = item.sku.trim().toLocaleLowerCase("pt-BR");
-                return normalizedName === normalizedSearch
-                  || normalizedSku === normalizedSearch
-                  || normalizedName.includes(normalizedSearch)
-                  || normalizedSku.includes(normalizedSearch)
-                  || normalizedName.startsWith(normalizedSearch)
-                  || normalizedSku.startsWith(normalizedSearch);
-              });
-              if (!product) {
-                toast.error("Produto não encontrado nos resultados atuais.");
-                return;
-              }
-              navigate({ to: "/app/$slug/produtos/$productId", params: { slug, productId: product.id } });
-            }} filter={
+            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             }             tools={
             <>

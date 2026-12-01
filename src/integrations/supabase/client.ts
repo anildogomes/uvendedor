@@ -16,9 +16,16 @@ function firstConfiguredValue(...values: Array<string | undefined>) {
 }
 
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function wait(ms: number) {
-  return new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+  return new Promise<void>((resolve) => globalThis.setTimeout(resolve, ms));
+}
+
+function isRetryableError(error: unknown) {
+  if (error instanceof DOMException && error.name === 'AbortError') return false;
+  if (error instanceof TypeError) return true;
+  return false;
 }
 
 async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
@@ -28,10 +35,10 @@ async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Pro
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
     const externalSignal = init?.signal;
     const abortListener = () => controller.abort();
-    externalSignal?.addEventListener('abort', abortListener);
+    externalSignal?.addEventListener('abort', abortListener, { once: true });
 
     try {
       const response = await fetch(input, { ...init, signal: controller.signal });
@@ -41,11 +48,12 @@ async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Pro
       lastError = new Error(`Temporary Supabase response: ${response.status}`);
     } catch (error) {
       lastError = error;
-      if (externalSignal?.aborted || attempt === maxAttempts - 1) {
+      const wasExternallyAborted = externalSignal?.aborted === true;
+      if (wasExternallyAborted || !isRetryableError(error) || attempt === maxAttempts - 1) {
         throw error;
       }
     } finally {
-      window.clearTimeout(timeoutId);
+      globalThis.clearTimeout(timeoutId);
       externalSignal?.removeEventListener('abort', abortListener);
     }
 

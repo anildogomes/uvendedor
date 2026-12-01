@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "sonner";
+import { fetchProductCosts } from "@/lib/product-costs";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
 import { PRODUCT_IMAGE_ACCEPT, readImageDataUrl, validateProductImage, type ProductImageBlob } from "@/lib/product-image-processing";
@@ -121,12 +122,15 @@ export function ProductDetailDialog({
     (async () => {
       const { data: p } = await supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle();
       if (!mounted) return;
-      setProduct(p as Product | null);
+      // O valor de compra vem de uma consulta protegida (dono/gerente); sem acesso, fica ausente.
+      const costs = p ? await fetchProductCosts(currentCompanyId, [p.id]).catch(() => new Map<string, number | null>()) : null;
+      if (!mounted) return;
+      setProduct(p ? ({ ...p, ...(costs?.has(p.id) ? { cost_price: costs.get(p.id) ?? null } : {}) } as Product) : null);
 
       if (p?.sku) {
         const { data: c } = await supabase
@@ -444,10 +448,11 @@ export function ProductDetailDialog({
       .update({
         name: after.name, sku: after.sku,
         brand: after.brand || null, category: after.category || null,
-        price: after.price, cost_price: after.cost_price, stock: after.stock,
+        price: after.price, stock: after.stock,
+        ...(product.cost_price !== undefined ? { cost_price: after.cost_price } : {}),
       })
       .eq("id", product.id).eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
+      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -468,10 +473,11 @@ export function ProductDetailDialog({
     });
     if (rows.length) await supabase.from("product_audit_log").insert(rows);
 
-    setProduct(data as Product);
+    const saved = { ...data, ...(product.cost_price !== undefined ? { cost_price: after.cost_price } : {}) } as Product;
+    setProduct(saved);
     setEditing(false);
     toast.success("Produto atualizado.");
-    onChanged?.(data as Product);
+    onChanged?.(saved);
   };
 
   return (

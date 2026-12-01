@@ -33,12 +33,14 @@ export const createCatalogSnapshot = createServerFn({ method: "POST" })
     if (mErr) throw new Error(mErr.message);
     if (!mem) throw new Error("Sem acesso a esta empresa.");
 
-    // Coleta todos os produtos (paginado).
+    // Coleta todos os produtos (paginado). O valor de compra não é legível pelo cliente do usuário,
+    // então o backup completo é lido no servidor após a verificação de membership acima.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const products: Record<string, unknown>[] = [];
     let from = 0;
     // eslint-disable-next-line no-constant-condition
     while (true) {
-      const { data: rows, error } = await supabase
+      const { data: rows, error } = await supabaseAdmin
         .from("products")
         .select("*")
         .eq("company_id", data.company_id)
@@ -66,7 +68,6 @@ export const createCatalogSnapshot = createServerFn({ method: "POST" })
     const stamp = new Date().toISOString().replace(/[:.]/g, "-");
     const storagePath = `${data.company_id}/${stamp}-${data.source}.json`;
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { error: upErr } = await supabaseAdmin.storage
       .from(BUCKET)

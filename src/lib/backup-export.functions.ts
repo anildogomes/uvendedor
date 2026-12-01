@@ -84,7 +84,9 @@ export const exportEntityCsv = createServerFn({ method: "POST" })
     let filename = "";
 
     if (data.entity === "products") {
-      rows = await fetchAll(supabase, "products", "*", data.company_id);
+      // O valor de compra só é legível no servidor; a checagem de proprietário acima já ocorreu.
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      rows = await fetchAll(supabaseAdmin, "products", "*", data.company_id);
       filename = "produtos";
     } else if (data.entity === "customers") {
       rows = await fetchAll(supabase, "customers", "*", data.company_id);

@@ -8,6 +8,7 @@ import { AccessDenied } from "@/components/access-denied";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { fetchProductCosts } from "@/lib/product-costs";
 import { type FinanceOrder, receivablesByMonth, salesByMonth, summarizeFinance } from "@/lib/finance-report";
 
 export const Route = createFileRoute("/app/$slug/finance/")({
@@ -56,12 +57,7 @@ async function fetchFinance(companyId: string): Promise<{ orders: FinanceOrder[]
     if (batch.length < 500) break;
   }
   const ids = [...new Set(orders.flatMap((order) => order.quote_items.map((line) => line.product_id).filter((id): id is string => Boolean(id))))];
-  const costs = new Map<string, number | null>();
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await supabase.from("products").select("id,cost_price").eq("company_id", companyId).in("id", ids.slice(i, i + 200));
-    if (error) throw error;
-    for (const row of data ?? []) costs.set(row.id, row.cost_price);
-  }
+  const costs = await fetchProductCosts(companyId, ids);
   return { orders, costs };
 }
 

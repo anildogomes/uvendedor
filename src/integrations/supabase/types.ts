@@ -2121,7 +2121,6 @@ export type Database = {
           category_ids: string[] | null
           category_names: string | null
           company_id: string | null
-          cost_price: number | null
           created_at: string | null
           description: string | null
           hidden: boolean | null
@@ -2174,7 +2173,6 @@ export type Database = {
           brand: string | null
           category: string | null
           company_id: string | null
-          cost_price: number | null
           created_at: string | null
           description: string | null
           hidden: boolean | null
@@ -2195,7 +2193,6 @@ export type Database = {
           brand?: string | null
           category?: string | null
           company_id?: string | null
-          cost_price?: number | null
           created_at?: string | null
           description?: string | null
           hidden?: boolean | null
@@ -2215,7 +2212,6 @@ export type Database = {
           brand?: string | null
           category?: string | null
           company_id?: string | null
-          cost_price?: number | null
           created_at?: string | null
           description?: string | null
           hidden?: boolean | null
@@ -2451,6 +2447,13 @@ export type Database = {
       process_product_import_queue: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      product_costs: {
+        Args: { _company: string; _ids: string[] }
+        Returns: {
+          cost_price: number
+          id: string
+        }[]
       }
       purge_deleted_quotes: {
         Args: Record<PropertyKey, never>

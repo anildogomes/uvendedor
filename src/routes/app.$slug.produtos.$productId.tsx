@@ -9,6 +9,7 @@ import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { fetchProductCosts } from "@/lib/product-costs";
 import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
@@ -325,12 +326,12 @@ function ProductDetailPage() {
         brand: after.brand || null,
         category: after.category || null,
         price: after.price,
-        cost_price: after.cost_price,
         stock: after.stock,
+        ...(product.cost_price !== undefined ? { cost_price: after.cost_price } : {}),
       })
       .eq("id", product.id)
       .eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id")
+      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -354,7 +355,7 @@ function ProductDetailPage() {
     });
     if (rows.length) await supabase.from("product_audit_log").insert(rows);
 
-    setProduct(data as Product);
+    setProduct({ ...data, ...(product.cost_price !== undefined ? { cost_price: after.cost_price } : {}) } as Product);
     setEditing(false);
     toast.success("Produto atualizado.");
     if (historyOpen) loadHistory();
@@ -429,12 +430,15 @@ function ProductDetailPage() {
     (async () => {
       const { data: p } = await (supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,cost_price,stock,image_url,company_id,hidden")
+        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle() as unknown as Promise<{ data: Product | null }>);
       if (!mounted) return;
-      setProduct(p);
+      // O valor de compra vem de uma consulta protegida (dono/gerente); sem acesso, fica ausente.
+      const costs = p ? await fetchProductCosts(currentCompanyId, [p.id]).catch(() => new Map<string, number | null>()) : null;
+      if (!mounted) return;
+      setProduct(p ? { ...p, ...(costs?.has(p.id) ? { cost_price: costs.get(p.id) ?? null } : {}) } : null);
 
       if (p?.sku) {
         const { data: c } = await supabase

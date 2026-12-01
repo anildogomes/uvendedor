@@ -341,11 +341,13 @@ export function ProductCard({
                 <BellRing className="h-3.5 w-3.5" /> AVISE-ME
               </Button>
             ) : (
-              <div className="flex items-stretch gap-1 sm:gap-1.5">
-                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+              <div className="grid grid-cols-1 gap-1.5 md:flex md:items-stretch">
+                <div className="w-full [&>div]:w-full [&>div]:justify-between md:[&>div]:w-auto md:[&>div]:justify-start">
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                </div>
                 <Button
                   size="sm"
-                  className="h-7 min-w-0 flex-1 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap sm:h-8"
+                  className="h-7 w-full min-w-0 px-1.5 text-[10px] font-semibold uppercase tracking-tight whitespace-nowrap md:h-8 md:flex-1"
                   onClick={() => onAdd?.(qty)}
                 >
                   <span className="truncate">Adicionar</span>

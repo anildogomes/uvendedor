@@ -538,9 +538,17 @@ function SearchPage() {
               const product = (results ?? []).find((item) => {
                 const normalizedName = item.name.trim().toLocaleLowerCase("pt-BR");
                 const normalizedSku = item.sku.trim().toLocaleLowerCase("pt-BR");
-                return normalizedName === normalizedSearch || normalizedSku === normalizedSearch;
+                return normalizedName === normalizedSearch
+                  || normalizedSku === normalizedSearch
+                  || normalizedName.includes(normalizedSearch)
+                  || normalizedSku.includes(normalizedSearch)
+                  || normalizedName.startsWith(normalizedSearch)
+                  || normalizedSku.startsWith(normalizedSearch);
               });
-              if (!product) return;
+              if (!product) {
+                toast.error("Produto não encontrado nos resultados atuais.");
+                return;
+              }
               navigate({ to: "/app/$slug/produtos/$productId", params: { slug, productId: product.id } });
             }} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />

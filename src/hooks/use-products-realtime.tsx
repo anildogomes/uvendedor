@@ -1,21 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-type ProductRow = { id: string; image_url: string | null; [k: string]: unknown };
-type Payload = { eventType: "INSERT" | "UPDATE" | "DELETE"; new: ProductRow; old: ProductRow };
+type ProductRow = { id: string; image_url: string | null; brand?: string | null; [k: string]: unknown };
+type Payload = {
+  eventType: "INSERT" | "UPDATE" | "DELETE";
+  new: ProductRow | null;
+  old: ProductRow | null;
+};
 
+type RealtimeBatch = Payload[];
+
+const REALTIME_BATCH_DELAY_MS = 100;\n
 /**
  * Realtime de produtos por empresa (multi-tenant via filter company_id).
- * - tick: incrementa a cada mudança (use em deps para refetch de busca).
- * - onChange: callback para patch in-place de listas já carregadas.
- *
- * RLS continua valendo: o Postgres só envia ao socket as linhas que o
- * usuário (anon ou autenticado) pode SELECTar, então cada empresa só recebe
- * mudanças da própria loja.
+ * Eventos são acumulados por uma janela curta e entregues em lote, evitando
+ * uma atualização de estado para cada item importado ou alterado.
  */
 export function useProductsRealtime(
   companyId: string | null | undefined,
-  onChange?: (p: Payload) => void,
+  onChange?: (payloads: RealtimeBatch) => void,
 ) {
   const [tick, setTick] = useState(0);
   const cbRef = useRef(onChange);
@@ -23,21 +26,49 @@ export function useProductsRealtime(
 
   useEffect(() => {
     if (!companyId) return;
+
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    const queue: Payload[] = [];
+
+    const flush = () => {
+      flushTimer = null;
+      if (disposed || queue.length === 0) return;
+
+      const batch = queue.splice(0, queue.length);
+      if (batch.some((payload) => payload.eventType === "INSERT" || payload.eventType === "DELETE")) {
+        setTick((current) => current + 1);
+      }
+      cbRef.current?.(batch);
+    };
+
+    const enqueue = (payload: Payload) => {
+      if (disposed) return;
+      queue.push(payload);
+      if (flushTimer) return;
+      flushTimer = setTimeout(flush, REALTIME_BATCH_DELAY_MS);
+    };
+
     const channel = supabase
       .channel(`products-${companyId}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "products", filter: `company_id=eq.${companyId}` },
         (payload) => {
-          // Só dispara refetch em INSERT/DELETE ou quando mudam campos de exibição;
-          // atualizações de estoque/preço são aplicadas in-place via onChange.
-          if (payload.eventType !== "UPDATE") setTick((t) => t + 1);
-          cbRef.current?.(payload as unknown as Payload);
+          enqueue({
+            eventType: payload.eventType as Payload["eventType"],
+            new: (payload.new ?? null) as ProductRow | null,
+            old: (payload.old ?? null) as ProductRow | null,
+          });
         },
       )
       .subscribe();
+
     return () => {
-      supabase.removeChannel(channel);
+      disposed = true;
+      if (flushTimer) clearTimeout(flushTimer);
+      queue.length = 0;
+      void supabase.removeChannel(channel);
     };
   }, [companyId]);
 

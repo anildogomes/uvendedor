@@ -3,7 +3,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
 import { ProductCategoryDialog } from "@/components/product-category-dialog";
-import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -38,6 +37,76 @@ import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
+const BRAND_CACHE_TTL_MS = 5 * 60 * 1000;
+
+type BrandCacheEntry = {
+  brands: string[];
+  expiresAt: number;
+};
+
+const brandCache = new Map<string, BrandCacheEntry>();
+const brandRequests = new Map<string, Promise<string[]>>();
+
+function brandCacheKey(companyId: string, term: string) {
+  return `${companyId}:${term.trim().toLocaleLowerCase()}`;
+}
+
+function invalidateBrandCache(companyId: string) {
+  const prefix = `${companyId}:`;
+  for (const key of brandCache.keys()) {
+    if (key.startsWith(prefix)) brandCache.delete(key);
+  }
+  for (const key of brandRequests.keys()) {
+    if (key.startsWith(prefix)) brandRequests.delete(key);
+  }
+}
+
+async function getBrands(companyId: string, term = ""): Promise<string[]> {
+  const key = brandCacheKey(companyId, term);
+  const cached = brandCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.brands;
+
+  const existingRequest = brandRequests.get(key);
+  if (existingRequest) return existingRequest;
+
+  const request = (async () => {
+    let query = supabase
+      .from("crm_categorized_products")
+      .select("brand")
+      .eq("company_id", companyId)
+      .eq("hidden", false)
+      .not("brand", "is", null)
+      .not("brand", "eq", "")
+      .distinct();
+
+    const normalizedTerm = term.trim();
+    if (normalizedTerm) {
+      const tokens = normalizedTerm.split(/\s+/).filter(Boolean);
+      for (const token of tokens) {
+        const safe = token.replace(/[,()]/g, " ");
+        query = query.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
+    }
+
+    const { data, error } = await query;
+    if (error) throw error;
+
+    const brands = Array.from(
+      new Set((data ?? []).map((row) => row.brand).filter((value): value is string => !!value?.trim())),
+    )
+      .map((value) => value.trim())
+      .sort((a, b) => a.localeCompare(b));
+
+    if (brandRequests.get(key) === request) {
+      brandCache.set(key, { brands, expiresAt: Date.now() + BRAND_CACHE_TTL_MS });
+      brandRequests.delete(key);
+    }
+    return brands;
+  })();
+
+  brandRequests.set(key, request);
+  return request;
+}
 
 export const Route = createFileRoute("/app/$slug/dashboard")({
   head: () => ({ meta: [
@@ -301,16 +370,38 @@ function SearchPage() {
     clearSel();
   };
 
-  const patchLoadedProduct = (row: Partial<Product> & { id: string }) => {
+  const patchLoadedProducts = (rows: Array<Partial<Product> & { id: string }>) => {
+    if (!rows.length) return;
+    const changes = new Map(rows.map((row) => [row.id, row]));
     setResults((prev) => {
-      if (!prev?.some((p) => p.id === row.id)) return prev;
-      return prev.map((p) => (p.id === row.id ? { ...p, ...row } : p));
+      if (!prev?.length) return prev;
+      let changed = false;
+      const next = prev.map((product) => {
+        const change = changes.get(product.id);
+        if (!change) return product;
+        changed = true;
+        return { ...product, ...change };
+      });
+      return changed ? next : prev;
     });
   };
 
-  const productsRevision = useProductsRealtime(currentCompanyId, (payload) => {
-    if (payload.eventType === "DELETE") return;
-    patchLoadedProduct(payload.new as Partial<Product> & { id: string });
+  const productsRevision = useProductsRealtime(currentCompanyId, (payloads) => {
+    if (currentCompanyId) {
+      const brandChanged = payloads.some((payload) => {
+        const oldBrand = payload.old?.brand;
+        const newBrand = payload.new?.brand;
+        return typeof oldBrand === "string" || typeof newBrand === "string"
+          ? oldBrand !== newBrand
+          : false;
+      });
+      if (brandChanged) invalidateBrandCache(currentCompanyId);
+    }
+
+    const updates = payloads
+      .filter((payload) => payload.eventType !== "DELETE" && payload.new?.id)
+      .map((payload) => payload.new as Partial<Product> & { id: string });
+    patchLoadedProducts(updates);
   });
 
   // hydrate filters from localStorage
@@ -338,25 +429,18 @@ function SearchPage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // Carrega TODAS as marcas na inicialização (sem filtro de busca)
+  // Carrega somente as marcas distintas da empresa atual.
   useEffect(() => {
     if (!currentCompanyId) return;
     let cancelled = false;
-    fetchAllRows(() =>
-      supabase
-        .from("crm_categorized_products")
-        .select("id, brand")
-        .eq("company_id", currentCompanyId)
-        .eq("hidden", false)
-        .not("brand", "is", null)
-        .not("brand", "eq", ""),
-    )
-      .catch(() => null)
-      .then((data) => {
-        if (cancelled || !data) return;
-        const brands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
+    getBrands(currentCompanyId)
+      .then((brands) => {
+        if (cancelled) return;
         setAllBrands(brands);
         setBrandOptions(brands);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Não foi possível carregar as marcas.");
       });
     return () => { cancelled = true; };
   }, [currentCompanyId]);
@@ -410,37 +494,20 @@ function SearchPage() {
     setResults(null);
   };
 
-  // Ao digitar: filtra marcas pelos produtos que correspondem ao termo (mantém a marca selecionada)
+  // Ao digitar: busca somente marcas distintas entre os produtos que correspondem ao termo.
   useEffect(() => {
     if (!currentCompanyId) return;
     const term = debounced;
     let cancelled = false;
 
-    const build = () => {
-      let req = supabase
-        .from("crm_categorized_products")
-        .select("id, brand")
-        .eq("company_id", currentCompanyId)
-        .eq("hidden", false)
-        .not("brand", "is", null)
-        .not("brand", "eq", "");
-
-      // Filtra pelo termo de busca
-      if (term) {
-        const tokens = term.split(/\s+/).filter(Boolean);
-        for (const t of tokens) {
-          const safe = t.replace(/[,()]/g, " ");
-          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
-        }
-      }
-      return req;
-    };
-
-    fetchAllRows(build).catch(() => null).then((data) => {
-      if (cancelled || !data) return;
-      const filteredBrands = Array.from(new Set(data.map((r: any) => r.brand).filter(Boolean))).sort();
-      setBrandOptions(filteredBrands);
-    });
+    getBrands(currentCompanyId, term)
+      .then((brands) => {
+        if (cancelled) return;
+        setBrandOptions(brands);
+      })
+      .catch(() => {
+        if (!cancelled) setBrandOptions([]);
+      });
 
     return () => { cancelled = true; };
   }, [debounced, currentCompanyId]);

@@ -1,5 +1,7 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { AlertTriangle, RotateCw } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),
@@ -7,12 +9,36 @@ export const Route = createFileRoute("/dashboard")({
 });
 
 function DashboardDispatcher() {
-  const { session, loading, memberships, currentCompanyId, profile } = useAuth();
+  const { session, loading, memberships, currentCompanyId, profile, authError, refresh, signOut } = useAuth();
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
   }
   if (!session) return <Navigate to="/auth" replace />;
+
+  // Falha ao carregar o perfil/empresas: mostra o erro real em vez de ficar
+  // em "Carregando perfil..." indefinidamente.
+  if (!profile && authError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-xl border bg-card p-6 text-center shadow-sm">
+          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-full bg-destructive/10 text-destructive">
+            <AlertTriangle className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-lg font-semibold">Não foi possível carregar seus dados</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{authError}</p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button onClick={() => void refresh()} className="gap-2">
+              <RotateCw className="h-4 w-4" aria-hidden="true" />
+              Tentar novamente
+            </Button>
+            <Button variant="outline" onClick={() => void signOut()}>Sair</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!profile) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando perfil...</div>;
   }

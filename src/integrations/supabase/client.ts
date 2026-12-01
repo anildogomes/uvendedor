@@ -17,13 +17,35 @@ function firstConfiguredValue(...values: Array<string | undefined>) {
 
 const RETRYABLE_STATUS_CODES = new Set([408, 425, 429, 500, 502, 503, 504]);
 
-// Per-attempt timeout and the hard ceiling for the whole request (including
-// retries). The sum of both must stay well below the upstream/proxy timeout of
-// the preview and production gateways, otherwise the page hangs with
-// "upstream request timeout" instead of rendering.
-const REQUEST_TIMEOUT_MS = 8_000;
-const TOTAL_REQUEST_TIMEOUT_MS = 12_000;
+// Timeoutsapplied to every request made through this client.
+// They must stay comfortably below the upstream/proxy timeout of the preview
+// and production gateways, otherwise the page hangs with "upstream request
+// timeout" instead of rendering. At the same time they must be generous
+// enough for heavy queries (large catalogs, bulk imports) so that valid
+// requests are never aborted mid-flight.
+//
+// Default: 30s per attempt, 60s hard ceiling (including retries).
+// Use configureSupabaseTimeouts() to relax them for specific screens
+// (e.g. bulk import) or to disable them entirely (totalTimeoutMs = 0).
+let REQUEST_TIMEOUT_MS = 30_000;
+let TOTAL_REQUEST_TIMEOUT_MS = 60_000;
 const MAX_GET_ATTEMPTS = 2;
+
+export interface SupabaseTimeoutOptions {
+  /** Timeout of a single attempt, in ms. Use 0 to disable the per-attempt timeout. */
+  requestTimeoutMs?: number;
+  /** Hard ceiling for the whole request including retries, in ms. Use 0 for no ceiling. */
+  totalTimeoutMs?: number;
+}
+
+export function configureSupabaseTimeouts(options: SupabaseTimeoutOptions) {
+  if (typeof options.requestTimeoutMs === 'number' && options.requestTimeoutMs >= 0) {
+    REQUEST_TIMEOUT_MS = options.requestTimeoutMs;
+  }
+  if (typeof options.totalTimeoutMs === 'number' && options.totalTimeoutMs >= 0) {
+    TOTAL_REQUEST_TIMEOUT_MS = options.totalTimeoutMs;
+  }
+}
 
 function wait(ms: number) {
   return new Promise<void>((resolve) => globalThis.setTimeout(resolve, ms));
@@ -42,13 +64,16 @@ async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Pro
   let lastError: unknown;
 
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const hasCeiling = TOTAL_REQUEST_TIMEOUT_MS > 0;
     const elapsed = Date.now() - startedAt;
-    const remaining = TOTAL_REQUEST_TIMEOUT_MS - elapsed;
+    const remaining = hasCeiling ? TOTAL_REQUEST_TIMEOUT_MS - elapsed : Number.POSITIVE_INFINITY;
     if (remaining <= 0) break;
 
-    const attemptTimeout = Math.min(REQUEST_TIMEOUT_MS, remaining);
+    const attemptTimeout = REQUEST_TIMEOUT_MS > 0 ? Math.min(REQUEST_TIMEOUT_MS, remaining) : 0;
     const controller = new AbortController();
-    const timeoutId = globalThis.setTimeout(() => controller.abort(), attemptTimeout);
+    const timeoutId = attemptTimeout > 0
+      ? globalThis.setTimeout(() => controller.abort(), attemptTimeout)
+      : undefined;
     const externalSignal = init?.signal;
     const abortListener = () => controller.abort();
     externalSignal?.addEventListener('abort', abortListener, { once: true });
@@ -70,13 +95,15 @@ async function resilientFetch(input: RequestInfo | URL, init?: RequestInit): Pro
         throw error;
       }
     } finally {
-      globalThis.clearTimeout(timeoutId);
+      if (timeoutId !== undefined) globalThis.clearTimeout(timeoutId);
       externalSignal?.removeEventListener('abort', abortListener);
     }
 
     const backoff = 500 * (2 ** attempt);
-    const remainingAfter = TOTAL_REQUEST_TIMEOUT_MS - (Date.now() - startedAt);
-    if (remainingAfter <= backoff) break;
+    if (hasCeiling) {
+      const remainingAfter = TOTAL_REQUEST_TIMEOUT_MS - (Date.now() - startedAt);
+      if (remainingAfter <= backoff) break;
+    }
     await wait(backoff);
   }
 

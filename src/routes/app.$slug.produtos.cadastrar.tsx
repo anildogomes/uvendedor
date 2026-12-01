@@ -731,16 +731,21 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         done += slice.length;
       });
     }
-    for (const row of updateRows) {
+    for (let i = 0; i < updateRows.length; i += chunk) {
+      const slice = updateRows.slice(i, i + chunk);
       jobs.push(async () => {
-        const { company_id: _companyId, ...changes } = row;
+        const rowsToUpsert = slice.map((row) => ({ ...row, company_id: companyId }));
         const { error } = await supabase
           .from("products")
-          .update(changes)
-          .eq("company_id", companyId)
-          .eq("id", existingMap.get(productIdentityKey(row))!);
-        if (error) errors.push({ sku: row.sku, name: row.name, reason: error.message });
-        done += 1;
+          .upsert(rowsToUpsert, {
+            onConflict: "company_id,sku,brand,internal_code",
+          });
+        if (error) {
+          for (const row of slice) {
+            errors.push({ sku: row.sku, name: row.name, reason: error.message });
+          }
+        }
+        done += slice.length;
       });
     }
 

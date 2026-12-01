@@ -533,7 +533,16 @@ function SearchPage() {
         <div className="mx-auto flex w-full max-w-4xl justify-center">
         <div className="w-full">
         <div className="space-y-2">
-            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={(search) => { setQuery(search); const product = (results ?? []).find((item) => item.name === search); if (product) setDetailId(product.id); }} filter={
+            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={(search) => {
+              const normalizedSearch = search.trim().toLocaleLowerCase("pt-BR");
+              const product = (results ?? []).find((item) =>
+                item.name.trim().toLocaleLowerCase("pt-BR") === normalizedSearch
+                || item.sku.trim().toLocaleLowerCase("pt-BR") === normalizedSearch
+                || item.name.toLocaleLowerCase("pt-BR").includes(normalizedSearch)
+                || normalizedSearch.includes(item.name.toLocaleLowerCase("pt-BR")),
+              );
+              if (product) setDetailId(product.id);
+            }} filter={
               <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
             }             tools={
             <>

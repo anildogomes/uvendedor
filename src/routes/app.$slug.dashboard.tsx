@@ -796,7 +796,7 @@ function SearchPage() {
             <div className={cn(
               viewMode === "list"
                 ? "flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-                : "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))]",
+                : "grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4",
             )}>
               {sortedProducts.map((p) => (
                 <div key={p.id} className="relative group min-w-0">

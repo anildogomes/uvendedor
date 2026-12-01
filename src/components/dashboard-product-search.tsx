@@ -52,7 +52,7 @@ export function DashboardProductSearch({ query, products, loading, onChange, onC
             }} />
           {query && <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0 rounded-full text-black hover:opacity-70 [&_svg]:h-4 [&_svg]:w-4" aria-label="Limpar busca" title="Limpar busca" onClick={() => { setActive(-1); onClear(); }}><X /></Button>}
         </div>
-        {tools && <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3 [&_button]:h-9 [&_button]:w-9 [&_button]:rounded-full [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-black [&_button]:transition-opacity [&_button:hover]:bg-transparent [&_button:hover]:opacity-70 [&_button:first-child]:border [&_button:first-child]:border-black [&_svg]:h-5 [&_svg]:w-5 [&_svg]:stroke-[1.5]">{tools}</div>}
+        {tools && <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3 [&_button]:h-9 [&_button]:w-9 [&_button]:rounded-full [&_button]:bg-transparent [&_button]:p-0 [&_button]:text-black [&_button]:transition-opacity [&_button:hover]:bg-transparent [&_button:hover]:opacity-70 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:stroke-[1.5]">{tools}</div>}
       </div>
       {open && <div className="absolute top-full z-40 mt-3 w-full overflow-hidden rounded-3xl border border-neutral-200/80 bg-popover p-1.5 text-popover-foreground shadow-[0_20px_50px_rgba(0,0,0,0.12)]">
         {loading ? <div role="status" className="flex items-center gap-2 px-4 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />Buscando produtos…</div>

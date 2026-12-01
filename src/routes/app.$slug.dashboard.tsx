@@ -89,7 +89,10 @@ async function getBrands(companyId: string, term = ""): Promise<string[]> {
     }
 
     const { data, error } = await query;
-    if (error) throw error;
+    if (error) {
+      if (brandRequests.get(key) === request) brandRequests.delete(key);
+      throw error;
+    }
 
     const brands = Array.from(
       new Set((data ?? []).map((row) => row.brand).filter((value): value is string => !!value?.trim())),

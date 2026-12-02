@@ -784,6 +784,24 @@ iframe[src*="lovable.dev/badge"] {
 /* Grade de resultados do Dashboard: 2 colunas no mobile, 4 a partir de lg.
    Fica após os ajustes globais do tema iOS 9 para não ser sobrescrita
    pela regra que colapsa grids de 2+ colunas em telas pequenas. */
+/* Evita que os controles inferiores dos cards ultrapassem a largura disponível
+   em telas mobile estreitas, como iPhone 13 mini. */
+@media (max-width: 767px) {
+  .product-card-actions {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .product-card-actions > div {
+    width: 100%;
+  }
+
+  .product-card-actions > div > .inline-flex {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
 .ios9-page .dashboard-results-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

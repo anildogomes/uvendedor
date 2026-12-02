@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, Clipboard, History, ImagePlus, Loader2, Package, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Clipboard, History, ImagePlus, Package, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -20,15 +20,15 @@ export const Route = createFileRoute("/app/$slug/etiquetas")({
 });
 
 type Customer = Record<string, unknown> & { id: string; name?: string | null };
-type LabelFieldKey = "name" | "legal_name" | "address" | "city_state" | "phone" | "order_reference" | "volume" | "total_volumes" | "reference_code" | "observations" | "extra_text" | "company_logo";
+type LabelFieldKey = "name" | "legal_name" | "address" | "city_state" | "order_reference" | "volume" | "reference_code" | "observations" | "extra_text" | "company_logo";
 type LayoutItem = { key: LabelFieldKey; visible: boolean; fontSize: number; bold: boolean; align: "left" | "center" | "right" };
 type LabelTemplate = { id: string; name: string; widthMm: number; heightMm: number; items: LayoutItem[] };
 type PrintJob = { id: string; customer: Customer; customerLabel: string; totalVolumes: number; orderReference: string; referenceCode: string; observations: string; extraText: string; template: LabelTemplate; snapshot: Record<string, string>; createdAt: string; user: string; status: string };
 
 const STORAGE_KEY = "uv:label-print-jobs";
 const TEMPLATE_KEY = "uv:label-templates";
-const DEFAULT_FIELDS: LabelFieldKey[] = ["company_logo", "name", "address", "city_state", "phone", "volume", "total_volumes"];
-const FIELD_LABELS: Record<LabelFieldKey, string> = { name: "Nome do cliente", legal_name: "Razão social", address: "Endereço", city_state: "Cidade/UF", phone: "Telefone", order_reference: "Número do pedido", volume: "Número do volume", total_volumes: "Total de volumes", reference_code: "Código de referência", observations: "Observações", extra_text: "Texto adicional", company_logo: "Logotipo da empresa" };
+const DEFAULT_FIELDS: LabelFieldKey[] = ["company_logo", "name", "address", "city_state", "volume"];
+const FIELD_LABELS: Record<LabelFieldKey, string> = { name: "Nome do cliente", legal_name: "Razão social", address: "Endereço", city_state: "Cidade/UF", order_reference: "Número do pedido", volume: "Número do volume", reference_code: "Código de referência", observations: "Observações", extra_text: "Texto adicional", company_logo: "Logotipo da empresa" };
 const STANDARD_SIZES = [{ label: "100 × 150 mm", widthMm: 100, heightMm: 150 }, { label: "100 × 100 mm", widthMm: 100, heightMm: 100 }, { label: "100 × 50 mm", widthMm: 100, heightMm: 50 }, { label: "80 × 50 mm", widthMm: 80, heightMm: 50 }, { label: "70 × 30 mm", widthMm: 70, heightMm: 30 }, { label: "50 × 30 mm", widthMm: 50, heightMm: 30 }];
 
 function value(customer: Customer, keys: string[]) {
@@ -44,16 +44,8 @@ function customerPhone(customer: Customer) { return value(customer, ["phone", "w
 function customerAddress(customer: Customer) { return value(customer, ["address", "street_address", "logradouro"]); }
 function customerCity(customer: Customer) { return value(customer, ["city_state", "city_uf", "city", "municipio"]); }
 function customerDistrict(customer: Customer) {
-  const direct = value(customer, [
-    "district",
-    "neighborhood",
-    "bairro",
-    "address_district",
-    "address_neighborhood",
-    "address_bairro",
-  ]);
+  const direct = value(customer, ["district", "neighborhood", "bairro", "address_district", "address_neighborhood", "address_bairro"]);
   if (direct) return direct;
-
   const address = customer.address;
   if (address && typeof address === "object" && !Array.isArray(address)) {
     const record = address as Record<string, unknown>;
@@ -166,29 +158,17 @@ function LabelsPage() {
     const fullAddress = [addressLine, addressNumber, addressComplement].map((part) => part.trim()).filter(Boolean).join(", ");
     const districtValue = district.trim() || customerDistrict(customer);
     const cityState = [city, state].map((part) => part.trim()).filter(Boolean).join(" - ") || customerCity(customer);
-    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: [fullAddress, districtValue].filter(Boolean).join(" - "), district: districtValue, city_state: cityState, phone, order_reference: orderReference, volume: "", total_volumes: String(quantity), reference_code: referenceCode, observations, extra_text: extraText, company_logo: logoDataUrl || companyLogo || customerLogo };
+    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: [fullAddress, districtValue].filter(Boolean).join(" - "), district: districtValue, city_state: cityState, order_reference: orderReference, volume: "", reference_code: referenceCode, observations, extra_text: extraText, company_logo: logoDataUrl || companyLogo || customerLogo };
   }
 
   function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      toast.error("Selecione um arquivo de imagem.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("A logo deve ter no máximo 5 MB.");
-      return;
-    }
+    if (!file.type.startsWith("image/")) { toast.error("Selecione um arquivo de imagem."); return; }
+    if (file.size > 5 * 1024 * 1024) { toast.error("A logo deve ter no máximo 5 MB."); return; }
     const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === "string" ? reader.result : "";
-      if (!result) return;
-      setLogoDataUrl(result);
-      setLogoName(file.name);
-      setItems((current) => ensureLogoItem(current.filter((item) => item.key !== "company_logo")));
-    };
+    reader.onload = () => { const result = typeof reader.result === "string" ? reader.result : ""; if (!result) return; setLogoDataUrl(result); setLogoName(file.name); setItems((current) => ensureLogoItem(current.filter((item) => item.key !== "company_logo"))); };
     reader.onerror = () => toast.error("Não foi possível ler a logo.");
     reader.readAsDataURL(file);
   }
@@ -214,73 +194,32 @@ function LabelsPage() {
   }
 
   function clearPrintHistory() {
-    if (!jobs.length) {
-      toast.info("Não há impressões para limpar.");
-      return;
-    }
+    if (!jobs.length) { toast.info("Não há impressões para limpar."); return; }
     if (!window.confirm("Deseja limpar todas as últimas impressões? Esta ação não pode ser desfeita.")) return;
-    setJobs([]);
-    localStorage.removeItem(STORAGE_KEY);
-    toast.success("Histórico de impressões limpo.");
+    setJobs([]); localStorage.removeItem(STORAGE_KEY); toast.success("Histórico de impressões limpo.");
   }
 
   function printLabels() {
     const printRoot = document.getElementById("label-print-root");
-    if (!printRoot) {
-      toast.error("Gere e visualize as etiquetas antes de imprimir.");
-      return;
-    }
-
+    if (!printRoot) { toast.error("Gere e visualize as etiquetas antes de imprimir."); return; }
     const labels = printRoot.querySelectorAll(".label-sheet");
-    if (!labels.length) {
-      toast.error("Não há etiquetas selecionadas para imprimir.");
-      return;
-    }
-
+    if (!labels.length) { toast.error("Não há etiquetas selecionadas para imprimir."); return; }
     const printWindow = window.open("", "_blank", "width=1024,height=768");
-    if (!printWindow) {
-      toast.error("O navegador bloqueou a janela de impressão. Permita pop-ups e tente novamente.");
-      return;
-    }
-
+    if (!printWindow) { toast.error("O navegador bloqueou a janela de impressão. Permita pop-ups e tente novamente."); return; }
     const printWidth = printOrientation === "landscape" ? 297 : size.widthMm;
     const printHeight = printOrientation === "landscape" ? 210 : size.heightMm;
     const content = printRoot.cloneNode(true) as HTMLElement;
-    content.removeAttribute("id");
-    content.querySelectorAll("button").forEach((node) => node.remove());
-    content.className = "label-grid";
-
+    content.removeAttribute("id"); content.querySelectorAll("button").forEach((node) => node.remove()); content.className = "label-grid";
     const printDocument = printWindow.document;
     printDocument.open();
     printDocument.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas — Uvendedor</title><style>
-      * { box-sizing: border-box; }
-      html, body { margin: 0; padding: 0; background: white; color: #111; font-family: Arial, Helvetica, sans-serif; }
-      .label-grid { display: grid; grid-template-columns: 1fr; justify-items: start; gap: 0; }
-      .label-sheet { display: block; box-sizing: border-box; overflow: hidden; break-inside: avoid; page-break-inside: avoid; border: 0; background: white; }
-      .label-content { width: 100%; height: 100%; }
-      img { max-width: 100%; }
-      @page { size: ${printOrientation === "landscape" ? "A4 landscape" : "A4 portrait"}; margin: 0; }
-      @media print {
-        html, body { width: ${printOrientation === "landscape" ? "297mm" : "210mm"}; height: auto; }
-        .label-sheet { width: ${printWidth}mm !important; height: ${printHeight}mm !important; }
-      }
+      * { box-sizing: border-box; } html, body { margin: 0; padding: 0; background: white; color: #111; font-family: Arial, Helvetica, sans-serif; } .label-grid { display: grid; grid-template-columns: 1fr; justify-items: start; gap: 0; } .label-sheet { display: block; box-sizing: border-box; overflow: hidden; break-inside: avoid; page-break-inside: avoid; border: 0; background: white; } .label-content { width: 100%; height: 100%; } img { max-width: 100%; } @page { size: ${printOrientation === "landscape" ? "A4 landscape" : "A4 portrait"}; margin: 0; } @media print { html, body { width: ${printOrientation === "landscape" ? "297mm" : "210mm"}; height: auto; } .label-sheet { width: ${printWidth}mm !important; height: ${printHeight}mm !important; } }
     </style></head><body>${content.outerHTML}</body></html>`);
     printDocument.close();
-
-    const startPrinting = () => {
-      printWindow.focus();
-      printWindow.print();
-    };
-
+    const startPrinting = () => { printWindow.focus(); printWindow.print(); };
     const images = Array.from(printDocument.images);
-    if (images.length) {
-      Promise.all(images.map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve) => {
-        image.addEventListener("load", () => resolve(), { once: true });
-        image.addEventListener("error", () => resolve(), { once: true });
-      }))).then(() => printWindow.setTimeout(startPrinting, 150));
-    } else {
-      printWindow.setTimeout(startPrinting, 300);
-    }
+    if (images.length) Promise.all(images.map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve) => { image.addEventListener("load", () => resolve(), { once: true }); image.addEventListener("error", () => resolve(), { once: true }); }))).then(() => printWindow.setTimeout(startPrinting, 150));
+    else printWindow.setTimeout(startPrinting, 300);
   }
 
   const renderLabel = (customer: Customer, snapshot: Record<string, string>, index: number, total: number, template: LabelTemplate) => {
@@ -294,33 +233,10 @@ function LabelsPage() {
     const logoMaxHeight = isLandscape ? "62mm" : "25mm";
     const contentGap = isLandscape ? "5mm" : "3mm";
     const lineHeight = isLandscape ? 1.35 : 1.25;
-    return (
-      <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: isLandscape ? "8mm" : "4mm" }}>
-        <div className="label-content" style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", gap: isLandscape ? "4mm" : "0" }}>
-          {logoItem && logo && (
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginBottom: contentGap, overflow: "hidden", flexShrink: 0 }}>
-              <img src={logo} alt="Logo da empresa ou cliente" style={{ display: "block", maxWidth: logoMaxWidth, maxHeight: logoMaxHeight, width: "auto", height: "auto", objectFit: "contain" }} />
-            </div>
-          )}
-          {textItems.map((item) => {
-            let content = snapshot[item.key] || "";
-            if (item.key === "volume") content = `${index}/${total}`;
-            if (!content) return null;
-            const fontSize = Math.max(7, Math.min(28, item.fontSize)) * contentScale;
-            return <p key={item.key} style={{ fontSize: `${fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight, overflowWrap: "anywhere", width: "100%" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>;
-          })}
-        </div>
-      </article>
-    );
+    return <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: isLandscape ? "8mm" : "4mm" }}><div className="label-content" style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", gap: isLandscape ? "4mm" : "0" }}>{logoItem && logo && <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginBottom: contentGap, overflow: "hidden", flexShrink: 0 }}><img src={logo} alt="Logo da empresa ou cliente" style={{ display: "block", maxWidth: logoMaxWidth, maxHeight: logoMaxHeight, width: "auto", height: "auto", objectFit: "contain" }} /></div>}{textItems.map((item) => { let content = snapshot[item.key] || ""; if (item.key === "volume") content = `${index}/${total}`; if (!content) return null; const fontSize = Math.max(7, Math.min(28, item.fontSize)) * contentScale; return <p key={item.key} style={{ fontSize: `${fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight, overflowWrap: "anywhere", width: "100%" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>; })}</div></article>;
   };
 
-  const activeTemplate: LabelTemplate = {
-    id: templateId,
-    name: templateId === "custom" ? "Personalizado" : templates.find((item) => item.id === templateId)?.name || "Personalizado",
-    widthMm: printOrientation === "landscape" ? 297 : size.widthMm,
-    heightMm: printOrientation === "landscape" ? 210 : size.heightMm,
-    items,
-  };
+  const activeTemplate: LabelTemplate = { id: templateId, name: templateId === "custom" ? "Personalizado" : templates.find((item) => item.id === templateId)?.name || "Personalizado", widthMm: printOrientation === "landscape" ? 297 : size.widthMm, heightMm: printOrientation === "landscape" ? 210 : size.heightMm, items };
 
   return <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-8 sm:px-6">
     <style>{`@media print { @page { size: ${printOrientation === "landscape" ? "A4 landscape" : "A4 portrait"}; margin: 0; } body * { visibility:hidden!important } #label-print-clone, #label-print-clone * { visibility:visible!important } #label-print-clone { position:absolute; inset:0; display:block!important; padding:0!important; margin:0!important } #label-print-clone .label-grid { display:grid!important; grid-template-columns:1fr!important; gap:0!important } #label-print-clone .label-sheet { width:${printOrientation === "landscape" ? "297mm" : `${size.widthMm}mm`}!important; height:${printOrientation === "landscape" ? "210mm" : `${size.heightMm}mm`}!important; break-inside:avoid; page-break-inside:avoid; border:0!important; overflow:hidden!important; justify-self:start!important } #label-print-clone .label-content { width:100%; height:100%; } }`}</style>

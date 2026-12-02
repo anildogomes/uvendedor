@@ -1,0 +1,165 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Clipboard, History, Loader2, Package, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label as LabelField } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAuth } from "@/hooks/use-auth";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+export const Route = createFileRoute("/app/$slug/etiquetas")({
+  head: () => ({ meta: [
+    { title: "Etiquetas — Uvendedor" },
+    { name: "description", content: "Gere, personalize e imprima etiquetas para identificação de volumes." },
+  ] }),
+  component: LabelsPage,
+});
+
+type Customer = Record<string, unknown> & { id: string; name?: string | null };
+type LabelFieldKey = "name" | "legal_name" | "address" | "city_state" | "phone" | "order_reference" | "volume" | "total_volumes" | "reference_code" | "observations" | "extra_text" | "company_logo";
+type LayoutItem = { key: LabelFieldKey; visible: boolean; fontSize: number; bold: boolean; align: "left" | "center" | "right" };
+type LabelTemplate = { id: string; name: string; widthMm: number; heightMm: number; items: LayoutItem[] };
+type PrintJob = { id: string; customer: Customer; customerLabel: string; totalVolumes: number; orderReference: string; referenceCode: string; observations: string; extraText: string; template: LabelTemplate; snapshot: Record<string, string>; createdAt: string; user: string; status: string };
+
+const STORAGE_KEY = "uv:label-print-jobs";
+const TEMPLATE_KEY = "uv:label-templates";
+const DEFAULT_FIELDS: LabelFieldKey[] = ["name", "address", "city_state", "phone", "volume", "total_volumes"];
+const FIELD_LABELS: Record<LabelFieldKey, string> = { name: "Nome do cliente", legal_name: "Razão social", address: "Endereço", city_state: "Cidade/UF", phone: "Telefone", order_reference: "Número do pedido", volume: "Número do volume", total_volumes: "Total de volumes", reference_code: "Código de referência", observations: "Observações", extra_text: "Texto adicional", company_logo: "Logotipo da empresa" };
+const STANDARD_SIZES = [{ label: "100 × 150 mm", widthMm: 100, heightMm: 150 }, { label: "100 × 100 mm", widthMm: 100, heightMm: 100 }, { label: "100 × 50 mm", widthMm: 100, heightMm: 50 }, { label: "80 × 50 mm", widthMm: 80, heightMm: 50 }, { label: "70 × 30 mm", widthMm: 70, heightMm: 30 }, { label: "50 × 30 mm", widthMm: 50, heightMm: 30 }];
+
+function value(customer: Customer, keys: string[]) {
+  for (const key of keys) {
+    const found = customer[key];
+    if (found !== null && found !== undefined && String(found).trim()) return String(found);
+  }
+  return "";
+}
+function customerName(customer: Customer) { return value(customer, ["name", "legal_name", "razao_social", "company_name"]) || "Cliente sem nome"; }
+function customerDocument(customer: Customer) { return value(customer, ["cpf_cnpj", "document", "tax_id"]); }
+function customerPhone(customer: Customer) { return value(customer, ["phone", "whatsapp", "contact_phone"]); }
+function customerAddress(customer: Customer) { return value(customer, ["address", "street_address", "logradouro"]); }
+function customerCity(customer: Customer) { return value(customer, ["city_state", "city_uf", "city", "municipio"]); }
+function defaultItems(): LayoutItem[] { return DEFAULT_FIELDS.map((key) => ({ key, visible: true, fontSize: 12, bold: key === "name" || key === "volume", align: "left" })); }
+function readJobs(): PrintJob[] { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]") as PrintJob[]; } catch { return []; } }
+
+function LabelsPage() {
+  const { profile, currentCompanyId } = useAuth();
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customerQuery, setCustomerQuery] = useState("");
+  const [customerOpen, setCustomerOpen] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null);
+  const [quantity, setQuantity] = useState(1);
+  const [orderReference, setOrderReference] = useState("");
+  const [referenceCode, setReferenceCode] = useState("");
+  const [observations, setObservations] = useState("");
+  const [extraText, setExtraText] = useState("");
+  const [size, setSize] = useState(STANDARD_SIZES[0]);
+  const [customWidth, setCustomWidth] = useState("100");
+  const [customHeight, setCustomHeight] = useState("150");
+  const [customSize, setCustomSize] = useState(false);
+  const [templates, setTemplates] = useState<LabelTemplate[]>([]);
+  const [templateId, setTemplateId] = useState("custom");
+  const [items, setItems] = useState<LayoutItem[]>(defaultItems());
+  const [selectedVolumes, setSelectedVolumes] = useState<Set<number>>(new Set());
+  const [jobs, setJobs] = useState<PrintJob[]>([]);
+  const [printing, setPrinting] = useState(false);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+
+  useEffect(() => {
+    setJobs(readJobs());
+    try {
+      const saved = JSON.parse(localStorage.getItem(TEMPLATE_KEY) || "[]") as LabelTemplate[];
+      setTemplates(saved);
+      if (saved[0]) applyTemplate(saved[0]);
+    } catch { /* ignore invalid local data */ }
+  }, []);
+
+  useEffect(() => {
+    if (!currentCompanyId) return;
+    setLoadingCustomers(true);
+    supabase.from("customers").select("*").eq("company_id", currentCompanyId).order("name").limit(1000)
+      .then(({ data, error }) => { if (!error) setCustomers((data || []) as Customer[]); else toast.error("Não foi possível carregar os clientes."); })
+      .finally(() => setLoadingCustomers(false));
+  }, [currentCompanyId]);
+
+  function applyTemplate(template: LabelTemplate) {
+    setTemplateId(template.id); setSize({ label: template.name, widthMm: template.widthMm, heightMm: template.heightMm }); setCustomSize(false); setItems(template.items);
+  }
+
+  const filteredCustomers = useMemo(() => {
+    const term = customerQuery.trim().toLocaleLowerCase();
+    if (!term) return customers.slice(0, 50);
+    return customers.filter((customer) => [customerName(customer), value(customer, ["legal_name", "razao_social"]), customerDocument(customer), customerPhone(customer)].some((item) => item.toLocaleLowerCase().includes(term))).slice(0, 50);
+  }, [customerQuery, customers]);
+
+  const volumes = useMemo(() => Array.from({ length: Math.max(1, Math.min(quantity, 200)) }, (_, index) => index + 1), [quantity]);
+  useEffect(() => { setSelectedVolumes(new Set(volumes)); }, [volumes]);
+
+  function snapshotFor(customer: Customer) {
+    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: customerAddress(customer), city_state: customerCity(customer), phone: customerPhone(customer), order_reference: orderReference, volume: "", total_volumes: String(quantity), reference_code: referenceCode, observations, extra_text: extraText, company_logo: "" };
+  }
+
+  function saveTemplate() {
+    const name = window.prompt("Nome do modelo de etiqueta");
+    if (!name?.trim()) return;
+    const template: LabelTemplate = { id: crypto.randomUUID(), name: name.trim(), widthMm: size.widthMm, heightMm: size.heightMm, items };
+    const next = [...templates, template];
+    setTemplates(next); localStorage.setItem(TEMPLATE_KEY, JSON.stringify(next)); setTemplateId(template.id); toast.success("Modelo salvo.");
+  }
+
+  function generateJob() {
+    if (!selectedCustomer) { toast.error("Selecione um cliente."); return; }
+    if (quantity < 1 || quantity > 200) { toast.error("Informe entre 1 e 200 volumes."); return; }
+    const template: LabelTemplate = { id: templateId, name: templateId === "custom" ? "Personalizado" : templates.find((item) => item.id === templateId)?.name || "Personalizado", widthMm: size.widthMm, heightMm: size.heightMm, items };
+    const job: PrintJob = { id: crypto.randomUUID(), customer: selectedCustomer, customerLabel: customerName(selectedCustomer), totalVolumes: quantity, orderReference, referenceCode, observations, extraText, template, snapshot: snapshotFor(selectedCustomer), createdAt: new Date().toISOString(), user: profile?.name || "Usuário", status: "Concluída" };
+    const next = [job, ...readJobs()]; setJobs(next); localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); setPrinting(true); setSelectedVolumes(new Set(volumes)); toast.success(`${quantity} etiqueta${quantity > 1 ? "s" : ""} gerada${quantity > 1 ? "s" : ""}.`);
+  }
+
+  function reprint(job: PrintJob) {
+    setSelectedCustomer(job.customer); setQuantity(job.totalVolumes); setOrderReference(job.orderReference); setReferenceCode(job.referenceCode); setObservations(job.observations); setExtraText(job.extraText); setSize({ label: job.template.name, widthMm: job.template.widthMm, heightMm: job.template.heightMm }); setItems(job.template.items); setSelectedVolumes(new Set(Array.from({ length: job.totalVolumes }, (_, i) => i + 1))); setPrinting(true);
+  }
+
+  function printLabels() {
+    const printRoot = document.getElementById("label-print-root");
+    if (!printRoot) return;
+    const clone = printRoot.cloneNode(true) as HTMLElement;
+    clone.id = "label-print-clone";
+    document.body.appendChild(clone);
+    clone.querySelectorAll("button").forEach((node) => node.remove());
+    window.print();
+    window.setTimeout(() => clone.remove(), 500);
+  }
+
+  const renderLabel = (customer: Customer, snapshot: Record<string, string>, index: number, total: number, template: LabelTemplate) => (
+    <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: "4mm" }}>
+      <div className="label-content">{template.items.filter((item) => item.visible).map((item) => {
+        let content = snapshot[item.key] || "";
+        if (item.key === "volume") content = `${index}/${total}`;
+        if (!content) return null;
+        return <p key={item.key} style={{ fontSize: `${item.fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight: 1.25, overflowWrap: "anywhere" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>;
+      })}</div>
+    </article>
+  );
+
+  const activeTemplate: LabelTemplate = { id: templateId, name: templateId === "custom" ? "Personalizado" : templates.find((item) => item.id === templateId)?.name || "Personalizado", widthMm: size.widthMm, heightMm: size.heightMm, items };
+
+  return <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-8 sm:px-6">
+    <style>{`@media print { body * { visibility:hidden!important } #label-print-clone, #label-print-clone * { visibility:visible!important } #label-print-clone { position:absolute; inset:0; display:block!important; padding:0!important; margin:0!important } #label-print-clone .label-grid { display:grid!important; gap:2mm!important } #label-print-clone .label-sheet { break-inside:avoid; page-break-inside:avoid; border:1px dashed #999!important; overflow:hidden!important } }`}</style>
+    <header className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-semibold">Etiquetas</h1><p className="mt-1 text-sm text-muted-foreground">Gere e imprima etiquetas para identificação dos volumes de seus clientes.</p></div><Button onClick={() => setPrinting(true)}><Plus className="mr-2 h-4 w-4" />Nova impressão</Button></header>
+    <section className="mb-8 rounded-xl border bg-card p-4 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold">Nova impressão</h2><p className="text-sm text-muted-foreground">Configure o cliente, os volumes e o modelo.</p></div></div>
+      <div className="grid gap-4 md:grid-cols-2"><div className="space-y-2"><LabelField>Cliente</LabelField><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input value={selectedCustomer ? customerName(selectedCustomer) : customerQuery} onChange={(event) => { setSelectedCustomer(null); setCustomerQuery(event.target.value); setCustomerOpen(true); }} onFocus={() => setCustomerOpen(true)} className="pl-9" placeholder="Nome, documento ou telefone" /></div>{customerOpen && <div className="absolute z-30 mt-1 max-h-64 w-[calc(100%-2rem)] overflow-auto rounded-lg border bg-background p-1 shadow-lg">{loadingCustomers ? <p className="p-3 text-sm text-muted-foreground">Carregando clientes…</p> : filteredCustomers.length ? filteredCustomers.map((customer) => <button key={customer.id} type="button" className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setSelectedCustomer(customer); setCustomerOpen(false); setCustomerQuery(""); }}><span className="block font-medium">{customerName(customer)}</span><span className="text-xs text-muted-foreground">{customerDocument(customer) || customerPhone(customer)}</span></button>) : <p className="p-3 text-sm text-muted-foreground">Nenhum cliente encontrado.</p>}</div>}{selectedCustomer && <div className="rounded-lg bg-muted/50 p-3 text-sm"><p className="font-medium">{customerName(selectedCustomer)}</p><p className="text-muted-foreground">{value(selectedCustomer, ["legal_name", "razao_social"])}</p><p className="text-muted-foreground">{customerAddress(selectedCustomer)} {customerCity(selectedCustomer)}</p><p className="text-muted-foreground">{customerPhone(selectedCustomer)}</p></div>}</div>
+      <div className="space-y-4"><div><LabelField>Quantidade de volumes</LabelField><Input type="number" min={1} max={200} value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} /></div><div><LabelField>Número do pedido (opcional)</LabelField><Input value={orderReference} onChange={(event) => setOrderReference(event.target.value)} /></div><div><LabelField>Código de referência (opcional)</LabelField><Input value={referenceCode} onChange={(event) => setReferenceCode(event.target.value)} /></div></div></div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2"><div><LabelField>Modelo</LabelField><Select value={templateId} onValueChange={(value) => { if (value === "custom") { setTemplateId(value); setItems(defaultItems()); } else applyTemplate(templates.find((item) => item.id === value)!); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="custom">Personalizado</SelectItem>{templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}</SelectContent></Select></div><div><LabelField>Tamanho</LabelField><Select value={customSize ? "custom" : `${size.widthMm}x${size.heightMm}`} onValueChange={(value) => { if (value === "custom") setCustomSize(true); else { const found = STANDARD_SIZES.find((item) => `${item.widthMm}x${item.heightMm}` === value); if (found) { setSize(found); setCustomSize(false); } } }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{STANDARD_SIZES.map((item) => <SelectItem key={item.label} value={`${item.widthMm}x${item.heightMm}`}>{item.label}</SelectItem>)}<SelectItem value="custom">Personalizado</SelectItem></SelectContent></Select></div></div>
+      {customSize && <div className="mt-4 grid grid-cols-2 gap-3"><div><LabelField>Largura (mm)</LabelField><Input type="number" min={20} max={300} value={customWidth} onChange={(event) => { setCustomWidth(event.target.value); setSize((current) => ({ ...current, widthMm: Number(event.target.value) || current.widthMm })); }} /></div><div><LabelField>Altura (mm)</LabelField><Input type="number" min={20} max={300} value={customHeight} onChange={(event) => { setCustomHeight(event.target.value); setSize((current) => ({ ...current, heightMm: Number(event.target.value) || current.heightMm })); }} /></div></div>}
+      <div className="mt-4 grid gap-3 md:grid-cols-2"><div><LabelField>Observações (opcional)</LabelField><Input value={observations} onChange={(event) => setObservations(event.target.value)} /></div><div><LabelField>Texto adicional (opcional)</LabelField><Input value={extraText} onChange={(event) => setExtraText(event.target.value)} /></div></div>
+      <div className="mt-5 rounded-lg border"><div className="flex items-center justify-between border-b p-3"><p className="font-medium">Campos da etiqueta</p><Button variant="outline" size="sm" onClick={saveTemplate}><Save className="mr-2 h-4 w-4" />Salvar modelo</Button></div><div className="divide-y">{items.map((item, index) => <div key={item.key} className="flex flex-wrap items-center gap-2 p-3"><button type="button" onClick={() => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, visible: !entry.visible } : entry))} className={cn("grid h-6 w-6 place-items-center rounded border", item.visible && "border-primary bg-primary text-primary-foreground")} aria-label={`Mostrar ${FIELD_LABELS[item.key]}`}>{item.visible && <Check className="h-3.5 w-3.5" />}</button><span className="min-w-32 flex-1 text-sm">{FIELD_LABELS[item.key]}</span><Button type="button" variant="ghost" size="icon" disabled={index === 0} onClick={() => setItems((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}><ArrowUp className="h-4 w-4" /></Button><Button type="button" variant="ghost" size="icon" disabled={index === items.length - 1} onClick={() => setItems((current) => { const next = [...current]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; return next; })}><ArrowDown className="h-4 w-4" /></Button><select className="h-9 rounded-md border bg-background px-2 text-sm" value={item.align} onChange={(event) => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, align: event.target.value as LayoutItem["align"] } : entry))}><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select><input aria-label="Tamanho da fonte" type="number" min={7} max={28} value={item.fontSize} onChange={(event) => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, fontSize: Number(event.target.value) } : entry))} className="h-9 w-16 rounded-md border bg-background px-2 text-sm" /><Button type="button" variant="ghost" size="icon" onClick={() => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, bold: !entry.bold } : entry))} className={cn(item.bold && "text-primary")}><span className="font-bold">B</span></Button><Button type="button" variant="ghost" size="icon" onClick={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</div><Button type="button" variant="ghost" size="sm" className="m-2" onClick={() => setItems((current) => [...current, { key: "observations", visible: true, fontSize: 10, bold: false, align: "left" }])}><Plus className="mr-2 h-4 w-4" />Adicionar campo</Button></div>
+      <div className="mt-5 flex flex-wrap gap-2"><Button onClick={generateJob}><Printer className="mr-2 h-4 w-4" />Gerar e visualizar</Button><Button variant="outline" onClick={printLabels} disabled={!selectedCustomer}><Clipboard className="mr-2 h-4 w-4" />Imprimir</Button></div>
+    </section>
+    <section><div className="mb-3 flex items-center justify-between"><div><h2 className="text-lg font-semibold">Últimas impressões</h2><p className="text-sm text-muted-foreground">Consulte e reimprima trabalhos anteriores.</p></div><History className="h-5 w-5 text-muted-foreground" /></div>{jobs.length === 0 ? <div className="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground">Nenhuma impressão realizada.</div> : <div className="overflow-hidden rounded-xl border bg-card"><div className="overflow-x-auto"><table className="min-w-[760px]"><thead><tr><th>Cliente</th><th>Volumes</th><th>Modelo</th><th>Data</th><th>Usuário</th><th>Situação</th><th /></tr></thead><tbody>{jobs.map((job) => <tr key={job.id}><td className="font-medium">{job.customerLabel}</td><td>{job.totalVolumes}</td><td>{job.template.name}</td><td>{new Date(job.createdAt).toLocaleString("pt-BR")}</td><td>{job.user}</td><td><span className="rounded-full bg-primary/10 px-2 py-1 text-xs text-primary">{job.status}</span></td><td><Button variant="outline" size="sm" onClick={() => reprint(job)}><Printer className="mr-2 h-3.5 w-3.5" />Reimprimir</Button></td></tr>)}</tbody></table></div></div>}</section>
+    <Dialog open={printing} onOpenChange={setPrinting}><DialogContent className="max-w-5xl"><DialogHeader><DialogTitle>Pré-visualização das etiquetas</DialogTitle><DialogDescription>Selecione os volumes e imprima ou salve como PDF.</DialogDescription></DialogHeader><div className="max-h-[55vh] overflow-auto rounded-lg border bg-muted/30 p-4"><div id="label-print-root" className="label-grid grid grid-cols-1 justify-items-center gap-4 sm:grid-cols-2 lg:grid-cols-3">{selectedCustomer && volumes.filter((volume) => selectedVolumes.has(volume)).map((volume) => renderLabel(selectedCustomer, snapshotFor(selectedCustomer), volume, quantity, activeTemplate))}</div></div><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted-foreground">{selectedVolumes.size} de {volumes.length} volumes selecionados</p><div className="flex flex-wrap gap-2"><Button variant="outline" onClick={() => setSelectedVolumes(selectedVolumes.size === volumes.length ? new Set() : new Set(volumes))}>{selectedVolumes.size === volumes.length ? "Desmarcar todos" : "Selecionar todos"}</Button><Button variant="outline" onClick={printLabels}><Printer className="mr-2 h-4 w-4" />Imprimir / PDF</Button></div></div><DialogFooter><Button variant="outline" onClick={() => setPrinting(false)}><ChevronLeft className="mr-2 h-4 w-4" />Voltar</Button></DialogFooter></DialogContent></Dialog>
+  </div>;
+}

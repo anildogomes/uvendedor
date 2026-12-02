@@ -168,6 +168,7 @@ function AppLayout() {
     { to: "/app/$slug/dashboard", label: "Buscar", icon: Search },
     { to: "/app/$slug/orders", label: "Vendas", icon: FileText },
     { to: "/app/$slug/produtos", label: "Produtos", icon: Package },
+    { to: "/app/$slug/etiquetas", label: "Etiquetas", icon: Package },
     ...(isOwner ? [
       { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
     ] : []),

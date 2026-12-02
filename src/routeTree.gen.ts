@@ -25,6 +25,7 @@ import { Route as AppSlugBrandsRouteImport } from './routes/app.$slug.brands'
 import { Route as AppSlugContactsRouteImport } from './routes/app.$slug.contacts'
 import { Route as AppSlugCustomersRouteImport } from './routes/app.$slug.customers'
 import { Route as AppSlugDashboardRouteImport } from './routes/app.$slug.dashboard'
+import { Route as AppSlugEtiquetasRouteImport } from './routes/app.$slug.etiquetas'
 import { Route as AppSlugLixeiraRouteImport } from './routes/app.$slug.lixeira'
 import { Route as AppSlugOrdersRouteImport } from './routes/app.$slug.orders'
 import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
@@ -125,6 +126,11 @@ const AppSlugCustomersRoute = AppSlugCustomersRouteImport.update({
 const AppSlugDashboardRoute = AppSlugDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugEtiquetasRoute = AppSlugEtiquetasRouteImport.update({
+  id: '/etiquetas',
+  path: '/etiquetas',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugLixeiraRoute = AppSlugLixeiraRouteImport.update({
@@ -790,6 +796,7 @@ interface AppSlugRouteChildren {
   AppSlugContactsRoute: typeof AppSlugContactsRoute
   AppSlugCustomersRoute: typeof AppSlugCustomersRoute
   AppSlugDashboardRoute: typeof AppSlugDashboardRoute
+  AppSlugEtiquetasRoute: typeof AppSlugEtiquetasRoute
   AppSlugLixeiraRoute: typeof AppSlugLixeiraRoute
   AppSlugOrdersRoute: typeof AppSlugOrdersRouteWithChildren
   AppSlugQuotesRoute: typeof AppSlugQuotesRouteWithChildren
@@ -816,6 +823,7 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugContactsRoute: AppSlugContactsRoute,
   AppSlugCustomersRoute: AppSlugCustomersRoute,
   AppSlugDashboardRoute: AppSlugDashboardRoute,
+  AppSlugEtiquetasRoute: AppSlugEtiquetasRoute,
   AppSlugLixeiraRoute: AppSlugLixeiraRoute,
   AppSlugOrdersRoute: AppSlugOrdersRouteWithChildren,
   AppSlugQuotesRoute: AppSlugQuotesRouteWithChildren,

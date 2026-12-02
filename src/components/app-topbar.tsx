@@ -221,30 +221,6 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               </div>
             </div>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Notificações</span>
-              {unread > 0 && <span className="text-[10px] font-medium text-destructive">{unread} não lida(s)</span>}
-            </DropdownMenuLabel>
-            {notifications.length === 0 ? (
-              <DropdownMenuItem disabled className="text-xs text-muted-foreground">
-                Nenhuma notificação por aqui.
-              </DropdownMenuItem>
-            ) : (
-              notifications.slice(0, 6).map((n) => (
-                <DropdownMenuItem
-                  key={n.id}
-                  onSelect={() => navigate({ to: n.to as "/app/$slug/quotes", params: { slug } })}
-                  className="flex items-start gap-2"
-                >
-                  <NotificationIcon kind={n.kind} />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{n.title}</span>
-                    {n.description && <span className="block truncate text-xs text-muted-foreground">{n.description}</span>}
-                  </span>
-                </DropdownMenuItem>
-              ))
-            )}
-            <DropdownMenuSeparator />
             <DropdownMenuItem
               onSelect={(event) => {
                 event.preventDefault();
@@ -360,19 +336,6 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               <p className="truncate text-xs text-muted-foreground">{profile?.email}</p>
             </div>
           </div>
-          <DropdownMenuSeparator />
-          <DropdownMenuLabel className="text-xs text-muted-foreground">Notificações</DropdownMenuLabel>
-          {notifications.length === 0 ? (
-            <DropdownMenuItem disabled className="text-xs text-muted-foreground">Nenhuma notificação por aqui.</DropdownMenuItem>
-          ) : notifications.slice(0, 6).map((n) => (
-            <DropdownMenuItem key={n.id} onSelect={() => navigate({ to: n.to as "/app/$slug/quotes", params: { slug } })} className="flex items-start gap-2">
-              <NotificationIcon kind={n.kind} />
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{n.title}</span>
-                {n.description && <span className="block truncate text-xs text-muted-foreground">{n.description}</span>}
-              </span>
-            </DropdownMenuItem>
-          ))}
           <DropdownMenuSeparator />
           <DropdownMenuItem
             onSelect={(event) => {

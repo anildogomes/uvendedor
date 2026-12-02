@@ -678,45 +678,6 @@ function SearchPage() {
           {sortedProducts && (
             <div className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 sm:px-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Lado esquerdo: Disponíveis/Todos + Ordenar */}
-                <div className="flex items-center gap-2">
-                  <div className="inline-flex rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setAvailability("available")}
-                      className={cn(
-                        "rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4",
-                        availability === "available"
-                          ? "bg-white text-[#1E293B] shadow-sm"
-                          : "text-[#64748B] hover:text-[#1E293B]",
-                      )}
-                    >
-                      Disp.
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setAvailability("all")}
-                      className={cn(
-                        "rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-4",
-                        availability === "all"
-                          ? "bg-white text-[#1E293B] shadow-sm"
-                          : "text-[#64748B] hover:text-[#1E293B]",
-                      )}
-                    >
-                      Todos
-                    </button>
-                  </div>
-                  <Select value={sortBy} onValueChange={setSortBy}>
-                    <SelectTrigger className="h-8 w-[110px] rounded-full border-[#E2E8F0] bg-white text-xs font-medium sm:w-[140px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SORT_OPTIONS.map((o) => (
-                        <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
                 {/* Lado direito: Grade/Lista + PDF + Selecionar com menu */}
                 <div className="flex items-center gap-1.5 sm:gap-2">
                   <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-0.5">

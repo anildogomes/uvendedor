@@ -95,7 +95,7 @@ export type ProductCardMode = "quote" | "cart" | "manage";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-function QtyStepper({ value, onChange, max, compact = false }: { value: number; onChange: (n: number) => void; max?: number | null; compact?: boolean }) {
+function QtyStepper({ value, onChange, max, compact = false, borderless = false }: { value: number; onChange: (n: number) => void; max?: number | null; compact?: boolean; borderless?: boolean }) {
   const setSafe = (n: number) => {
     if (isNaN(n) || n < 1) n = 1;
     if (max != null && n > max) n = max;
@@ -103,7 +103,7 @@ function QtyStepper({ value, onChange, max, compact = false }: { value: number; 
   };
   const btn = compact ? "h-5 w-5" : "h-6 w-6";
   return (
-    <div className={cn("inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-lg border border-[#D9E2E8] bg-white p-0.5", compact ? "h-7" : "h-8")}>
+    <div className={cn("inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-lg bg-white p-0.5", borderless ? "border-0" : "border border-[#D9E2E8]", compact ? "h-7" : "h-8")}>
       <button
         type="button"
         aria-label="Diminuir"
@@ -342,7 +342,7 @@ export function ProductCard({
                 </Button>
               ) : (
                 <>
-                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact />
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact borderless />
                   <Button size="sm" className="h-8 min-w-0 flex-1 rounded-lg bg-[#25B35A] px-1 text-[9px] font-semibold text-white shadow-sm hover:bg-[#1E9E4D] sm:px-2 sm:text-[11px]" onClick={() => onAdd?.(qty)}>
                     <span className="block w-full truncate text-center leading-none">ADICIONAR</span>
                   </Button>

@@ -793,3 +793,25 @@ iframe[src*="lovable.dev/badge"] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Cards de produto: densidade e truncamento corretos no mobile.
+   O tema global transforma inputs com 2.75rem de altura mínima e
+   quebra linhas de elementos marcados como truncate, o que desalinha
+   o cabeçalho do card e estoura a pílula de quantidade. */
+.product-card input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  min-height: 0 !important;
+}
+
+.product-card [class*="truncate"] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+
+@media (max-width: 767px) {
+  .product-card [class*="line-clamp-2"] {
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+}

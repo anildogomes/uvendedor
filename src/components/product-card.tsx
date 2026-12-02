@@ -117,7 +117,7 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-7 w-9 rounded-full border-0 bg-transparent px-0 text-center text-[13px] font-semibold tabular-nums shadow-none focus-visible:ring-0"
+        className="h-7 w-9 min-h-0! rounded-full border-0 bg-transparent px-0 text-center text-[13px] font-semibold tabular-nums shadow-none focus-visible:ring-0"
       />
       <button
         type="button"
@@ -171,7 +171,7 @@ export function ProductCard({
       <>
         <div
           className={cn(
-            "group grid cursor-pointer grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 gap-y-2 py-1 sm:grid-cols-[3.5rem_1fr_7rem_auto] sm:gap-x-4",
+            "product-card group grid cursor-pointer grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 gap-y-2 py-1 sm:grid-cols-[3.5rem_1fr_7rem_auto] sm:gap-x-4",
             className,
           )}
           onClick={() => onEdit?.()}
@@ -257,7 +257,7 @@ export function ProductCard({
   return (
     <div
       className={cn(
-        "group flex flex-col overflow-hidden rounded-3xl border border-black/[0.06] bg-white/70 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(0,0,0,0.10)] dark:border-white/10 dark:bg-white/[0.06]",
+        "product-card group flex flex-col overflow-hidden rounded-3xl border border-black/[0.06] bg-white/70 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur-xl transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(0,0,0,0.10)] dark:border-white/10 dark:bg-white/[0.06]",
         className,
       )}
     >
@@ -305,7 +305,7 @@ export function ProductCard({
           {product.sku ? (
             <span
               title={`Ref: ${product.sku}`}
-              className="inline-flex max-w-[60%] items-center gap-1 rounded-md bg-black/[0.07] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-foreground dark:bg-white/10"
+              className="inline-flex max-w-[70%] items-center gap-1 rounded-md bg-black/[0.07] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-foreground sm:max-w-[60%] dark:bg-white/10"
             >
               <span className="text-[9px] font-medium uppercase tracking-[0.08em] opacity-55">Ref:</span>
               <span className="truncate">{product.sku}</span>
@@ -316,7 +316,7 @@ export function ProductCard({
           {product.brand && (
             <span
               title={product.brand}
-              className="max-w-[45%] truncate text-right text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+              className="max-w-[30%] truncate text-right text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground sm:max-w-[45%]"
             >
               {product.brand}
             </span>
@@ -340,7 +340,7 @@ export function ProductCard({
         )}
 
         {mode !== "manage" && (
-          <div className="mt-auto flex flex-col gap-2 pt-2" onClick={stop}>
+          <div className="mt-auto flex flex-wrap items-center gap-2 pt-2" onClick={stop}>
             {out ? (
               <Button
                 size="sm"
@@ -352,12 +352,12 @@ export function ProductCard({
               </Button>
             ) : (
               <div className="flex items-center gap-2">
-                <div className="[&>div]:w-auto">
+                <div className="flex w-full flex-wrap items-center gap-2 [&>div]:w-auto">
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                 </div>
                 <Button
                   size="sm"
-                  className="h-9 min-w-0 flex-1 rounded-full px-2 text-xs font-semibold"
+                  className="h-9 min-w-[92px] flex-1 rounded-full px-2 text-xs font-semibold"
                   onClick={() => onAdd?.(qty)}
                 >
                   <span className="truncate">Adicionar</span>

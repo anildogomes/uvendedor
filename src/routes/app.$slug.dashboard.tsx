@@ -734,10 +734,6 @@ function SearchPage() {
               </Button>
             </>
             } />
-            <div className="mx-auto flex w-full max-w-md rounded-full border border-[#D8DEE7] bg-[#F1F5F9] p-1 shadow-sm" role="tablist" aria-label="Modo de pesquisa do catálogo">
-              <button type="button" role="tab" aria-selected={searchMode === "brands"} onClick={() => { setSearchMode("brands"); setSelectedLineId(null); setSelectedCategoryId(null); setCategoryViewMode("all"); }} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition ${searchMode === "brands" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#64748B] hover:text-[#1E293B]"}`}>MARCAS</button>
-              <button type="button" role="tab" aria-selected={searchMode === "categories"} onClick={() => { setSearchMode("categories"); setSearchFilter({ mode: "brands", value: null }); setSelected(new Set()); }} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition ${searchMode === "categories" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#64748B] hover:text-[#1E293B]"}`}>CATEGORIAS</button>
-            </div>
             {searchMode === "categories" && (
               <div className="lg:hidden">
                 <ProductCategoryFilter

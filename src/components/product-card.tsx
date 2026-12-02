@@ -301,18 +301,25 @@ export function ProductCard({
         className={cn("flex flex-1 flex-col gap-2 p-3 sm:p-4", onEdit && "cursor-pointer")}
         onClick={() => onEdit?.()}
       >
-        <div className="flex items-center gap-1.5">
-          {product.sku && (
+        <div className="flex items-start justify-between gap-2">
+          {product.sku ? (
             <span
               title={`Ref: ${product.sku}`}
-              className="inline-flex max-w-full items-center rounded-full bg-black/[0.05] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wide text-muted-foreground"
+              className="inline-flex max-w-[60%] items-center gap-1 rounded-md bg-black/[0.07] px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-foreground dark:bg-white/10"
             >
-              <span className="mr-1 opacity-60">Ref:</span>
+              <span className="text-[9px] font-medium uppercase tracking-[0.08em] opacity-55">Ref:</span>
               <span className="truncate">{product.sku}</span>
             </span>
+          ) : (
+            <span />
           )}
           {product.brand && (
-            <span className="truncate text-[11px] font-medium text-muted-foreground">{product.brand}</span>
+            <span
+              title={product.brand}
+              className="max-w-[45%] truncate text-right text-[10px] font-semibold uppercase tracking-[0.06em] text-muted-foreground"
+            >
+              {product.brand}
+            </span>
           )}
         </div>
 

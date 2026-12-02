@@ -37,7 +37,8 @@ import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { useQuery } from "@tanstack/react-query";
-import { assignmentsQuery, categoriesQuery } from "@/lib/product-categories-query";
+import { categoriesQuery } from "@/lib/product-categories-query";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 const BRAND_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -160,15 +161,26 @@ function SearchPage() {
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const categories = useQuery(categoriesQuery(currentCompanyId ?? ""));
-  const productIds = (results ?? []).map((product) => product.id);
-  const categoryAssignments = useQuery(assignmentsQuery(currentCompanyId ?? "", productIds));
+  const categoryAssignments = useQuery({
+    queryKey: ["category-assignments", currentCompanyId],
+    queryFn: () => fetchAllRows<{ id: string; product_id: string; category_id: string }>(() =>
+      supabase.from("product_category_assignments").select("id, product_id, category_id").eq("company_id", currentCompanyId ?? ""),
+    ),
+  });
   const categoryById = useMemo(() => new Map((categories.data ?? []).map((category) => [category.id, category])), [categories.data]);
   const selectedCategory = selectedCategoryId ? categoryById.get(selectedCategoryId) : null;
   const selectedCategoryIds = useMemo(() => {
     if (!selectedCategory) return new Set<string>();
     const ids = new Set<string>([selectedCategory.id]);
-    for (const category of categories.data ?? []) {
-      if (category.parent_id === selectedCategory.id) ids.add(category.id);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const category of categories.data ?? []) {
+        if (category.parent_id && ids.has(category.parent_id) && !ids.has(category.id)) {
+          ids.add(category.id);
+          changed = true;
+        }
+      }
     }
     return ids;
   }, [categories.data, selectedCategory]);

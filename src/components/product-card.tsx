@@ -335,14 +335,14 @@ export function ProductCard({
 
         {mode !== "manage" && (
           <>
-            <div className="product-card-actions mt-2 flex items-center gap-1.5" onClick={stop}>
+            <div className="product-card-actions mt-2 flex items-center justify-between gap-2" onClick={stop}>
               {out ? (
                 <Button size="sm" variant="outline" className="h-8 w-full min-w-0 gap-1 rounded-lg border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
                   <BellRing className="h-3.5 w-3.5" /> Avise-me
                 </Button>
               ) : (
                 <>
-                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact />
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
                   <Button size="sm" className="h-8 min-w-0 flex-1 rounded-lg bg-[#25B35A] px-2 text-[10px] font-semibold text-white shadow-sm hover:bg-[#1E9E4D] sm:text-[11px]" onClick={() => onAdd?.(qty)}>
                     <span className="truncate">ADICIONAR</span>
                   </Button>

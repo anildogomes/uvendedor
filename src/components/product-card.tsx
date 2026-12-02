@@ -326,9 +326,8 @@ export function ProductCard({
 
         {mode !== "manage" && (
           <>
-            <div className="mt-1 flex items-center justify-between gap-1 text-[10px] text-[#8795A1]">
+            <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#8795A1]">
               <span className="min-w-0 truncate font-medium uppercase">{product.brand || "—"}</span>
-              <span className="shrink-0">{qty} un.</span>
             </div>
             <div className="mt-2 flex items-center gap-1.5" onClick={stop}>
               {out ? (

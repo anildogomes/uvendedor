@@ -648,21 +648,8 @@ function SearchPage() {
         {/* Barra de Busca Principal */}
         <div className="mx-auto flex w-full max-w-6xl justify-center">
         <div className="w-full">
-        <div className="grid items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="order-1 hidden lg:block">
-          <ProductCategoryFilter
-            categories={categories.data ?? []}
-            assignments={categoryAssignments.data ?? []}
-            loading={categories.isPending || categoryAssignments.isPending}
-            selectedLineId={selectedLineId}
-            selectedCategoryId={selectedCategoryId}
-            viewMode={categoryViewMode}
-            onLineChange={(lineId) => { setSelected(new Set()); setSelectedLineId(lineId); setSelectedCategoryId(null); setCategoryViewMode("all"); }}
-            onCategoryChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
-            onViewModeChange={(mode) => { setSelected(new Set()); setCategoryViewMode(mode); if (mode === "all") setSelectedCategoryId(null); }}
-          />
-        </aside>
-        <div className="order-2 min-w-0 space-y-2">
+        <div className="grid items-start gap-3">
+        <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
               searchMode === "brands" ? (
                 <div className="flex min-w-0 items-center gap-1">

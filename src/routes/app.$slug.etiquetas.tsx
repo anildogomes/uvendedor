@@ -202,13 +202,61 @@ function LabelsPage() {
 
   function printLabels() {
     const printRoot = document.getElementById("label-print-root");
-    if (!printRoot) return;
-    const clone = printRoot.cloneNode(true) as HTMLElement;
-    clone.id = "label-print-clone";
-    document.body.appendChild(clone);
-    clone.querySelectorAll("button").forEach((node) => node.remove());
-    window.print();
-    window.setTimeout(() => clone.remove(), 500);
+    if (!printRoot) {
+      toast.error("Gere e visualize as etiquetas antes de imprimir.");
+      return;
+    }
+
+    const labels = printRoot.querySelectorAll(".label-sheet");
+    if (!labels.length) {
+      toast.error("Não há etiquetas selecionadas para imprimir.");
+      return;
+    }
+
+    const printWindow = window.open("", "_blank", "width=1024,height=768");
+    if (!printWindow) {
+      toast.error("O navegador bloqueou a janela de impressão. Permita pop-ups e tente novamente.");
+      return;
+    }
+
+    const printWidth = printOrientation === "landscape" ? 297 : size.widthMm;
+    const printHeight = printOrientation === "landscape" ? 210 : size.heightMm;
+    const content = printRoot.cloneNode(true) as HTMLElement;
+    content.removeAttribute("id");
+    content.querySelectorAll("button").forEach((node) => node.remove());
+    content.className = "label-grid";
+
+    const printDocument = printWindow.document;
+    printDocument.open();
+    printDocument.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiquetas — Uvendedor</title><style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; background: white; color: #111; font-family: Arial, Helvetica, sans-serif; }
+      .label-grid { display: grid; grid-template-columns: 1fr; justify-items: start; gap: 0; }
+      .label-sheet { display: block; box-sizing: border-box; overflow: hidden; break-inside: avoid; page-break-inside: avoid; border: 0; background: white; }
+      .label-content { width: 100%; height: 100%; }
+      img { max-width: 100%; }
+      @page { size: ${printOrientation === "landscape" ? "A4 landscape" : "A4 portrait"}; margin: 0; }
+      @media print {
+        html, body { width: ${printOrientation === "landscape" ? "297mm" : "210mm"}; height: auto; }
+        .label-sheet { width: ${printWidth}mm !important; height: ${printHeight}mm !important; }
+      }
+    </style></head><body>${content.outerHTML}</body></html>`);
+    printDocument.close();
+
+    const startPrinting = () => {
+      printWindow.focus();
+      printWindow.print();
+    };
+
+    const images = Array.from(printDocument.images);
+    if (images.length) {
+      Promise.all(images.map((image) => image.complete ? Promise.resolve() : new Promise<void>((resolve) => {
+        image.addEventListener("load", () => resolve(), { once: true });
+        image.addEventListener("error", () => resolve(), { once: true });
+      }))).then(() => printWindow.setTimeout(startPrinting, 150));
+    } else {
+      printWindow.setTimeout(startPrinting, 300);
+    }
   }
 
   const renderLabel = (customer: Customer, snapshot: Record<string, string>, index: number, total: number, template: LabelTemplate) => {

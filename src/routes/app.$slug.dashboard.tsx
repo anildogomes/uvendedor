@@ -642,32 +642,20 @@ function SearchPage() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon"
-                  type="button"
-                  aria-label="Visualização"
-                  className="shrink-0 rounded-full text-muted-foreground"
-                  title="Visualização"
-                >
-                  <div className="relative">
-                    <Eye className="h-5 w-5" />
-                    {hidePrice && (
-                      <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />
-                    )}
-                  </div>
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-64 p-3">
-                <div className="space-y-3">
-                  <p className="text-xs font-semibold text-[#64748B]">Visualização</p>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-[#1E293B]">Ocultar preços</span>
-                    <Switch checked={hidePrice} onCheckedChange={setHidePrice} />
-                  </div>
-                </div>
-              </PopoverContent>
-              </Popover>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setHidePrice((value) => !value)}
+                className={cn(
+                  "shrink-0 rounded-full transition-opacity hover:bg-transparent",
+                  hidePrice ? "text-primary" : "text-muted-foreground",
+                )}
+                aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
+                title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
+              >
+                <Eye className="h-5 w-5" />
+              </Button>
             </>
             } />
           </div>

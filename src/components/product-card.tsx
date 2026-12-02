@@ -312,23 +312,28 @@ export function ProductCard({
           {product.name}
         </p>
 
-        {mode !== "manage" && !out && showPrice && (
-          <p className="mt-2 text-[15px] font-semibold tabular-nums text-[#F04438] sm:text-base">
-            {brl.format(Number(product.price))}
-          </p>
-        )}
-
-        {showStock && product.stock != null && mode !== "manage" && (
-          <p className={cn("mt-1 text-[10px]", out ? "text-destructive" : "text-[#8795A1]")}>
-            {out ? "Avisar-me quando chegar" : `${product.stock} un.`}
-          </p>
+        {mode !== "manage" && (
+          <div className="mt-2 flex items-end justify-between gap-2">
+            <div className="min-w-0">
+              {showPrice && (
+                <p className="text-[15px] font-semibold tabular-nums text-[#F04438] sm:text-base">
+                  {brl.format(Number(product.price))}
+                </p>
+              )}
+              <p className="mt-1 min-w-0 truncate text-[10px] font-medium uppercase text-[#8795A1]" title={product.brand || undefined}>
+                {product.brand || "—"}
+              </p>
+            </div>
+            {showStock && product.stock != null && (
+              <p className={cn("shrink-0 text-right text-[10px]", out ? "text-destructive" : "text-[#8795A1]")}>
+                {out ? "Avisar-me quando chegar" : `${product.stock} un.`}
+              </p>
+            )}
+          </div>
         )}
 
         {mode !== "manage" && (
           <>
-            <div className="mt-1 flex items-center justify-end gap-1 text-[10px] text-[#8795A1]">
-              <span className="min-w-0 truncate font-medium uppercase">{product.brand || "—"}</span>
-            </div>
             <div className="mt-2 flex flex-col gap-1.5 min-[380px]:flex-row min-[380px]:items-center" onClick={stop}>
               {out ? (
                 <Button size="sm" variant="outline" className="h-8 w-full gap-1 rounded-lg border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>

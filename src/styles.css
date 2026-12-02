@@ -855,4 +855,51 @@ iframe[src*="lovable.dev/badge"] {
     -webkit-line-clamp: 3;
     line-clamp: 3;
   }
+
+  /* As ações do card precisam permanecer numa única faixa em smartphones.
+     Regras específicas do card vencem os ajustes globais de inputs e botões. */
+  .product-card .product-card-actions {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 0.375rem !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 2rem !important;
+    min-height: 2rem !important;
+    overflow: visible !important;
+  }
+
+  .product-card .product-card-actions > .inline-flex {
+    flex: 0 0 5rem !important;
+    width: 5rem !important;
+    min-width: 5rem !important;
+    max-width: 5rem !important;
+  }
+
+  .product-card .product-card-actions > .inline-flex input {
+    width: 1.5rem !important;
+    min-width: 1.5rem !important;
+    max-width: 1.5rem !important;
+    flex: 0 0 1.5rem !important;
+  }
+
+  .product-card .product-card-actions > button {
+    display: inline-flex !important;
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+  }
+
+  .product-card .product-card-actions > button > span {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
 }

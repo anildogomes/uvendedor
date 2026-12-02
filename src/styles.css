@@ -784,21 +784,37 @@ iframe[src*="lovable.dev/badge"] {
 /* Grade de resultados do Dashboard: 2 colunas no mobile, 4 a partir de lg.
    Fica após os ajustes globais do tema iOS 9 para não ser sobrescrita
    pela regra que colapsa grids de 2+ colunas em telas pequenas. */
-/* Evita que os controles inferiores dos cards ultrapassem a largura disponível
-   em telas mobile estreitas, como iPhone 13 mini. */
+/* Mantém quantidade e ação na mesma linha nos cards mobile.
+   O seletor de quantidade é compacto e não pode ocupar 100% da linha,
+   pois isso empurrava o botão Adicionar para a linha seguinte. */
 @media (max-width: 767px) {
   .product-card-actions {
-    grid-template-columns: minmax(0, 1fr);
-    align-items: stretch;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.375rem;
+    width: 100%;
+    min-width: 0;
   }
 
-  .product-card-actions > div {
-    width: 100%;
+  .product-card-actions > .inline-flex {
+    width: auto;
+    max-width: none;
+    flex: 0 0 auto;
   }
 
-  .product-card-actions > div > .inline-flex {
-    width: 100%;
-    justify-content: space-between;
+  .product-card-actions > button {
+    flex: 1 1 0;
+    min-width: 0;
+    white-space: nowrap;
+  }
+
+  .product-card-actions > button > span {
+    display: block;
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 

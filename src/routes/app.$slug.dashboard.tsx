@@ -156,7 +156,10 @@ function SearchPage() {
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchFilter, setSearchFilter] = useState<SearchFilter>({ mode: "brands", value: null });
-  const brand = searchFilter.value;
+  const [searchMode, setSearchMode] = useState<"brands" | "categories">("brands");
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
+  const [categoryViewMode, setCategoryViewMode] = useState<"all" | "category">("all");
+  const brand = searchMode === "brands" ? searchFilter.value : null;
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -170,8 +173,11 @@ function SearchPage() {
   const categoryById = useMemo(() => new Map((categories.data ?? []).map((category) => [category.id, category])), [categories.data]);
   const selectedCategory = selectedCategoryId ? categoryById.get(selectedCategoryId) : null;
   const selectedCategoryIds = useMemo(() => {
-    if (!selectedCategory) return new Set<string>();
-    const ids = new Set<string>([selectedCategory.id]);
+    if (searchMode !== "categories") return new Set<string>();
+    if (!selectedCategory && !selectedLineId) return new Set<string>();
+    const rootId = selectedCategory?.id ?? selectedLineId;
+    if (!rootId) return new Set<string>();
+    const ids = new Set<string>([rootId]);
     let changed = true;
     while (changed) {
       changed = false;
@@ -183,7 +189,7 @@ function SearchPage() {
       }
     }
     return ids;
-  }, [categories.data, selectedCategory]);
+  }, [categories.data, searchMode, selectedCategory, selectedLineId]);
   const [priceList, setPriceList] = useState<string | null>(null);
   const [hidePrice, setHidePrice] = useState(false);
   const [availability, setAvailability] = useState<"available" | "all">("available");
@@ -510,6 +516,8 @@ function SearchPage() {
     setDebounced("");
     setSearchFilter((current) => ({ ...current, value: null }));
     setSelectedCategoryId(null);
+    setSelectedLineId(null);
+    setCategoryViewMode("all");
     setResults(null);
   };
 
@@ -541,7 +549,7 @@ function SearchPage() {
   // Busca principal: texto E marca selecionada
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (!debounced && !brand && !selectedCategoryId) {
+    if (!debounced && !brand && !selectedLineId && !selectedCategoryId) {
       setResults(null);
       return;
     }
@@ -588,7 +596,7 @@ function SearchPage() {
     })();
     
     return () => { cancelled = true; };
-  }, [debounced, brand, selectedCategoryId, categoryRevision, availability, currentCompanyId]);
+  }, [debounced, brand, selectedLineId, selectedCategoryId, categoryRevision, availability, currentCompanyId, searchMode]);
 
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
@@ -630,20 +638,26 @@ function SearchPage() {
         <div className="mx-auto flex w-full max-w-6xl justify-center">
         <div className="w-full">
         <div className="grid items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="order-1 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:p-4 lg:sticky lg:top-24">
-          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Linhas e categorias</p>
+        <aside className="order-1 hidden lg:block">
           <ProductCategoryFilter
             categories={categories.data ?? []}
-            loading={categories.isPending}
-            value={selectedCategoryId}
-            onChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
+            assignments={categoryAssignments.data ?? []}
+            loading={categories.isPending || categoryAssignments.isPending}
+            selectedLineId={selectedLineId}
+            selectedCategoryId={selectedCategoryId}
+            viewMode={categoryViewMode}
+            onLineChange={(lineId) => { setSelected(new Set()); setSelectedLineId(lineId); setSelectedCategoryId(null); setCategoryViewMode("all"); }}
+            onCategoryChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
+            onViewModeChange={(mode) => { setSelected(new Set()); setCategoryViewMode(mode); if (mode === "all") setSelectedCategoryId(null); }}
           />
         </aside>
         <div className="order-2 min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <div className="flex min-w-0 items-center gap-1">
-                <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
-              </div>
+              searchMode === "brands" ? (
+                <div className="flex min-w-0 items-center gap-1">
+                  <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
+                </div>
+              ) : null
             }             tools={
             <>
               <Popover>
@@ -720,6 +734,25 @@ function SearchPage() {
               </Button>
             </>
             } />
+            <div className="mx-auto flex w-full max-w-md rounded-full border border-[#D8DEE7] bg-[#F1F5F9] p-1 shadow-sm" role="tablist" aria-label="Modo de pesquisa do catálogo">
+              <button type="button" role="tab" aria-selected={searchMode === "brands"} onClick={() => { setSearchMode("brands"); setSelectedLineId(null); setSelectedCategoryId(null); setCategoryViewMode("all"); }} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition ${searchMode === "brands" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#64748B] hover:text-[#1E293B]"}`}>MARCAS</button>
+              <button type="button" role="tab" aria-selected={searchMode === "categories"} onClick={() => { setSearchMode("categories"); setSearchFilter({ mode: "brands", value: null }); setSelected(new Set()); }} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition ${searchMode === "categories" ? "bg-white text-[#0F172A] shadow-sm" : "text-[#64748B] hover:text-[#1E293B]"}`}>CATEGORIAS</button>
+            </div>
+            {searchMode === "categories" && (
+              <div className="lg:hidden">
+                <ProductCategoryFilter
+                  categories={categories.data ?? []}
+                  assignments={categoryAssignments.data ?? []}
+                  loading={categories.isPending || categoryAssignments.isPending}
+                  selectedLineId={selectedLineId}
+                  selectedCategoryId={selectedCategoryId}
+                  viewMode={categoryViewMode}
+                  onLineChange={(lineId) => { setSelected(new Set()); setSelectedLineId(lineId); setSelectedCategoryId(null); setCategoryViewMode("all"); }}
+                  onCategoryChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
+                  onViewModeChange={(mode) => { setSelected(new Set()); setCategoryViewMode(mode); if (mode === "all") setSelectedCategoryId(null); }}
+                />
+              </div>
+            )}
           </div>
         </div>
         </div>

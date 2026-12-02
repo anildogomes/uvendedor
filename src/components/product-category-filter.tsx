@@ -1,95 +1,171 @@
 import { useMemo } from "react";
-import { ChevronRight, Folder, Layers3, Loader2 } from "lucide-react";
+import { ChevronRight, Folder, Layers3, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { ProductCategory } from "@/lib/product-categories";
 
 interface ProductCategoryFilterProps {
   categories: ProductCategory[];
+  assignments: Array<{ product_id: string; category_id: string }>;
   loading?: boolean;
-  value: string | null;
-  onChange: (categoryId: string | null) => void;
+  selectedLineId: string | null;
+  selectedCategoryId: string | null;
+  viewMode: "all" | "category";
+  onLineChange: (lineId: string | null) => void;
+  onCategoryChange: (categoryId: string | null) => void;
+  onViewModeChange: (mode: "all" | "category") => void;
 }
 
-export function ProductCategoryFilter({ categories, loading = false, value, onChange }: ProductCategoryFilterProps) {
-  const { lines, childrenByParent } = useMemo(() => {
+function descendantsOf(lineId: string, categories: ProductCategory[]) {
+  const ids = new Set([lineId]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const category of categories) {
+      if (category.parent_id && ids.has(category.parent_id) && !ids.has(category.id)) {
+        ids.add(category.id);
+        changed = true;
+      }
+    }
+  }
+  return ids;
+}
+
+export function ProductCategoryFilter({
+  categories,
+  assignments,
+  loading = false,
+  selectedLineId,
+  selectedCategoryId,
+  viewMode,
+  onLineChange,
+  onCategoryChange,
+  onViewModeChange,
+}: ProductCategoryFilterProps) {
+  const { lines, childrenByParent, categoryProductIds, lineProductIds } = useMemo(() => {
     const active = categories.filter((category) => category.is_active);
-    const map = new Map<string, ProductCategory[]>();
+    const children = new Map<string, ProductCategory[]>();
+    const lineIds = new Set(active.filter((category) => category.parent_id === null).map((category) => category.id));
+
     for (const category of active.filter((entry) => entry.parent_id !== null)) {
       const parentId = category.parent_id!;
-      map.set(parentId, [...(map.get(parentId) ?? []), category]);
+      children.set(parentId, [...(children.get(parentId) ?? []), category]);
     }
-    return {
-      lines: active.filter((entry) => entry.parent_id === null).sort((a, b) => a.name.localeCompare(b.name)),
-      childrenByParent: map,
-    };
-  }, [categories]);
 
-  const selected = categories.find((category) => category.id === value) ?? null;
-  const selectedParent = selected?.parent_id
-    ? categories.find((category) => category.id === selected.parent_id)
-    : null;
-  const label = selected
-    ? selectedParent
-      ? `${selectedParent.name} / ${selected.name}`
-      : selected.name
-    : "Linhas e categorias";
+    const productsByCategory = new Map<string, Set<string>>();
+    for (const assignment of assignments) {
+      const ids = productsByCategory.get(assignment.category_id) ?? new Set<string>();
+      ids.add(assignment.product_id);
+      productsByCategory.set(assignment.category_id, ids);
+    }
+
+    const productsByLine = new Map<string, Set<string>>();
+    for (const line of active.filter((category) => category.parent_id === null)) {
+      const ids = new Set<string>();
+      for (const categoryId of descendantsOf(line.id, active)) {
+        for (const productId of productsByCategory.get(categoryId) ?? []) ids.add(productId);
+      }
+      productsByLine.set(line.id, ids);
+    }
+
+    return {
+      lines: active
+        .filter((category) => category.parent_id === null)
+        .filter((line) => (productsByLine.get(line.id)?.size ?? 0) > 0)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+      childrenByParent: children,
+      categoryProductIds: productsByCategory,
+      lineProductIds: productsByLine,
+    };
+  }, [assignments, categories]);
+
+  const selectedLine = lines.find((line) => line.id === selectedLineId) ?? null;
+  const selectedCategory = categories.find((category) => category.id === selectedCategoryId) ?? null;
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-4 py-4 text-sm text-[#64748B]">
+        <Loader2 className="h-4 w-4 animate-spin" /> Carregando linhas e categorias...
+      </div>
+    );
+  }
+
+  if (!selectedLine) {
+    return (
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">Linhas disponíveis</p>
+          {selectedCategoryId && <Button type="button" variant="ghost" size="sm" onClick={() => onCategoryChange(null)}>Limpar</Button>}
+        </div>
+        {lines.length === 0 ? (
+          <p className="rounded-lg bg-[#F8FAFC] px-4 py-5 text-center text-sm text-[#64748B]">
+            Nenhuma linha com produtos disponível. Cadastre linhas e associe produtos às categorias.
+          </p>
+        ) : (
+          <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+            {lines.map((line) => (
+              <button
+                key={line.id}
+                type="button"
+                onClick={() => onLineChange(line.id)}
+                className="flex min-w-0 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2.5 text-left text-sm font-medium text-[#334155] transition hover:border-[#0A84FF]/40 hover:bg-[#0A84FF]/5 hover:text-[#0064D8]"
+              >
+                <Layers3 className="h-4 w-4 shrink-0 text-[#0064D8]" />
+                <span className="min-w-0 flex-1 truncate">{line.name}</span>
+                <span className="shrink-0 text-xs text-[#94A3B8]">{lineProductIds.get(line.id)?.size ?? 0}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const children = (childrenByParent.get(selectedLine.id) ?? [])
+    .filter((category) => (categoryProductIds.get(category.id)?.size ?? 0) > 0)
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          role="combobox"
-          aria-label="Filtrar por linha ou categoria"
-          className="h-10 max-w-[13rem] justify-start gap-1.5 rounded-full border-0 bg-transparent px-2 text-sm font-normal text-black shadow-none hover:bg-transparent hover:opacity-70 sm:text-base"
-        >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Layers3 className="h-4 w-4 shrink-0" />}
-          <span className="truncate">{label}</span>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 rotate-90 opacity-50" />
+    <div className="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button type="button" variant="ghost" size="sm" onClick={() => onLineChange(null)} className="shrink-0 gap-1 px-1 text-xs">
+            <ChevronRight className="h-4 w-4 rotate-180" /> Linhas
+          </Button>
+          <span className="text-xs text-[#94A3B8]">/</span>
+          <span className="min-w-0 truncate text-sm font-semibold text-[#0F172A]">{selectedLine.name}</span>
+        </div>
+        <Button type="button" variant="ghost" size="sm" onClick={() => { onLineChange(null); onCategoryChange(null); onViewModeChange("all"); }} className="gap-1 text-xs text-[#64748B]">
+          <RotateCcw className="h-3.5 w-3.5" /> Limpar
         </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 max-w-[calc(100vw-2rem)] p-2">
-        <div className="mb-2 flex items-center justify-between gap-2 px-2 py-1">
-          <p className="text-sm font-semibold">Linhas e categorias</p>
-          {value && <Button type="button" variant="ghost" size="sm" onClick={() => onChange(null)}>Limpar</Button>}
-        </div>
-        <div className="max-h-80 overflow-y-auto">
-          {lines.length === 0 ? (
-            <p className="px-3 py-6 text-center text-sm text-muted-foreground">Nenhuma linha cadastrada.</p>
-          ) : lines.map((line) => {
-            const children = childrenByParent.get(line.id) ?? [];
-            return (
-              <div key={line.id} className="mb-1">
-                <button
-                  type="button"
-                  onClick={() => onChange(line.id)}
-                  className={value === line.id ? "flex w-full items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-left text-sm font-medium text-primary" : "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"}
-                >
-                  <Layers3 className="h-4 w-4 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{line.name}</span>
+      </div>
+
+      <div className="flex w-full rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-1">
+        <button type="button" onClick={() => onViewModeChange("all")} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition ${viewMode === "all" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]"}`}>VISUALIZAR TODOS</button>
+        <button type="button" onClick={() => onViewModeChange("category")} className={`flex-1 rounded-full px-3 py-2 text-xs font-semibold transition ${viewMode === "category" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]"}`}>VISUALIZAR POR CATEGORIA</button>
+      </div>
+
+      {viewMode === "category" && (
+        <div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#64748B]">Categorias da linha</p>
+            {selectedCategory && <Button type="button" variant="ghost" size="sm" onClick={() => onCategoryChange(null)}>Voltar às categorias</Button>}
+          </div>
+          {children.length === 0 ? (
+            <p className="rounded-lg bg-[#F8FAFC] px-4 py-5 text-center text-sm text-[#64748B]">Esta linha não possui categorias com produtos vinculados.</p>
+          ) : (
+            <div className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+              {children.map((category) => (
+                <button key={category.id} type="button" onClick={() => onCategoryChange(category.id)} className={`flex min-w-0 items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm transition ${selectedCategoryId === category.id ? "border-[#0A84FF] bg-[#0A84FF]/10 font-semibold text-[#0064D8]" : "border-[#E2E8F0] bg-white text-[#334155] hover:border-[#0A84FF]/40 hover:bg-[#0A84FF]/5"}`}>
+                  <Folder className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{category.name}</span>
+                  <span className="shrink-0 text-xs text-[#94A3B8]">{categoryProductIds.get(category.id)?.size ?? 0}</span>
                 </button>
-                {children.length > 0 && (
-                  <div className="ml-4 border-l pl-2">
-                    {children.map((category) => (
-                      <button
-                        key={category.id}
-                        type="button"
-                        onClick={() => onChange(category.id)}
-                        className={value === category.id ? "flex w-full items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-left text-sm font-medium text-primary" : "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted"}
-                      >
-                        <Folder className="h-3.5 w-3.5 shrink-0" />
-                        <span className="min-w-0 flex-1 truncate">{category.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              ))}
+            </div>
+          )}
         </div>
-      </PopoverContent>
-    </Popover>
+      )}
+    </div>
   );
 }

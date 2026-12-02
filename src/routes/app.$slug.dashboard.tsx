@@ -69,7 +69,8 @@ async function getBrands(companyId: string, term = ""): Promise<string[]> {
   const existingRequest = brandRequests.get(key);
   if (existingRequest) return existingRequest;
 
-  const request = (async () => {
+  let request: Promise<string[]>;
+  request = Promise.resolve().then(async () => {
     const { data, error } = await supabase.rpc("company_search_brands", {
       _company: companyId,
       _term: term.trim().replace(/[,()]/g, " "),
@@ -90,7 +91,7 @@ async function getBrands(companyId: string, term = ""): Promise<string[]> {
       brandRequests.delete(key);
     }
     return brands;
-  })();
+  });
 
   brandRequests.set(key, request);
   return request;
@@ -614,8 +615,8 @@ function SearchPage() {
                   <div className="space-y-2">
                     <p className="text-xs font-semibold text-[#64748B]">Visualização</p>
                     <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
-                                          <button type="button" onClick={() => setStoredViewMode("grid")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "grid" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Grade</button>
-                    <button type="button" onClick={() => setStoredViewMode("list")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "list" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Lista</button>
+                                          <button type="button" onClick={() => setViewMode("grid")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "grid" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Grade</button>
+                    <button type="button" onClick={() => setViewMode("list")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "list" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Lista</button>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -722,7 +723,7 @@ function SearchPage() {
                     <button
                       type="button"
                       aria-label="Grade"
-                      onClick={() => setStoredViewMode("grid")}
+                      onClick={() => setViewMode("grid")}
                       className={cn(
                         "grid h-7 w-7 place-items-center rounded-full transition-all",
                         viewMode === "grid"
@@ -735,7 +736,7 @@ function SearchPage() {
                     <button
                       type="button"
                       aria-label="Lista"
-                      onClick={() => setStoredViewMode("list")}
+                      onClick={() => setViewMode("list")}
                       className={cn(
                         "grid h-7 w-7 place-items-center rounded-full transition-all",
                         viewMode === "list"

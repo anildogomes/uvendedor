@@ -284,11 +284,14 @@ function StorePage() {
 
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.
-  const productsTick = useProductsRealtime(company.id, (payload) => {
-    if (payload.eventType !== "UPDATE" && payload.eventType !== "INSERT") return;
-    const row = payload.new;
-    const patch = (list: StoreProduct[] | null) =>
-      list ? list.map((p) => (p.id === row.id ? { ...p, ...(row as Partial<StoreProduct>) } as StoreProduct : p)) : list;
+  const productsTick = useProductsRealtime(company.id, (payloads) => {
+    const updates = new Map(payloads.flatMap((payload) =>
+      payload.eventType !== "DELETE" && payload.new?.id ? [[payload.new.id, payload.new] as const] : []));
+    if (!updates.size) return;
+    const patch = (list: StoreProduct[] | null) => list?.map((product) => {
+      const row = updates.get(product.id);
+      return row ? { ...product, ...row } as StoreProduct : product;
+    }) ?? null;
     setFeatured((prev) => patch(prev) ?? prev);
     setResults((prev) => patch(prev));
   });

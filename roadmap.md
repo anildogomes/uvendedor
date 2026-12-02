@@ -28,4 +28,5 @@
 - [x] Corrigir somente os alertas selecionados de limpeza de auditoria e listagem de logos: rotina antiga removida do Supabase, duas regras públicas substituídas por leitura do proprietário da empresa, testes de isolamento executados na migração.
 - [ ] Corrigir o alerta selecionado de acesso financeiro — depende de autorização para restringir custos e pedidos fechados, pois isso afeta cadastro, importação e trabalho da equipe em Pedidos.
 
-- [ ] Corrigir lentidão nas páginas: agregações do catálogo no banco e índices de notificações; verificar consultas e navegação.
+- [x] Otimizar consultas responsáveis pela lentidão: totais e filtros agregados no banco, índice de notificações validado (1,5 ms), 14 testes aprovados; entrada, loja real e busca verificadas sem erro.
+- [ ] Medir a navegação entre páginas do CRM com conta real — sessão autenticada indisponível no Supabase externo.

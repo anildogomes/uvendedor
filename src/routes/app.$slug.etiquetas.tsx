@@ -27,7 +27,7 @@ type PrintJob = { id: string; customer: Customer; customerLabel: string; totalVo
 
 const STORAGE_KEY = "uv:label-print-jobs";
 const TEMPLATE_KEY = "uv:label-templates";
-const DEFAULT_FIELDS: LabelFieldKey[] = ["name", "address", "city_state", "phone", "volume", "total_volumes"];
+const DEFAULT_FIELDS: LabelFieldKey[] = ["company_logo", "name", "address", "city_state", "phone", "volume", "total_volumes"];
 const FIELD_LABELS: Record<LabelFieldKey, string> = { name: "Nome do cliente", legal_name: "Razão social", address: "Endereço", city_state: "Cidade/UF", phone: "Telefone", order_reference: "Número do pedido", volume: "Número do volume", total_volumes: "Total de volumes", reference_code: "Código de referência", observations: "Observações", extra_text: "Texto adicional", company_logo: "Logotipo da empresa" };
 const STANDARD_SIZES = [{ label: "100 × 150 mm", widthMm: 100, heightMm: 150 }, { label: "100 × 100 mm", widthMm: 100, heightMm: 100 }, { label: "100 × 50 mm", widthMm: 100, heightMm: 50 }, { label: "80 × 50 mm", widthMm: 80, heightMm: 50 }, { label: "70 × 30 mm", widthMm: 70, heightMm: 30 }, { label: "50 × 30 mm", widthMm: 50, heightMm: 30 }];
 
@@ -43,7 +43,7 @@ function customerDocument(customer: Customer) { return value(customer, ["cpf_cnp
 function customerPhone(customer: Customer) { return value(customer, ["phone", "whatsapp", "contact_phone"]); }
 function customerAddress(customer: Customer) { return value(customer, ["address", "street_address", "logradouro"]); }
 function customerCity(customer: Customer) { return value(customer, ["city_state", "city_uf", "city", "municipio"]); }
-function defaultItems(): LayoutItem[] { return DEFAULT_FIELDS.map((key) => ({ key, visible: true, fontSize: 12, bold: key === "name" || key === "volume", align: "left" })); }
+function defaultItems(): LayoutItem[] { return DEFAULT_FIELDS.map((key) => ({ key, visible: true, fontSize: 12, bold: key === "name" || key === "volume", align: key === "company_logo" ? "center" : "left" })); }
 function readJobs(): PrintJob[] { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]") as PrintJob[]; } catch { return []; } }
 
 function LabelsPage() {
@@ -92,13 +92,23 @@ function LabelsPage() {
 
   useEffect(() => {
     if (!currentCompanyId) return;
-    supabase.from("companies").select("logo_url").eq("id", currentCompanyId).maybeSingle()
-      .then(({ data }) => { if (data?.logo_url) setCompanyLogo(String(data.logo_url)); })
+    supabase.from("companies").select("*").eq("id", currentCompanyId).maybeSingle()
+      .then(({ data }) => {
+        const row = (data ?? {}) as Record<string, unknown>;
+        const url = row.logo_url ?? row.logo ?? row.brand_logo_url;
+        if (url) setCompanyLogo(String(url));
+        setItems((current) => ensureLogoItem(current));
+      })
       .catch(() => undefined);
   }, [currentCompanyId]);
 
+  function ensureLogoItem(list: LayoutItem[]): LayoutItem[] {
+    if (list.some((item) => item.key === "company_logo")) return list;
+    return [{ key: "company_logo", visible: true, fontSize: 12, bold: false, align: "center" }, ...list];
+  }
+
   function applyTemplate(template: LabelTemplate) {
-    setTemplateId(template.id); setSize({ label: template.name, widthMm: template.widthMm, heightMm: template.heightMm }); setCustomSize(false); setItems(template.items);
+    setTemplateId(template.id); setSize({ label: template.name, widthMm: template.widthMm, heightMm: template.heightMm }); setCustomSize(false); setItems(ensureLogoItem(template.items));
   }
 
   const filteredCustomers = useMemo(() => {
@@ -133,10 +143,7 @@ function LabelsPage() {
       if (!result) return;
       setLogoDataUrl(result);
       setLogoName(file.name);
-      setItems((current) => {
-        const withoutLogo = current.filter((item) => item.key !== "company_logo");
-        return [{ key: "company_logo", visible: true, fontSize: 12, bold: false, align: "center" }, ...withoutLogo];
-      });
+      setItems((current) => ensureLogoItem(current.filter((item) => item.key !== "company_logo")));
     };
     reader.onerror = () => toast.error("Não foi possível ler a logo.");
     reader.readAsDataURL(file);

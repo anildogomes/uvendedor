@@ -101,17 +101,23 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false 
     if (max != null && n > max) n = max;
     onChange(n);
   };
-  const btn = compact ? "h-5 w-5" : "h-6 w-6";
+  const btn = compact ? "h-6 w-6" : "h-7 w-7";
   return (
-    <div className={cn("inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-lg bg-white p-0.5", borderless ? "border-0" : "border border-[#D9E2E8]", compact ? "h-7" : "h-8")}>
+    <div
+      className={cn(
+        "inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-xl bg-slate-100/90 p-0.5 ring-1 ring-inset ring-slate-200/80",
+        borderless ? "border-0" : "border border-[#D9E2E8]",
+        compact ? "h-8" : "h-9",
+      )}
+    >
       <button
         type="button"
-        aria-label="Diminuir"
+        aria-label="Diminuir quantidade"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className={cn("grid place-items-center rounded-md text-[#9AA8B5] transition hover:bg-[#F1F5F7] hover:text-[#17212B] disabled:opacity-35", btn)}
+        className={cn("grid shrink-0 place-items-center rounded-[10px] text-slate-500 transition hover:bg-white hover:text-slate-900 active:scale-90 disabled:pointer-events-none disabled:opacity-30", btn)}
         disabled={value <= 1}
       >
-        <Minus className="h-3 w-3" />
+        <Minus className="h-3.5 w-3.5" />
       </button>
       <NumberInput
         integer
@@ -121,15 +127,18 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false 
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className={cn("min-h-0! min-w-0 rounded-none border-0 bg-transparent px-0 text-center font-semibold tabular-nums shadow-none focus-visible:ring-0", compact ? "h-5 w-6 text-[10px]" : "h-6 w-7 text-[11px]")}
+        className={cn(
+          "min-h-0! min-w-0 rounded-md border-0 bg-transparent px-0 text-center font-bold tabular-nums text-slate-900 shadow-none focus-visible:ring-0",
+          compact ? "h-6 w-7 text-[11px]" : "h-7 w-8 text-xs",
+        )}
       />
       <button
         type="button"
-        aria-label="Aumentar"
+        aria-label="Aumentar quantidade"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className={cn("grid place-items-center rounded-md text-[#9AA8B5] transition hover:bg-[#F1F5F7] hover:text-[#17212B]", btn)}
+        className={cn("grid shrink-0 place-items-center rounded-[10px] text-slate-500 transition hover:bg-white hover:text-slate-900 active:scale-90", btn)}
       >
-        <Plus className="h-3 w-3" />
+        <Plus className="h-3.5 w-3.5" />
       </button>
     </div>
   );
@@ -335,16 +344,21 @@ export function ProductCard({
 
         {mode !== "manage" && (
           <>
-            <div className="product-card-actions mt-2 flex w-full min-w-0 shrink-0 items-center gap-1.5 overflow-visible sm:gap-2" onClick={stop}>
+            <div className="product-card-actions mt-2 grid w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 overflow-visible sm:gap-2" onClick={stop}>
               {out ? (
-                <Button size="sm" variant="outline" className="h-8 w-full min-w-0 gap-1 rounded-lg border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
+                <Button size="sm" variant="outline" className="col-span-2 h-9 w-full min-w-0 gap-1 rounded-xl border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
                   <BellRing className="h-3.5 w-3.5" /> Avise-me
                 </Button>
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact borderless />
-                  <Button size="sm" className="h-8 min-w-0 flex-1 rounded-lg bg-[#25B35A] px-1 text-[9px] font-semibold text-white shadow-sm hover:bg-[#1E9E4D] sm:px-2 sm:text-[11px]" onClick={() => onAdd?.(qty)}>
-                    <span className="block w-full truncate text-center leading-none">ADICIONAR</span>
+                  <Button
+                    size="sm"
+                    className="relative h-8 min-w-0 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-1 text-[9px] font-bold uppercase tracking-[0.08em] text-white shadow-[0_6px_16px_rgba(18,183,106,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.32)] active:translate-y-0 active:scale-[0.98] sm:px-2 sm:text-[10px]"
+                    onClick={() => onAdd?.(qty)}
+                  >
+                    <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_20%,rgba(255,255,255,0.22)_45%,transparent_70%)] transition-transform duration-500 hover:translate-x-full" />
+                    <span className="relative block w-full truncate text-center leading-none">Adicionar</span>
                   </Button>
                 </>
               )}

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowLeft, BellRing, ChevronRight, Folder, Package, Plus, EyeOff, Store, Truck } from "lucide-react";
+import { ArrowLeft, BellRing, ChevronRight, Folder, Package, Plus, EyeOff, Store, Truck, Tags } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { CategoryManager } from "@/components/category-manager";
@@ -38,6 +38,7 @@ function ProdutosPage() {
   const entries: Entry[] = [
     { key: "novo", to: "/app/$slug/produtos/cadastrar", icon: Plus, title: "Novo produto", desc: "Cadastre manualmente ou importe uma planilha XLSX.", show: canCreateProducts },
     { key: "categorias", icon: Folder, title: "Categorias", desc: "Organize categorias e subcategorias dos seus produtos.", show: showCategories },
+    { key: "etiquetas", to: "/app/$slug/etiquetas", icon: Tags, title: "Etiquetas", desc: "Gere e imprima etiquetas para identificação dos volumes de seus clientes.", show: true },
     { key: "ocultos", to: "/app/$slug/produtos/ocultos", icon: EyeOff, title: "Produtos ocultos", desc: "Itens ocultos das buscas do CRM e da loja virtual. Reative quando quiser.", show: isOwner },
     { key: "avise", to: "/app/$slug/produtos/demandas", icon: BellRing, title: "Avise-me", desc: "Acompanhe produtos solicitados e clientes aguardando reposição.", show: true },
     { key: "fornecedores", to: "/app/$slug/suppliers", icon: Truck, title: "Fornecedores", desc: "Gerencie seus fornecedores e dados de compra.", show: isOwner },
@@ -55,6 +56,7 @@ function ProdutosPage() {
             const colors: Record<string, string> = {
               novo: "bg-[#0a84ff]/12 text-[#0064d8]",
               categorias: "bg-[#30d158]/14 text-[#16803b]",
+              etiquetas: "bg-[#5e5ce6]/14 text-[#4240b5]",
               ocultos: "bg-[#bf5af2]/14 text-[#8944ab]",
               avise: "bg-[#ff9f0a]/14 text-[#b25f00]",
               fornecedores: "bg-[#ff453a]/12 text-[#d70015]",

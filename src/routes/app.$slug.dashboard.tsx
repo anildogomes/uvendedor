@@ -615,18 +615,22 @@ function SearchPage() {
           O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
         </h1>
         {/* Barra de Busca Principal */}
-        <div className="mx-auto flex w-full max-w-4xl justify-center">
+        <div className="mx-auto flex w-full max-w-6xl justify-center">
         <div className="w-full">
-        <div className="space-y-2">
+        <div className="grid items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside className="order-1 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 sm:p-4 lg:sticky lg:top-24">
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Linhas e categorias</p>
+          <ProductCategoryFilter
+            categories={categories.data ?? []}
+            loading={categories.isPending}
+            value={selectedCategoryId}
+            onChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
+          />
+        </aside>
+        <div className="order-2 min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
               <div className="flex min-w-0 items-center gap-1">
                 <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
-                <ProductCategoryFilter
-                  categories={categories.data ?? []}
-                  loading={categories.isPending}
-                  value={selectedCategoryId}
-                  onChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
-                />
               </div>
             }             tools={
             <>
@@ -705,6 +709,7 @@ function SearchPage() {
             </>
             } />
           </div>
+        </div>
         </div>
         </div>
 

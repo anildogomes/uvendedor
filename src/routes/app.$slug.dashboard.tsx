@@ -483,6 +483,13 @@ function SearchPage() {
     setResults(null);
   };
 
+  // Limpa apenas os filtros do painel (lista de preços, estoque, visualização e ordenação)
+  const resetFilters = () => {
+    setPriceList(null);
+    setAvailability("available");
+    setSortBy("sku_asc");
+  };
+
   // Ao digitar: busca somente marcas distintas entre os produtos que correspondem ao termo.
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -604,41 +611,50 @@ function SearchPage() {
                     <SlidersHorizontal className="h-5 w-5" />
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-72 space-y-4 p-4">
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#64748B]">Lista de preços</p>
-                    <Select value={priceList ?? "__none"} onValueChange={(v) => setPriceList(v === "__none" ? null : v)}>
-                      <SelectTrigger className="h-9 w-full rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-xs">
-                        <SelectValue placeholder="Padrão" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none">Padrão</SelectItem>
-                        {priceListOptions.map((pl) => (
-                          <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#64748B]">Estoque</p>
-                    <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
-                      <button type="button" onClick={() => setAvailability("available")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", availability === "available" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Disponível</button>
-                      <button type="button" onClick={() => setAvailability("all")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", availability === "all" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Todos</button>
+                <PopoverContent align="end" className="w-[21rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border-[#E2E8F0] bg-white p-0 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#0a84ff]/12 text-[#0064d8]"><SlidersHorizontal className="h-4 w-4" /></span>
+                      <p className="truncate text-sm font-semibold text-[#0F172A]">Filtros e ordenação</p>
                     </div>
+                    <button type="button" onClick={resetFilters} className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-[#64748B] transition hover:bg-white hover:text-[#0F172A]">Limpar</button>
                   </div>
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#64748B]">Visualização</p>
-                    <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
-                                          <button type="button" onClick={() => setViewMode("grid")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "grid" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Grade</button>
-                    <button type="button" onClick={() => setViewMode("list")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", viewMode === "list" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Lista</button>
+                  <div className="max-h-[60vh] space-y-4 overflow-y-auto px-4 py-4">
+                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Lista de preços</p>
+                      <Select value={priceList ?? "__none"} onValueChange={(v) => setPriceList(v === "__none" ? null : v)}>
+                        <SelectTrigger className="h-10 w-full rounded-lg border-[#E2E8F0] bg-white text-sm font-medium text-[#1E293B]">
+                          <SelectValue placeholder="Padrão" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none">Padrão</SelectItem>
+                          {priceListOptions.map((pl) => (
+                            <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                     </div>
-                  </div>
-                  <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#64748B]">Ordenar por</p>
-                    <Select value={sortBy} onValueChange={setSortBy}>
-                      <SelectTrigger className="h-9 w-full rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-xs"><SelectValue /></SelectTrigger>
-                      <SelectContent>{SORT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-                    </Select>
+                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Estoque</p>
+                      <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
+                        <button type="button" onClick={() => setAvailability("available")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", availability === "available" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Disponível</button>
+                        <button type="button" onClick={() => setAvailability("all")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", availability === "all" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Todos</button>
+                      </div>
+                    </div>
+                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Visualização</p>
+                      <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
+                        <button type="button" onClick={() => setViewMode("grid")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", viewMode === "grid" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Grade</button>
+                        <button type="button" onClick={() => setViewMode("list")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", viewMode === "list" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Lista</button>
+                      </div>
+                    </div>
+                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Ordenar por</p>
+                      <Select value={sortBy} onValueChange={setSortBy}>
+                        <SelectTrigger className="h-10 w-full rounded-lg border-[#E2E8F0] bg-white text-sm font-medium text-[#1E293B]"><SelectValue /></SelectTrigger>
+                        <SelectContent>{SORT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </div>
                   </div>
                 </PopoverContent>
               </Popover>

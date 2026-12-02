@@ -789,28 +789,35 @@ iframe[src*="lovable.dev/badge"] {
    pois isso empurrava o botão Adicionar para a linha seguinte. */
 @media (max-width: 767px) {
   .product-card-actions {
-    display: flex;
-    flex-wrap: nowrap;
+    display: grid !important;
+    grid-template-columns: max-content minmax(0, 1fr);
+    flex-wrap: nowrap !important;
     align-items: center;
     gap: 0.375rem;
     width: 100%;
     min-width: 0;
+    height: 2rem;
+    flex: 0 0 2rem;
+    overflow: visible;
   }
 
   .product-card-actions > .inline-flex {
-    width: auto;
-    max-width: none;
-    flex: 0 0 auto;
+    width: max-content !important;
+    max-width: none !important;
+    flex: 0 0 auto !important;
   }
 
   .product-card-actions > button {
-    flex: 1 1 0;
+    width: 100%;
     min-width: 0;
+    height: 2rem;
+    flex: none;
     white-space: nowrap;
   }
 
   .product-card-actions > button > span {
     display: block;
+    width: 100%;
     min-width: 0;
     white-space: nowrap;
     overflow: hidden;

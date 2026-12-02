@@ -88,7 +88,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
+            <DropdownMenuLabel>Navegar</DropdownMenuLabel>
             <DropdownMenuItem asChild>
               <Link to="/app/$slug/orders" params={{ slug }} className="flex items-center gap-2">
                 <FileText className="h-4 w-4" /> Vendas
@@ -106,30 +106,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
                 </Link>
               </DropdownMenuItem>
             )}
-            <DropdownMenuSeparator />
-            <DropdownMenuSub>
-              <DropdownMenuSubTrigger className="flex items-center gap-2">
-                <Store className="h-4 w-4" /> Loja virtual
-              </DropdownMenuSubTrigger>
-              <DropdownMenuSubContent sideOffset={6} className="w-56">
-                <DropdownMenuItem asChild>
-                  <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2">
-                    <ExternalLink className="h-4 w-4" /> Abrir link
-                  </a>
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
-                  <Share2 className="h-4 w-4" /> Compartilhar
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
-                  <QrCode className="h-4 w-4" /> QR Code
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">
-                    <Settings className="h-4 w-4" /> Personalizar loja
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuSubContent>
-            </DropdownMenuSub>
+
           </DropdownMenuContent>
         </DropdownMenu>
 

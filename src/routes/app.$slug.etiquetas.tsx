@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronLeft, Clipboard, History, Loader2, Package, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Clipboard, History, ImagePlus, Loader2, Package, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -57,6 +57,9 @@ function LabelsPage() {
   const [referenceCode, setReferenceCode] = useState("");
   const [observations, setObservations] = useState("");
   const [extraText, setExtraText] = useState("");
+  const [logoDataUrl, setLogoDataUrl] = useState("");
+  const [logoName, setLogoName] = useState("");
+  const [printOrientation, setPrintOrientation] = useState<"portrait" | "landscape">("portrait");
   const [size, setSize] = useState(STANDARD_SIZES[0]);
   const [customWidth, setCustomWidth] = useState("100");
   const [customHeight, setCustomHeight] = useState("150");
@@ -100,7 +103,35 @@ function LabelsPage() {
   useEffect(() => { setSelectedVolumes(new Set(volumes)); }, [volumes]);
 
   function snapshotFor(customer: Customer) {
-    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: customerAddress(customer), city_state: customerCity(customer), phone: customerPhone(customer), order_reference: orderReference, volume: "", total_volumes: String(quantity), reference_code: referenceCode, observations, extra_text: extraText, company_logo: "" };
+    const customerLogo = value(customer, ["logo_url", "logo", "image_url", "avatar_url"]);
+    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: customerAddress(customer), city_state: customerCity(customer), phone: customerPhone(customer), order_reference: orderReference, volume: "", total_volumes: String(quantity), reference_code: referenceCode, observations, extra_text: extraText, company_logo: logoDataUrl || customerLogo };
+  }
+
+  function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Selecione um arquivo de imagem.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("A logo deve ter no máximo 5 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      if (!result) return;
+      setLogoDataUrl(result);
+      setLogoName(file.name);
+      setItems((current) => {
+        const withoutLogo = current.filter((item) => item.key !== "company_logo");
+        return [{ key: "company_logo", visible: true, fontSize: 12, bold: false, align: "center" }, ...withoutLogo];
+      });
+    };
+    reader.onerror = () => toast.error("Não foi possível ler a logo.");
+    reader.readAsDataURL(file);
   }
 
   function saveTemplate() {
@@ -134,26 +165,46 @@ function LabelsPage() {
     window.setTimeout(() => clone.remove(), 500);
   }
 
-  const renderLabel = (customer: Customer, snapshot: Record<string, string>, index: number, total: number, template: LabelTemplate) => (
-    <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: "4mm" }}>
-      <div className="label-content">{template.items.filter((item) => item.visible).map((item) => {
-        let content = snapshot[item.key] || "";
-        if (item.key === "volume") content = `${index}/${total}`;
-        if (!content) return null;
-        return <p key={item.key} style={{ fontSize: `${item.fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight: 1.25, overflowWrap: "anywhere" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>;
-      })}</div>
-    </article>
-  );
+  const renderLabel = (customer: Customer, snapshot: Record<string, string>, index: number, total: number, template: LabelTemplate) => {
+    const visibleItems = template.items.filter((item) => item.visible);
+    const logoItem = visibleItems.find((item) => item.key === "company_logo");
+    const textItems = visibleItems.filter((item) => item.key !== "company_logo");
+    const logo = snapshot.company_logo;
+    return (
+      <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: "4mm" }}>
+        <div className="label-content">
+          {logoItem && logo && (
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginBottom: "3mm", overflow: "hidden" }}>
+              <img src={logo} alt="Logo da empresa ou cliente" style={{ display: "block", maxWidth: "70%", maxHeight: "25mm", width: "auto", height: "auto", objectFit: "contain" }} />
+            </div>
+          )}
+          {textItems.map((item) => {
+            let content = snapshot[item.key] || "";
+            if (item.key === "volume") content = `${index}/${total}`;
+            if (!content) return null;
+            return <p key={item.key} style={{ fontSize: `${item.fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight: 1.25, overflowWrap: "anywhere" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>;
+          })}
+        </div>
+      </article>
+    );
+  };
 
-  const activeTemplate: LabelTemplate = { id: templateId, name: templateId === "custom" ? "Personalizado" : templates.find((item) => item.id === templateId)?.name || "Personalizado", widthMm: size.widthMm, heightMm: size.heightMm, items };
+  const activeTemplate: LabelTemplate = {
+    id: templateId,
+    name: templateId === "custom" ? "Personalizado" : templates.find((item) => item.id === templateId)?.name || "Personalizado",
+    widthMm: printOrientation === "landscape" ? 297 : size.widthMm,
+    heightMm: printOrientation === "landscape" ? 210 : size.heightMm,
+    items,
+  };
 
   return <div className="mx-auto w-full max-w-6xl px-4 pb-20 pt-8 sm:px-6">
-    <style>{`@media print { body * { visibility:hidden!important } #label-print-clone, #label-print-clone * { visibility:visible!important } #label-print-clone { position:absolute; inset:0; display:block!important; padding:0!important; margin:0!important } #label-print-clone .label-grid { display:grid!important; gap:2mm!important } #label-print-clone .label-sheet { break-inside:avoid; page-break-inside:avoid; border:1px dashed #999!important; overflow:hidden!important } }`}</style>
+    <style>{`@media print { @page { size: ${printOrientation === "landscape" ? "A4 landscape" : "A4 portrait"}; margin: 0; } body * { visibility:hidden!important } #label-print-clone, #label-print-clone * { visibility:visible!important } #label-print-clone { position:absolute; inset:0; display:block!important; padding:0!important; margin:0!important } #label-print-clone .label-grid { display:grid!important; grid-template-columns:1fr!important; gap:0!important } #label-print-clone .label-sheet { width:${printOrientation === "landscape" ? "297mm" : `${size.widthMm}mm`}!important; height:${printOrientation === "landscape" ? "210mm" : `${size.heightMm}mm`}!important; break-inside:avoid; page-break-inside:avoid; border:0!important; overflow:hidden!important; justify-self:start!important } #label-print-clone .label-content { width:100%; height:100%; } }`}</style>
     <header className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center"><div><h1 className="text-2xl font-semibold">Etiquetas</h1><p className="mt-1 text-sm text-muted-foreground">Gere e imprima etiquetas para identificação dos volumes de seus clientes.</p></div><Button onClick={() => setPrinting(true)}><Plus className="mr-2 h-4 w-4" />Nova impressão</Button></header>
     <section className="mb-8 rounded-xl border bg-card p-4 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-semibold">Nova impressão</h2><p className="text-sm text-muted-foreground">Configure o cliente, os volumes e o modelo.</p></div></div>
       <div className="grid gap-4 md:grid-cols-2"><div className="space-y-2"><LabelField>Cliente</LabelField><div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input value={selectedCustomer ? customerName(selectedCustomer) : customerQuery} onChange={(event) => { setSelectedCustomer(null); setCustomerQuery(event.target.value); setCustomerOpen(true); }} onFocus={() => setCustomerOpen(true)} className="pl-9" placeholder="Nome, documento ou telefone" /></div>{customerOpen && <div className="absolute z-30 mt-1 max-h-64 w-[calc(100%-2rem)] overflow-auto rounded-lg border bg-background p-1 shadow-lg">{loadingCustomers ? <p className="p-3 text-sm text-muted-foreground">Carregando clientes…</p> : filteredCustomers.length ? filteredCustomers.map((customer) => <button key={customer.id} type="button" className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => { setSelectedCustomer(customer); setCustomerOpen(false); setCustomerQuery(""); }}><span className="block font-medium">{customerName(customer)}</span><span className="text-xs text-muted-foreground">{customerDocument(customer) || customerPhone(customer)}</span></button>) : <p className="p-3 text-sm text-muted-foreground">Nenhum cliente encontrado.</p>}</div>}{selectedCustomer && <div className="rounded-lg bg-muted/50 p-3 text-sm"><p className="font-medium">{customerName(selectedCustomer)}</p><p className="text-muted-foreground">{value(selectedCustomer, ["legal_name", "razao_social"])}</p><p className="text-muted-foreground">{customerAddress(selectedCustomer)} {customerCity(selectedCustomer)}</p><p className="text-muted-foreground">{customerPhone(selectedCustomer)}</p></div>}</div>
       <div className="space-y-4"><div><LabelField>Quantidade de volumes</LabelField><Input type="number" min={1} max={200} value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} /></div><div><LabelField>Número do pedido (opcional)</LabelField><Input value={orderReference} onChange={(event) => setOrderReference(event.target.value)} /></div><div><LabelField>Código de referência (opcional)</LabelField><Input value={referenceCode} onChange={(event) => setReferenceCode(event.target.value)} /></div></div></div>
-      <div className="mt-4 grid gap-4 md:grid-cols-2"><div><LabelField>Modelo</LabelField><Select value={templateId} onValueChange={(value) => { if (value === "custom") { setTemplateId(value); setItems(defaultItems()); } else applyTemplate(templates.find((item) => item.id === value)!); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="custom">Personalizado</SelectItem>{templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}</SelectContent></Select></div><div><LabelField>Tamanho</LabelField><Select value={customSize ? "custom" : `${size.widthMm}x${size.heightMm}`} onValueChange={(value) => { if (value === "custom") setCustomSize(true); else { const found = STANDARD_SIZES.find((item) => `${item.widthMm}x${item.heightMm}` === value); if (found) { setSize(found); setCustomSize(false); } } }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{STANDARD_SIZES.map((item) => <SelectItem key={item.label} value={`${item.widthMm}x${item.heightMm}`}>{item.label}</SelectItem>)}<SelectItem value="custom">Personalizado</SelectItem></SelectContent></Select></div></div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2"><div><LabelField>Modelo</LabelField><Select value={templateId} onValueChange={(value) => { if (value === "custom") { setTemplateId(value); setItems(defaultItems()); } else applyTemplate(templates.find((item) => item.id === value)!); }}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="custom">Personalizado</SelectItem>{templates.map((template) => <SelectItem key={template.id} value={template.id}>{template.name}</SelectItem>)}</SelectContent></Select></div><div><LabelField>Tamanho</LabelField><Select value={customSize ? "custom" : `${size.widthMm}x${size.heightMm}`} onValueChange={(value) => { if (value === "custom") setCustomSize(true); else { const found = STANDARD_SIZES.find((item) => `${item.widthMm}x${item.heightMm}` === value); if (found) { setSize(found); setCustomSize(false); } } }} disabled={printOrientation === "landscape"}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{STANDARD_SIZES.map((item) => <SelectItem key={item.label} value={`${item.widthMm}x${item.heightMm}`}>{item.label}</SelectItem>)}<SelectItem value="custom">Personalizado</SelectItem></SelectContent></Select></div></div>
+      <div className="mt-4 grid gap-4 md:grid-cols-2"><div><LabelField>Logo da empresa ou cliente</LabelField><label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-background px-3 text-sm hover:bg-muted"><ImagePlus className="h-4 w-4 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{logoName || "Selecionar imagem (PNG, JPG ou WEBP)"}</span><span className="font-medium text-primary">Escolher</span><input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleLogoUpload} /></label>{logoDataUrl && <button type="button" className="mt-1 text-xs font-medium text-destructive" onClick={() => { setLogoDataUrl(""); setLogoName(""); }}>Remover logo</button>}</div><div><LabelField>Formato de impressão</LabelField><Select value={printOrientation} onValueChange={(value) => setPrintOrientation(value as "portrait" | "landscape")}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="portrait">Retrato — Respectar tamanho da etiqueta</SelectItem><SelectItem value="landscape">Paisagem — ocupar folha A4</SelectItem></SelectContent></Select></div></div>
       {customSize && <div className="mt-4 grid grid-cols-2 gap-3"><div><LabelField>Largura (mm)</LabelField><Input type="number" min={20} max={300} value={customWidth} onChange={(event) => { setCustomWidth(event.target.value); setSize((current) => ({ ...current, widthMm: Number(event.target.value) || current.widthMm })); }} /></div><div><LabelField>Altura (mm)</LabelField><Input type="number" min={20} max={300} value={customHeight} onChange={(event) => { setCustomHeight(event.target.value); setSize((current) => ({ ...current, heightMm: Number(event.target.value) || current.heightMm })); }} /></div></div>}
       <div className="mt-4 grid gap-3 md:grid-cols-2"><div><LabelField>Observações (opcional)</LabelField><Input value={observations} onChange={(event) => setObservations(event.target.value)} /></div><div><LabelField>Texto adicional (opcional)</LabelField><Input value={extraText} onChange={(event) => setExtraText(event.target.value)} /></div></div>
       <div className="mt-5 rounded-lg border"><div className="flex items-center justify-between border-b p-3"><p className="font-medium">Campos da etiqueta</p><Button variant="outline" size="sm" onClick={saveTemplate}><Save className="mr-2 h-4 w-4" />Salvar modelo</Button></div><div className="divide-y">{items.map((item, index) => <div key={item.key} className="flex flex-wrap items-center gap-2 p-3"><button type="button" onClick={() => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, visible: !entry.visible } : entry))} className={cn("grid h-6 w-6 place-items-center rounded border", item.visible && "border-primary bg-primary text-primary-foreground")} aria-label={`Mostrar ${FIELD_LABELS[item.key]}`}>{item.visible && <Check className="h-3.5 w-3.5" />}</button><span className="min-w-32 flex-1 text-sm">{FIELD_LABELS[item.key]}</span><Button type="button" variant="ghost" size="icon" disabled={index === 0} onClick={() => setItems((current) => { const next = [...current]; [next[index - 1], next[index]] = [next[index], next[index - 1]]; return next; })}><ArrowUp className="h-4 w-4" /></Button><Button type="button" variant="ghost" size="icon" disabled={index === items.length - 1} onClick={() => setItems((current) => { const next = [...current]; [next[index + 1], next[index]] = [next[index], next[index + 1]]; return next; })}><ArrowDown className="h-4 w-4" /></Button><select className="h-9 rounded-md border bg-background px-2 text-sm" value={item.align} onChange={(event) => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, align: event.target.value as LayoutItem["align"] } : entry))}><option value="left">Esquerda</option><option value="center">Centro</option><option value="right">Direita</option></select><input aria-label="Tamanho da fonte" type="number" min={7} max={28} value={item.fontSize} onChange={(event) => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, fontSize: Number(event.target.value) } : entry))} className="h-9 w-16 rounded-md border bg-background px-2 text-sm" /><Button type="button" variant="ghost" size="icon" onClick={() => setItems((current) => current.map((entry) => entry.key === item.key ? { ...entry, bold: !entry.bold } : entry))} className={cn(item.bold && "text-primary")}><span className="font-bold">B</span></Button><Button type="button" variant="ghost" size="icon" onClick={() => setItems((current) => current.filter((entry) => entry.key !== item.key))}><Trash2 className="h-4 w-4 text-destructive" /></Button></div>)}</div><Button type="button" variant="ghost" size="sm" className="m-2" onClick={() => setItems((current) => [...current, { key: "observations", visible: true, fontSize: 10, bold: false, align: "left" }])}><Plus className="mr-2 h-4 w-4" />Adicionar campo</Button></div>

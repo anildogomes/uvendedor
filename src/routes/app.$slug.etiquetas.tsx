@@ -43,6 +43,27 @@ function customerDocument(customer: Customer) { return value(customer, ["cpf_cnp
 function customerPhone(customer: Customer) { return value(customer, ["phone", "whatsapp", "contact_phone"]); }
 function customerAddress(customer: Customer) { return value(customer, ["address", "street_address", "logradouro"]); }
 function customerCity(customer: Customer) { return value(customer, ["city_state", "city_uf", "city", "municipio"]); }
+function customerDistrict(customer: Customer) {
+  const direct = value(customer, [
+    "district",
+    "neighborhood",
+    "bairro",
+    "address_district",
+    "address_neighborhood",
+    "address_bairro",
+  ]);
+  if (direct) return direct;
+
+  const address = customer.address;
+  if (address && typeof address === "object" && !Array.isArray(address)) {
+    const record = address as Record<string, unknown>;
+    for (const key of ["district", "neighborhood", "bairro"]) {
+      const found = record[key];
+      if (found !== null && found !== undefined && String(found).trim()) return String(found).trim();
+    }
+  }
+  return "";
+}
 function defaultItems(): LayoutItem[] { return DEFAULT_FIELDS.map((key) => ({ key, visible: true, fontSize: 12, bold: key === "name" || key === "volume", align: key === "company_logo" ? "center" : "left" })); }
 function readJobs(): PrintJob[] { try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]") as PrintJob[]; } catch { return []; } }
 
@@ -133,7 +154,7 @@ function LabelsPage() {
     setAddressLine(value(customer, ["address", "street_address", "logradouro"]) || customerAddress(customer));
     setAddressNumber(value(customer, ["address_number", "number", "numero"]));
     setAddressComplement(value(customer, ["address_complement", "complement"]));
-    setDistrict(value(customer, ["district", "neighborhood", "bairro"]));
+    setDistrict(customerDistrict(customer));
     setZipCode(value(customer, ["zip_code", "cep"]));
     setCity(value(customer, ["city", "municipio"]));
     setState(value(customer, ["state", "uf"]));
@@ -142,9 +163,10 @@ function LabelsPage() {
 
   function snapshotFor(customer: Customer) {
     const customerLogo = value(customer, ["logo_url", "logo", "image_url", "avatar_url"]);
-    const fullAddress = [addressLine, addressNumber, addressComplement, district].map((part) => part.trim()).filter(Boolean).join(", ");
+    const fullAddress = [addressLine, addressNumber, addressComplement].map((part) => part.trim()).filter(Boolean).join(", ");
+    const districtValue = district.trim() || customerDistrict(customer);
     const cityState = [city, state].map((part) => part.trim()).filter(Boolean).join(" - ") || customerCity(customer);
-    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: fullAddress, city_state: cityState, phone, order_reference: orderReference, volume: "", total_volumes: String(quantity), reference_code: referenceCode, observations, extra_text: extraText, company_logo: logoDataUrl || companyLogo || customerLogo };
+    return { name: customerName(customer), legal_name: value(customer, ["legal_name", "razao_social"]), address: [fullAddress, districtValue].filter(Boolean).join(" - "), district: districtValue, city_state: cityState, phone, order_reference: orderReference, volume: "", total_volumes: String(quantity), reference_code: referenceCode, observations, extra_text: extraText, company_logo: logoDataUrl || companyLogo || customerLogo };
   }
 
   function handleLogoUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -188,7 +210,7 @@ function LabelsPage() {
   }
 
   function reprint(job: PrintJob) {
-    setSelectedCustomer(job.customer); setAddressLine(job.snapshot.address || ""); setCity(job.snapshot.city_state || ""); setPhone(job.snapshot.phone || ""); setQuantity(job.totalVolumes); setOrderReference(job.orderReference); setReferenceCode(job.referenceCode); setObservations(job.observations); setExtraText(job.extraText); setSize({ label: job.template.name, widthMm: job.template.widthMm, heightMm: job.template.heightMm }); setItems(job.template.items); setSelectedVolumes(new Set(Array.from({ length: job.totalVolumes }, (_, i) => i + 1))); setPrinting(true);
+    setSelectedCustomer(job.customer); setAddressLine(job.snapshot.address || ""); setDistrict(job.snapshot.district || customerDistrict(job.customer)); setCity(job.snapshot.city_state || ""); setPhone(job.snapshot.phone || ""); setQuantity(job.totalVolumes); setOrderReference(job.orderReference); setReferenceCode(job.referenceCode); setObservations(job.observations); setExtraText(job.extraText); setSize({ label: job.template.name, widthMm: job.template.widthMm, heightMm: job.template.heightMm }); setItems(job.template.items); setSelectedVolumes(new Set(Array.from({ length: job.totalVolumes }, (_, i) => i + 1))); setPrinting(true);
   }
 
   function clearPrintHistory() {

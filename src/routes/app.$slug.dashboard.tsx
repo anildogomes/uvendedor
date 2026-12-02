@@ -156,11 +156,15 @@ function SearchPage() {
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
   const [searchMode, setSearchMode] = useState<"brands" | "categories">("brands");
+  const [searchFilter, setSearchFilter] = useState<SearchFilter>({ mode: "brands", value: null });
+  const [brand, setBrand] = useState<string | null>(null);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
+  const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [categoryViewMode, setCategoryViewMode] = useState<"all" | "category">("all");
   const categories = useQuery(categoriesQuery(currentCompanyId ?? ""));
   const categoryAssignments = useQuery({
     queryKey: ["category-assignments", currentCompanyId],
@@ -514,7 +518,10 @@ function SearchPage() {
   const clearSearch = () => {
     setQuery("");
     setDebounced("");
-    setSearchFilter((current) => ({ ...current, value: null }));
+    setSearchFilter({ mode: "brands", value: null });
+    setBrand(null);
+    setSelectedBrands([]);
+    setSelectedCategoryIds([]);
     setSelectedCategoryId(null);
     setSelectedLineId(null);
     setCategoryViewMode("all");
@@ -605,9 +612,9 @@ function SearchPage() {
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
     if (!results || results.length === 0) return null;
-    const filteredResults = selectedCategoryIds.size === 0
+    const filteredResults = selectedCategoryIds.length === 0
       ? results
-      : results.filter((product) => (categoryAssignments.data ?? []).some((assignment) => assignment.product_id === product.id && selectedCategoryIds.has(assignment.category_id)));
+      : results.filter((product) => (categoryAssignments.data ?? []).some((assignment) => assignment.product_id === product.id && selectedCategoryIds.includes(assignment.category_id)));
     if (filteredResults.length === 0) return [];
     const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
     const multiplier = selectedList
@@ -659,7 +666,7 @@ function SearchPage() {
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
               searchMode === "brands" ? (
                 <div className="flex min-w-0 items-center gap-1">
-                  <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
+                  <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); setBrand(filter.value); setSelectedBrands(filter.value ? [filter.value] : []); }} />
                 </div>
               ) : null
             }             tools={

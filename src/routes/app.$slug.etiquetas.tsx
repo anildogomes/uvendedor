@@ -185,19 +185,26 @@ function LabelsPage() {
     const logoItem = visibleItems.find((item) => item.key === "company_logo");
     const textItems = visibleItems.filter((item) => item.key !== "company_logo");
     const logo = snapshot.company_logo;
+    const isLandscape = template.widthMm === 297 && template.heightMm === 210;
+    const contentScale = isLandscape ? 2.15 : 1;
+    const logoMaxWidth = isLandscape ? "45%" : "70%";
+    const logoMaxHeight = isLandscape ? "62mm" : "25mm";
+    const contentGap = isLandscape ? "5mm" : "3mm";
+    const lineHeight = isLandscape ? 1.35 : 1.25;
     return (
-      <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: "4mm" }}>
-        <div className="label-content">
+      <article key={`${index}-${template.id}`} className="label-sheet" style={{ width: `${template.widthMm}mm`, height: `${template.heightMm}mm`, padding: isLandscape ? "8mm" : "4mm" }}>
+        <div className="label-content" style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "center", gap: isLandscape ? "4mm" : "0" }}>
           {logoItem && logo && (
-            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginBottom: "3mm", overflow: "hidden" }}>
-              <img src={logo} alt="Logo da empresa ou cliente" style={{ display: "block", maxWidth: "70%", maxHeight: "25mm", width: "auto", height: "auto", objectFit: "contain" }} />
+            <div style={{ display: "flex", justifyContent: "center", alignItems: "center", marginBottom: contentGap, overflow: "hidden", flexShrink: 0 }}>
+              <img src={logo} alt="Logo da empresa ou cliente" style={{ display: "block", maxWidth: logoMaxWidth, maxHeight: logoMaxHeight, width: "auto", height: "auto", objectFit: "contain" }} />
             </div>
           )}
           {textItems.map((item) => {
             let content = snapshot[item.key] || "";
             if (item.key === "volume") content = `${index}/${total}`;
             if (!content) return null;
-            return <p key={item.key} style={{ fontSize: `${item.fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight: 1.25, overflowWrap: "anywhere" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>;
+            const fontSize = Math.max(7, Math.min(28, item.fontSize)) * contentScale;
+            return <p key={item.key} style={{ fontSize: `${fontSize}pt`, fontWeight: item.bold ? 700 : 400, textAlign: item.align, margin: 0, lineHeight, overflowWrap: "anywhere", width: "100%" }}>{item.key === "volume" ? `VOLUME: ${content}` : content}</p>;
           })}
         </div>
       </article>

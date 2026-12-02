@@ -15,7 +15,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 
-function ProductImage({ src, fallbackSrc, alt }: { src: string; fallbackSrc?: string | null; alt: string }) {
+function ProductImage({ src, fallbackSrc, alt, contain = false }: { src: string; fallbackSrc?: string | null; alt: string; contain?: boolean }) {
   const [current, setCurrent] = useState(src);
   const lastGoodRef = useRef<string | null>(null);
   const attemptsRef = useRef(0);
@@ -43,7 +43,10 @@ function ProductImage({ src, fallbackSrc, alt }: { src: string; fallbackSrc?: st
       alt={alt}
       loading="lazy"
       decoding="async"
-      className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+      className={cn(
+        "h-full w-full transition duration-500",
+        contain ? "object-contain p-2" : "object-cover group-hover:scale-[1.04]",
+      )}
       onLoad={() => { lastGoodRef.current = current; }}
       onError={() => {
         if (!usedFallbackRef.current && fallbackSrc && current !== fallbackSrc) {
@@ -99,12 +102,12 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
     onChange(n);
   };
   return (
-    <div className="inline-flex h-8 shrink-0 items-center rounded-full bg-black/[0.04] p-0.5">
+    <div className="inline-flex h-8 shrink-0 items-center overflow-hidden rounded-lg border border-[#D9E2E8] bg-white p-0.5">
       <button
         type="button"
         aria-label="Diminuir"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition hover:bg-black/[0.06] hover:text-foreground disabled:opacity-40"
+        className="grid h-6 w-6 place-items-center rounded-md text-[#9AA8B5] transition hover:bg-[#F1F5F7] hover:text-[#17212B] disabled:opacity-35"
         disabled={value <= 1}
       >
         <Minus className="h-3 w-3" />
@@ -117,13 +120,13 @@ function QtyStepper({ value, onChange, max }: { value: number; onChange: (n: num
         value={value}
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
-        className="h-7 w-9 min-h-0! rounded-full border-0 bg-transparent px-0 text-center text-[13px] font-semibold tabular-nums shadow-none focus-visible:ring-0"
+        className="h-6 w-7 min-h-0! rounded-none border-0 bg-transparent px-0 text-center text-[11px] font-semibold tabular-nums shadow-none focus-visible:ring-0"
       />
       <button
         type="button"
         aria-label="Aumentar"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className="grid h-7 w-7 place-items-center rounded-full text-muted-foreground transition hover:bg-black/[0.06] hover:text-foreground"
+        className="grid h-6 w-6 place-items-center rounded-md text-[#9AA8B5] transition hover:bg-[#F1F5F7] hover:text-[#17212B]"
       >
         <Plus className="h-3 w-3" />
       </button>
@@ -257,13 +260,13 @@ export function ProductCard({
   return (
     <div
       className={cn(
-        "product-card group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground transition-shadow hover:shadow-md",
+        "product-card group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#D9E2E8] bg-white text-[#17212B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)]",
         className,
       )}
     >
       <div
         className={cn(
-          "relative aspect-[4/3] w-full overflow-hidden bg-muted",
+          "relative aspect-square w-full overflow-hidden bg-white",
           onEdit && "cursor-pointer",
         )}
         onClick={() => onEdit?.()}
@@ -273,21 +276,22 @@ export function ProductCard({
             src={product.image_thumbnail_url || product.image_url!}
             fallbackSrc={product.image_url}
             alt={product.name}
+            contain
           />
         ) : (
-          <div className="grid h-full w-full place-items-center text-muted-foreground">
+          <div className="grid h-full w-full place-items-center text-[#9AA8B5]">
             <Package className="h-8 w-8" />
           </div>
         )}
         {out && (
-          <span className="absolute left-2 top-2 rounded-md bg-destructive px-2 py-1 text-xs font-medium text-destructive-foreground">
+          <span className="absolute left-2 top-2 rounded-md bg-destructive px-2 py-1 text-[10px] font-semibold text-destructive-foreground">
             Esgotado
           </span>
         )}
         {mode === "manage" && onDelete && (
           <button
             onClick={(e) => { stop(e); onDelete(); }}
-            className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-md bg-background/90 text-destructive shadow-sm"
+            className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg bg-white/95 text-destructive shadow-sm"
             aria-label="Excluir"
           >
             <Trash2 className="h-4 w-4" />
@@ -295,48 +299,52 @@ export function ProductCard({
         )}
       </div>
 
-      <div className={cn("flex flex-1 flex-col p-3", onEdit && "cursor-pointer")} onClick={() => onEdit?.()}>
-        {product.brand && (
-          <p className="mb-1 truncate text-xs font-medium uppercase text-muted-foreground">
-            {product.brand}
-          </p>
-        )}
-        <p className="line-clamp-2 min-h-[2.5rem] text-sm font-semibold leading-tight" title={product.name}>
-          {product.name}
-        </p>
+      <div className={cn("flex min-h-0 flex-1 flex-col px-2.5 pb-2.5 pt-2", onEdit && "cursor-pointer")} onClick={() => onEdit?.()}>
         {product.sku && (
-          <p className="mt-1 truncate font-mono text-xs text-muted-foreground">
-            Ref: {product.sku}
-          </p>
+          <div className="mb-1.5 flex justify-center">
+            <span className="max-w-full truncate rounded-md bg-[#E8F8EE] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#159447]">
+              REF: {product.sku}
+            </span>
+          </div>
         )}
 
+        <p className="line-clamp-2 min-h-[2.25rem] text-center text-[12px] font-semibold leading-[1.35] text-[#17212B] sm:text-[13px]" title={product.name}>
+          {product.name}
+        </p>
+
         {mode !== "manage" && !out && showPrice && (
-          <p className="mt-3 text-lg font-semibold tabular-nums">
+          <p className="mt-2 text-[15px] font-semibold tabular-nums text-[#F04438] sm:text-base">
             {brl.format(Number(product.price))}
           </p>
         )}
 
         {showStock && product.stock != null && mode !== "manage" && (
-          <p className={cn("mt-1 text-xs", out ? "text-destructive" : "text-muted-foreground")}>
-            {out ? "Avisar-me quando chegar" : `${product.stock} em estoque`}
+          <p className={cn("mt-1 text-[10px]", out ? "text-destructive" : "text-[#8795A1]")}>
+            {out ? "Avisar-me quando chegar" : `${product.stock} un.`}
           </p>
         )}
 
         {mode !== "manage" && (
-          <div className="mt-auto flex items-center gap-2 pt-3" onClick={stop}>
-            {out ? (
-              <Button size="sm" variant="outline" className="w-full gap-1.5" onClick={() => setNotifyOpen(true)}>
-                <BellRing className="h-3.5 w-3.5" /> Avise-me
-              </Button>
-            ) : (
-              <>
-                <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                <Button size="sm" className="min-w-0 flex-1" onClick={() => onAdd?.(qty)}>
-                  <span className="truncate">Adicionar</span>
+          <>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[10px] text-[#8795A1]">
+              <span className="min-w-0 truncate font-medium uppercase">{product.brand || "—"}</span>
+              <span className="shrink-0">{qty} un.</span>
+            </div>
+            <div className="mt-2 flex items-center gap-1.5" onClick={stop}>
+              {out ? (
+                <Button size="sm" variant="outline" className="h-8 w-full gap-1 rounded-lg border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
+                  <BellRing className="h-3.5 w-3.5" /> Avise-me
                 </Button>
-              </>
-            )}
-          </div>
+              ) : (
+                <>
+                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
+                  <Button size="sm" className="h-8 min-w-0 flex-1 rounded-lg bg-[#25B35A] px-2 text-[10px] font-semibold text-white shadow-sm hover:bg-[#1E9E4D] sm:text-[11px]" onClick={() => onAdd?.(qty)}>
+                    <span className="truncate">ADICIONAR</span>
+                  </Button>
+                </>
+              )}
+            </div>
+          </>
         )}
       </div>
 

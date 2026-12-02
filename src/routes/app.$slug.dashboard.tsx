@@ -1,10 +1,11 @@
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
+import { ProductCategoryFilter } from "@/components/product-category-filter";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
 import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,8 @@ import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
+import { useQuery } from "@tanstack/react-query";
+import { assignmentsQuery, categoriesQuery } from "@/lib/product-categories-query";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 const BRAND_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -155,6 +158,20 @@ function SearchPage() {
   const brand = searchFilter.value;
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const categories = useQuery(categoriesQuery(currentCompanyId ?? ""));
+  const productIds = (results ?? []).map((product) => product.id);
+  const categoryAssignments = useQuery(assignmentsQuery(currentCompanyId ?? "", productIds));
+  const categoryById = useMemo(() => new Map((categories.data ?? []).map((category) => [category.id, category])), [categories.data]);
+  const selectedCategory = selectedCategoryId ? categoryById.get(selectedCategoryId) : null;
+  const selectedCategoryIds = useMemo(() => {
+    if (!selectedCategory) return new Set<string>();
+    const ids = new Set<string>([selectedCategory.id]);
+    for (const category of categories.data ?? []) {
+      if (category.parent_id === selectedCategory.id) ids.add(category.id);
+    }
+    return ids;
+  }, [categories.data, selectedCategory]);
   const [priceList, setPriceList] = useState<string | null>(null);
   const [hidePrice, setHidePrice] = useState(false);
   const [availability, setAvailability] = useState<"available" | "all">("available");
@@ -480,6 +497,7 @@ function SearchPage() {
     setQuery("");
     setDebounced("");
     setSearchFilter((current) => ({ ...current, value: null }));
+    setSelectedCategoryId(null);
     setResults(null);
   };
 
@@ -511,7 +529,7 @@ function SearchPage() {
   // Busca principal: texto E marca selecionada
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (!debounced && !brand) {
+    if (!debounced && !brand && !selectedCategoryId) {
       setResults(null);
       return;
     }
@@ -558,18 +576,22 @@ function SearchPage() {
     })();
     
     return () => { cancelled = true; };
-  }, [debounced, brand, categoryRevision, availability, currentCompanyId]);
+  }, [debounced, brand, selectedCategoryId, categoryRevision, availability, currentCompanyId]);
 
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
     if (!results || results.length === 0) return null;
+    const filteredResults = selectedCategoryIds.size === 0
+      ? results
+      : results.filter((product) => (categoryAssignments.data ?? []).some((assignment) => assignment.product_id === product.id && selectedCategoryIds.has(assignment.category_id)));
+    if (filteredResults.length === 0) return [];
     const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
     const multiplier = selectedList
       ? selectedList.adjustment_type === "DECREASE"
         ? 1 - selectedList.adjustment_percent / 100
         : 1 + selectedList.adjustment_percent / 100
       : 1;
-    const adjusted = multiplier === 1 ? results : results.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+    const adjusted = multiplier === 1 ? filteredResults : filteredResults.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
     return applySortToList(adjusted, sortBy);
   })();
 
@@ -596,8 +618,16 @@ function SearchPage() {
         <div className="mx-auto flex w-full max-w-4xl justify-center">
         <div className="w-full">
         <div className="space-y-2">
-            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery} filter={
-              <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
+            <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
+              <div className="flex min-w-0 items-center gap-1">
+                <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); }} />
+                <ProductCategoryFilter
+                  categories={categories.data ?? []}
+                  loading={categories.isPending}
+                  value={selectedCategoryId}
+                  onChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
+                />
+              </div>
             }             tools={
             <>
               <Popover>

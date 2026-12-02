@@ -884,6 +884,14 @@ iframe[src*="lovable.dev/badge"] {
     flex: 0 0 1.5rem !important;
   }
 
+  /* No CRM, remove exclusivamente a borda do campo numérico interno.
+     A estrutura visual do seletor de quantidade é preservada. */
+  .dashboard-results-grid .product-card .product-card-actions input {
+    border-width: 0 !important;
+    border-style: none !important;
+    box-shadow: none !important;
+  }
+
   .product-card .product-card-actions > button {
     display: inline-flex !important;
     flex: 1 1 auto !important;

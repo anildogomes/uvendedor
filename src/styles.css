@@ -780,3 +780,16 @@ iframe[src*="lovable.dev/badge"] {
   height: 0 !important;
 }
 /* NEXUS-PRO:WATERMARK-HIDE:END */
+
+/* Grade de resultados do Dashboard: 2 colunas no mobile, 4 a partir de lg.
+   Fica após os ajustes globais do tema iOS 9 para não ser sobrescrita
+   pela regra que colapsa grids de 2+ colunas em telas pequenas. */
+.ios9-page .dashboard-results-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (min-width: 1024px) {
+  .ios9-page .dashboard-results-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

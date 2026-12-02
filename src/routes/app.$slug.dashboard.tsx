@@ -155,11 +155,9 @@ function SearchPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
-  const [searchFilter, setSearchFilter] = useState<SearchFilter>({ mode: "brands", value: null });
   const [searchMode, setSearchMode] = useState<"brands" | "categories">("brands");
-  const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
-  const [categoryViewMode, setCategoryViewMode] = useState<"all" | "category">("all");
-  const brand = searchMode === "brands" ? searchFilter.value : null;
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [brandOptions, setBrandOptions] = useState<string[]>([]);
   const [allBrands, setAllBrands] = useState<string[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -171,13 +169,9 @@ function SearchPage() {
     ),
   });
   const categoryById = useMemo(() => new Map((categories.data ?? []).map((category) => [category.id, category])), [categories.data]);
-  const selectedCategory = selectedCategoryId ? categoryById.get(selectedCategoryId) : null;
-  const selectedCategoryIds = useMemo(() => {
-    if (searchMode !== "categories") return new Set<string>();
-    if (!selectedCategory && !selectedLineId) return new Set<string>();
-    const rootId = selectedCategory?.id ?? selectedLineId;
-    if (!rootId) return new Set<string>();
-    const ids = new Set<string>([rootId]);
+  const effectiveCategoryIds = useMemo(() => {
+    if (searchMode !== "categories" || selectedCategoryIds.length === 0) return new Set<string>();
+    const ids = new Set<string>(selectedCategoryIds);
     let changed = true;
     while (changed) {
       changed = false;
@@ -189,7 +183,13 @@ function SearchPage() {
       }
     }
     return ids;
-  }, [categories.data, searchMode, selectedCategory, selectedLineId]);
+  }, [categories.data, searchMode, selectedCategoryIds]);
+  const selectedProductIds = useMemo(() => {
+    if (effectiveCategoryIds.size === 0) return [];
+    return Array.from(new Set((categoryAssignments.data ?? [])
+      .filter((assignment) => effectiveCategoryIds.has(assignment.category_id))
+      .map((assignment) => assignment.product_id)));
+  }, [categoryAssignments.data, effectiveCategoryIds]);
   const [priceList, setPriceList] = useState<string | null>(null);
   const [hidePrice, setHidePrice] = useState(false);
   const [availability, setAvailability] = useState<"available" | "all">("available");
@@ -549,7 +549,7 @@ function SearchPage() {
   // Busca principal: texto E marca selecionada
   useEffect(() => {
     if (!currentCompanyId) return;
-    if (!debounced && !brand && !selectedLineId && !selectedCategoryId) {
+    if (!debounced && selectedBrands.length === 0 && selectedCategoryIds.length === 0) {
       setResults(null);
       return;
     }
@@ -573,9 +573,13 @@ function SearchPage() {
           }
         }
 
-        // Filtro por marca
-        if (brand) {
-          req = req.eq("brand", brand);
+        // Filtros OR de marcas e categorias, preservando a empresa autenticada.
+        if (selectedBrands.length > 0) {
+          const values = selectedBrands.map((value) => `"${value.replace(/"/g, "")}"`).join(",");
+          req = req.or(`brand.in.(${values})`);
+        }
+        if (selectedProductIds.length > 0) {
+          req = req.in("id", selectedProductIds);
         }
 
         // Filtro disponibilidade
@@ -596,7 +600,7 @@ function SearchPage() {
     })();
     
     return () => { cancelled = true; };
-  }, [debounced, brand, selectedLineId, selectedCategoryId, categoryRevision, availability, currentCompanyId, searchMode]);
+  }, [debounced, selectedBrands, selectedCategoryIds, selectedProductIds, categoryRevision, availability, currentCompanyId, searchMode]);
 
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {

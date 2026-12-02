@@ -88,7 +88,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
-            <DropdownMenuLabel>Navegar</DropdownMenuLabel>
+            <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
             <DropdownMenuItem asChild>
               <Link to="/app/$slug/orders" params={{ slug }} className="flex items-center gap-2">
                 <FileText className="h-4 w-4" /> Vendas

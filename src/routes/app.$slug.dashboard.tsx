@@ -790,7 +790,6 @@ function SearchPage() {
             )}>
               {sortedProducts.map((p) => (
                 <div key={p.id} className="relative group min-w-0">
-                  {isOwner && !selectMode && <Button size="icon" variant="outline" className="absolute right-2 top-2 z-20 h-7 w-7 bg-background" aria-label={`Organizar categorias de ${p.name}`} title="Organizar categorias" onClick={() => setCategoryProducts([p.id])}><Tag className="h-3.5 w-3.5" /></Button>}
                   {selectMode && (
                     <button
                       type="button"

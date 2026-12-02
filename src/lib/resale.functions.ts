@@ -41,19 +41,10 @@ export const listResaleBrands = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { fetchAllRows } = await import("./fetch-all-rows");
-    const rows = await fetchAllRows<{ brand: string | null }>(() =>
-      supabaseAdmin
-        .from("visible_products")
-        .select("id, brand")
-        .eq("company_id", data.sourceCompanyId)
-        .eq("hidden", false)
-        .not("brand", "is", null)
-        .not("brand", "eq", ""),
-    );
-    return Array.from(
-      new Set((rows ?? []).map((r: { brand: string | null }) => r.brand).filter((b): b is string => !!b && b.trim() !== "")),
-    ).sort((a, b) => a.localeCompare(b));
+    const { data: facets, error } = await supabaseAdmin.rpc("company_catalog_facets", { _company: data.sourceCompanyId });
+    if (error) throw error;
+    const facetData = facets as { brands?: string[] } | null;
+    return (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
   });
 
 export const searchResaleProducts = createServerFn({ method: "POST" })

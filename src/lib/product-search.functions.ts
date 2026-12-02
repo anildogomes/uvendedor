@@ -93,26 +93,10 @@ export async function sharedProductSearch(
  * Carrega todas as marcas distintas dos produtos de uma empresa.
  * Usado para popular o dropdown de filtro de marcas.
  */
-export async function loadCompanyBrands(companyId: string, includeHidden = false): Promise<string[]> {
-  const { fetchAllRows } = await import("./fetch-all-rows");
-  const data = await fetchAllRows<{ brand: string | null }>(() => {
-    let req = supabase
-      .from("visible_products")
-      .select("id, brand")
-      .eq("company_id", companyId)
-      .not("brand", "is", null)
-      .not("brand", "eq", "");
-    if (!includeHidden) req = req.eq("hidden", false);
-    return req;
-  }).catch(() => null);
-
-  if (!data) return [];
-
-  return Array.from(
-    new Set(
-      data
-        .map((r) => r.brand)
-        .filter((v): v is string => !!v && String(v).trim() !== ""),
-    ),
-  ).sort((a, b) => a.localeCompare(b));
+export async function loadCompanyBrands(companyId: string, _includeHidden = false): Promise<string[]> {
+  // visible_products already excludes hidden products, as before.
+  const { data, error } = await supabase.rpc("company_catalog_facets", { _company: companyId });
+  if (error) throw error;
+  const facets = data as { brands?: string[] } | null;
+  return (facets?.brands ?? []).sort((a, b) => a.localeCompare(b));
 }

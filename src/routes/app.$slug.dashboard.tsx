@@ -70,32 +70,17 @@ async function getBrands(companyId: string, term = ""): Promise<string[]> {
   if (existingRequest) return existingRequest;
 
   const request = (async () => {
-    let query = supabase
-      .from("crm_categorized_products")
-      .select("brand")
-      .eq("company_id", companyId)
-      .eq("hidden", false)
-      .not("brand", "is", null)
-      .not("brand", "eq", "")
-      .distinct();
-
-    const normalizedTerm = term.trim();
-    if (normalizedTerm) {
-      const tokens = normalizedTerm.split(/\s+/).filter(Boolean);
-      for (const token of tokens) {
-        const safe = token.replace(/[,()]/g, " ");
-        query = query.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
-      }
-    }
-
-    const { data, error } = await query;
+    const { data, error } = await supabase.rpc("company_search_brands", {
+      _company: companyId,
+      _term: term.trim().replace(/[,()]/g, " "),
+    });
     if (error) {
       if (brandRequests.get(key) === request) brandRequests.delete(key);
       throw error;
     }
 
     const brands = Array.from(
-      new Set((data ?? []).map((row) => row.brand).filter((value): value is string => !!value?.trim())),
+      new Set((Array.isArray(data) ? data : []).filter((value): value is string => typeof value === "string" && !!value.trim())),
     )
       .map((value) => value.trim())
       .sort((a, b) => a.localeCompare(b));

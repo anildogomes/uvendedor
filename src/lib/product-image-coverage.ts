@@ -33,3 +33,21 @@ export function imageCoverageByBrand(products: ImageCoverageProduct[]): ImageCov
   return Array.from(groups, ([brand, rows]) => summarizeImageCoverage(rows, brand))
     .sort((a, b) => a.brand.localeCompare(b.brand, "pt-BR"));
 }
+
+export interface ImageCoverageCount {
+  brand: string | null;
+  total: number;
+  with_image: number;
+}
+
+/** Merge database aggregates without downloading individual products or image URLs. */
+export function mergeImageCoverageCounts(rows: ImageCoverageCount[], brand = "Todas as marcas"): ImageCoverage {
+  const total = rows.reduce((sum, row) => sum + row.total, 0);
+  const withImage = rows.reduce((sum, row) => sum + row.with_image, 0);
+  const missingImage = total - withImage;
+  return {
+    brand, total, withImage, missingImage,
+    withImagePercent: total ? (withImage / total) * 100 : 0,
+    missingImagePercent: total ? (missingImage / total) * 100 : 0,
+  };
+}

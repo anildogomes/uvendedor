@@ -1,4 +1,3 @@
-import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -147,15 +146,7 @@ function BrandsPage() {
     setLoadError(null);
 
     const [productsResult, logosResult, suppliersResult] = await Promise.all([
-      fetchAllRows(() =>
-        supabase
-          .from("products")
-          .select("id, brand, stock")
-          .eq("company_id", currentCompanyId)
-          .not("brand", "is", null)
-          .not("brand", "eq", ""),
-      ).then((data) => ({ data, error: null as { message: string } | null }))
-        .catch((e: Error) => ({ data: null, error: { message: e.message } })),
+      supabase.rpc("company_brand_stats", { _company: currentCompanyId }),
       supabase
         .from("brand_logos")
         .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at, hidden_from_store")
@@ -188,7 +179,7 @@ function BrandsPage() {
       return;
     }
 
-    const productBrands = (productsResult.data ?? []) as ProductBrandRow[];
+    const productBrands = (productsResult.data ?? []) as unknown as { brand: string; total: number; in_stock: number }[];
     const logos = (logosResult.data ?? []) as BrandLogo[];
     const productNames = new Map<string, string>();
     const stockByBrand = new Map<string, boolean>();
@@ -200,8 +191,8 @@ function BrandsPage() {
       const key = normalizeBrandName(displayName);
       if (!key) continue;
       if (!productNames.has(key)) productNames.set(key, displayName);
-      if (product.stock == null || Number(product.stock) > 0) stockByBrand.set(key, true);
-      countByBrand.set(key, (countByBrand.get(key) ?? 0) + 1);
+      if (product.in_stock > 0) stockByBrand.set(key, true);
+      countByBrand.set(key, (countByBrand.get(key) ?? 0) + product.total);
     }
 
     const logoByBrand = new Map<string, BrandLogo>();

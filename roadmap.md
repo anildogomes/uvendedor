@@ -27,3 +27,5 @@
 - [x] Mover Loja Virtual do menu lateral para “Personalizar loja” no ícone de loja do cabeçalho, preservando Ver loja, Copiar link, QR Code e as permissões existentes.
 - [x] Corrigir somente os alertas selecionados de limpeza de auditoria e listagem de logos: rotina antiga removida do Supabase, duas regras públicas substituídas por leitura do proprietário da empresa, testes de isolamento executados na migração.
 - [ ] Corrigir o alerta selecionado de acesso financeiro — depende de autorização para restringir custos e pedidos fechados, pois isso afeta cadastro, importação e trabalho da equipe em Pedidos.
+
+- [ ] Corrigir lentidão nas páginas: agregações do catálogo no banco e índices de notificações; verificar consultas e navegação.

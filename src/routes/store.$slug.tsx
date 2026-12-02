@@ -88,31 +88,11 @@ export const Route = createFileRoute("/store/$slug")({
     }
 
     // Carrega marcas e categorias em paralelo para não bloquear a montagem da loja.
-    const { fetchAllRows } = await import("@/lib/fetch-all-rows");
-    const [brandRows, catRows] = await Promise.all([
-      fetchAllRows(() =>
-        supabase
-          .from("visible_products")
-          .select("id, brand")
-          .eq("company_id", company.id)
-          .eq("hidden" as any, false)
-          .not("brand", "is", null),
-      ).catch(() => []),
-      fetchAllRows(() =>
-        supabase
-          .from("visible_products")
-          .select("id, category")
-          .eq("company_id", company.id)
-          .eq("hidden" as any, false)
-          .not("category", "is", null),
-      ).catch(() => []),
-    ]);
-    const allBrands = Array.from(
-      new Set((brandRows ?? []).map((r: any) => r.brand).filter((v: any): v is string => !!v && String(v).trim() !== "")),
-    ).sort((a, b) => a.localeCompare(b));
-    const allCategories = Array.from(
-      new Set((catRows ?? []).map((r: any) => r.category).filter((v: any): v is string => !!v && String(v).trim() !== "")),
-    ).sort((a, b) => a.localeCompare(b));
+    const { data: facets, error: facetsError } = await supabase.rpc("company_catalog_facets", { _company: company.id });
+    if (facetsError) throw facetsError;
+    const facetData = facets as { brands?: string[]; categories?: string[] } | null;
+    const allBrands = (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
+    const allCategories = (facetData?.categories ?? []).sort((a, b) => a.localeCompare(b));
 
     // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase

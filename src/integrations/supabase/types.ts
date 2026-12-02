@@ -2398,7 +2398,10 @@ export type Database = {
           user_name: string
         }[]
       }
+      company_brand_stats: { Args: { _company: string }; Returns: Json }
+      company_catalog_facets: { Args: { _company: string }; Returns: Json }
       company_has_members: { Args: { _company: string }; Returns: boolean }
+      company_image_coverage: { Args: { _company: string }; Returns: Json }
       company_image_uploads: {
         Args: { _company: string; _from: string; _to: string }
         Returns: {
@@ -2407,6 +2410,10 @@ export type Database = {
           user_id: string
           user_name: string
         }[]
+      }
+      company_search_brands: {
+        Args: { _company: string; _term?: string }
+        Returns: Json
       }
       consolidate_company_traffic: { Args: { _date?: string }; Returns: Json }
       count_audit_log: { Args: Record<PropertyKey, never>; Returns: number }

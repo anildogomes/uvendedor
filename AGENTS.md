@@ -13,7 +13,7 @@
 - Enlarged product images open through the shared ImageLightbox component instead of a page-local modal, so store grid and list views behave the same way.
 - Team invitations use a focused creation dialog and shared InviteShare controls for new and pending invites; keep role mapping in team-invites so simplification does not change access semantics.
 - Catalog discovery uses the security-invoker visible_products view; management and historical reads retain products so hiding brands never deletes data or changes financial reports.
-- Dashboard image coverage uses paginated visible-catalog reads scoped to the active company and pure per-brand aggregation, independent of text and stock filters, so totals remain complete.
+- Catalog totals and facets use security-invoker JSON aggregation RPCs with existing RLS; never paginate the entire catalog just to populate brands, categories, or image totals, because repeated full downloads overload the database.
 - CRM navigation rows live in CrmNavRow and use sidebar tokens; mobile drawer labels remain expanded independently of the saved desktop collapse state so navigation stays readable.
 - Storefront customization is linked from the shared CRM header store dropdown, not the sidebar; retain its existing route guard so moving navigation does not change access.
 - Dashboard uploader counts use foreground polling and paginated reads of the membership-checked RPC, which filters anonymous events before pagination and sorts deterministically; this updates all members without exposing audit logs or allowing anonymous restoration events to bury actual uploads.

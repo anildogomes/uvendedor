@@ -2,8 +2,8 @@ import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Image, ImageOff, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { fetchAllRows } from "@/lib/fetch-all-rows";
-import { imageCoverageByBrand, summarizeImageCoverage, type ImageCoverageProduct } from "@/lib/product-image-coverage";
+
+import { mergeImageCoverageCounts, type ImageCoverageCount } from "@/lib/product-image-coverage";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -23,13 +23,20 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
     queryKey,
     enabled: Boolean(companyId),
     staleTime: 30_000,
-    queryFn: () => fetchAllRows<ImageCoverageProduct>(() => supabase
-      .from("visible_products")
-      .select("id, brand, image_url")
-      .eq("company_id", companyId ?? "")),
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: false,
+    queryFn: async (): Promise<ImageCoverageCount[]> => {
+      if (!companyId) return [];
+      const { data, error } = await supabase.rpc("company_image_coverage", { _company: companyId });
+      if (error) throw error;
+      return (data ?? []) as unknown as ImageCoverageCount[];
+    },
   });
   useEffect(() => {
-    if (revision > 0) void queryClient.invalidateQueries({ queryKey: ["product-image-coverage", companyId] });
+    if (revision <= 0) return;
+    // Bulk imports must not start a full refresh for every realtime batch.
+    const timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["product-image-coverage", companyId] }), 1000);
+    return () => clearTimeout(timer);
   }, [revision, companyId, queryClient]);
 
   if (!companyId) return null;
@@ -42,9 +49,15 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
       </Button>
     </div>
   );
-  const products = data ?? [];
-  const summary = summarizeImageCoverage(selectedBrand ? products.filter((p) => p.brand === selectedBrand) : products, selectedBrand ?? undefined);
-  const brands = imageCoverageByBrand(products);
+  const counts = data ?? [];
+  const summary = mergeImageCoverageCounts(selectedBrand ? counts.filter((row) => row.brand === selectedBrand) : counts, selectedBrand ?? "Todas as marcas");
+  const groups = new Map<string, ImageCoverageCount[]>();
+  for (const row of counts) {
+    const brand = row.brand?.trim() || "Sem marca";
+    groups.set(brand, [...(groups.get(brand) ?? []), row]);
+  }
+  const brands = Array.from(groups, ([brand, rows]) => mergeImageCoverageCounts(rows, brand))
+    .sort((a, b) => a.brand.localeCompare(b.brand, "pt-BR"));
 
   return (
     <section aria-label="Imagens dos produtos" className="h-full min-w-0 rounded-2xl border border-border/60 bg-card/70 p-3 text-foreground shadow-sm backdrop-blur">

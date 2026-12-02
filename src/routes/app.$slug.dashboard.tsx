@@ -1,5 +1,4 @@
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
-import { ProductCategoryFilter } from "@/components/product-category-filter";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
@@ -651,11 +650,20 @@ function SearchPage() {
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              searchMode === "brands" ? (
-                <div className="flex min-w-0 items-center gap-1">
-                  <DashboardSearchFilter filter={searchFilter} brands={brandOptions} onChange={(filter) => { setSelected(new Set()); setSearchFilter(filter); setBrand(filter.value); setSelectedBrands(filter.value ? [filter.value] : []); }} />
-                </div>
-              ) : null
+              <div className="flex min-w-0 items-center gap-1">
+                <DashboardSearchFilter
+                  mode={searchMode}
+                  categories={categories.data ?? []}
+                  assignments={categoryAssignments.data ?? []}
+                  brands={brandOptions}
+                  selectedBrands={selectedBrands}
+                  selectedCategoryIds={selectedCategoryIds}
+                  loading={categories.isPending || categoryAssignments.isPending}
+                  onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+                  onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
+                  onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
+                />
+              </div>
             }             tools={
             <>
               <Popover>
@@ -732,21 +740,7 @@ function SearchPage() {
               </Button>
             </>
             } />
-            {searchMode === "categories" && (
-              <div className="lg:hidden">
-                <ProductCategoryFilter
-                  categories={categories.data ?? []}
-                  assignments={categoryAssignments.data ?? []}
-                  loading={categories.isPending || categoryAssignments.isPending}
-                  selectedLineId={selectedLineId}
-                  selectedCategoryId={selectedCategoryId}
-                  viewMode={categoryViewMode}
-                  onLineChange={(lineId) => { setSelected(new Set()); setSelectedLineId(lineId); setSelectedCategoryId(null); setCategoryViewMode("all"); }}
-                  onCategoryChange={(categoryId) => { setSelected(new Set()); setSelectedCategoryId(categoryId); }}
-                  onViewModeChange={(mode) => { setSelected(new Set()); setCategoryViewMode(mode); if (mode === "all") setSelectedCategoryId(null); }}
-                />
-              </div>
-            )}
+
           </div>
         </div>
         </div>

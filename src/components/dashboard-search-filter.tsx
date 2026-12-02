@@ -1,25 +1,99 @@
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
+import { useMemo, useState } from "react";
+import { ChevronDown, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DashboardSearchSelector } from "@/components/dashboard-search-selector";
+import type { ProductCategory } from "@/lib/product-categories";
+
+type SelectionMode = "brands" | "categories";
 
 export interface DashboardSearchFilterProps {
-  filter: SearchFilter;
+  mode: SelectionMode;
+  categories: ProductCategory[];
+  assignments: Array<{ product_id: string; category_id: string }>;
   brands: string[];
-  onChange: (filter: SearchFilter) => void;
+  selectedBrands: string[];
+  selectedCategoryIds: string[];
+  loading?: boolean;
+  onModeChange: (mode: SelectionMode) => void;
+  onBrandsChange: (brands: string[]) => void;
+  onCategoriesChange: (categoryIds: string[]) => void;
 }
 
-export function DashboardSearchFilter({ filter, brands, onChange }: DashboardSearchFilterProps) {
-  const brandOptions = Array.from(new Set([...brands, ...(filter.value ? [filter.value] : [])]));
+export function DashboardSearchFilter({
+  mode,
+  categories,
+  assignments,
+  brands,
+  selectedBrands,
+  selectedCategoryIds,
+  loading = false,
+  onModeChange,
+  onBrandsChange,
+  onCategoriesChange,
+}: DashboardSearchFilterProps) {
+  const [open, setOpen] = useState(false);
+  const [brandQuery, setBrandQuery] = useState("");
+
+  const visibleBrands = useMemo(() => {
+    const term = brandQuery.trim().toLocaleLowerCase();
+    if (!term) return brands;
+    return brands.filter((brand) => brand.toLocaleLowerCase().includes(term));
+  }, [brandQuery, brands]);
+
+  const activeCount = mode === "brands"
+    ? selectedBrands.length
+    : selectedCategoryIds.length;
+
   return (
-    <div className="w-auto min-w-0 max-w-[8rem] sm:max-w-[12rem]">
-      <Select value={filter.value ?? "__all"} onValueChange={(value) => onChange({ mode: "brands", value: value === "__all" ? null : value })}>
-        <SelectTrigger aria-label="Escolher marca" style={{ border: 0, outline: "none", boxShadow: "none" }} className="h-10 min-w-0 gap-1 border-0 bg-transparent px-1 text-sm font-normal text-black shadow-none outline-none ring-0 focus:ring-0 focus:ring-offset-0 focus-visible:outline-none focus-visible:ring-0 sm:px-2 sm:text-base [&>span]:truncate [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-black [&>svg]:opacity-100">
-          <SelectValue placeholder="Marcas" />
-        </SelectTrigger>
-        <SelectContent className="max-w-[calc(100vw-2rem)]">
-          <SelectItem value="__all">Marcas</SelectItem>
-          {brandOptions.map((brand) => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-10 shrink-0 gap-1 rounded-full px-2 text-sm font-semibold text-black hover:bg-transparent hover:bg-black/5 sm:px-3"
+          aria-label="Navegar por marcas ou categorias"
+        >
+          Navegar
+          <ChevronDown className="h-4 w-4" />
+          {activeCount > 0 && (
+            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#0A84FF] px-1.5 text-[10px] font-bold text-white">
+              {activeCount}
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        side="bottom"
+        className="w-[min(24rem,calc(100vw-1rem))] rounded-2xl border-[#E2E8F0] bg-white p-2 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
+      >
+        {mode === "brands" && (
+          <div className="relative mb-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#94A3B8]" />
+            <input
+              type="search"
+              value={brandQuery}
+              onChange={(event) => setBrandQuery(event.target.value)}
+              placeholder="Buscar marca..."
+              aria-label="Buscar marca"
+              className="h-10 w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] pl-9 pr-3 text-sm outline-none transition focus:border-[#0A84FF] focus:ring-1 focus:ring-[#0A84FF]"
+            />
+          </div>
+        )}
+        <DashboardSearchSelector
+          categories={categories}
+          assignments={assignments}
+          brands={visibleBrands}
+          mode={mode}
+          selectedBrands={selectedBrands}
+          selectedCategoryIds={selectedCategoryIds}
+          loading={loading}
+          onModeChange={onModeChange}
+          onBrandsChange={onBrandsChange}
+          onCategoriesChange={onCategoriesChange}
+        />
+      </PopoverContent>
+    </Popover>
   );
 }

@@ -335,7 +335,7 @@ export function ProductCard({
 
         {mode !== "manage" && (
           <>
-            <div className="product-card-actions mt-2 grid w-full min-w-0 grid-cols-[minmax(0,5.25rem)_minmax(0,1fr)] items-center gap-1.5 overflow-visible sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-2" onClick={stop}>
+            <div className="product-card-actions mt-2 flex w-full min-w-0 items-center gap-1.5 overflow-visible sm:gap-2" onClick={stop}>
               {out ? (
                 <Button size="sm" variant="outline" className="h-8 w-full min-w-0 gap-1 rounded-lg border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
                   <BellRing className="h-3.5 w-3.5" /> Avise-me
@@ -343,7 +343,7 @@ export function ProductCard({
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact />
-                  <Button size="sm" className="h-8 w-full min-w-0 rounded-lg bg-[#25B35A] px-1 text-[9px] font-semibold text-white shadow-sm hover:bg-[#1E9E4D] sm:px-2 sm:text-[11px]" onClick={() => onAdd?.(qty)}>
+                  <Button size="sm" className="h-8 min-w-0 flex-1 rounded-lg bg-[#25B35A] px-1 text-[9px] font-semibold text-white shadow-sm hover:bg-[#1E9E4D] sm:px-2 sm:text-[11px]" onClick={() => onAdd?.(qty)}>
                     <span className="block w-full truncate text-center leading-none">ADICIONAR</span>
                   </Button>
                 </>

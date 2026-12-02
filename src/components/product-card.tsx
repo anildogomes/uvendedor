@@ -334,7 +334,7 @@ export function ProductCard({
 
         {mode !== "manage" && (
           <>
-            <div className="mt-2 flex flex-col gap-1.5 min-[380px]:flex-row min-[380px]:items-center" onClick={stop}>
+            <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5" onClick={stop}>
               {out ? (
                 <Button size="sm" variant="outline" className="h-8 w-full gap-1 rounded-lg border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
                   <BellRing className="h-3.5 w-3.5" /> Avise-me

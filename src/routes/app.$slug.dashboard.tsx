@@ -606,6 +606,20 @@ function SearchPage() {
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-72 space-y-4 p-4">
                   <div className="space-y-2">
+                    <p className="text-xs font-semibold text-[#64748B]">Lista de preços</p>
+                    <Select value={priceList ?? "__none"} onValueChange={(v) => setPriceList(v === "__none" ? null : v)}>
+                      <SelectTrigger className="h-9 w-full rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-xs">
+                        <SelectValue placeholder="Padrão" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none">Padrão</SelectItem>
+                        {priceListOptions.map((pl) => (
+                          <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
                     <p className="text-xs font-semibold text-[#64748B]">Estoque</p>
                     <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] p-0.5">
                       <button type="button" onClick={() => setAvailability("available")} className={cn("flex-1 rounded-full px-3 py-1.5 text-xs font-medium transition", availability === "available" ? "bg-white text-[#1E293B] shadow-sm" : "text-[#64748B]")}>Disponível</button>
@@ -638,7 +652,7 @@ function SearchPage() {
                 >
                   <div className="relative">
                     <Eye className="h-5 w-5" />
-                    {(hidePrice || priceList) && (
+                    {hidePrice && (
                       <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-primary" />
                     )}
                   </div>
@@ -650,20 +664,6 @@ function SearchPage() {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-[#1E293B]">Ocultar preços</span>
                     <Switch checked={hidePrice} onCheckedChange={setHidePrice} />
-                  </div>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-[#64748B]">Lista de preços</p>
-                    <Select value={priceList ?? "__none"} onValueChange={(v) => setPriceList(v === "__none" ? null : v)}>
-                      <SelectTrigger className="h-8 w-full rounded-lg border-[#E2E8F0] bg-[#F8FAFC] text-xs">
-                        <SelectValue placeholder="Padrão" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="__none">Padrão</SelectItem>
-                        {priceListOptions.map((pl) => (
-                          <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
                   </div>
                 </div>
               </PopoverContent>

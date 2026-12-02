@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
+import { Bell, ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -42,6 +42,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const initials = (profile?.name ?? profile?.email ?? "U").split(" ").map((word) => word[0]).slice(0, 2).join("").toUpperCase();
   const { items: notifications, unread, markAllRead } = useNotifications();
   const [qrOpen, setQrOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   const storeUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/store/${slug}`;
 
@@ -244,6 +245,22 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               ))
             )}
             <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                setNotificationsOpen(true);
+              }}
+              className="relative"
+            >
+              <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
+              <span>Notificações</span>
+              {unread > 0 && (
+                <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">
+                  {unread > 99 ? "99+" : unread}
+                </span>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
             <DropdownMenuItem className="flex items-center gap-2">
               <LayoutGrid className="h-4 w-4 text-muted-foreground" />
@@ -357,6 +374,22 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onSelect={(event) => {
+              event.preventDefault();
+              setNotificationsOpen(true);
+            }}
+            className="relative"
+          >
+            <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
+            <span>Notificações</span>
+            {unread > 0 && (
+              <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">
+                {unread > 99 ? "99+" : unread}
+              </span>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}>
             <Settings className="mr-2 h-4 w-4" /> Configurações
           </DropdownMenuItem>
@@ -456,6 +489,55 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         </DropdownMenu>
       </div>
     </nav>
+
+    <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
+      <DialogContent className="max-w-md rounded-2xl p-0">
+        <DialogHeader className="border-b px-5 py-4">
+          <DialogTitle className="flex items-center gap-2">
+            <Bell className="h-5 w-5 text-primary" />
+            Notificações
+            {unread > 0 && (
+              <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">
+                {unread > 99 ? "99+" : unread} novas
+              </span>
+            )}
+          </DialogTitle>
+        </DialogHeader>
+        <div className="max-h-[60vh] overflow-y-auto">
+          {notifications.length === 0 ? (
+            <div className="px-6 py-10 text-center">
+              <Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" />
+              <p className="text-sm font-medium">Tudo em dia</p>
+              <p className="mt-1 text-xs text-muted-foreground">Não há pedidos da loja virtual ou aniversariantes para mostrar.</p>
+            </div>
+          ) : (
+            <div className="divide-y">
+              {notifications.map((notification) => (
+                <button
+                  key={notification.id}
+                  type="button"
+                  onClick={() => {
+                    setNotificationsOpen(false);
+                    navigate({ to: notification.to as "/app/$slug/quotes", params: { slug } });
+                  }}
+                  className="flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                >
+                  <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                    <NotificationIcon kind={notification.kind} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-foreground">{notification.title}</span>
+                    {notification.description && (
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{notification.description}</span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
 
     <Dialog open={qrOpen} onOpenChange={setQrOpen}>
       <DialogContent className="max-w-sm rounded-[20px]">

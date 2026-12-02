@@ -6,7 +6,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, LayoutGrid, List, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -677,37 +677,9 @@ function SearchPage() {
           {/* Barra de Ações e Filtros */}
           {sortedProducts && (
             <div className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 sm:px-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Lado direito: Grade/Lista + PDF + Selecionar com menu */}
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {/* PDF, Selecionar e contador de resultados */}
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-0.5">
-                    <button
-                      type="button"
-                      aria-label="Grade"
-                      onClick={() => setViewMode("grid")}
-                      className={cn(
-                        "grid h-7 w-7 place-items-center rounded-full transition-all",
-                        viewMode === "grid"
-                          ? "bg-[#3B82F6] text-white shadow-sm"
-                          : "text-[#64748B] hover:bg-[#F1F5F9]",
-                      )}
-                    >
-                      <LayoutGrid className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Lista"
-                      onClick={() => setViewMode("list")}
-                      className={cn(
-                        "grid h-7 w-7 place-items-center rounded-full transition-all",
-                        viewMode === "list"
-                          ? "bg-[#3B82F6] text-white shadow-sm"
-                          : "text-[#64748B] hover:bg-[#F1F5F9]",
-                      )}
-                    >
-                      <List className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
                   <ShareButton
                     products={results ?? []}
                     companyId={currentCompanyId}
@@ -769,14 +741,11 @@ function SearchPage() {
                     </DropdownMenu>
                   )}
                 </div>
-                              </div>
-                {/* Linha inferior: contador de resultados */}
-                <div className="flex items-center justify-end">
-                  <span className="text-xs text-[#94A3B8]">
-                    {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
-                  </span>
-                </div>
+                <span className="whitespace-nowrap text-xs text-[#94A3B8]">
+                  {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
+                </span>
               </div>
+            </div>
             )}
           </div>
 

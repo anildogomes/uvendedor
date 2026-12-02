@@ -229,7 +229,7 @@ export function ProductCard({
           </div>
 
           {/* Ações */}
-          <div className="col-span-3 flex items-center justify-end gap-2 sm:col-span-1" onClick={stop}>
+          <div className="col-span-3 flex flex-col items-stretch gap-2 sm:col-span-1 sm:flex-row sm:items-center sm:justify-end" onClick={stop}>
             {mode !== "manage" ? (
               out ? (
                 <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full px-3 text-xs" onClick={() => setNotifyOpen(true)}>
@@ -238,7 +238,7 @@ export function ProductCard({
               ) : (
                 <>
                   <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                  <Button size="sm" className="h-8 rounded-full px-4 text-xs font-semibold" onClick={() => onAdd?.(qty)}>
+                  <Button size="sm" className="h-8 w-full rounded-full px-4 text-xs font-semibold sm:w-auto" onClick={() => onAdd?.(qty)}>
                     <Plus className="h-3.5 w-3.5" /> Adicionar
                   </Button>
                 </>
@@ -344,14 +344,16 @@ export function ProductCard({
 
         {mode !== "manage" && (
           <>
-            <div className="product-card-actions mt-2 grid w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 overflow-visible sm:gap-2" onClick={stop}>
+            <div className="product-card-actions mt-2 flex w-full min-w-0 shrink-0 flex-col items-stretch gap-1.5 overflow-visible sm:grid sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-2" onClick={stop}>
               {out ? (
                 <Button size="sm" variant="outline" className="col-span-2 h-9 w-full min-w-0 gap-1 rounded-xl border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
                   <BellRing className="h-3.5 w-3.5" /> Avise-me
                 </Button>
               ) : (
                 <>
-                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact borderless />
+                  <div className="self-start">
+                    <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact borderless />
+                  </div>
                   <Button
                     size="sm"
                     className="relative h-8 min-w-0 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-1 text-[9px] font-bold uppercase tracking-[0.08em] text-white shadow-[0_6px_16px_rgba(18,183,106,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.32)] active:translate-y-0 active:scale-[0.98] sm:px-2 sm:text-[10px]"

@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
-import { Bell, ExternalLink, FileText, Home, LayoutGrid, LifeBuoy, LogOut, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
+import { Bell, ExternalLink, FileText, Search, LayoutGrid, LifeBuoy, LogOut, Package, Plus, Settings, Share2, Sparkles, Store, Users, Wallet, QrCode, Download, Copy, CalendarPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -76,8 +76,8 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
       <div className="hidden shrink-0 items-center gap-2 xl:flex">
         <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">
-          <Link to="/app/$slug/dashboard" params={{ slug }} aria-label="Página inicial">
-            <Home className="h-5 w-5" />
+          <Link to="/app/$slug/dashboard" params={{ slug }} aria-label="Buscar produtos">
+            <Search className="h-5 w-5" />
           </Link>
         </Button>
 
@@ -382,7 +382,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <Button asChild variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Início" aria-current={isDashboardActive ? "page" : undefined}>
           <Link to="/app/$slug/dashboard" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
             <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isDashboardActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
-              <Home className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
+              <Search className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
             </span>
             <span className="leading-none">Início</span>
           </Link>

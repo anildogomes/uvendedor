@@ -42,11 +42,11 @@ export function DashboardSearchFilter({
   const activeCount = mode === "brands" ? selectedBrands.length : selectedCategoryIds.length;
 
   const selectedCategory = selectedCategoryIds.length > 0
-    ? categories.find((category) => category.id === selectedCategoryIds[selectedCategoryIds.length - 1])
+    ? categories.find((category) => category.id === selectedCategoryIds[0])
     : undefined;
 
   const compactLabel = mode === "brands"
-    ? "Marcas"
+    ? selectedBrands[0] ?? "Marcas"
     : selectedCategory?.name ?? "Categorias";
 
   const clearCurrentSelection = () => {
@@ -63,7 +63,13 @@ export function DashboardSearchFilter({
             type="button"
             role="radio"
             aria-checked={mode === option}
-            onClick={() => onModeChange(option)}
+            onClick={() => {
+              if (option !== mode) {
+                onBrandsChange([]);
+                onCategoriesChange([]);
+              }
+              onModeChange(option);
+            }}
             className={cn(
               "h-9 min-w-0 rounded-[9px] px-3 text-[12px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
               mode === option
@@ -87,7 +93,7 @@ export function DashboardSearchFilter({
               <label key={brand} className="flex min-h-10 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-3 py-2 last:border-0 hover:bg-[#F8FAFC]">
                 <Checkbox
                   checked={selectedBrands.includes(brand)}
-                  onCheckedChange={() => onBrandsChange(selectedBrands.includes(brand) ? selectedBrands.filter((item) => item !== brand) : [...selectedBrands, brand])}
+                  onCheckedChange={(checked) => onBrandsChange(checked ? [brand] : [])}
                   aria-label={`Selecionar marca ${brand}`}
                 />
                 <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#334155]">{brand}</span>

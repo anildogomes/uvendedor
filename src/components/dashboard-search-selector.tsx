@@ -96,11 +96,7 @@ export function DashboardSearchSelector({
   };
 
   const toggleBrand = (brand: string) => {
-    onBrandsChange(
-      selectedBrands.includes(brand)
-        ? selectedBrands.filter((item) => item !== brand)
-        : [...selectedBrands, brand],
-    );
+    onBrandsChange(selectedBrands.includes(brand) ? [] : [brand]);
   };
 
   const childrenFor = (root: ProductCategory) => (childrenByParent.get(root.id) ?? [])
@@ -108,23 +104,11 @@ export function DashboardSearchSelector({
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const toggleAll = (root: ProductCategory) => {
-    const descendants = descendantsOf(root.id, categories);
-    const allSelected = selectedCategoryIds.includes(root.id);
-    if (allSelected) {
-      onCategoriesChange(selectedCategoryIds.filter((id) => !descendants.has(id)));
-      return;
-    }
-
-    const next = new Set(selectedCategoryIds.filter((id) => !descendants.has(id)));
-    for (const id of descendants) next.add(id);
-    onCategoriesChange(Array.from(next));
+    onCategoriesChange(selectedCategoryIds.includes(root.id) ? [] : [root.id]);
   };
 
-  const toggleChild = (root: ProductCategory, childId: string) => {
-    const next = selectedCategoryIds.includes(childId)
-      ? selectedCategoryIds.filter((id) => id !== childId)
-      : [...selectedCategoryIds.filter((id) => id !== root.id), childId];
-    onCategoriesChange(next);
+  const toggleChild = (_root: ProductCategory, childId: string) => {
+    onCategoriesChange(selectedCategoryIds.includes(childId) ? [] : [childId]);
   };
 
   const clearCurrent = () => {

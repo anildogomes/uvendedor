@@ -39,22 +39,28 @@ export function DashboardFilterPanel({
   onReset,
 }: DashboardFilterPanelProps) {
   return (
-    <section aria-label="Filtros do painel" className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Filtros do painel</p>
+    <section aria-label="Filtros do painel" className="space-y-4">
+      <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#0F172A]">Filtros do painel</p>
+          <p className="mt-0.5 text-xs text-[#64748B]">Refine a exibição dos produtos</p>
+        </div>
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-[#64748B] transition hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1.5 text-xs font-semibold text-[#64748B] transition hover:border-[#E2E8F0] hover:bg-white hover:text-[#0F172A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/30"
+          aria-label="Limpar todos os filtros do painel"
         >
-          <RotateCcw className="h-3.5 w-3.5" /> Limpar
+          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" /> Limpar
         </button>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Lista de preços</p>
+      <div className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-within:border-[#0A84FF]/40">
+        <label htmlFor="dashboard-price-list" className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#64748B]">
+          Lista de preços
+        </label>
         <Select value={priceList ?? "__none"} onValueChange={(v) => onPriceListChange(v === "__none" ? null : v)}>
-          <SelectTrigger className="h-10 w-full rounded-lg border-[#E2E8F0] bg-white text-sm font-medium text-[#1E293B]">
+          <SelectTrigger id="dashboard-price-list" aria-label="Selecionar lista de preços" className="h-10 w-full rounded-xl border-[#E2E8F0] bg-[#F8FAFC] px-3 text-sm font-medium text-[#1E293B] shadow-none transition hover:border-[#CBD5E1] focus:ring-2 focus:ring-[#0A84FF]/20">
             <SelectValue placeholder="Padrão" />
           </SelectTrigger>
           <SelectContent>
@@ -64,29 +70,94 @@ export function DashboardFilterPanel({
             ))}
           </SelectContent>
         </Select>
+        <p className="text-[11px] leading-4 text-[#94A3B8]">Define os valores exibidos nos cards.</p>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Estoque</p>
-        <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
-          <button type="button" onClick={() => onAvailabilityChange("available")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", availability === "available" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Disponível</button>
-          <button type="button" onClick={() => onAvailabilityChange("all")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", availability === "all" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Todos</button>
+      <fieldset className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#64748B]">
+          Estoque
+        </legend>
+        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F1F5F9] p-1" role="radiogroup" aria-label="Filtrar por estoque">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={availability === "available"}
+            onClick={() => onAvailabilityChange("available")}
+            className={cn(
+              "min-h-10 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/40",
+              availability === "available"
+                ? "bg-white text-[#0F172A] shadow-sm ring-1 ring-black/5"
+                : "text-[#64748B] hover:bg-white/60 hover:text-[#334155]",
+            )}
+          >
+            Disponível
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={availability === "all"}
+            onClick={() => onAvailabilityChange("all")}
+            className={cn(
+              "min-h-10 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/40",
+              availability === "all"
+                ? "bg-white text-[#0F172A] shadow-sm ring-1 ring-black/5"
+                : "text-[#64748B] hover:bg-white/60 hover:text-[#334155]",
+            )}
+          >
+            Todos
+          </button>
         </div>
-      </div>
+      </fieldset>
 
-      <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Visualização</p>
-        <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
-          <button type="button" onClick={() => onViewModeChange("grid")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", viewMode === "grid" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Grade</button>
-          <button type="button" onClick={() => onViewModeChange("list")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", viewMode === "list" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Lista</button>
+      <fieldset className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <legend className="px-1 text-[11px] font-bold uppercase tracking-[0.1em] text-[#64748B]">
+          Visualização
+        </legend>
+        <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#F1F5F9] p-1" role="radiogroup" aria-label="Escolher visualização dos produtos">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={viewMode === "grid"}
+            onClick={() => onViewModeChange("grid")}
+            className={cn(
+              "min-h-10 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/40",
+              viewMode === "grid"
+                ? "bg-white text-[#0F172A] shadow-sm ring-1 ring-black/5"
+                : "text-[#64748B] hover:bg-white/60 hover:text-[#334155]",
+            )}
+          >
+            Grade
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={viewMode === "list"}
+            onClick={() => onViewModeChange("list")}
+            className={cn(
+              "min-h-10 rounded-lg px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/40",
+              viewMode === "list"
+                ? "bg-white text-[#0F172A] shadow-sm ring-1 ring-black/5"
+                : "text-[#64748B] hover:bg-white/60 hover:text-[#334155]",
+            )}
+          >
+            Lista
+          </button>
         </div>
-      </div>
+      </fieldset>
 
-      <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Ordenar por</p>
+      <div className="space-y-2 rounded-2xl border border-[#E2E8F0] bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-within:border-[#0A84FF]/40">
+        <label htmlFor="dashboard-sort-by" className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#64748B]">
+          Ordenar por
+        </label>
         <Select value={sortBy} onValueChange={onSortByChange}>
-          <SelectTrigger className="h-10 w-full rounded-lg border-[#E2E8F0] bg-white text-sm font-medium text-[#1E293B]"><SelectValue /></SelectTrigger>
-          <SelectContent>{SORT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+          <SelectTrigger id="dashboard-sort-by" aria-label="Ordenar produtos por" className="h-10 w-full rounded-xl border-[#E2E8F0] bg-[#F8FAFC] px-3 text-sm font-medium text-[#1E293B] shadow-none transition hover:border-[#CBD5E1] focus:ring-2 focus:ring-[#0A84FF]/20">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {SORT_OPTIONS.map((option) => (
+              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
     </section>

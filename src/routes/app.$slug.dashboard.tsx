@@ -1,4 +1,5 @@
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
+import { PortalSlot } from "@/components/portal-slot";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { restoreDashboardSearchFilter, type DashboardSearchFilter as SearchFilter } from "@/lib/dashboard-search-filter";
@@ -650,19 +651,24 @@ function SearchPage() {
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <div className="flex min-w-0 items-center gap-1">
-                <DashboardSearchFilter
-                  mode={searchMode}
-                  categories={categories.data ?? []}
-                  assignments={categoryAssignments.data ?? []}
-                  brands={brandOptions}
-                  selectedBrands={selectedBrands}
-                  selectedCategoryIds={selectedCategoryIds}
-                  loading={categories.isPending || categoryAssignments.isPending}
-                  onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
-                  onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
-                  onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
-                />
+              <div id="crm-dashboard-search-filter-mobile" className="flex min-w-0 items-center gap-1">
+                <PortalSlot
+                  desktopId="crm-dashboard-sidebar-filter"
+                  mobileId="crm-dashboard-search-filter-mobile"
+                >
+                  <DashboardSearchFilter
+                    mode={searchMode}
+                    categories={categories.data ?? []}
+                    assignments={categoryAssignments.data ?? []}
+                    brands={brandOptions}
+                    selectedBrands={selectedBrands}
+                    selectedCategoryIds={selectedCategoryIds}
+                    loading={categories.isPending || categoryAssignments.isPending}
+                    onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+                    onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
+                    onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
+                  />
+                </PortalSlot>
               </div>
             }             tools={
             <>

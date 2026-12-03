@@ -51,10 +51,10 @@ export function DashboardSearchFilter({
         <Button
           type="button"
           variant="ghost"
-          className="h-10 shrink-0 gap-1 rounded-full px-2 text-sm font-semibold text-black hover:bg-transparent hover:bg-black/5 sm:px-3"
-          aria-label="Navegar por marcas ou categorias"
+          className="h-10 w-full shrink-0 justify-start gap-2 rounded-lg px-3 text-sm font-semibold text-black hover:bg-transparent hover:bg-black/5"
+          aria-label="Filtro de pesquisa por marcas ou categorias"
         >
-          Navegar
+          Filtro de pesquisa
           <ChevronDown className="h-4 w-4" />
           {activeCount > 0 && (
             <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#0A84FF] px-1.5 text-[10px] font-bold text-white">

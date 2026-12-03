@@ -258,6 +258,8 @@ function AppLayout() {
             ))}
           </nav>
 
+          <div id="crm-dashboard-sidebar-filter" className="mb-3 shrink-0 px-3" />
+
           <div className={cn("flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-4", sidebarExpanded ? "mx-4" : "mx-3")}>
             <input
               ref={avatarFileRef}

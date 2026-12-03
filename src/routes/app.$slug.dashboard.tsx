@@ -635,18 +635,10 @@ function SearchPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-2 pt-16 pb-16 sm:px-6">
-      <div className="flex flex-col items-center">
-        <div className="mt-8 w-full space-y-3">
-          <div className="mx-auto grid w-full max-w-4xl grid-cols-1 items-start gap-2 sm:grid-cols-2">
-            <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
-          </div>
-        <h1 className="mx-auto w-full max-w-4xl text-center text-lg font-bold text-foreground sm:text-2xl">
-          O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
-        </h1>
+<div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
+      <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center">
         {/* Barra de Busca Principal */}
-        <div className="mx-auto grid w-full max-w-6xl items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="grid w-full items-start gap-4 xl:grid-cols-[182px_minmax(0,1fr)_240px]">
         <aside
           id="crm-dashboard-sidebar-filter"
           aria-label="Filtro de pesquisa"
@@ -666,7 +658,10 @@ function SearchPage() {
             onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
           />
         </aside>
-        <div className="w-full">
+        <main className="min-w-0">
+          <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
+            O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
+          </h1>
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
@@ -764,11 +759,14 @@ function SearchPage() {
                 <Eye className="h-5 w-5" />
               </Button>
             </>
-            } />
+} />
 
           </div>
-        </div>
-        </div>
+        </main>
+        <aside className="hidden space-y-3 xl:block" aria-label="Resumo de imagens">
+          <ImageUploadersPanel companyId={currentCompanyId ?? null} />
+          <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
+        </aside>
         </div>
 
           {/* Barra de Ações e Filtros */}

@@ -144,27 +144,6 @@ export function DashboardSearchSelector({
 
   return (
     <section className="text-left" aria-label="Modo de seleção de produtos">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2">
-        <div className="flex flex-wrap items-center gap-4" role="radiogroup" aria-label="Modalidade de navegação">
-          {(["brands", "categories"] as const).map((option) => (
-            <label key={option} className="inline-flex cursor-pointer items-center gap-2 py-1 text-xs font-bold uppercase tracking-wide text-[#334155]">
-              <input
-                type="radio"
-                name="dashboard-search-mode"
-                value={option}
-                checked={mode === option}
-                onChange={() => changeMode(option)}
-                className="h-4 w-4 accent-[#0A84FF]"
-              />
-              {option === "brands" ? "Marcas" : "Categorias"}
-            </label>
-          ))}
-        </div>
-        <button type="button" onClick={clearCurrent} className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F172A]">
-          <RotateCcw className="h-3.5 w-3.5" /> Limpar
-        </button>
-      </div>
-
       {mode === "brands" ? (
         <div className="mt-2 max-h-64 overflow-y-auto pr-1">
           {brands.length === 0 ? (

@@ -632,7 +632,7 @@ function SearchPage() {
 
   return (
 <div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
-      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[182px_minmax(0,1fr)_240px]">
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[182px_minmax(0,1fr)]">
         {/* Barra de Busca Principal */}
         <div className="contents">
         <aside
@@ -668,6 +668,10 @@ function SearchPage() {
           />
         </aside>
         <main className="min-w-0 xl:col-start-2 xl:row-start-1">
+          <div className="mb-8 grid grid-cols-1 gap-3 md:grid-cols-2">
+            <ImageUploadersPanel companyId={currentCompanyId ?? null} />
+            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
+          </div>
           <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
             O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
           </h1>
@@ -729,10 +733,6 @@ function SearchPage() {
           </div>
         </div>
         </main>
-        <aside className="hidden space-y-3 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:block" aria-label="Resumo de imagens">
-          <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-          <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
-        </aside>
         </div>
 
           {/* Barra de Ações e Filtros */}

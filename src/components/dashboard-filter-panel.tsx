@@ -1,4 +1,5 @@
-import { ChevronDown, Filter, LayoutGrid, ListOrdered, PackageCheck, Rows3, SlidersHorizontal, Tag, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Filter, SlidersHorizontal, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -71,8 +72,7 @@ export function DashboardFilterPanel({
   onViewModeChange,
   onReset,
 }: DashboardFilterPanelProps) {
-  const selectedPriceList = priceListOptions.find((option) => option.id === priceList);
-  const priceListLabel = selectedPriceList?.name ?? "Padrão";
+  const [conditionsExpanded, setConditionsExpanded] = useState(false);
 
   return (
     <section
@@ -97,15 +97,34 @@ export function DashboardFilterPanel({
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 space-y-4 p-3.5">
+      <div className="min-h-0 flex-1 p-3.5">
         <fieldset className="min-w-0 rounded-[18px] bg-[#F5F6F7] p-3">
           <legend className="sr-only">Condições dos filtros</legend>
-          <div className="mb-3 flex items-center gap-2 px-0.5">
+          <button
+            type="button"
+            onClick={() => setConditionsExpanded((expanded) => !expanded)}
+            className="mb-3 flex w-full items-center gap-2 rounded-lg px-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+            aria-expanded={conditionsExpanded}
+            aria-controls="dashboard-conditions-content"
+          >
             <span className="h-5 w-1 rounded-full bg-emerald-600" aria-hidden="true" />
-            <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">Condições</h3>
+            <span className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">Condições</span>
             <SlidersHorizontal className="ml-auto h-4 w-4 text-[#64748B]" aria-hidden="true" />
-          </div>
-          <div className="space-y-2.5">
+            <ChevronDown
+              className={cn(
+                "h-4 w-4 shrink-0 text-[#64748B] transition-transform duration-200",
+                conditionsExpanded && "rotate-180",
+              )}
+              strokeWidth={2}
+              aria-hidden="true"
+            />
+          </button>
+
+          <div
+            id="dashboard-conditions-content"
+            hidden={!conditionsExpanded}
+            className="space-y-2.5"
+          >
             <ConditionSelect
               id="dashboard-price-list"
               label="Lista de preços"

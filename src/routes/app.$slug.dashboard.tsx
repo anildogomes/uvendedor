@@ -632,13 +632,13 @@ function SearchPage() {
 
   return (
 <div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col items-center">
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[182px_minmax(0,1fr)_240px]">
         {/* Barra de Busca Principal */}
-        <div className="grid w-full items-start gap-4 xl:grid-cols-[182px_minmax(0,1fr)_240px]">
+        <div className="contents">
         <aside
           id="crm-dashboard-sidebar-filter"
           aria-label="Filtro de pesquisa"
-          className="sticky top-24 hidden w-full rounded-none border-y border-r border-[#E2E8F0] bg-white p-4 shadow-sm xl:block"
+          className="sticky top-24 hidden w-full self-start rounded-none border-y border-r border-[#E2E8F0] bg-white p-4 shadow-sm xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block"
         >
           <DashboardFilterPanel
             priceList={priceList}
@@ -667,7 +667,7 @@ function SearchPage() {
             onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
           />
         </aside>
-        <main className="min-w-0">
+        <main className="min-w-0 xl:col-start-2 xl:row-start-1">
           <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
             O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
           </h1>
@@ -729,7 +729,7 @@ function SearchPage() {
           </div>
         </div>
         </main>
-        <aside className="hidden space-y-3 xl:block" aria-label="Resumo de imagens">
+        <aside className="hidden space-y-3 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:block" aria-label="Resumo de imagens">
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
           <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
         </aside>
@@ -811,7 +811,7 @@ function SearchPage() {
 
       </div>
 
-      <div className="mt-10 w-full max-w-4xl">
+      <div className="mt-2 w-full max-w-none xl:col-start-2 xl:row-start-2 xl:mt-0">
         {!sortedProducts ? null : loading ? (
           <ResultsSkeleton />
         ) : sortedProducts.length > 0 ? (

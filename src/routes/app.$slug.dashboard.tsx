@@ -650,9 +650,10 @@ function SearchPage() {
         <aside
           id="crm-dashboard-sidebar-filter"
           aria-label="Filtro de pesquisa"
-          className="sticky top-24 hidden w-full rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-sm xl:block"
+          className="sticky top-24 hidden w-full rounded-none border-y border-r border-[#E2E8F0] bg-white p-4 shadow-sm xl:block"
         >
           <DashboardSearchFilter
+            expanded
             mode={searchMode}
             categories={categories.data ?? []}
             assignments={categoryAssignments.data ?? []}

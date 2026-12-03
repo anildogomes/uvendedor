@@ -122,34 +122,18 @@ export function DashboardSearchFilter({
   if (compact) {
     return (
       <Popover open={open} onOpenChange={setOpen}>
-        <div className="flex shrink-0 items-center gap-1">
-          <div className="flex items-center rounded-full border border-black/10 bg-[#F3F4F6] p-0.5" role="radiogroup" aria-label="Escolher filtro do SearchBar">
-            {(["brands", "categories"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={mode === option}
-                onClick={() => onModeChange(option)}
-                className={cn(
-                  "h-7 rounded-full px-2 text-[10px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
-                  mode === option ? "bg-emerald-700 text-white" : "text-[#64748B] hover:text-[#334155]",
-                )}
-              >
-                {option === "brands" ? "Marcas" : "Categorias"}
-              </button>
-            ))}
-          </div>
+        <div className="flex min-w-0 shrink-0 items-center gap-1">
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#64748B] outline-none transition hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
-              aria-label="Abrir opções de marcas e categorias"
+              className="flex h-8 min-w-0 max-w-[9.5rem] items-center justify-center gap-1.5 rounded-full border border-black/10 bg-[#F3F4F6] px-2.5 text-[10px] font-semibold text-[#334155] outline-none transition hover:bg-[#E5E7EB] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+              aria-label="Escolher entre marcas e categorias"
             >
-              <ChevronDown className="h-4 w-4" />
+              <span className="truncate">{mode === "brands" ? "Marcas" : "Categorias"}</span>
+              <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              {activeCount > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white">{activeCount}</span>}
             </button>
           </PopoverTrigger>
-          {activeCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white">{activeCount}</span>}
         </div>
         <PopoverContent align="start" side="bottom" className="w-[min(24rem,calc(100vw-1rem))] rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
           {selector}

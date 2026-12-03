@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Filter, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ChevronDown, Filter, LayoutGrid, List, Trash2 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -27,36 +27,42 @@ const SORT_OPTIONS = [
   { value: "price_desc", label: "Maior preço" },
 ];
 
-function ConditionSelect({
+const SEPARATOR = "border-[#C6C6C8]/70";
+
+function GroupRow({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-11 items-center justify-between gap-3 border-b border-[#C6C6C8]/60 px-3 py-2 last:border-b-0">
+      <label htmlFor={id} className="shrink-0 text-[15px] leading-5 text-[#1C1C1E]">
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function ValueSelect({
   id,
-  label,
   value,
   onValueChange,
   children,
 }: {
   id: string;
-  label: string;
   value: string;
   onValueChange: (value: string) => void;
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-w-0">
-      <label htmlFor={id} className="mb-1 block text-[11px] font-semibold text-[#334155]">
-        {label}
-      </label>
-      <Select value={value} onValueChange={onValueChange}>
-        <SelectTrigger
-          id={id}
-          className="h-11 w-full min-w-0 rounded-xl border-black/[0.09] bg-white px-3 text-[13px] font-medium text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.03)] outline-none transition hover:border-black/[0.16] focus:ring-2 focus:ring-emerald-600/15"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {children}
-        </SelectContent>
-      </Select>
-    </div>
+    <Select value={value} onValueChange={onValueChange}>
+      <SelectTrigger
+        id={id}
+        className="h-auto w-auto max-w-[58%] justify-end gap-1 border-0 bg-transparent px-0 py-0 text-[15px] font-normal leading-5 text-[#007AFF] shadow-none outline-none transition hover:bg-transparent hover:text-[#007AFF] focus:ring-0 [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-[#C7C7CC]"
+      >
+        <SelectValue className="truncate text-right" />
+      </SelectTrigger>
+      <SelectContent>
+        {children}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -77,42 +83,37 @@ export function DashboardFilterPanel({
   return (
     <section
       aria-label="Filtros"
-      className="flex w-full min-w-0 flex-col overflow-hidden rounded-[22px] border border-black/[0.07] bg-white shadow-[0_12px_36px_rgba(15,23,42,0.07)]"
+      className="flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-black/10 bg-white"
     >
-      <header className="flex min-h-[72px] shrink-0 items-center justify-between gap-3 border-b border-black/[0.06] bg-white px-4 py-3.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-            <Filter className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <h2 className="truncate text-[19px] font-semibold tracking-[-0.025em] text-[#111827]">Filtros</h2>
+      <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[#C6C6C8] bg-white px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Filter className="h-4 w-4 shrink-0 text-[#8E8E93]" strokeWidth={2} aria-hidden="true" />
+          <h2 className="truncate text-[17px] font-semibold leading-5 text-[#1C1C1E]">Filtros</h2>
         </div>
         <button
           type="button"
           onClick={onReset}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl px-2 py-1.5 text-[12px] font-semibold text-emerald-700 outline-none transition hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+          className="shrink-0 rounded px-1.5 py-0.5 text-[15px] font-normal text-[#007AFF] outline-none transition active:opacity-50 focus-visible:ring-2 focus-visible:ring-[#007AFF]/40"
           aria-label="Limpar todos os filtros"
         >
-          <Trash2 className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
-          <span>Limpar tudo</span>
+          Limpar tudo
         </button>
       </header>
 
-      <div className="min-h-0 flex-1 p-3.5">
-        <fieldset className="min-w-0 rounded-[18px] bg-[#F5F6F7] p-3">
+      <div className="min-h-0 flex-1">
+        <fieldset className="min-w-0 border-b border-[#C6C6C8] bg-white">
           <legend className="sr-only">Condições dos filtros</legend>
           <button
             type="button"
             onClick={() => setConditionsExpanded((expanded) => !expanded)}
-            className="mb-3 flex w-full items-center gap-2 rounded-lg px-0.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+            className="flex w-full min-h-11 items-center gap-2 px-3 py-2 text-left outline-none transition active:bg-[#EFEFF0] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#007AFF]/40"
             aria-expanded={conditionsExpanded}
             aria-controls="dashboard-conditions-content"
           >
-            <span className="h-5 w-1 rounded-full bg-emerald-600" aria-hidden="true" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em] text-[#111827]">Condições</span>
-            <SlidersHorizontal className="ml-auto h-4 w-4 text-[#64748B]" aria-hidden="true" />
+            <span className="text-[15px] font-medium text-[#1C1C1E]">Condições</span>
             <ChevronDown
               className={cn(
-                "h-4 w-4 shrink-0 text-[#64748B] transition-transform duration-200",
+                "ml-auto h-4 w-4 shrink-0 text-[#C7C7CC] transition-transform duration-200",
                 conditionsExpanded && "rotate-180",
               )}
               strokeWidth={2}
@@ -120,62 +121,82 @@ export function DashboardFilterPanel({
             />
           </button>
 
-          <div
-            id="dashboard-conditions-content"
-            hidden={!conditionsExpanded}
-            className="space-y-2.5"
-          >
-            <ConditionSelect
-              id="dashboard-price-list"
-              label="Lista de preços"
-              value={priceList ?? "__none"}
-              onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}
-            >
-              <SelectItem value="__none">Padrão</SelectItem>
-              {priceListOptions.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.name}
-                </SelectItem>
-              ))}
-            </ConditionSelect>
+          <div id="dashboard-conditions-content" hidden={!conditionsExpanded}>
+            <div className="mx-2 mb-2 overflow-hidden rounded-md border border-[#C6C6C8]/70">
+              <GroupRow id="dashboard-view-mode" label="Visualização">
+                <div className="flex items-center gap-1" role="group" aria-label="Visualização">
+                  <button
+                    type="button"
+                    onClick={() => onViewModeChange("grid")}
+                    aria-label="Visualização em grade"
+                    aria-pressed={viewMode === "grid"}
+                    className={cn(
+                      "grid h-7 w-7 place-items-center rounded-full transition",
+                      viewMode === "grid"
+                        ? "bg-[#007AFF] text-white"
+                        : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
+                    )}
+                  >
+                    <LayoutGrid className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onViewModeChange("list")}
+                    aria-label="Visualização em lista"
+                    aria-pressed={viewMode === "list"}
+                    className={cn(
+                      "grid h-7 w-7 place-items-center rounded-full transition",
+                      viewMode === "list"
+                        ? "bg-[#007AFF] text-white"
+                        : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
+                    )}
+                  >
+                    <List className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </div>
+              </GroupRow>
 
-            <ConditionSelect
-              id="dashboard-availability"
-              label="Estoque"
-              value={availability}
-              onValueChange={(value) => onAvailabilityChange(value as "available" | "all")}
-            >
-              <SelectItem value="available">Disponível</SelectItem>
-              <SelectItem value="all">Todos</SelectItem>
-            </ConditionSelect>
+              <GroupRow id="dashboard-price-list" label="Lista de preços">
+                <ValueSelect
+                  id="dashboard-price-list"
+                  value={priceList ?? "__none"}
+                  onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}
+                >
+                  <SelectItem value="__none">Padrão</SelectItem>
+                  {priceListOptions.map((option) => (
+                    <SelectItem key={option.id} value={option.id}>
+                      {option.name}
+                    </SelectItem>
+                  ))}
+                </ValueSelect>
+              </GroupRow>
 
-            <ConditionSelect
-              id="dashboard-view-mode"
-              label="Visualização"
-              value={viewMode}
-              onValueChange={(value) => onViewModeChange(value as "grid" | "list")}
-            >
-              <SelectItem value="grid">Grade</SelectItem>
-              <SelectItem value="list">Lista</SelectItem>
-            </ConditionSelect>
+              <GroupRow id="dashboard-availability" label="Estoque">
+                <ValueSelect
+                  id="dashboard-availability"
+                  value={availability}
+                  onValueChange={(value) => onAvailabilityChange(value as "available" | "all")}
+                >
+                  <SelectItem value="available">Disponível</SelectItem>
+                  <SelectItem value="all">Todos</SelectItem>
+                </ValueSelect>
+              </GroupRow>
 
-            <ConditionSelect
-              id="dashboard-sort-by"
-              label="Ordenar por"
-              value={sortBy}
-              onValueChange={onSortByChange}
-            >
-              {SORT_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </ConditionSelect>
+              <GroupRow id="dashboard-sort-by" label="Ordenar por">
+                <ValueSelect id="dashboard-sort-by" value={sortBy} onValueChange={onSortByChange}>
+                  {SORT_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </ValueSelect>
+              </GroupRow>
+            </div>
           </div>
         </fieldset>
       </div>
 
-      <footer className="shrink-0 border-t border-black/[0.05] bg-white px-4 py-2.5 text-[10px] leading-4 text-[#94A3B8]">
+      <footer className="shrink-0 border-t border-[#C6C6C8]/70 bg-white px-3 py-2 text-[11px] leading-4 text-[#8E8E93]">
         Os filtros são aplicados automaticamente
       </footer>
     </section>

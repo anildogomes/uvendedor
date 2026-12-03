@@ -263,6 +263,7 @@ export interface FileRoutesByFullPath {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/etiquetas': typeof AppSlugEtiquetasRoute
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -302,6 +303,7 @@ export interface FileRoutesByTo {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/etiquetas': typeof AppSlugEtiquetasRoute
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -342,6 +344,7 @@ export interface FileRoutesById {
   '/app/$slug/contacts': typeof AppSlugContactsRoute
   '/app/$slug/customers': typeof AppSlugCustomersRoute
   '/app/$slug/dashboard': typeof AppSlugDashboardRoute
+  '/app/$slug/etiquetas': typeof AppSlugEtiquetasRoute
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/orders': typeof AppSlugOrdersRouteWithChildren
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
@@ -383,6 +386,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/etiquetas'
     | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
@@ -422,6 +426,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/etiquetas'
     | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
@@ -461,6 +466,7 @@ export interface FileRouteTypes {
     | '/app/$slug/contacts'
     | '/app/$slug/customers'
     | '/app/$slug/dashboard'
+    | '/app/$slug/etiquetas'
     | '/app/$slug/lixeira'
     | '/app/$slug/orders'
     | '/app/$slug/quotes'
@@ -610,6 +616,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/app/$slug/dashboard'
       preLoaderRoute: typeof AppSlugDashboardRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/etiquetas': {
+      id: '/app/$slug/etiquetas'
+      path: '/etiquetas'
+      fullPath: '/app/$slug/etiquetas'
+      preLoaderRoute: typeof AppSlugEtiquetasRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/lixeira': {

@@ -1,3 +1,4 @@
+- [ ] Corrigir exclusivamente os sete alertas de segurança selecionados em 03/12: produtos ocultos, backups, convites, dados fiscais e preços; restrições comerciais e troca do segredo compartilhado dependem de confirmação/configuração.
 - [x] Corrigir compatibilidade do envio/recorte de imagens em computadores; seis testes aprovados e recorte real conferido sem Blob.arrayBuffer, com aviso visível para arquivo inválido.
 - [ ] Conferir envio e salvamento de foto com usuário real no computador afetado — sessão autenticada indisponível no Supabase externo e dispositivo não acessível.
 - [x] Categorias e subcategorias com múltiplas associações, alerta de duplicidade, seleção individual/em lote e gestão em CRM → Produtos; cinco testes passaram e salvamento concorrente protegido no banco.

@@ -117,6 +117,27 @@ export function DashboardFilterPanel({
       </header>
 
       <div className="space-y-5 px-4 py-4">
+        <FilterSection icon={LayoutGrid} title="VISUALIZAÇÃO">
+          <div
+            className="flex w-full min-w-0 gap-1 rounded-xl bg-[#EEF0F3] p-1"
+            role="radiogroup"
+            aria-label="Escolher visualização dos produtos"
+          >
+            <SegmentedOption
+              active={viewMode === "grid"}
+              icon={LayoutGrid}
+              label="Grade"
+              onClick={() => onViewModeChange("grid")}
+            />
+            <SegmentedOption
+              active={viewMode === "list"}
+              icon={Rows3}
+              label="Lista"
+              onClick={() => onViewModeChange("list")}
+            />
+          </div>
+        </FilterSection>
+
         <FilterSection icon={Tag} title="LISTA DE PREÇOS">
           <Select value={priceList ?? "__none"} onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}>
             <SelectTrigger
@@ -150,27 +171,6 @@ export function DashboardFilterPanel({
               active={availability === "all"}
               label="Todos"
               onClick={() => onAvailabilityChange("all")}
-            />
-          </div>
-        </FilterSection>
-
-        <FilterSection icon={LayoutGrid} title="VISUALIZAÇÃO">
-          <div
-            className="flex w-full min-w-0 gap-1 rounded-xl bg-[#EEF0F3] p-1"
-            role="radiogroup"
-            aria-label="Escolher visualização dos produtos"
-          >
-            <SegmentedOption
-              active={viewMode === "grid"}
-              icon={LayoutGrid}
-              label="Grade"
-              onClick={() => onViewModeChange("grid")}
-            />
-            <SegmentedOption
-              active={viewMode === "list"}
-              icon={Rows3}
-              label="Lista"
-              onClick={() => onViewModeChange("list")}
             />
           </div>
         </FilterSection>

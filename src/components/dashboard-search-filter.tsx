@@ -41,6 +41,14 @@ export function DashboardSearchFilter({
   const [open, setOpen] = useState(false);
   const activeCount = mode === "brands" ? selectedBrands.length : selectedCategoryIds.length;
 
+  const selectedCategory = selectedCategoryIds.length > 0
+    ? categories.find((category) => category.id === selectedCategoryIds[selectedCategoryIds.length - 1])
+    : undefined;
+
+  const compactLabel = mode === "brands"
+    ? "Marcas"
+    : selectedCategory?.name ?? "Categorias";
+
   const clearCurrentSelection = () => {
     if (mode === "brands") onBrandsChange([]);
     else onCategoriesChange([]);
@@ -127,9 +135,9 @@ export function DashboardSearchFilter({
             <button
               type="button"
               className="flex h-8 min-w-0 max-w-[9.5rem] items-center justify-center gap-1.5 rounded-full border border-black/10 bg-[#F3F4F6] px-2.5 text-[10px] font-semibold text-[#334155] outline-none transition hover:bg-[#E5E7EB] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
-              aria-label="Selecionar marcas ou categorias"
+              aria-label={`Selecionar ${compactLabel}`}
             >
-              <span className="truncate">Selecionar</span>
+              <span className="truncate">{compactLabel}</span>
               <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {activeCount > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white">{activeCount}</span>}
             </button>

@@ -65,14 +65,26 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
         <h2 className="text-sm font-semibold">Imagens dos produtos</h2>
         <span className="text-xs text-muted-foreground">{summary.brand} · {count.format(summary.total)} itens</span>
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Image className="h-4 w-4 text-primary" /> Com imagem</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{count.format(summary.withImage)} <span className="text-sm font-normal text-muted-foreground">({percent.format(summary.withImagePercent)}%)</span></p>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="min-w-0">
+          <p className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground sm:text-xs">
+            <Image className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">Com imagem</span>
+          </p>
+          <p className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl">
+            {count.format(summary.withImage)}
+            <span className="text-xs font-normal text-muted-foreground sm:text-sm"> ({percent.format(summary.withImagePercent)}%)</span>
+          </p>
         </div>
-        <div>
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><ImageOff className="h-4 w-4" /> Sem imagem</p>
-          <p className="mt-1 text-xl font-semibold tabular-nums">{count.format(summary.missingImage)} <span className="text-sm font-normal text-muted-foreground">({percent.format(summary.missingImagePercent)}%)</span></p>
+        <div className="min-w-0">
+          <p className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground sm:text-xs">
+            <ImageOff className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">Sem imagem</span>
+          </p>
+          <p className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl">
+            {count.format(summary.missingImage)}
+            <span className="text-xs font-normal text-muted-foreground sm:text-sm"> ({percent.format(summary.missingImagePercent)}%)</span>
+          </p>
         </div>
       </div>
       <details className="mt-3">
@@ -80,8 +92,7 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
         <div className="mt-3 max-h-60 overflow-auto">
           <table className="w-full text-left text-xs tabular-nums">
             <thead className="sticky top-0 bg-background text-muted-foreground"><tr>
-              <th className="py-2 pr-2 font-medium">Marca</th><th className="px-2 py-2 text-right font-medium">Total</th>
-              <th className="px-2 py-2 text-right font-medium">Com imagem</th><th className="py-2 pl-2 text-right font-medium">Sem imagem</th>
+              <th className="py-2 pr-2 font-medium">Marca</th><th className="px-2 py-2 text-right font-medium">Total</th><th className="px-2 py-2 text-right font-medium">Com imagem</th><th className="py-2 pl-2 text-right font-medium">Sem imagem</th>
             </tr></thead>
             <tbody>{brands.map((row) => <tr key={row.brand} className="border-t border-border">
               <th scope="row" className="max-w-32 break-words py-2 pr-2 font-medium">{row.brand}</th>

@@ -15,6 +15,10 @@ export const Route = createFileRoute("/app/$slug/etiquetas")({
   head: () => ({ meta: [
     { title: "Etiquetas — Uvendedor" },
     { name: "description", content: "Gere, personalize e imprima etiquetas para identificação de volumes." },
+    { property: "og:title", content: "Etiquetas — Uvendedor" },
+    { property: "og:description", content: "Gere, personalize e imprima etiquetas para identificação de volumes." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: LabelsPage,
 });
@@ -106,14 +110,14 @@ function LabelsPage() {
   useEffect(() => {
     if (!currentCompanyId) return;
     setLoadingCustomers(true);
-    supabase.from("customers").select("*").eq("company_id", currentCompanyId).order("name").limit(1000)
+    Promise.resolve(supabase.from("customers").select("*").eq("company_id", currentCompanyId).order("name").limit(1000))
       .then(({ data, error }) => { if (!error) setCustomers((data || []) as Customer[]); else toast.error("Não foi possível carregar os clientes."); })
       .finally(() => setLoadingCustomers(false));
   }, [currentCompanyId]);
 
   useEffect(() => {
     if (!currentCompanyId) return;
-    supabase.from("companies").select("*").eq("id", currentCompanyId).maybeSingle()
+    Promise.resolve(supabase.from("companies").select("*").eq("id", currentCompanyId).maybeSingle())
       .then(({ data }) => {
         const row = (data ?? {}) as Record<string, unknown>;
         const url = row.logo_url ?? row.logo ?? row.brand_logo_url;

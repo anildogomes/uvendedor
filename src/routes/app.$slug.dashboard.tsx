@@ -762,6 +762,7 @@ function SearchPage() {
 } />
 
           </div>
+        </div>
         </main>
         <aside className="hidden space-y-3 xl:block" aria-label="Resumo de imagens">
           <ImageUploadersPanel companyId={currentCompanyId ?? null} />
@@ -842,7 +843,6 @@ function SearchPage() {
               </div>
             </div>
             )}
-          </div>
 
       </div>
 

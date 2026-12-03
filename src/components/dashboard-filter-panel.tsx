@@ -50,11 +50,13 @@ function SegmentedOption({
   active,
   icon: Icon,
   label,
+  iconOnly = false,
   onClick,
 }: {
   active: boolean;
   icon?: typeof Tag;
   label: string;
+  iconOnly?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -71,7 +73,7 @@ function SegmentedOption({
       )}
     >
       {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> : null}
-      <span className="min-w-0 truncate">{label}</span>
+      {!iconOnly && <span className="min-w-0 truncate">{label}</span>}
     </button>
   );
 }
@@ -127,12 +129,14 @@ export function DashboardFilterPanel({
               active={viewMode === "grid"}
               icon={LayoutGrid}
               label="Grade"
+              iconOnly
               onClick={() => onViewModeChange("grid")}
             />
             <SegmentedOption
               active={viewMode === "list"}
               icon={Rows3}
               label="Lista"
+              iconOnly
               onClick={() => onViewModeChange("list")}
             />
           </div>

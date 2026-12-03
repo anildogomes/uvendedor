@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { ChevronDown, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { ChevronsUpDown, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -127,10 +127,10 @@ export function DashboardSearchFilter({
             <button
               type="button"
               className="flex h-8 min-w-0 max-w-[9.5rem] items-center justify-center gap-1.5 rounded-full border border-black/10 bg-[#F3F4F6] px-2.5 text-[10px] font-semibold text-[#334155] outline-none transition hover:bg-[#E5E7EB] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
-              aria-label="Escolher entre marcas e categorias"
+              aria-label="Selecionar marcas ou categorias"
             >
-              <span className="truncate">{mode === "brands" ? "Marcas" : "Categorias"}</span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Selecionar</span>
+              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               {activeCount > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white">{activeCount}</span>}
             </button>
           </PopoverTrigger>
@@ -149,7 +149,7 @@ export function DashboardSearchFilter({
       <PopoverTrigger asChild>
         <Button type="button" variant="ghost" className="h-10 w-full shrink-0 justify-start gap-2 rounded-xl px-3 text-sm font-semibold text-black hover:bg-black/5" aria-label="Filtro de pesquisa por marcas ou categorias">
           Filtro de pesquisa
-          <ChevronDown className="h-4 w-4" />
+          <ChevronsUpDown className="h-4 w-4" />
           {activeCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-700 px-1.5 text-[10px] font-bold text-white">{activeCount}</span>}
         </Button>
       </PopoverTrigger>

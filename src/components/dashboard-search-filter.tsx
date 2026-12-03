@@ -18,6 +18,7 @@ export interface DashboardSearchFilterProps {
   selectedCategoryIds: string[];
   loading?: boolean;
   expanded?: boolean;
+  compact?: boolean;
   onModeChange: (mode: SelectionMode) => void;
   onBrandsChange: (brands: string[]) => void;
   onCategoriesChange: (categoryIds: string[]) => void;
@@ -32,6 +33,7 @@ export function DashboardSearchFilter({
   selectedCategoryIds,
   loading = false,
   expanded = false,
+  compact = false,
   onModeChange,
   onBrandsChange,
   onCategoriesChange,
@@ -117,31 +119,57 @@ export function DashboardSearchFilter({
     </div>
   );
 
+  if (compact) {
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <div className="flex shrink-0 items-center gap-1">
+          <div className="flex items-center rounded-full border border-black/10 bg-[#F3F4F6] p-0.5" role="radiogroup" aria-label="Escolher filtro do SearchBar">
+            {(["brands", "categories"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="radio"
+                aria-checked={mode === option}
+                onClick={() => onModeChange(option)}
+                className={cn(
+                  "h-7 rounded-full px-2 text-[10px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
+                  mode === option ? "bg-emerald-700 text-white" : "text-[#64748B] hover:text-[#334155]",
+                )}
+              >
+                {option === "brands" ? "Marcas" : "Categorias"}
+              </button>
+            ))}
+          </div>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[#64748B] outline-none transition hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+              aria-label="Abrir opções de marcas e categorias"
+            >
+              <ChevronDown className="h-4 w-4" />
+            </button>
+          </PopoverTrigger>
+          {activeCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-700 px-1 text-[10px] font-bold text-white">{activeCount}</span>}
+        </div>
+        <PopoverContent align="start" side="bottom" className="w-[min(24rem,calc(100vw-1rem))] rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+          {selector}
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
   if (expanded) return selector;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-10 w-full shrink-0 justify-start gap-2 rounded-xl px-3 text-sm font-semibold text-black hover:bg-black/5"
-          aria-label="Filtro de pesquisa por marcas ou categorias"
-        >
+        <Button type="button" variant="ghost" className="h-10 w-full shrink-0 justify-start gap-2 rounded-xl px-3 text-sm font-semibold text-black hover:bg-black/5" aria-label="Filtro de pesquisa por marcas ou categorias">
           Filtro de pesquisa
           <ChevronDown className="h-4 w-4" />
-          {activeCount > 0 && (
-            <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-700 px-1.5 text-[10px] font-bold text-white">
-              {activeCount}
-            </span>
-          )}
+          {activeCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-700 px-1.5 text-[10px] font-bold text-white">{activeCount}</span>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        side="bottom"
-        className="w-[min(24rem,calc(100vw-1rem))] rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
-      >
+      <PopoverContent align="start" side="bottom" className="w-[min(24rem,calc(100vw-1rem))] rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
         {selector}
       </PopoverContent>
     </Popover>

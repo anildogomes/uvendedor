@@ -698,6 +698,7 @@ function SearchPage() {
                   mobileId="crm-dashboard-search-filter-mobile"
                 >
                   <DashboardSearchFilter
+                    compact
                     mode={searchMode}
                     categories={categories.data ?? []}
                     assignments={categoryAssignments.data ?? []}

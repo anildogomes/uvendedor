@@ -193,10 +193,6 @@ export function DashboardFilterPanel({
           </div>
         </fieldset>
       </div>
-
-      <footer className="shrink-0 border-t border-[#C6C6C8]/70 bg-white px-3 py-2 text-[11px] leading-4 text-[#8E8E93]">
-        Os filtros são aplicados automaticamente
-      </footer>
     </section>
   );
 }

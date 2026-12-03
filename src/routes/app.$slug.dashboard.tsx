@@ -646,7 +646,25 @@ function SearchPage() {
           O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
         </h1>
         {/* Barra de Busca Principal */}
-        <div className="mx-auto flex w-full max-w-6xl justify-center">
+        <div className="mx-auto grid w-full max-w-6xl items-start gap-4 xl:grid-cols-[220px_minmax(0,1fr)]">
+        <aside
+          id="crm-dashboard-sidebar-filter"
+          aria-label="Filtro de pesquisa"
+          className="sticky top-24 hidden w-full rounded-2xl border border-[#E2E8F0] bg-white p-2 shadow-sm xl:block"
+        >
+          <DashboardSearchFilter
+            mode={searchMode}
+            categories={categories.data ?? []}
+            assignments={categoryAssignments.data ?? []}
+            brands={brandOptions}
+            selectedBrands={selectedBrands}
+            selectedCategoryIds={selectedCategoryIds}
+            loading={categories.isPending || categoryAssignments.isPending}
+            onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+            onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
+            onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
+          />
+        </aside>
         <div className="w-full">
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">

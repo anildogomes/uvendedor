@@ -632,7 +632,7 @@ function SearchPage() {
 
   return (
 <div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
-      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[182px_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
         {/* Barra de Busca Principal */}
         <div className="contents">
         <aside

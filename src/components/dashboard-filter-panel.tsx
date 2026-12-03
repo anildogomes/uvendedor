@@ -27,15 +27,13 @@ const SORT_OPTIONS = [
   { value: "price_desc", label: "Maior preço" },
 ];
 
-const SEPARATOR = "border-[#C6C6C8]/70";
-
 function GroupRow({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3 border-b border-[#C6C6C8]/60 px-3 py-2 last:border-b-0">
+    <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[#C6C6C8]/60 px-3 py-2 last:border-b-0">
       <label htmlFor={id} className="shrink-0 text-[15px] leading-5 text-[#1C1C1E]">
         {label}
       </label>
-      {children}
+      <div className="min-w-0 max-w-full flex-1 text-right">{children}</div>
     </div>
   );
 }
@@ -55,7 +53,7 @@ function ValueSelect({
     <Select value={value} onValueChange={onValueChange}>
       <SelectTrigger
         id={id}
-        className="h-auto w-auto max-w-[58%] justify-end gap-1 border-0 bg-transparent px-0 py-0 text-[15px] font-normal leading-5 text-[#007AFF] shadow-none outline-none transition hover:bg-transparent hover:text-[#007AFF] focus:ring-0 [&>svg]:h-4 [&>svg]:w-4 [&>svg]:text-[#C7C7CC]"
+        className="h-auto w-full max-w-full justify-end gap-1 border-0 bg-transparent px-0 py-0 text-[15px] font-normal leading-5 text-[#007AFF] shadow-none outline-none transition hover:bg-transparent hover:text-[#007AFF] focus:ring-0 [&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0 [&>svg]:text-[#C7C7CC]"
       >
         <SelectValue className="truncate text-right" />
       </SelectTrigger>
@@ -124,7 +122,7 @@ export function DashboardFilterPanel({
           <div id="dashboard-conditions-content" hidden={!conditionsExpanded}>
             <div className="mx-2 mb-2 overflow-hidden rounded-md border border-[#C6C6C8]/70">
               <GroupRow id="dashboard-view-mode" label="Visualização">
-                <div className="flex items-center gap-1" role="group" aria-label="Visualização">
+                <div className="flex items-center justify-end gap-1" role="group" aria-label="Visualização">
                   <button
                     type="button"
                     onClick={() => onViewModeChange("grid")}

@@ -1,4 +1,5 @@
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
+import { DashboardFilterPanel } from "@/components/dashboard-filter-panel";
 import { PortalSlot } from "@/components/portal-slot";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
@@ -7,7 +8,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, SlidersHorizontal, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -21,11 +22,6 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
@@ -644,6 +640,19 @@ function SearchPage() {
           aria-label="Filtro de pesquisa"
           className="sticky top-24 hidden w-full rounded-none border-y border-r border-[#E2E8F0] bg-white p-4 shadow-sm xl:block"
         >
+          <DashboardFilterPanel
+            priceList={priceList}
+            onPriceListChange={setPriceList}
+            priceListOptions={priceListOptions}
+            availability={availability}
+            onAvailabilityChange={setAvailability}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            onReset={resetFilters}
+          />
+          <div className="my-4 border-t border-[#E2E8F0]" />
           <DashboardSearchFilter
             expanded
             mode={searchMode}
@@ -664,6 +673,20 @@ function SearchPage() {
           </h1>
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
+            <div className="xl:hidden">
+              <DashboardFilterPanel
+                priceList={priceList}
+                onPriceListChange={setPriceList}
+                priceListOptions={priceListOptions}
+                availability={availability}
+                onAvailabilityChange={setAvailability}
+                sortBy={sortBy}
+                onSortByChange={setSortBy}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                onReset={resetFilters}
+              />
+            </div>
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
               <div id="crm-dashboard-search-filter-mobile" className="flex min-w-0 items-center gap-1">
                 <PortalSlot
@@ -686,64 +709,6 @@ function SearchPage() {
               </div>
             }             tools={
             <>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button variant="ghost" size="icon"
-                    type="button"
-                    aria-label="Filtros e ordenação"
-                    className="shrink-0 rounded-full text-black hover:bg-transparent hover:opacity-70"
-                    title="Filtros e ordenação"
-                  >
-                    <SlidersHorizontal className="h-5 w-5" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-[21rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border-[#E2E8F0] bg-white p-0 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#0a84ff]/12 text-[#0064d8]"><SlidersHorizontal className="h-4 w-4" /></span>
-                      <p className="truncate text-sm font-semibold text-[#0F172A]">Filtros e ordenação</p>
-                    </div>
-                    <button type="button" onClick={resetFilters} className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-[#64748B] transition hover:bg-white hover:text-[#0F172A]">Limpar</button>
-                  </div>
-                  <div className="max-h-[60vh] space-y-4 overflow-y-auto px-4 py-4">
-                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Lista de preços</p>
-                      <Select value={priceList ?? "__none"} onValueChange={(v) => setPriceList(v === "__none" ? null : v)}>
-                        <SelectTrigger className="h-10 w-full rounded-lg border-[#E2E8F0] bg-white text-sm font-medium text-[#1E293B]">
-                          <SelectValue placeholder="Padrão" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="__none">Padrão</SelectItem>
-                          {priceListOptions.map((pl) => (
-                            <SelectItem key={pl.id} value={pl.id}>{pl.name}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Estoque</p>
-                      <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
-                        <button type="button" onClick={() => setAvailability("available")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", availability === "available" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Disponível</button>
-                        <button type="button" onClick={() => setAvailability("all")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", availability === "all" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Todos</button>
-                      </div>
-                    </div>
-                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Visualização</p>
-                      <div className="flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white p-1">
-                        <button type="button" onClick={() => setViewMode("grid")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", viewMode === "grid" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Grade</button>
-                        <button type="button" onClick={() => setViewMode("list")} className={cn("flex-1 rounded-full px-3 py-2 text-xs font-semibold transition", viewMode === "list" ? "bg-[#0F172A] text-white shadow-sm" : "text-[#64748B] hover:text-[#1E293B]")}>Lista</button>
-                      </div>
-                    </div>
-                    <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">Ordenar por</p>
-                      <Select value={sortBy} onValueChange={setSortBy}>
-                        <SelectTrigger className="h-10 w-full rounded-lg border-[#E2E8F0] bg-white text-sm font-medium text-[#1E293B]"><SelectValue /></SelectTrigger>
-                        <SelectContent>{SORT_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
               <Button
                 type="button"
                 variant="ghost"

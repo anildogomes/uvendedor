@@ -2527,6 +2527,23 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
+      store_category_facets: {
+        Args: { _company: string }
+        Returns: {
+          category_id: string
+          name: string
+          parent_id: string
+          path: string
+          position: number
+          product_count: number
+        }[]
+      }
+      store_product_ids_by_category: {
+        Args: { _category: string; _company: string }
+        Returns: {
+          product_id: string
+        }[]
+      }
       upload_product_import_rows: {
         Args: { _job: string; _offset: number; _rows: Json }
         Returns: undefined

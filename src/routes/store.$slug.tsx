@@ -77,12 +77,21 @@ export const Route = createFileRoute("/store/$slug")({
       if (data) featured.push(...(data as StoreProduct[]));
     }
 
-    // Carrega marcas e categorias em paralelo para não bloquear a montagem da loja.
-    const { data: facets, error: facetsError } = await supabase.rpc("company_catalog_facets", { _company: company.id });
+    // Carrega as marcas e as categoriashierárquicas cadastradas no CRM.
+    const [{ data: facets, error: facetsError }, { data: categoryRows, error: categoriesError }] = await Promise.all([
+      supabase.rpc("company_catalog_facets", { _company: company.id }),
+      supabase.rpc("store_category_facets", { _company: company.id }),
+    ]);
     if (facetsError) throw facetsError;
+    if (categoriesError) throw categoriesError;
     const facetData = facets as { brands?: string[]; categories?: string[] } | null;
     const allBrands = (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
-    const allCategories = (facetData?.categories ?? []).sort((a, b) => a.localeCompare(b));
+    const allCategories = ((categoryRows ?? []) as Array<{ category_id: string; name: string; parent_id: string | null; path: string; position: number; product_count: number }>)
+      .map((category) => ({
+        id: category.category_id,
+        label: category.path,
+        parentId: category.parent_id,
+      }));
 
     // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase
@@ -187,7 +196,7 @@ function StorePage() {
     featured: StoreProduct[];
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
-    allCategories: string[];
+    allCategories: Array<{ id: string; label: string; parentId: string | null }>;
     hiddenBrandKeys: string[];
     shareQuery: string;
     shareBrand: string;
@@ -263,7 +272,9 @@ function StorePage() {
   const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set(hiddenBrandKeys ?? []));
 
   // Opções exibidas na coluna lateral de filtros da loja virtual.
-  const filterOptions = filterField === "category" ? allCategories : brandOptions;
+  const filterOptions = filterField === "category"
+    ? allCategories
+    : brandOptions.map((name) => ({ id: name, label: name, parentId: null }));
 
   const toggleFacet = (option: string) => {
     if (brand === option) {
@@ -408,7 +419,25 @@ function StorePage() {
         req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
       }
       if (stockFilter === "available") req = req.gt("stock", 0);
-      if (brand !== "__all") req = req.eq(filterField, brand);
+      if (brand !== "__all") {
+        if (filterField === "category") {
+          const { data: categoryProductIds } = await supabase.rpc("store_product_ids_by_category", {
+            _company: company.id,
+            _category: brand,
+          });
+          const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
+          if (!ids.length) {
+            if (!cancelled) {
+              setResults([]);
+              setLoading(false);
+            }
+            return;
+          }
+          req = req.in("id", ids);
+        } else {
+          req = req.eq("brand", brand);
+        }
+      }
       applyOrder(req);
       const { data } = await req;
       if (cancelled) return;
@@ -433,6 +462,23 @@ function StorePage() {
         .eq("hidden" as any, false)
         .eq(filterField, brand);
       if (stockFilter === "available") req = req.gt("stock", 0);
+      if (filterField === "category") {
+        const { data: categoryProductIds } = await supabase.rpc("store_product_ids_by_category", {
+          _company: company.id,
+          _category: brand,
+        });
+        const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
+        if (!ids.length) {
+          if (!cancelled) {
+            setResults([]);
+            setLoading(false);
+          }
+          return;
+        }
+        req = req.in("id", ids);
+      } else {
+        req = req.eq("brand", brand);
+      }
       applyOrder(req);
       const { data } = await req;
       if (cancelled) return;
@@ -441,7 +487,7 @@ function StorePage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [hasQuery, stockFilter, brand, company.id, productsTick, sortBy]);
+  }, [hasQuery, stockFilter, brand, company.id, productsTick, sortBy, filterField]);
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;

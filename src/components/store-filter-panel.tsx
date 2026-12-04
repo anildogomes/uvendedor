@@ -3,6 +3,12 @@ import { cn } from "@/lib/utils";
 
 export type StoreFacetMode = "brand" | "category";
 
+export interface StoreFacetOption {
+  id: string;
+  label: string;
+  parentId?: string | null;
+}
+
 /**
  * Coluna lateral de filtros da loja virtual, no mesmo padrão do CRM:
  * filtro por marca ou categoria + Visualização, Estoque e Ordenar por.
@@ -11,9 +17,9 @@ export type StoreFacetMode = "brand" | "category";
 export interface StoreFilterPanelProps {
   mode: StoreFacetMode;
   onModeChange: (mode: StoreFacetMode) => void;
-  options: string[];
+  options: StoreFacetOption[];
   selected: string | null;
-  onSelect: (option: string) => void;
+  onSelect: (optionId: string) => void;
   availability: "available" | "all";
   onAvailabilityChange: (value: "available" | "all") => void;
   sortBy: string;
@@ -37,6 +43,31 @@ export function StoreFilterPanel({
   onViewModeChange,
   onReset,
 }: StoreFilterPanelProps) {
+  const rootOptions = options.filter((option) => !option.parentId);
+  const childrenByParent = new Map<string, StoreFacetOption[]>();
+  for (const option of options) {
+    if (!option.parentId) continue;
+    childrenByParent.set(option.parentId, [...(childrenByParent.get(option.parentId) ?? []), option]);
+  }
+
+  const renderOption = (option: StoreFacetOption, nested = false) => (
+    <label
+      key={option.id}
+      className={cn(
+        "flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[15px] leading-5 text-[#1C1C1E] transition hover:bg-[#EFEFF0]",
+        nested && "pl-5",
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={selected === option.id}
+        onChange={() => onSelect(option.id)}
+        className="h-4 w-4 shrink-0 rounded border-[#C6C6C8] accent-[#007AFF]"
+      />
+      <span className="truncate">{option.label}</span>
+    </label>
+  );
+
   return (
     <div className="space-y-4">
       <DashboardFilterPanel
@@ -96,23 +127,17 @@ export function StoreFilterPanel({
           <div className="max-h-64 overflow-y-auto rounded-md border border-[#C6C6C8]/70 p-2">
             {options.length === 0 ? (
               <p className="px-1 py-1 text-[13px] text-[#8E8E93]">Nenhuma opção disponível.</p>
-            ) : (
+            ) : mode === "category" ? (
               <div className="space-y-0.5">
-                {options.map((option) => (
-                  <label
-                    key={option}
-                    className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[15px] leading-5 text-[#1C1C1E] transition hover:bg-[#EFEFF0]"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selected === option}
-                      onChange={() => onSelect(option)}
-                      className="h-4 w-4 shrink-0 rounded border-[#C6C6C8] accent-[#007AFF]"
-                    />
-                    <span className="truncate">{option}</span>
-                  </label>
+                {rootOptions.map((option) => (
+                  <div key={option.id}>
+                    {renderOption(option)}
+                    {(childrenByParent.get(option.id) ?? []).map((child) => renderOption(child, true))}
+                  </div>
                 ))}
               </div>
+            ) : (
+              <div className="space-y-0.5">{options.map((option) => renderOption(option))}</div>
             )}
           </div>
         </div>

@@ -18,14 +18,13 @@ export interface ProductCategoryDialogProps {
   onSaved: () => void;
 }
 
-type LineTarget = { lineId: string; categoryId: string | null };
-
 export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved }: ProductCategoryDialogProps) {
   const client = useQueryClient();
   const categories = useQuery(categoriesQuery(companyId));
   const assignments = useQuery(assignmentsQuery(companyId, productIds));
   const [search, setSearch] = useState("");
-  const [targets, setTargets] = useState<Record<string, LineTarget>>({});
+  /** destinos escolhidos por linha: id da linha (categoria principal) e/ou ids das subcategorias */
+  const [targets, setTargets] = useState<Record<string, string[]>>({});
   const [creatingInLine, setCreatingInLine] = useState<string | null>(null);
 
   const allCategories = categories.data ?? [];
@@ -38,23 +37,37 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
     [allCategories, search],
   );
 
-  const selectedTargets = useMemo(() => Object.values(targets), [targets]);
+  const selectedTargets = useMemo(() => Object.values(targets).flat(), [targets]);
   const selectedCategoryIds = useMemo(
-    () => selectedTargets.map((target) => target.categoryId ?? target.lineId),
+    () => [...new Set(selectedTargets)],
     [selectedTargets],
   );
   const summary = assignmentSummary(productIds, selectedCategoryIds, assignments.data ?? []);
+
+  /** produtos já cadastrados em cada destino (categoria ou subcategoria) */
+  const existingByCategory = useMemo(() => {
+    const map = new Map<string, number>();
+    const wanted = new Set(productIds);
+    for (const assignment of assignments.data ?? []) {
+      if (!wanted.has(assignment.product_id)) continue;
+      map.set(assignment.category_id, (map.get(assignment.category_id) ?? 0) + 1);
+    }
+    return map;
+  }, [assignments.data, productIds]);
 
   useEffect(() => {
     if (!assignments.data) return;
     setTargets((current) => {
       if (Object.keys(current).length > 0) return current;
-      const next: Record<string, LineTarget> = {};
+      const next: Record<string, string[]> = {};
       for (const line of allCategories.filter((item) => item.parent_id === null)) {
-        const assigned = (assignments.data ?? []).find((item) => allCategories.some((category) => category.id === item.category_id && (category.id === line.id || category.parent_id === line.id)));
-        if (!assigned) continue;
-        const assignedCategory = allCategories.find((category) => category.id === assigned.category_id);
-        next[line.id] = { lineId: line.id, categoryId: assignedCategory?.parent_id === line.id ? assignedCategory.id : null };
+        const ids: string[] = [];
+        for (const assignment of assignments.data ?? []) {
+          const category = allCategories.find((item) => item.id === assignment.category_id);
+          if (!category) continue;
+          if (category.id === line.id || category.parent_id === line.id) ids.push(category.id);
+        }
+        if (ids.length > 0) next[line.id] = [...new Set(ids)];
       }
       return next;
     });
@@ -85,17 +98,20 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
   const busy = categories.isPending || assignments.isPending;
   const error = categories.error ?? assignments.error;
 
-  const selectLine = (lineId: string, checked: boolean) => {
-    setTargets((current) => {
-      const next = { ...current };
-      if (checked) next[lineId] = { lineId, categoryId: null };
-      else delete next[lineId];
-      return next;
-    });
-  };
+  const isChecked = (lineId: string, categoryId: string) => (targets[lineId] ?? []).includes(categoryId);
 
-  const selectCategory = (lineId: string, categoryId: string) => {
-    setTargets((current) => ({ ...current, [lineId]: { lineId, categoryId } }));
+  const toggle = (lineId: string, categoryId: string, checked: boolean, label: string) => {
+    const already = existingByCategory.get(categoryId) ?? 0;
+    setTargets((current) => {
+      const list = current[lineId] ?? [];
+      const nextList = checked
+        ? (list.includes(categoryId) ? list : [...list, categoryId])
+        : list.filter((id) => id !== categoryId);
+      return { ...current, [lineId]: nextList };
+    });
+    if (checked && already > 0) {
+      toast.warning(`"${label}" já possui produto cadastrado. A duplicata não será gravada.`);
+    }
   };
 
   return (
@@ -104,7 +120,7 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
         <DialogHeader>
           <DialogTitle>Organizar produtos em linhas</DialogTitle>
           <DialogDescription>
-            {productIds.length} produto(s) selecionado(s). Escolha uma ou mais linhas e, se desejar, uma categoria de cada linha.
+            {productIds.length} produto(s) selecionado(s). Escolha uma ou mais linhas e, se desejar, uma ou mais categorias de cada linha.
           </DialogDescription>
         </DialogHeader>
 
@@ -118,7 +134,7 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
             parentId={creatingInLine}
             onCancel={() => setCreatingInLine(null)}
             onSaved={(id) => {
-              selectCategory(creatingInLine, id);
+              toggle(creatingInLine, id, true, allCategories.find((item) => item.id === id)?.name ?? "Nova categoria");
               setCreatingInLine(null);
             }}
           />
@@ -133,14 +149,12 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
         ) : (
           <div className="max-h-[24rem] space-y-2 overflow-y-auto">
             {lines.map((line) => {
-              const target = targets[line.id];
-              const selected = Boolean(target);
               const children = allCategories
                 .filter((item) => item.parent_id === line.id)
                 .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
-              const existingCount = (assignments.data ?? []).filter((assignment) =>
-                allCategories.some((category) => category.id === assignment.category_id && (category.id === line.id || category.parent_id === line.id)),
-              ).length;
+              const lineExisting = existingByCategory.get(line.id) ?? 0;
+              const selected = isChecked(line.id, line.id);
+              const selectedChildren = children.filter((child) => isChecked(line.id, child.id)).length;
 
               return (
                 <div key={line.id} className="rounded-lg border p-3">
@@ -148,12 +162,12 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
                     <Checkbox
                       id={`line-${line.id}`}
                       checked={selected}
-                      onCheckedChange={(checked) => selectLine(line.id, checked === true)}
+                      onCheckedChange={(checked) => toggle(line.id, line.id, checked === true, line.name)}
                     />
                     <label htmlFor={`line-${line.id}`} className="min-w-0 flex-1 cursor-pointer">
                       <span className="block text-sm font-medium">{line.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {existingCount} produto(s) associado(s) nesta linha
+                        Categoria principal · {lineExisting} produto(s) já cadastrado(s) aqui
                       </span>
                     </label>
                     <Button type="button" variant="ghost" size="sm" onClick={() => setCreatingInLine(line.id)}>
@@ -161,31 +175,40 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
                     </Button>
                   </div>
 
-                  {selected && (
+                  {children.length > 0 && (
                     <div className="ml-7 mt-3 space-y-1 border-l pl-3">
-                      <p className="mb-2 text-xs font-medium text-muted-foreground">Categoria da linha (opcional)</p>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm hover:bg-muted">
-                        <input
-                          type="radio"
-                          name={`category-line-${line.id}`}
-                          checked={target?.categoryId === null}
-                          onChange={() => selectCategory(line.id, line.id)}
-                          className="h-4 w-4 accent-primary"
-                        />
-                        Sem categoria — manter somente na linha
-                      </label>
-                      {children.map((category) => (
-                        <label key={category.id} className="flex cursor-pointer items-center gap-2 rounded-md p-2 text-sm hover:bg-muted">
-                          <input
-                            type="radio"
-                            name={`category-line-${line.id}`}
-                            checked={target?.categoryId === category.id}
-                            onChange={() => selectCategory(line.id, category.id)}
-                            className="h-4 w-4 accent-primary"
-                          />
-                          {category.name}
-                        </label>
-                      ))}
+                      <p className="mb-2 text-xs font-medium text-muted-foreground">
+                        Subcategorias {selectedChildren > 0 ? `· ${selectedChildren} selecionada(s)` : "(opcional)"}
+                      </p>
+                      {children.map((category) => {
+                        const childExisting = existingByCategory.get(category.id) ?? 0;
+                        const childChecked = isChecked(line.id, category.id);
+                        return (
+                          <div key={category.id} className="rounded-md p-2 hover:bg-muted">
+                            <div className="flex items-center gap-2">
+                              <Checkbox
+                                id={`cat-${category.id}`}
+                                checked={childChecked}
+                                onCheckedChange={(checked) => toggle(line.id, category.id, checked === true, category.name)}
+                              />
+                              <label htmlFor={`cat-${category.id}`} className="min-w-0 flex-1 cursor-pointer text-sm">
+                                {category.name}
+                              </label>
+                              {childExisting > 0 && (
+                                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                                  já existe aqui
+                                </span>
+                              )}
+                            </div>
+                            {childExisting > 0 && (
+                              <p className="mt-1 flex items-center gap-1 pl-6 text-[11px] text-amber-700">
+                                <TriangleAlert className="h-3 w-3 shrink-0" />
+                                {childExisting} produto(s) já cadastrado(s) nesta subcategoria.
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

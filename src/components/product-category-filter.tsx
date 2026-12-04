@@ -58,6 +58,16 @@ export function ProductCategoryFilter({
       productsByCategory.set(assignment.category_id, ids);
     }
 
+    // Contagem inclusiva: uma categoria também conta os produtos das suas subcategorias.
+    const inclusiveByCategory = new Map<string, Set<string>>();
+    for (const category of active) {
+      const ids = new Set<string>();
+      for (const categoryId of descendantsOf(category.id, active)) {
+        for (const productId of productsByCategory.get(categoryId) ?? []) ids.add(productId);
+      }
+      inclusiveByCategory.set(category.id, ids);
+    }
+
     const productsByLine = new Map<string, Set<string>>();
     for (const line of active.filter((category) => category.parent_id === null)) {
       const ids = new Set<string>();
@@ -73,7 +83,7 @@ export function ProductCategoryFilter({
         .filter((line) => (productsByLine.get(line.id)?.size ?? 0) > 0)
         .sort((a, b) => a.name.localeCompare(b.name)),
       childrenByParent: children,
-      categoryProductIds: productsByCategory,
+      categoryProductIds: inclusiveByCategory,
       lineProductIds: productsByLine,
     };
   }, [assignments, categories]);

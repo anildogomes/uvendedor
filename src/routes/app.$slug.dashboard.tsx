@@ -8,7 +8,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2 } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -16,6 +16,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from "@/components/ui/input";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
 import { Switch } from "@/components/ui/switch";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
@@ -677,41 +678,52 @@ function SearchPage() {
           </h1>
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
-            <div className="xl:hidden">
-              <DashboardFilterPanel
-                priceList={priceList}
-                onPriceListChange={setPriceList}
-                priceListOptions={priceListOptions}
-                availability={availability}
-                onAvailabilityChange={setAvailability}
-                sortBy={sortBy}
-                onSortByChange={setSortBy}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                onReset={resetFilters}
-              />
-            </div>
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <div id="crm-dashboard-search-filter-mobile" className="flex min-w-0 items-center gap-1">
-                <PortalSlot
-                  desktopId="crm-dashboard-sidebar-filter"
-                  mobileId="crm-dashboard-search-filter-mobile"
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#F3F4F6] text-[#334155] outline-none transition hover:bg-[#E5E7EB] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+                    aria-label="Abrir filtros"
+                    title="Filtros"
+                  >
+                    <Filter className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  side="bottom"
+                  className="w-[min(24rem,calc(100vw-1rem))] max-h-[min(42rem,calc(100dvh-2rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
                 >
-                  <DashboardSearchFilter
-                    compact
-                    mode={searchMode}
-                    categories={categories.data ?? []}
-                    assignments={categoryAssignments.data ?? []}
-                    brands={brandOptions}
-                    selectedBrands={selectedBrands}
-                    selectedCategoryIds={selectedCategoryIds}
-                    loading={categories.isPending || categoryAssignments.isPending}
-                    onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
-                    onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
-                    onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
-                  />
-                </PortalSlot>
-              </div>
+                  <div className="space-y-3">
+                    <DashboardFilterPanel
+                      priceList={priceList}
+                      onPriceListChange={setPriceList}
+                      priceListOptions={priceListOptions}
+                      availability={availability}
+                      onAvailabilityChange={setAvailability}
+                      sortBy={sortBy}
+                      onSortByChange={setSortBy}
+                      viewMode={viewMode}
+                      onViewModeChange={setViewMode}
+                      onReset={resetFilters}
+                    />
+                    <DashboardSearchFilter
+                      expanded
+                      mode={searchMode}
+                      categories={categories.data ?? []}
+                      assignments={categoryAssignments.data ?? []}
+                      brands={brandOptions}
+                      selectedBrands={selectedBrands}
+                      selectedCategoryIds={selectedCategoryIds}
+                      loading={categories.isPending || categoryAssignments.isPending}
+                      onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+                      onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
+                      onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
+                    />
+                  </div>
+                </PopoverContent>
+              </Popover>
             }             tools={
             <>
               <Button

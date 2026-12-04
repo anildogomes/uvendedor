@@ -82,8 +82,8 @@ export const Route = createFileRoute("/store/$slug")({
       supabase.rpc("company_catalog_facets", { _company: company.id }),
       supabase.rpc("store_category_facets", { _company: company.id }),
     ]);
-    if (facetsError) throw facetsError;
-    if (categoriesError) throw categoriesError;
+    if (facetsError) console.error("[store] company_catalog_facets:", facetsError);
+    if (categoriesError) console.error("[store] store_category_facets:", categoriesError);
     const facetData = facets as { brands?: string[]; categories?: string[] } | null;
     const allBrands = (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
     const allCategories = ((categoryRows ?? []) as Array<{ category_id: string; name: string; parent_id: string | null; path: string; position: number; product_count: number }>)
@@ -264,17 +264,22 @@ function StorePage() {
   const [loading, setLoading] = useState(false);
   // brandOptions reflete apenas as marcas dos produtos que batem com a busca (ou todas se sem busca)
   const [brandOptions, setBrandOptions] = useState<string[]>(() => {
-    if (filterField === "category") return [...allCategories];
     const seed = new Set<string>(allBrands);
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
     return Array.from(seed).sort((a, b) => a.localeCompare(b));
   });
+  const [categoryOptions, setCategoryOptions] = useState<{ id: string; label: string; parentId: string | null }[]>(allCategories);
   const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set(hiddenBrandKeys ?? []));
 
   // Opções exibidas na coluna lateral de filtros da loja virtual.
   const filterOptions = filterField === "category"
-    ? allCategories
+    ? categoryOptions
     : brandOptions.map((name) => ({ id: name, label: name, parentId: null }));
+  const selectOptions = filterField === "category"
+    ? categoryOptions.map((c) => ({ id: c.id, label: c.label }))
+    : brandOptions.map((name) => ({ id: name, label: name }));
+  const selectedFacetLabel =
+    brand === "__all" ? filterLabel : selectOptions.find((option) => option.id === brand)?.label ?? brand;
 
   const toggleFacet = (option: string) => {
     if (brand === option) {
@@ -374,8 +379,14 @@ function StorePage() {
     let cancelled = false;
 
     if (!debounced) {
-      if (filterField === "category") { setBrandOptions([...allCategories]); return; }
       setBrandOptions(Array.from(new Set([...allBrands, ...(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))])).filter((name) => !hiddenFromStore.has(normalizeBrandName(name))).sort((a, b) => a.localeCompare(b)));
+      setCategoryOptions(allCategories);
+      return;
+    }
+
+    if (filterField === "category") {
+      const needle = debounced.toLocaleLowerCase("pt-BR");
+      setCategoryOptions(allCategories.filter((category) => category.label.toLocaleLowerCase("pt-BR").includes(needle)));
       return;
     }
 
@@ -459,8 +470,8 @@ function StorePage() {
         .from("visible_products")
         .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
         .eq("company_id", company.id)
-        .eq("hidden" as any, false)
-        .eq(filterField, brand);
+        .eq("hidden" as any, false);
+      if (filterField !== "category") req = req.eq("brand", brand);
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (filterField === "category") {
         const { data: categoryProductIds } = await supabase.rpc("store_product_ids_by_category", {
@@ -611,7 +622,7 @@ function StorePage() {
             <div className="space-y-2">
               <div role="search" className="group flex h-[60px] w-full min-w-0 flex-nowrap items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition-all focus-within:ring-1 focus-within:ring-black sm:gap-3">
                 <div className="relative order-2 flex h-10 min-w-0 max-w-[8rem] shrink-0 items-center gap-1 text-sm text-black sm:max-w-[12rem] sm:text-base">
-                <span className="truncate">{brand === "__all" ? filterLabel : brand}</span>
+                <span className="truncate">{selectedFacetLabel}</span>
                 <ChevronDown className="h-4 w-4 shrink-0 stroke-[1.5]" aria-hidden />
                 <select
                   value={brand}
@@ -630,8 +641,8 @@ function StorePage() {
                   aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
                 >
                   <option value="__all">{filterLabel}</option>
-                  {brandOptions.map((b) => (
-                    <option key={b} value={b}>{b}</option>
+                  {selectOptions.map((option) => (
+                    <option key={option.id} value={option.id}>{option.label}</option>
                   ))}
                 </select>
                 </div>
@@ -675,7 +686,7 @@ function StorePage() {
               <div className="flex flex-wrap items-center gap-1.5 max-[479px]:px-1 sm:gap-2">
                 {brand !== "__all" && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#EFF6FF] px-2 py-0.5 text-xs font-medium text-primary">
-                    {brand}
+                    {selectedFacetLabel}
                     <button type="button" onClick={handleClearBrand} className="flex h-4 w-4 items-center justify-center rounded-full bg-[#DBEAFE] text-primary hover:bg-[#BFDBFE]">
                       <X className="h-2.5 w-2.5" />
                     </button>

@@ -77,21 +77,63 @@ export const Route = createFileRoute("/store/$slug")({
       if (data) featured.push(...(data as StoreProduct[]));
     }
 
-    // Carrega as marcas e as categoriashierárquicas cadastradas no CRM.
-    const [{ data: facets, error: facetsError }, { data: categoryRows, error: categoriesError }] = await Promise.all([
-      supabase.rpc("company_catalog_facets", { _company: company.id }),
-      supabase.rpc("store_category_facets", { _company: company.id }),
-    ]);
+    // Carrega as marcas e as categorias (hierárquicas) cadastradas no CRM.
+    const { data: facets, error: facetsError } = await supabase.rpc("company_catalog_facets", { _company: company.id });
     if (facetsError) console.error("[store] company_catalog_facets:", facetsError);
-    if (categoriesError) console.error("[store] store_category_facets:", categoriesError);
     const facetData = facets as { brands?: string[]; categories?: string[] } | null;
     const allBrands = (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
-    const allCategories = ((categoryRows ?? []) as Array<{ category_id: string; name: string; parent_id: string | null; path: string; position: number; product_count: number }>)
-      .map((category) => ({
+
+    type CategoryFacetRow = { category_id: string; name: string; parent_id: string | null; path: string; position: number; product_count: number };
+    let categoryRows: CategoryFacetRow[] = [];
+    const { data: facetRows, error: categoriesError } = await supabase.rpc("store_category_facets", { _company: company.id });
+    if (categoriesError) console.error("[store] store_category_facets:", categoriesError);
+    categoryRows = (facetRows ?? []) as CategoryFacetRow[];
+
+    // Fallback 1: lê a tabela de categorias direto (quando a função ainda não
+    // está aplicada no banco).
+    if (!categoryRows.length) {
+      const { data: directRows, error: directError } = await supabase
+        .from("product_categories" as any)
+        .select("id, name, parent_id, position")
+        .eq("company_id", company.id)
+        .eq("is_active", true)
+        .order("position");
+      if (directError) console.error("[store] product_categories:", directError);
+      categoryRows = ((directRows ?? []) as any[]).map((row) => ({
+        category_id: row.id,
+        name: row.name,
+        parent_id: row.parent_id ?? null,
+        path: row.name,
+        position: row.position ?? 0,
+        product_count: 0,
+      }));
+    }
+
+    // Fallback 2: usa a categoria que o próprio produto tem gravada.
+    const legacyCategories: string[] = [];
+    if (!categoryRows.length) {
+      const { data: legacyRows } = await supabase
+        .from("visible_products")
+        .select("category")
+        .eq("company_id", company.id)
+        .eq("hidden" as any, false)
+        .not("category", "is", null)
+        .limit(5000);
+      for (const row of legacyRows ?? []) {
+        const value = String((row as any).category ?? "").trim();
+        if (value) legacyCategories.push(value);
+      }
+    }
+    const legacyUnique = Array.from(new Set(legacyCategories)).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+    const allCategories = [
+      ...categoryRows.map((category) => ({
         id: category.category_id,
         label: category.path,
         parentId: category.parent_id,
-      }));
+      })),
+      ...legacyUnique.map((name) => ({ id: `legacy:${name}`, label: name, parentId: null as string | null })),
+    ];
 
     // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase
@@ -432,19 +474,24 @@ function StorePage() {
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (brand !== "__all") {
         if (filterField === "category") {
-          const { data: categoryProductIds } = await supabase.rpc("store_product_ids_by_category", {
-            _company: company.id,
-            _category: brand,
-          });
-          const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
-          if (!ids.length) {
-            if (!cancelled) {
-              setResults([]);
-              setLoading(false);
+          if (brand.startsWith("legacy:")) {
+            req = req.eq("category", brand.slice("legacy:".length));
+          } else {
+            const { data: categoryProductIds, error: categoryIdsError } = await supabase.rpc("store_product_ids_by_category", {
+              _company: company.id,
+              _category: brand,
+            });
+            if (categoryIdsError) console.error("[store] store_product_ids_by_category:", categoryIdsError);
+            const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
+            if (!ids.length) {
+              if (!cancelled) {
+                setResults([]);
+                setLoading(false);
+              }
+              return;
             }
-            return;
+            req = req.in("id", ids);
           }
-          req = req.in("id", ids);
         } else {
           req = req.eq("brand", brand);
         }
@@ -474,19 +521,24 @@ function StorePage() {
       if (filterField !== "category") req = req.eq("brand", brand);
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (filterField === "category") {
-        const { data: categoryProductIds } = await supabase.rpc("store_product_ids_by_category", {
-          _company: company.id,
-          _category: brand,
-        });
-        const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
-        if (!ids.length) {
-          if (!cancelled) {
-            setResults([]);
-            setLoading(false);
+        if (brand.startsWith("legacy:")) {
+          req = req.eq("category", brand.slice("legacy:".length));
+        } else {
+          const { data: categoryProductIds, error: categoryIdsError } = await supabase.rpc("store_product_ids_by_category", {
+            _company: company.id,
+            _category: brand,
+          });
+          if (categoryIdsError) console.error("[store] store_product_ids_by_category:", categoryIdsError);
+          const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
+          if (!ids.length) {
+            if (!cancelled) {
+              setResults([]);
+              setLoading(false);
+            }
+            return;
           }
-          return;
+          req = req.in("id", ids);
         }
-        req = req.in("id", ids);
       } else {
         req = req.eq("brand", brand);
       }

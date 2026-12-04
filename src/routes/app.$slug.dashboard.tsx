@@ -644,7 +644,7 @@ function SearchPage() {
   })();
 
   const hasActiveSearchOrFilters = Boolean(
-    debounced.trim()
+    query.trim()
     || selectedBrands.length > 0
     || selectedCategoryIds.length > 0
     || priceList !== null
@@ -1211,7 +1211,7 @@ function ShareButton({ products, companyId, hidePrice, priceListId, priceListOpt
       disabled={busy}
     >
       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <File className="h-3.5 w-3.5" />}
-      PDF
+      Catálogo
     </button>
   );
 }

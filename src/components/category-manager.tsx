@@ -62,8 +62,8 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
   const removeCategory = useMutation({
     mutationFn: async ({ id, name }: { id: string; name: string }) => {
       const { error } = await supabase.rpc("delete_product_category", {
-        _company: companyId,
         _category: id,
+        _company: companyId,
       });
       if (error) throw new Error(error.message);
       return name;

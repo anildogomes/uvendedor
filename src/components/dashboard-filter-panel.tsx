@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, Filter, LayoutGrid, List, Trash2 } from "lucide-react";
+import { ChevronDown, Filter, LayoutGrid, List } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -57,9 +57,7 @@ function ValueSelect({
       >
         <SelectValue className="truncate text-right" />
       </SelectTrigger>
-      <SelectContent>
-        {children}
-      </SelectContent>
+      <SelectContent>{children}</SelectContent>
     </Select>
   );
 }
@@ -74,7 +72,6 @@ export function DashboardFilterPanel({
   onSortByChange,
   viewMode,
   onViewModeChange,
-  onReset,
 }: DashboardFilterPanelProps) {
   const [conditionsExpanded, setConditionsExpanded] = useState(false);
 
@@ -90,108 +87,91 @@ export function DashboardFilterPanel({
         </div>
         <button
           type="button"
-          onClick={onReset}
-          className="shrink-0 rounded px-1.5 py-0.5 text-[15px] font-normal text-[#007AFF] outline-none transition active:opacity-50 focus-visible:ring-2 focus-visible:ring-[#007AFF]/40"
-          aria-label="Limpar todos os filtros"
+          onClick={() => setConditionsExpanded((expanded) => !expanded)}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#8E8E93] outline-none transition hover:bg-[#EFEFF0] hover:text-[#1C1C1E] focus-visible:ring-2 focus-visible:ring-[#007AFF]/40"
+          aria-label={conditionsExpanded ? "Fechar filtros" : "Abrir filtros"}
+          aria-expanded={conditionsExpanded}
+          aria-controls="dashboard-conditions-content"
         >
-          Limpar tudo
+          <ChevronDown
+            className={cn("h-4 w-4 transition-transform duration-200", conditionsExpanded && "rotate-180")}
+            strokeWidth={2}
+            aria-hidden="true"
+          />
         </button>
       </header>
 
-      <div className="min-h-0 flex-1">
-        <fieldset className="min-w-0 border-b border-[#C6C6C8] bg-white">
-          <legend className="sr-only">Condições dos filtros</legend>
-          <button
-            type="button"
-            onClick={() => setConditionsExpanded((expanded) => !expanded)}
-            className="flex w-full min-h-11 items-center gap-2 px-3 py-2 text-left outline-none transition active:bg-[#EFEFF0] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#007AFF]/40"
-            aria-expanded={conditionsExpanded}
-            aria-controls="dashboard-conditions-content"
-          >
-            <span className="text-[15px] font-medium text-[#1C1C1E]">Condições</span>
-            <ChevronDown
-              className={cn(
-                "ml-auto h-4 w-4 shrink-0 text-[#C7C7CC] transition-transform duration-200",
-                conditionsExpanded && "rotate-180",
-              )}
-              strokeWidth={2}
-              aria-hidden="true"
-            />
-          </button>
-
-          <div id="dashboard-conditions-content" hidden={!conditionsExpanded}>
-            <div className="mx-2 mb-2 overflow-hidden rounded-md border border-[#C6C6C8]/70">
-              <GroupRow id="dashboard-view-mode" label="Visualização">
-                <div className="flex items-center justify-end gap-1" role="group" aria-label="Visualização">
-                  <button
-                    type="button"
-                    onClick={() => onViewModeChange("grid")}
-                    aria-label="Visualização em grade"
-                    aria-pressed={viewMode === "grid"}
-                    className={cn(
-                      "grid h-7 w-7 place-items-center rounded-full transition",
-                      viewMode === "grid"
-                        ? "bg-[#007AFF] text-white"
-                        : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
-                    )}
-                  >
-                    <LayoutGrid className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onViewModeChange("list")}
-                    aria-label="Visualização em lista"
-                    aria-pressed={viewMode === "list"}
-                    className={cn(
-                      "grid h-7 w-7 place-items-center rounded-full transition",
-                      viewMode === "list"
-                        ? "bg-[#007AFF] text-white"
-                        : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
-                    )}
-                  >
-                    <List className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                  </button>
-                </div>
-              </GroupRow>
-
-              <GroupRow id="dashboard-price-list" label="Lista de preços">
-                <ValueSelect
-                  id="dashboard-price-list"
-                  value={priceList ?? "__none"}
-                  onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}
-                >
-                  <SelectItem value="__none">Padrão</SelectItem>
-                  {priceListOptions.map((option) => (
-                    <SelectItem key={option.id} value={option.id}>
-                      {option.name}
-                    </SelectItem>
-                  ))}
-                </ValueSelect>
-              </GroupRow>
-
-              <GroupRow id="dashboard-availability" label="Estoque">
-                <ValueSelect
-                  id="dashboard-availability"
-                  value={availability}
-                  onValueChange={(value) => onAvailabilityChange(value as "available" | "all")}
-                >
-                  <SelectItem value="available">Disponível</SelectItem>
-                  <SelectItem value="all">Todos</SelectItem>
-                </ValueSelect>
-              </GroupRow>
-
-              <GroupRow id="dashboard-sort-by" label="Ordenar por">
-                <ValueSelect id="dashboard-sort-by" value={sortBy} onValueChange={onSortByChange}>
-                  {SORT_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </ValueSelect>
-              </GroupRow>
+      <div id="dashboard-conditions-content" hidden={!conditionsExpanded}>
+        <div className="mx-2 my-2 overflow-hidden rounded-md border border-[#C6C6C8]/70">
+          <GroupRow id="dashboard-view-mode" label="Visualização">
+            <div className="flex items-center justify-end gap-1" role="group" aria-label="Visualização">
+              <button
+                type="button"
+                onClick={() => onViewModeChange("grid")}
+                aria-label="Visualização em grade"
+                aria-pressed={viewMode === "grid"}
+                className={cn(
+                  "grid h-7 w-7 place-items-center rounded-full transition",
+                  viewMode === "grid"
+                    ? "bg-[#007AFF] text-white"
+                    : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
+                )}
+              >
+                <LayoutGrid className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange("list")}
+                aria-label="Visualização em lista"
+                aria-pressed={viewMode === "list"}
+                className={cn(
+                  "grid h-7 w-7 place-items-center rounded-full transition",
+                  viewMode === "list"
+                    ? "bg-[#007AFF] text-white"
+                    : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
+                )}
+              >
+                <List className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+              </button>
             </div>
-          </div>
-        </fieldset>
+          </GroupRow>
+
+          <GroupRow id="dashboard-price-list" label="Lista de preços">
+            <ValueSelect
+              id="dashboard-price-list"
+              value={priceList ?? "__none"}
+              onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}
+            >
+              <SelectItem value="__none">Padrão</SelectItem>
+              {priceListOptions.map((option) => (
+                <SelectItem key={option.id} value={option.id}>
+                  {option.name}
+                </SelectItem>
+              ))}
+            </ValueSelect>
+          </GroupRow>
+
+          <GroupRow id="dashboard-availability" label="Estoque">
+            <ValueSelect
+              id="dashboard-availability"
+              value={availability}
+              onValueChange={(value) => onAvailabilityChange(value as "available" | "all")}
+            >
+              <SelectItem value="available">Disponível</SelectItem>
+              <SelectItem value="all">Todos</SelectItem>
+            </ValueSelect>
+          </GroupRow>
+
+          <GroupRow id="dashboard-sort-by" label="Ordenar por">
+            <ValueSelect id="dashboard-sort-by" value={sortBy} onValueChange={onSortByChange}>
+              {SORT_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </ValueSelect>
+          </GroupRow>
+        </div>
       </div>
     </section>
   );

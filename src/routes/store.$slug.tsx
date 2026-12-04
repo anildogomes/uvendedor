@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -729,31 +729,6 @@ function StorePage() {
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
               <div role="search" className="group flex h-[60px] w-full min-w-0 flex-nowrap items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition-all focus-within:ring-1 focus-within:ring-black sm:gap-3">
-                <div className="relative order-2 flex h-10 min-w-0 max-w-[8rem] shrink-0 items-center gap-1 text-sm text-black sm:max-w-[12rem] sm:text-base">
-                <span className="truncate">{selectedFacetLabel}</span>
-                <ChevronDown className="h-4 w-4 shrink-0 stroke-[1.5]" aria-hidden />
-                <select
-                  value={brand}
-                  onChange={(e) => {
-                    setBrand(e.target.value);
-                    if (e.target.value === "__all") {
-                      setQuery("");
-                      setDebounced("");
-                      setResults(null);
-                    } else {
-                      setQuery("");
-                      setDebounced("");
-                    }
-                  }}
-                  className="absolute inset-0 h-full w-full cursor-pointer appearance-none border-0 bg-transparent opacity-0 outline-none"
-                  aria-label={`Filtrar por ${filterLabel.toLowerCase()}`}
-                >
-                  <option value="__all">{filterLabel}</option>
-                  {selectOptions.map((option) => (
-                    <option key={option.id} value={option.id}>{option.label}</option>
-                  ))}
-                </select>
-                </div>
                 <input
                   id="store-search"
                   autoFocus

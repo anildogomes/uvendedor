@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench, Filter } from "lucide-react";
+import { ChevronDown, Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,7 +9,7 @@ import { ProductCard } from "@/components/product-card";
 import { ImageLightbox } from "@/components/image-lightbox";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
-import { DashboardFilterPanel } from "@/components/dashboard-filter-panel";
+import { StoreFilterPanel } from "@/components/store-filter-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -195,7 +195,8 @@ function StorePage() {
     shareResults: StoreProduct[] | null;
   };
   const { company, featured: initialFeatured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
-  const filterField: "brand" | "category" = company.store_search_filter === "category" ? "category" : "brand";
+  const configuredFilterField: "brand" | "category" = company.store_search_filter === "category" ? "category" : "brand";
+  const [filterField, setFilterField] = useState<"brand" | "category">(configuredFilterField);
   const filterLabel = filterField === "category" ? "Categorias" : "Marcas";
   const showStock = company.store_show_stock === true;
   const showPrice = company.show_prices !== false;
@@ -525,11 +526,19 @@ function StorePage() {
           {/* Coluna lateral de filtros da loja virtual — mesmo layout/padrão do CRM */}
           <aside className="hidden w-64 shrink-0 lg:block">
             <div className="sticky top-6 space-y-4">
-              <DashboardFilterPanel
-                priceList={null}
-                onPriceListChange={() => {}}
-                priceListOptions={[]}
-                showPriceList={false}
+              <StoreFilterPanel
+                mode={filterField}
+                onModeChange={(next) => {
+                  if (next === filterField) return;
+                  setFilterField(next);
+                  setBrand("__all");
+                  setQuery("");
+                  setDebounced("");
+                  setResults(null);
+                }}
+                options={filterOptions}
+                selected={brand === "__all" ? null : brand}
+                onSelect={(option) => toggleFacet(option)}
                 availability={stockFilter}
                 onAvailabilityChange={(value) => setStockFilter(value)}
                 sortBy={sortBy}
@@ -538,43 +547,6 @@ function StorePage() {
                 onViewModeChange={setViewMode}
                 onReset={resetFilters}
               />
-              <section className="flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-black/10 bg-white">
-                <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[#C6C6C8] bg-white px-3 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Filter className="h-4 w-4 shrink-0 text-[#8E8E93]" strokeWidth={2} aria-hidden="true" />
-                    <h2 className="truncate text-[17px] font-semibold leading-5 text-[#1C1C1E]">{filterLabel}</h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="shrink-0 text-[13px] leading-5 text-[#007AFF] transition hover:opacity-70"
-                  >
-                    Limpar
-                  </button>
-                </header>
-                <div className="mx-2 my-2 max-h-64 overflow-y-auto rounded-md border border-[#C6C6C8]/70 p-2">
-                  {filterOptions.length === 0 ? (
-                    <p className="px-1 py-1 text-[13px] text-[#8E8E93]">Nenhuma opção disponível.</p>
-                  ) : (
-                    <div className="space-y-0.5">
-                      {filterOptions.map((option) => (
-                        <label
-                          key={option}
-                          className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[15px] leading-5 text-[#1C1C1E] transition hover:bg-[#EFEFF0]"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={brand === option}
-                            onChange={() => toggleFacet(option)}
-                            className="h-4 w-4 shrink-0 rounded border-[#C6C6C8] accent-[#007AFF]"
-                          />
-                          <span className="truncate">{option}</span>
-                        </label>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </section>
             </div>
           </aside>
           <div className="min-w-0 flex-1">

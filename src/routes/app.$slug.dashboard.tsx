@@ -781,13 +781,13 @@ function SearchPage() {
                 size="icon"
                 onClick={() => setHidePrice((value) => !value)}
                 className={cn(
-                  "shrink-0 rounded-full transition-opacity hover:bg-transparent",
+                  "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-transparent p-0 transition-colors hover:bg-transparent hover:opacity-70 focus-visible:ring-2 focus-visible:ring-primary/30",
                   hidePrice ? "text-primary" : "text-muted-foreground",
                 )}
                 aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
                 title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
               >
-                <Eye className="h-5 w-5" />
+                {hidePrice ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
               </Button>
             </>
 } />

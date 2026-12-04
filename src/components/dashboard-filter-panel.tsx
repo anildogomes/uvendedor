@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronDown, Filter, LayoutGrid, List } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export interface DashboardFilterPanelProps {
   priceList: string | null;
@@ -73,7 +74,9 @@ export function DashboardFilterPanel({
   viewMode,
   onViewModeChange,
 }: DashboardFilterPanelProps) {
-  const [conditionsExpanded, setConditionsExpanded] = useState(false);
+  const isMobile = useIsMobile();
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const conditionsExpanded = !isMobile || mobileExpanded;
 
   return (
     <section
@@ -87,8 +90,8 @@ export function DashboardFilterPanel({
         </div>
         <button
           type="button"
-          onClick={() => setConditionsExpanded((expanded) => !expanded)}
-          className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#8E8E93] outline-none transition hover:bg-[#EFEFF0] hover:text-[#1C1C1E] focus-visible:ring-2 focus-visible:ring-[#007AFF]/40"
+          onClick={() => setMobileExpanded((expanded) => !expanded)}
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-[#8E8E93] outline-none transition hover:bg-[#EFEFF0] hover:text-[#1C1C1E] focus-visible:ring-2 focus-visible:ring-[#007AFF]/40 md:hidden"
           aria-label={conditionsExpanded ? "Fechar filtros" : "Abrir filtros"}
           aria-expanded={conditionsExpanded}
           aria-controls="dashboard-conditions-content"

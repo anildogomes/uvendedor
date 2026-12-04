@@ -382,7 +382,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       <div className="pointer-events-auto grid w-full max-w-lg grid-cols-3 gap-0.5 rounded-full border border-black/5 bg-background/85 p-1 shadow-[0_14px_40px_rgba(0,0,0,0.24)] backdrop-blur-2xl backdrop-saturate-150 sm:gap-1 sm:p-1.5 sm:shadow-[0_18px_50px_rgba(0,0,0,0.28)]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
+            <Button variant="ghost" className={cn("order-2 h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
               <span className="flex h-full w-full flex-col items-center justify-center gap-1">
                 <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isQuickAccessActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
                   <LayoutGrid className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
@@ -414,7 +414,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Button asChild variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Início" title="Ir para o Início" aria-current={isDashboardActive ? "page" : undefined}>
+        <Button asChild variant="ghost" className={cn("order-1 h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Início" title="Ir para o Início" aria-current={isDashboardActive ? "page" : undefined}>
           <Link to="/app/$slug/dashboard" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
             <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isDashboardActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
               <Search className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
@@ -425,7 +425,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Novo" title="Novo" aria-current={isCreateActive ? "page" : undefined}>
+            <Button variant="ghost" className={cn("order-3 h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Novo" title="Novo" aria-current={isCreateActive ? "page" : undefined}>
               <span className="flex h-full w-full flex-col items-center justify-center gap-1">
                 <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isCreateActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
                   <Plus className="h-[1.15rem] w-[1.15rem]" strokeWidth={2.4} />

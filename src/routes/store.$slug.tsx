@@ -10,6 +10,7 @@ import { ImageLightbox } from "@/components/image-lightbox";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
+import { buildSearchOrFilter } from "@/lib/store-search-query";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -161,10 +162,9 @@ export const Route = createFileRoute("/store/$slug")({
         .eq("hidden" as any, false);
       if (shareQuery) {
         const tokens = shareQuery.split(/\s+/).filter(Boolean);
-        for (const tok of tokens) {
-          const safe = tok.replace(/[,()]/g, " ");
-          req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
-        }
+        // Tokens sanitizados: impede que o visitante injete cláusulas no filtro do banco.
+        const orFilter = buildSearchOrFilter(tokens);
+        if (orFilter) req = req.or(orFilter);
       }
       if (shareBrand !== "__all") req = req.eq("brand", shareBrand);
       if (shareStock === "available") req = req.gt("stock", 0);
@@ -441,10 +441,8 @@ function StorePage() {
       .not(filterField, "is", null)
       .not(filterField, "eq", "");
 
-    for (const tok of tokens) {
-      const safe = tok.replace(/[,()]/g, " ");
-      req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
-    }
+    const orFilter = buildSearchOrFilter(tokens);
+    if (orFilter) req = req.or(orFilter);
 
     void req.then(({ data }) => {
       if (cancelled) return;
@@ -467,10 +465,8 @@ function StorePage() {
         .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
         .eq("company_id", company.id)
         .eq("hidden" as any, false);
-      for (const tok of tokens) {
-        const safe = tok.replace(/[,()]/g, " ");
-        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`);
-      }
+      const orFilter = buildSearchOrFilter(tokens);
+      if (orFilter) req = req.or(orFilter);
       if (stockFilter === "available") req = req.gt("stock", 0);
       if (brand !== "__all") {
         if (filterField === "category") {

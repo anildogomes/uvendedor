@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -739,6 +739,49 @@ function StorePage() {
                   style={{ border: 0, boxShadow: "none", outline: "none", background: "transparent", minHeight: 0, borderRadius: 0, fontFamily: "Quicksand, Nunito, ui-sans-serif, system-ui, sans-serif" }}
                   className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base font-normal text-black outline-none placeholder:text-black [&::-webkit-search-cancel-button]:hidden"
                 />
+                {/* Botão de filtro da loja virtual — apenas no mobile (dentro do searchbar) */}
+                <div className="order-2 shrink-0 lg:hidden">
+                  <Sheet>
+                    <SheetTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="Abrir filtros"
+                        title="Filtros"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-xs text-black transition-all hover:opacity-70"
+                      >
+                        <Filter className="h-5 w-5 stroke-[1.5]" />
+                      </button>
+                    </SheetTrigger>
+                    <SheetContent side="left" className="w-[86vw] max-w-sm overflow-y-auto">
+                      <SheetHeader>
+                        <SheetTitle>Filtros</SheetTitle>
+                      </SheetHeader>
+                      <div className="px-4 pb-6">
+                        <StoreFilterPanel
+                          mode={filterField}
+                          onModeChange={(next) => {
+                            if (next === filterField) return;
+                            setFilterField(next);
+                            setBrand("__all");
+                            setQuery("");
+                            setDebounced("");
+                            setResults(null);
+                          }}
+                          options={filterOptions}
+                          selected={brand === "__all" ? null : brand}
+                          onSelect={(option) => toggleFacet(option)}
+                          availability={stockFilter}
+                          onAvailabilityChange={(value) => setStockFilter(value)}
+                          sortBy={sortBy}
+                          onSortByChange={setSortBy}
+                          viewMode={viewMode}
+                          onViewModeChange={setViewMode}
+                          onReset={resetFilters}
+                        />
+                      </div>
+                    </SheetContent>
+                  </Sheet>
+                </div>
                 <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3">
                   
                   <button

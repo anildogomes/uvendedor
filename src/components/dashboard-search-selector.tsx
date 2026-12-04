@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { useMemo } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { ProductCategory } from "@/lib/product-categories";
 
@@ -45,8 +44,6 @@ export function DashboardSearchSelector({
   onBrandsChange,
   onCategoriesChange,
 }: DashboardSearchSelectorProps) {
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-
   const { roots, childrenByParent, categoryProductIds, rootProductCounts } = useMemo(() => {
     const active = categories.filter((category) => category.is_active);
     const productsByCategory = new Map<string, Set<string>>();
@@ -86,15 +83,6 @@ export function DashboardSearchSelector({
     };
   }, [assignments, categories]);
 
-  const toggleExpanded = (id: string) => {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const toggleBrand = (brand: string) => {
     onBrandsChange(selectedBrands.includes(brand) ? [] : [brand]);
   };
@@ -107,16 +95,8 @@ export function DashboardSearchSelector({
     onCategoriesChange(selectedCategoryIds.includes(root.id) ? [] : [root.id]);
   };
 
-  const toggleChild = (_root: ProductCategory, childId: string) => {
+  const toggleChild = (childId: string) => {
     onCategoriesChange(selectedCategoryIds.includes(childId) ? [] : [childId]);
-  };
-
-  const clearCurrent = () => {
-    if (mode === "brands") onBrandsChange([]);
-    else {
-      onCategoriesChange([]);
-      setExpanded(new Set());
-    }
   };
 
   const changeMode = (nextMode: SelectionMode) => {
@@ -140,33 +120,35 @@ export function DashboardSearchSelector({
           ))}
         </div>
       ) : (
-        <div className="mt-2 max-h-72 overflow-y-auto pr-1">
+        <div className="mt-2 max-h-[22rem] overflow-y-auto pr-1">
           {loading ? (
             <p className="px-3 py-6 text-center text-sm text-[#64748B]">Carregando categorias...</p>
           ) : roots.length === 0 ? (
             <p className="rounded-lg bg-[#F8FAFC] px-3 py-5 text-center text-sm text-[#64748B]">Nenhuma categoria com produtos disponível.</p>
           ) : roots.map((root) => {
-            const isExpanded = expanded.has(root.id);
             const children = childrenFor(root);
             const rootSelected = selectedCategoryIds.includes(root.id);
             return (
-              <div key={root.id} className="border-b border-[#F1F5F9] last:border-0">
-                <div className="flex min-h-10 items-center gap-1 py-1">
-                  <button type="button" onClick={() => toggleExpanded(root.id)} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-[#334155] hover:bg-[#F1F5F9]" aria-label={`${isExpanded ? "Recolher" : "Expandir"} ${root.name}`}>
-                    {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                  </button>
-                  <span className="min-w-0 flex-1 truncate text-sm font-bold text-[#334155]">{root.name}</span>
-                  <span className="pr-1 text-xs text-[#94A3B8]">{rootProductCounts.get(root.id) ?? 0}</span>
-                </div>
-                {isExpanded && (
+              <div key={root.id} className="border-b border-[#F1F5F9] py-1 last:border-0">
+                <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC]">
+                  <Checkbox
+                    checked={rootSelected}
+                    onCheckedChange={() => toggleAll(root)}
+                    aria-label={`Selecionar todos os produtos de ${root.name}`}
+                  />
+                  <span className="min-w-0 flex-1 truncate">{root.name}</span>
+                  <span className="shrink-0 text-xs font-medium text-[#94A3B8]">{rootProductCounts.get(root.id) ?? 0}</span>
+                </label>
+
+                {children.length > 0 && (
                   <div className="mb-2 ml-7 space-y-1 rounded-lg bg-[#F8FAFC] p-2">
-                    <label className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2 text-xs font-bold text-[#334155] hover:bg-white">
-                      <Checkbox checked={rootSelected} onCheckedChange={() => toggleAll(root)} aria-label={`Ver tudo ${root.name}`} />
-                      <span className="min-w-0 flex-1">VER TUDO {root.name.toLocaleUpperCase()}</span>
-                    </label>
                     {children.map((child) => (
                       <label key={child.id} className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2 text-xs font-semibold text-[#475569] hover:bg-white">
-                        <Checkbox checked={selectedCategoryIds.includes(child.id)} onCheckedChange={() => toggleChild(root, child.id)} aria-label={`Selecionar subcategoria ${child.name}`} />
+                        <Checkbox
+                          checked={selectedCategoryIds.includes(child.id)}
+                          onCheckedChange={() => toggleChild(child.id)}
+                          aria-label={`Selecionar subcategoria ${child.name}`}
+                        />
                         <span className="min-w-0 flex-1 truncate">{child.name.toLocaleUpperCase()}</span>
                         <span className="text-[#94A3B8]">{categoryProductIds.get(child.id)?.size ?? 0}</span>
                       </label>

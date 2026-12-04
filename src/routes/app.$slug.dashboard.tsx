@@ -163,6 +163,25 @@ function SearchPage() {
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [categoryViewMode, setCategoryViewMode] = useState<"all" | "category">("all");
   const categories = useQuery(categoriesQuery(currentCompanyId ?? ""));
+
+  // Descrição da escolha atual (marca ou categoria) exibida ao lado do ícone de filtro no mobile.
+  const mobileSelectionLabel = useMemo(() => {
+    if (searchMode === "brands") return selectedBrands[0] ?? null;
+    const id = selectedCategoryIds[0];
+    if (!id) return null;
+    return (categories.data ?? []).find((category) => category.id === id)?.name ?? null;
+  }, [categories.data, searchMode, selectedBrands, selectedCategoryIds]);
+
+  const clearMobileSelection = () => {
+    if (searchMode === "brands") {
+      setSelectedBrands([]);
+      setBrand(null);
+      setSearchFilter({ mode: "brands", value: null });
+    } else {
+      setSelectedCategoryIds([]);
+    }
+  };
+
   const categoryAssignments = useQuery({
     queryKey: ["category-assignments", currentCompanyId],
     queryFn: () => fetchAllRows<{ id: string; product_id: string; category_id: string }>(() =>
@@ -680,7 +699,22 @@ function SearchPage() {
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <Dialog open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
+              <div className="flex shrink-0 items-center gap-1">
+                {mobileSelectionLabel && (
+                  <span className="flex max-w-[9rem] items-center gap-1 rounded-full border border-black/10 bg-[#F3F4F6] py-1 pl-2 pr-1 text-[10px] font-semibold text-[#334155]">
+                    <span className="truncate">{mobileSelectionLabel}</span>
+                    <button
+                      type="button"
+                      onClick={clearMobileSelection}
+                      aria-label="Apagar escolha de filtro"
+                      title="Apagar escolha"
+                      className="grid h-4 w-4 shrink-0 place-items-center rounded-full text-[#64748B] outline-none transition hover:bg-[#E5E7EB] hover:text-destructive focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                )}
+                <Dialog open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
                 <DialogTrigger asChild>
                   <button
                     type="button"
@@ -728,7 +762,8 @@ function SearchPage() {
                     </Button>
                   </DialogClose>
                 </DialogContent>
-              </Dialog>
+                </Dialog>
+              </div>
             }             tools={
             <>
               <Button

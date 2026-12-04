@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench } from "lucide-react";
+import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -326,7 +326,6 @@ function StorePage() {
   const [brand, setBrand] = useState<string>(shareBrand || "__all");
   const [hidePrice, setHidePrice] = useState(false);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
   const [isNarrow, setIsNarrow] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
@@ -741,16 +740,7 @@ function StorePage() {
                   className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base font-normal text-black outline-none placeholder:text-black [&::-webkit-search-cancel-button]:hidden"
                 />
                 <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setFiltersOpen((open) => !open)}
-                    aria-expanded={filtersOpen}
-                    aria-controls="store-filters-content"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-0 bg-transparent text-black shadow-none outline-none ring-0 transition-opacity hover:opacity-70 focus-visible:border-0 focus-visible:outline-none focus-visible:ring-0"
-                    aria-label="Filtros de visualizacao"
-                  >
-                    <SlidersHorizontal className="h-5 w-5 stroke-[1.5]" />
-                  </button>
+                  
                   <button
                     type="button"
                     onClick={() => setHidePrice((v) => !v)}
@@ -778,99 +768,6 @@ function StorePage() {
               </div>
             </div>
 
-            {filtersOpen && (
-              <section
-                id="store-filters-content"
-                aria-label="Filtros"
-                className="mt-3 w-full overflow-hidden rounded-lg border border-black/10 bg-white"
-              >
-                <div className="flex flex-col divide-y divide-[#C6C6C8]/60">
-                  <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
-                    <span className="shrink-0 text-[15px] leading-5 text-[#1C1C1E]">Estoque</span>
-                    <div className="flex items-center gap-1" role="group" aria-label="Estoque">
-                      <button
-                        type="button"
-                        onClick={() => setStockFilter("available")}
-                        aria-pressed={stockFilter === "available"}
-                        className={cn(
-                          "h-7 rounded-full px-3 text-[12px] font-semibold transition",
-                          stockFilter === "available"
-                            ? "bg-[#007AFF] text-white"
-                            : "bg-[#EFEFF0] text-[#8E8E93] hover:bg-[#E5E5EA]",
-                        )}
-                      >
-                        Disponíveis
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStockFilter("all")}
-                        aria-pressed={stockFilter === "all"}
-                        className={cn(
-                          "h-7 rounded-full px-3 text-[12px] font-semibold transition",
-                          stockFilter === "all"
-                            ? "bg-[#007AFF] text-white"
-                            : "bg-[#EFEFF0] text-[#8E8E93] hover:bg-[#E5E5EA]",
-                        )}
-                      >
-                        Todos
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
-                    <span className="shrink-0 text-[15px] leading-5 text-[#1C1C1E]">Visualização</span>
-                    <div className="flex items-center justify-end gap-1" role="group" aria-label="Visualização">
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("grid")}
-                        aria-label="Visualização em grade"
-                        aria-pressed={viewMode === "grid"}
-                        className={cn(
-                          "grid h-7 w-7 place-items-center rounded-full transition",
-                          viewMode === "grid"
-                            ? "bg-[#007AFF] text-white"
-                            : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
-                        )}
-                      >
-                        <LayoutGrid className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setViewMode("list")}
-                        aria-label="Visualização em lista"
-                        aria-pressed={viewMode === "list"}
-                        className={cn(
-                          "grid h-7 w-7 place-items-center rounded-full transition",
-                          viewMode === "list"
-                            ? "bg-[#007AFF] text-white"
-                            : "bg-[#EFEFF0] text-[#8E8E93] active:bg-[#E5E5EA]",
-                        )}
-                      >
-                        <List className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2">
-                    <span className="shrink-0 text-[15px] leading-5 text-[#1C1C1E]">Ordenar por</span>
-                    <div className="min-w-0 max-w-full flex-1 text-right">
-                      <Select value={sortBy} onValueChange={setSortBy}>
-                        <SelectTrigger
-                          className="h-auto w-full max-w-full justify-end gap-1 border-0 bg-transparent px-0 py-0 text-[15px] font-normal leading-5 text-[#007AFF] shadow-none outline-none transition hover:bg-transparent hover:text-[#007AFF] focus:ring-0 [&>svg]:h-4 [&>svg]:w-4 [&>svg]:shrink-0 [&>svg]:text-[#C7C7CC]"
-                        >
-                          <SelectValue className="truncate text-right" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {SORT_OPTIONS.map((o) => (
-                            <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-              </section>
-            )}
           </div>
 
           <div className="mt-10 w-full max-w-5xl">

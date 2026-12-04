@@ -8,6 +8,8 @@ export interface DashboardFilterPanelProps {
   priceList: string | null;
   onPriceListChange: (value: string | null) => void;
   priceListOptions: { id: string; name: string; adjustment_type: string; adjustment_percent: number }[];
+  /** Permite omitir o campo "Lista de preços" (usado na loja virtual). */
+  showPriceList?: boolean;
   availability: "available" | "all";
   onAvailabilityChange: (value: "available" | "all") => void;
   sortBy: string;
@@ -67,6 +69,7 @@ export function DashboardFilterPanel({
   priceList,
   onPriceListChange,
   priceListOptions,
+  showPriceList = true,
   availability,
   onAvailabilityChange,
   sortBy,
@@ -139,20 +142,22 @@ export function DashboardFilterPanel({
             </div>
           </GroupRow>
 
-          <GroupRow id="dashboard-price-list" label="Lista de preços">
-            <ValueSelect
-              id="dashboard-price-list"
-              value={priceList ?? "__none"}
-              onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}
-            >
-              <SelectItem value="__none">Padrão</SelectItem>
-              {priceListOptions.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.name}
-                </SelectItem>
-              ))}
-            </ValueSelect>
-          </GroupRow>
+          {showPriceList && (
+            <GroupRow id="dashboard-price-list" label="Lista de preços">
+              <ValueSelect
+                id="dashboard-price-list"
+                value={priceList ?? "__none"}
+                onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}
+              >
+                <SelectItem value="__none">Padrão</SelectItem>
+                {priceListOptions.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.name}
+                  </SelectItem>
+                ))}
+              </ValueSelect>
+            </GroupRow>
+          )}
 
           <GroupRow id="dashboard-availability" label="Estoque">
             <ValueSelect

@@ -1,4 +1,4 @@
-- [x] Restore the latest failed build: fixed the mismatched Dashboard filter dialog closing tag; automatic build OK, all 189 app source files parsed without syntax errors, 15 search tests passed, and preview returned HTTP 200 without runtime errors.
+- [x] Restore the latest failed build: removed the invalid literal newline escape in the CRM header props; automatic build OK, all 189 app source files parsed without syntax errors, and preview returned HTTP 200 without runtime errors.
 - [ ] Corrigir exclusivamente os sete alertas de segurança selecionados em 03/12 — migrações canceladas antes da execução; pendente autorização/configuração para alterações de acesso e segredo dos backups.
 - [x] Corrigir compatibilidade do envio/recorte de imagens em computadores; seis testes aprovados e recorte real conferido sem Blob.arrayBuffer, com aviso visível para arquivo inválido.
 - [ ] Conferir envio e salvamento de foto com usuário real no computador afetado — sessão autenticada indisponível no Supabase externo e dispositivo não acessível.

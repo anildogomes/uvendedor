@@ -23,7 +23,8 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 
 type AppTopbarProps = {
-  slug: string;\n};
+  slug: string;
+};
 
 type IconButtonProps = {
   label: string;

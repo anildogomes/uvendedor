@@ -32,9 +32,9 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
       return (data ?? []) as unknown as ImageCoverageCount[];
     },
   });
+
   useEffect(() => {
     if (revision <= 0) return;
-    // Bulk imports must not start a full refresh for every realtime batch.
     const timer = setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["product-image-coverage", companyId] }), 1000);
     return () => clearTimeout(timer);
   }, [revision, companyId, queryClient]);
@@ -49,6 +49,7 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
       </Button>
     </div>
   );
+
   const counts = data ?? [];
   const summary = mergeImageCoverageCounts(selectedBrand ? counts.filter((row) => row.brand === selectedBrand) : counts, selectedBrand ?? "Todas as marcas");
   const groups = new Map<string, ImageCoverageCount[]>();
@@ -65,28 +66,31 @@ export function ProductImageCoverage({ companyId, selectedBrand, revision }: Pro
         <h2 className="text-sm font-semibold">Imagens dos produtos</h2>
         <span className="text-xs text-muted-foreground">{summary.brand} · {count.format(summary.total)} itens</span>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+
+      <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
         <div className="min-w-0">
-          <p className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground sm:text-xs">
-            <Image className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <p className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[9px] text-muted-foreground sm:text-xs">
+            <Image className="h-3 w-3 shrink-0 text-primary sm:h-3.5 sm:w-3.5" />
             <span className="truncate">Com imagem</span>
           </p>
-          <p className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl">
-            {count.format(summary.withImage)}
-            <span className="text-xs font-normal text-muted-foreground sm:text-sm"> ({percent.format(summary.withImagePercent)}%)</span>
+          <p className="mt-1 flex min-w-0 items-baseline whitespace-nowrap text-sm font-semibold tabular-nums sm:text-xl">
+            <span className="truncate">{count.format(summary.withImage)}</span>
+            <span className="ml-0.5 truncate text-[9px] font-normal text-muted-foreground sm:ml-1 sm:text-sm">({percent.format(summary.withImagePercent)}%)</span>
           </p>
         </div>
+
         <div className="min-w-0">
-          <p className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[10px] text-muted-foreground sm:text-xs">
-            <ImageOff className="h-3.5 w-3.5 shrink-0 text-primary" />
+          <p className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[9px] text-muted-foreground sm:text-xs">
+            <ImageOff className="h-3 w-3 shrink-0 text-primary sm:h-3.5 sm:w-3.5" />
             <span className="truncate">Sem imagem</span>
           </p>
-          <p className="mt-1 whitespace-nowrap text-base font-semibold tabular-nums sm:text-xl">
-            {count.format(summary.missingImage)}
-            <span className="text-xs font-normal text-muted-foreground sm:text-sm"> ({percent.format(summary.missingImagePercent)}%)</span>
+          <p className="mt-1 flex min-w-0 items-baseline whitespace-nowrap text-sm font-semibold tabular-nums sm:text-xl">
+            <span className="truncate">{count.format(summary.missingImage)}</span>
+            <span className="ml-0.5 truncate text-[9px] font-normal text-muted-foreground sm:ml-1 sm:text-sm">({percent.format(summary.missingImagePercent)}%)</span>
           </p>
         </div>
       </div>
+
       <details className="mt-3">
         <summary className="cursor-pointer text-xs font-medium text-primary focus-visible:outline focus-visible:outline-ring">Por marca ({brands.length})</summary>
         <div className="mt-3 max-h-60 overflow-auto">

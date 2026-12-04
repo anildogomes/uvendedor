@@ -689,7 +689,7 @@ function SearchPage() {
                   >
                     <Filter className="h-4 w-4" aria-hidden="true" />
                   </button>
-                </PopoverTrigger>
+                </DialogTrigger>
                 <DialogContent
                   className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
                 >

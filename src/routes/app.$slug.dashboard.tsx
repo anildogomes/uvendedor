@@ -643,6 +643,15 @@ function SearchPage() {
     return applySortToList(adjusted, sortBy);
   })();
 
+  const hasActiveSearchOrFilters = Boolean(
+    debounced.trim()
+    || selectedBrands.length > 0
+    || selectedCategoryIds.length > 0
+    || priceList !== null
+    || availability !== "available"
+    || sortBy !== "sku_asc"
+  );
+
   // "Selecionar tudo" alterna: se todos os itens visíveis já estiverem marcados, limpa; senão marca todos.
   const allVisibleSelected = !!sortedProducts && sortedProducts.length > 0 && sortedProducts.every((p) => selected.has(p.id));
   const toggleSelectAll = () => {
@@ -785,81 +794,75 @@ function SearchPage() {
 
           </div>
         </div>
+
+        {hasActiveSearchOrFilters && (
+          <div className="mb-3 flex w-full flex-wrap items-center justify-end gap-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5 sm:px-4">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <ShareButton
+                products={results ?? []}
+                companyId={currentCompanyId}
+                hidePrice={hidePrice}
+                priceListId={priceList}
+                priceListOptions={priceListOptions}
+                slug={slug}
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!selectMode) {
+                    setSelectMode(true);
+                  } else {
+                    clearSel();
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium transition sm:px-3 sm:py-1.5"
+              >
+                {selectMode && selected.size > 0 ? (
+                  <>
+                    <X className="h-3 w-3 text-destructive sm:h-3.5 sm:w-3.5" />
+                    <span className="hidden sm:inline text-destructive">Desmarcar</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    <span className="hidden sm:inline">Selecionar</span>
+                  </>
+                )}
+              </button>
+              {selectMode && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
+                      aria-label="Ações de seleção"
+                    >
+                      <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="center" className="w-52">
+                    {isOwner && <DropdownMenuItem disabled={selected.size === 0} onClick={() => setCategoryProducts(Array.from(selected))}><Tag className="mr-2 h-4 w-4" />Organizar categorias</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk || deletingBulk}>
+                      <EyeOff className="mr-2 h-4 w-4" />
+                      {hidingBulk ? "Ocultando..." : "Ocultar"}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={() => setDeleteDialogOpen(true)}
+                      disabled={hidingBulk || deletingBulk || selected.size === 0}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="mr-2 h-4 w-4" />
+                      Excluir
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+            </div>
+          </div>
+        )}
         </main>
         </div>
-
-          {/* Barra de Ações e Filtros */}
-          <div className="order-2 w-full space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 sm:px-4 xl:order-none xl:col-start-2 xl:row-start-3 xl:mt-2">
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {/* PDF, Selecionar e contador de resultados */}
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <ShareButton
-                    products={results ?? []}
-                    companyId={currentCompanyId}
-                    hidePrice={hidePrice}
-                    priceListId={priceList}
-                    priceListOptions={priceListOptions}
-                    slug={slug}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!selectMode) {
-                        setSelectMode(true);
-                      } else {
-                        clearSel();
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-white px-2 py-1 text-xs font-medium transition sm:px-3 sm:py-1.5"
-                  >
-                    {selectMode && selected.size > 0 ? (
-                      <>
-                        <X className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-destructive" />
-                        <span className="hidden sm:inline text-destructive">Desmarcar</span>
-                      </>
-                    ) : (
-                      <>
-                        <CheckSquare className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                        <span className="hidden sm:inline">Selecionar</span>
-                      </>
-                    )}
-                  </button>
-                  {selectMode && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
-                          aria-label="Ações de seleção"
-                        >
-                          <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="center" className="w-52">
-                        {isOwner && <DropdownMenuItem disabled={selected.size === 0} onClick={() => setCategoryProducts(Array.from(selected))}><Tag className="mr-2 h-4 w-4" />Organizar categorias</DropdownMenuItem>}
-                        <DropdownMenuItem onClick={() => void hideSelected()} disabled={hidingBulk || deletingBulk}>
-                          <EyeOff className="mr-2 h-4 w-4" />
-                          {hidingBulk ? "Ocultando..." : "Ocultar"}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => setDeleteDialogOpen(true)}
-                          disabled={hidingBulk || deletingBulk || selected.size === 0}
-                          className="text-destructive focus:text-destructive"
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          Excluir
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </div>
-                <span className="whitespace-nowrap text-xs text-[#94A3B8]">
-                  {sortedProducts?.length ?? 0} {(sortedProducts?.length ?? 0) === 1 ? "resultado" : "resultados"}
-                </span>
-              </div>
-          </div>
-
 
       <div className="order-3 mt-2 w-full max-w-none xl:order-none xl:col-start-2 xl:row-start-2 xl:mt-0">
         {!sortedProducts ? null : loading ? (

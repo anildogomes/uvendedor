@@ -119,15 +119,25 @@ export function DashboardSearchFilter({
           <span className="text-[11px] font-semibold text-emerald-700">
             {activeCount} {activeCount === 1 ? "selecionada" : "selecionadas"}
           </span>
-          <button
-            type="button"
-            onClick={clearCurrentSelection}
-            disabled={activeCount === 0}
-            className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-700 outline-none transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Limpar seleção
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={clearCurrentSelection}
+              disabled={activeCount === 0}
+              className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-700 outline-none transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Limpar seleção
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold text-[#64748B] outline-none transition hover:bg-[#F1F5F9] hover:text-[#1E293B] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+              aria-label="Fechar seletor de filtros"
+            >
+              FECHAR
+            </button>
+          </div>
         </footer>
       </div>
     </div>

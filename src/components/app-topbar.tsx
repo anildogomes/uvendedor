@@ -32,19 +32,29 @@ type IconButtonProps = {
   onClick?: () => void;
   asChild?: boolean;
   href?: string;
+  active?: boolean;
 };
 
-function DesktopIconButton({ label, icon: Icon, onClick, asChild, href }: IconButtonProps) {
+function DesktopIconButton({ label, icon: Icon, onClick, asChild, href, active = false }: IconButtonProps) {
   const content = (
     <Button
       variant="ghost"
-      size="icon"
-      className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background"
+      className={cn(
+        "h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition-colors",
+        active ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted",
+      )}
       aria-label={label}
       title={label}
+      aria-current={active ? "page" : undefined}
       onClick={onClick}
     >
-      <Icon className="h-5 w-5" />
+      <span className={cn(
+        "grid h-8 w-8 place-items-center rounded-full transition-colors",
+        active ? "bg-primary text-primary-foreground" : "bg-foreground text-background",
+      )}>
+        <Icon className="h-4 w-4" />
+      </span>
+      <span className="leading-none">{label}</span>
     </Button>
   );
 
@@ -103,13 +113,16 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         </Link>
       </div>
 
-      <div className="hidden shrink-0 items-center gap-2 xl:flex">
-        <DesktopIconButton label="Buscar produtos" icon={Search} asChild href="/app/$slug/dashboard" />
+      <div className="hidden shrink-0 items-center gap-1 xl:flex">
+        <DesktopIconButton label="Início" icon={Search} asChild href="/app/$slug/dashboard" active={isDashboardActive} />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Acesso rápido" title="Acesso rápido">
-              <LayoutGrid className="h-5 w-5" />
+            <Button variant="ghost" className="h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:bg-muted" aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
+              <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-colors", isQuickAccessActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}>
+                <LayoutGrid className="h-4 w-4" />
+              </span>
+              <span className="leading-none">Navegar</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-56">
@@ -136,8 +149,11 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Criar" title="Criar">
-              <Plus className="h-6 w-6" />
+            <Button variant="ghost" className="h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:bg-muted" aria-label="Novo" title="Novo" aria-current={isCreateActive ? "page" : undefined}>
+              <span className={cn("grid h-8 w-8 place-items-center rounded-full transition-colors", isCreateActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}>
+                <Plus className="h-4 w-4" />
+              </span>
+              <span className="leading-none">Novo</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={10} className="w-64 rounded-xl p-2 shadow-lg">
@@ -201,11 +217,15 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <DropdownMenu onOpenChange={(open) => { if (open) markAllRead(); }}>
           <DropdownMenuTrigger asChild>
             <span className="relative inline-flex">
-              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground p-0 hover:bg-foreground/90" aria-label="Abrir menu da conta" title="Abrir menu da conta">
-                <Avatar className="h-10 w-10 rounded-full">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
-                  <AvatarFallback className="rounded-full bg-foreground text-xs font-semibold text-background">{initials}</AvatarFallback>
-                </Avatar>
+              <Button variant="ghost" className="h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-foreground transition-colors hover:bg-muted" aria-label="Conta" title="Conta">
+                <span className="relative inline-flex">
+                  <Avatar className="h-8 w-8 rounded-full">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
+                    <AvatarFallback className="rounded-full bg-foreground text-[10px] font-semibold text-background">{initials}</AvatarFallback>
+                  </Avatar>
+                  <NotificationDot count={unread} />
+                </span>
+                <span className="leading-none">Conta</span>
               </Button>
               <NotificationDot count={unread} />
             </span>

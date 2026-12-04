@@ -22,6 +22,8 @@ export interface DashboardSearchFilterProps {
   onModeChange: (mode: SelectionMode) => void;
   onBrandsChange: (brands: string[]) => void;
   onCategoriesChange: (categoryIds: string[]) => void;
+  /** Fecha o container externo (ex.: o diálogo de filtros do mobile). */
+  onClose?: () => void;
 }
 
 export function DashboardSearchFilter({
@@ -37,6 +39,7 @@ export function DashboardSearchFilter({
   onModeChange,
   onBrandsChange,
   onCategoriesChange,
+  onClose,
 }: DashboardSearchFilterProps) {
   const [open, setOpen] = useState(false);
   const activeCount = mode === "brands" ? selectedBrands.length : selectedCategoryIds.length;
@@ -53,6 +56,13 @@ export function DashboardSearchFilter({
     if (mode === "brands") onBrandsChange([]);
     else onCategoriesChange([]);
   };
+
+  const closeSelector = () => {
+    if (onClose) onClose();
+    else setOpen(false);
+  };
+
+  const showCloseAction = expanded ? Boolean(onClose) : true;
 
   const selector = (
     <div className="min-w-0 space-y-3">
@@ -129,14 +139,16 @@ export function DashboardSearchFilter({
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Limpar seleção
             </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold text-[#64748B] outline-none transition hover:bg-[#F1F5F9] hover:text-[#1E293B] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
-              aria-label="Fechar seletor de filtros"
-            >
-              FECHAR
-            </button>
+            {showCloseAction && (
+              <button
+                type="button"
+                onClick={closeSelector}
+                className="inline-flex min-h-7 items-center rounded-lg px-2 py-1 text-[11px] font-semibold text-[#64748B] outline-none transition hover:bg-[#F1F5F9] hover:text-[#1E293B] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+                aria-label="Fechar seletor de filtros"
+              >
+                FECHAR
+              </button>
+            )}
           </div>
         </footer>
       </div>

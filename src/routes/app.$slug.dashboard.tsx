@@ -228,6 +228,7 @@ function SearchPage() {
   }, []);
   const viewMode: "grid" | "list" = storedViewMode;
 
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [hidingBulk, setHidingBulk] = useState(false);
@@ -679,7 +680,7 @@ function SearchPage() {
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <Dialog>
+              <Dialog open={mobileFilterOpen} onOpenChange={setMobileFilterOpen}>
                 <DialogTrigger asChild>
                   <button
                     type="button"
@@ -718,6 +719,7 @@ function SearchPage() {
                       onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
                       onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
                       onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
+                      onClose={() => setMobileFilterOpen(false)}
                     />
                   </div>
                   <DialogClose asChild>

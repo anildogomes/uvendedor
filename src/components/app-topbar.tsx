@@ -23,8 +23,36 @@ import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 
 type AppTopbarProps = {
-  slug: string;
+  slug: string;\n};
+
+type IconButtonProps = {
+  label: string;
+  icon: typeof Search;
+  onClick?: () => void;
+  asChild?: boolean;
+  href?: string;
 };
+
+function DesktopIconButton({ label, icon: Icon, onClick, asChild, href }: IconButtonProps) {
+  const content = (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+    >
+      <Icon className="h-5 w-5" />
+    </Button>
+  );
+
+  if (asChild && href) {
+    return <Link to={href as never} className="inline-flex" aria-label={label}>{content}</Link>;
+  }
+
+  return content;
+}
 
 export function AppTopbar({ slug }: AppTopbarProps) {
   const navigate = useNavigate();
@@ -75,15 +103,11 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </div>
 
       <div className="hidden shrink-0 items-center gap-2 xl:flex">
-        <Button asChild variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background">
-          <Link to="/app/$slug/dashboard" params={{ slug }} aria-label="Buscar produtos">
-            <Search className="h-5 w-5" />
-          </Link>
-        </Button>
+        <DesktopIconButton label="Buscar produtos" icon={Search} asChild href="/app/$slug/dashboard" />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Acesso rápido">
+            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Acesso rápido" title="Acesso rápido">
               <LayoutGrid className="h-5 w-5" />
             </Button>
           </DropdownMenuTrigger>
@@ -106,13 +130,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
                 </Link>
               </DropdownMenuItem>
             )}
-
           </DropdownMenuContent>
         </DropdownMenu>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Criar">
+            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground text-background hover:bg-foreground/90 hover:text-background" aria-label="Criar" title="Criar">
               <Plus className="h-6 w-6" />
             </Button>
           </DropdownMenuTrigger>
@@ -149,7 +172,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       <div className="ml-auto flex shrink-0 items-center gap-2 xl:ml-0">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="hidden h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted sm:inline-flex" aria-label="Abrir menu do Meu Site">
+            <Button variant="ghost" size="sm" className="hidden h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted sm:inline-flex" aria-label="Abrir menu do Meu Site" title="Abrir menu do Meu Site">
               <Store className="h-4 w-4" />
               Meu Site
             </Button>
@@ -177,7 +200,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <DropdownMenu onOpenChange={(open) => { if (open) markAllRead(); }}>
           <DropdownMenuTrigger asChild>
             <span className="relative inline-flex">
-              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground p-0 hover:bg-foreground/90" aria-label="Abrir menu da conta">
+              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0 rounded-full bg-foreground p-0 hover:bg-foreground/90" aria-label="Abrir menu da conta" title="Abrir menu da conta">
                 <Avatar className="h-10 w-10 rounded-full">
                   {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
                   <AvatarFallback className="rounded-full bg-foreground text-xs font-semibold text-background">{initials}</AvatarFallback>
@@ -268,7 +291,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="h-12 shrink-0 gap-1.5 rounded-full bg-black px-4 text-sm font-semibold text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site">
+          <Button variant="ghost" size="sm" className="h-12 shrink-0 gap-1.5 rounded-full bg-black px-4 text-sm font-semibold text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu do Meu Site" title="Abrir menu do Meu Site">
             <Store className="h-5 w-5" />
             <span>Meu Site</span>
           </Button>
@@ -295,7 +318,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </DropdownMenu>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu da conta">
+          <Button variant="ghost" className="h-12 w-12 shrink-0 rounded-full bg-black p-0 text-white hover:bg-black/90 hover:text-white" aria-label="Abrir menu da conta" title="Abrir menu da conta">
             <Avatar className="h-12 w-12 rounded-full">
               {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
               <AvatarFallback className="rounded-full bg-black text-xs font-semibold text-white">{initials}</AvatarFallback>
@@ -314,13 +337,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             </div>
           </div>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            onSelect={(event) => {
-              event.preventDefault();
-              setNotificationsOpen(true);
-            }}
-            className="relative"
-          >
+          <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setNotificationsOpen(true); }} className="relative">
             <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
             <span>Notificações</span>
             {unread > 0 && (
@@ -340,14 +357,11 @@ export function AppTopbar({ slug }: AppTopbarProps) {
       </DropdownMenu>
     </header>
 
-    <nav
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-[max(0.75rem,env(safe-area-inset-bottom)))] sm:pt-3 md:px-6 xl:hidden"
-      aria-label="Navegação principal móvel"
-    >
+    <nav className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 sm:px-4 sm:pb-[max(0.75rem,env(safe-area-inset-bottom)))] sm:pt-3 md:px-6 xl:hidden" aria-label="Navegação principal móvel">
       <div className="pointer-events-auto grid w-full max-w-lg grid-cols-3 gap-0.5 rounded-full border border-black/5 bg-background/85 p-1 shadow-[0_14px_40px_rgba(0,0,0,0.24)] backdrop-blur-2xl backdrop-saturate-150 sm:gap-1 sm:p-1.5 sm:shadow-[0_18px_50px_rgba(0,0,0,0.28)]">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
+            <Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
               <span className="flex h-full w-full flex-col items-center justify-center gap-1">
                 <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isQuickAccessActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
                   <LayoutGrid className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
@@ -379,7 +393,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <Button asChild variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Início" aria-current={isDashboardActive ? "page" : undefined}>
+        <Button asChild variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Ir para o Início" title="Ir para o Início" aria-current={isDashboardActive ? "page" : undefined}>
           <Link to="/app/$slug/dashboard" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1">
             <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isDashboardActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
               <Search className="h-[1.05rem] w-[1.05rem]" strokeWidth={2.2} />
@@ -390,7 +404,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Novo">
+            <Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold transition-all duration-200 active:scale-95 min-[360px]:min-h-14 min-[360px]:px-1 min-[360px]:py-1.5 min-[360px]:text-[10px] sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Novo" title="Novo" aria-current={isCreateActive ? "page" : undefined}>
               <span className="flex h-full w-full flex-col items-center justify-center gap-1">
                 <span className={cn("grid h-7 w-7 place-items-center rounded-full transition-all duration-200 min-[360px]:h-8 min-[360px]:w-8", isCreateActive ? "bg-primary text-primary-foreground shadow-[0_4px_12px_color-mix(in_oklch,var(--primary)_30%,transparent)]" : "bg-black text-white")}>
                   <Plus className="h-[1.15rem] w-[1.15rem]" strokeWidth={2.4} />
@@ -490,12 +504,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <div className="flex flex-col items-center gap-4 py-4">
           <div className="rounded-2xl border border-border bg-white p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              id="qrcode-download-topbar"
-              src={`https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`}
-              alt="QR Code da loja virtual"
-              className="h-44 w-44"
-            />
+            <img id="qrcode-download-topbar" src={`https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`} alt="QR Code da loja virtual" className="h-44 w-44" />
           </div>
           <p className="text-center text-sm text-muted-foreground">Escaneie para acessar a loja virtual</p>
           <div className="w-full rounded-xl bg-muted/50 px-4 py-2 text-center">
@@ -509,31 +518,22 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               <Copy className="h-4 w-4" /> Copiar link
             </Button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-            onClick={() => {
-              const img = document.getElementById("qrcode-download-topbar") as HTMLImageElement | null;
-              if (!img?.src) return;
-              fetch(img.src)
-                .then((r) => r.blob())
-                .then((blob) => {
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = `qrcode-${slug}.png`;
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                  URL.revokeObjectURL(url);
-                  toast.success("QR Code salvo!");
-                })
-                .catch(() => toast.error("Erro ao salvar imagem."));
-            }}
-          >
-            <Download className="h-4 w-4" />
-            Salvar imagem
+          <Button variant="outline" size="sm" className="gap-2" onClick={() => {
+            const img = document.getElementById("qrcode-download-topbar") as HTMLImageElement | null;
+            if (!img?.src) return;
+            fetch(img.src).then((r) => r.blob()).then((blob) => {
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `qrcode-${slug}.png`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              toast.success("QR Code salvo!");
+            }).catch(() => toast.error("Erro ao salvar imagem."));
+          }}>
+            <Download className="h-4 w-4" /> Salvar imagem
           </Button>
         </div>
       </DialogContent>

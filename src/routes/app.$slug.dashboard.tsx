@@ -789,7 +789,7 @@ function SearchPage() {
         </div>
 
           {/* Barra de Ações e Filtros */}
-          <div className="order-3 w-full space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 sm:px-4 xl:order-none xl:col-start-2 xl:row-start-3 xl:mt-2">
+          <div className="order-2 w-full space-y-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-3 sm:px-4 xl:order-none xl:col-start-2 xl:row-start-3 xl:mt-2">
               <div className="flex flex-wrap items-center justify-end gap-2">
                 {/* PDF, Selecionar e contador de resultados */}
                 <div className="flex items-center gap-1.5 sm:gap-2">
@@ -861,7 +861,7 @@ function SearchPage() {
           </div>
 
 
-      <div className="order-2 mt-2 w-full max-w-none xl:order-none xl:col-start-2 xl:row-start-2 xl:mt-0">
+      <div className="order-3 mt-2 w-full max-w-none xl:order-none xl:col-start-2 xl:row-start-2 xl:mt-0">
         {!sortedProducts ? null : loading ? (
           <ResultsSkeleton />
         ) : sortedProducts.length > 0 ? (

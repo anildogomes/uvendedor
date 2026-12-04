@@ -32,17 +32,6 @@ function normalizeBrandName(value: string): string {
     .toLocaleLowerCase("pt-BR");
 }
 
-function withImageCacheVersion(url: string, version?: string | null): string {
-  if (!version) return url;
-  try {
-    const parsed = new URL(url);
-    parsed.searchParams.set("v", version);
-    return parsed.toString();
-  } catch {
-    return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(version)}`;
-  }
-}
-
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params, location }) => {
     const search = (location?.search ?? {}) as Record<string, unknown>;
@@ -97,21 +86,14 @@ export const Route = createFileRoute("/store/$slug")({
     // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase
       .from("brand_logos")
-      .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
+      .select("brand_name, hidden_from_store")
       .eq("company_id", company.id)
       .order("brand_name");
-    const brandLogos: Record<string, string> = {};
-    const brandNames: string[] = [];
     const hiddenBrandKeys: string[] = [];
     (logoRows as any ?? []).forEach((l: any) => {
       if (typeof l.brand_name !== "string") return;
-      const displayName = l.brand_name.trim().replace(/\s+/g, " ");
-      const key = normalizeBrandName(displayName);
+      const key = normalizeBrandName(l.brand_name.trim().replace(/\s+/g, " "));
       if (!key) return;
-      brandNames.push(displayName);
-      if (typeof l.logo_url === "string" && l.logo_url) {
-        brandLogos[key] = withImageCacheVersion(l.logo_url, l.updated_at ?? l.created_at);
-      }
       if (l.hidden_from_store === true) {
         hiddenBrandKeys.push(key);
       }
@@ -138,7 +120,7 @@ export const Route = createFileRoute("/store/$slug")({
       shareResults = (data as StoreProduct[]) ?? [];
     }
 
-    return { company, featured, sections, allBrands, allCategories, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
+    return { company, featured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
   },
   validateSearch: (search: Record<string, unknown>) => ({
     q: typeof search.q === "string" ? search.q : "",
@@ -205,19 +187,16 @@ function StorePage() {
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
     allCategories: string[];
-    brandNames: string[];
-    brandLogos: Record<string, string>;
     hiddenBrandKeys: string[];
     shareQuery: string;
     shareBrand: string;
     shareStock: string;
     shareResults: StoreProduct[] | null;
   };
-  const { company, featured: initialFeatured, sections, allBrands, allCategories, brandNames, brandLogos, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
+  const { company, featured: initialFeatured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
   const filterField: "brand" | "category" = company.store_search_filter === "category" ? "category" : "brand";
   const filterLabel = filterField === "category" ? "Categorias" : "Marcas";
   const showStock = company.store_show_stock === true;
-  const showBrandShowcase = company.store_show_brand_showcase !== false;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
@@ -270,8 +249,6 @@ function StorePage() {
     { value: "price_asc", label: "Menor valor" },
     { value: "price_desc", label: "Maior valor" },
   ];
-  const [liveBrandLogos, setLiveBrandLogos] = useState<Record<string, string>>(brandLogos);
-  const [liveBrandNames, setLiveBrandNames] = useState<string[]>(brandNames);
   const brandLogosRequestRef = useRef(0);
   const [loading, setLoading] = useState(false);
   // brandOptions reflete apenas as marcas dos produtos que batem com a busca (ou todas se sem busca)
@@ -298,11 +275,6 @@ function StorePage() {
   });
 
   useEffect(() => {
-    setLiveBrandLogos(brandLogos);
-    setLiveBrandNames(brandNames);
-  }, [brandLogos, brandNames]);
-
-  useEffect(() => {
     const channel = supabase
       .channel(`store-brand-logos:${company.id}`)
       .on(
@@ -315,37 +287,28 @@ function StorePage() {
         },
         () => {
           const requestId = ++brandLogosRequestRef.current;
-                        void supabase
+          void supabase
             .from("brand_logos")
-            .select("brand_name, logo_url, updated_at, created_at, hidden_from_store")
+            .select("brand_name, hidden_from_store")
             .eq("company_id", company.id)
             .order("brand_name")
             .then(({ data, error }) => {
               if (requestId !== brandLogosRequestRef.current) return;
               if (error) {
-                console.error("[StorePage] Erro ao sincronizar logos das marcas:", error);
+                console.error("[StorePage] Erro ao sincronizar marcas ocultas:", error);
                 return;
               }
 
-              const nextLogos: Record<string, string> = {};
-              const nextNames: string[] = [];
               const nextHidden = new Set<string>();
               for (const row of data ?? []) {
                 const r = row as any;
                 if (typeof r.brand_name !== "string") continue;
-                const displayName = r.brand_name.trim().replace(/\s+/g, " ");
-                const key = normalizeBrandName(displayName);
+                const key = normalizeBrandName(r.brand_name.trim().replace(/\s+/g, " "));
                 if (!key) continue;
-                nextNames.push(displayName);
-                if (r.logo_url) {
-                  nextLogos[key] = withImageCacheVersion(r.logo_url, r.updated_at ?? r.created_at);
-                }
                 if (r.hidden_from_store === true) {
                   nextHidden.add(key);
                 }
               }
-              setLiveBrandLogos(nextLogos);
-              setLiveBrandNames(nextNames);
               setHiddenFromStore(nextHidden);
             });
         },
@@ -465,29 +428,6 @@ function StorePage() {
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
   const accent = company.accent_color || undefined;
-
-  // Exibe todas as marcas dos produtos. A imagem é usada quando existe;
-  // caso contrário, o próprio nome identifica a marca na vitrine.
-  const visibleBrands = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const name of [...allBrands, ...liveBrandNames]) {
-      const displayName = name.trim().replace(/\s+/g, " ");
-      const key = normalizeBrandName(displayName);
-      if (key && !names.has(key)) names.set(key, displayName);
-    }
-    return Array.from(names, ([key, name]) => ({
-      name,
-      logoUrl: liveBrandLogos[key] ?? null,
-    })).filter((b) => !hiddenFromStore.has(normalizeBrandName(b.name)));
-  }, [allBrands, liveBrandLogos, liveBrandNames, hiddenFromStore]);
-
-  const handleBrandClick = (brandName: string) => {
-    setBrand(brandName);
-    setQuery("");
-    setDebounced("");
-    // results será setado pelo efeito de busca por marca (hasQuery=false)
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
 
   const handleClearBrand = () => {
     setBrand("__all");
@@ -737,14 +677,6 @@ function StorePage() {
             )}
           </div>
 
-          {showBrandShowcase && !hasQuery && !hasBrandFilter && (
-            <BrandShowcase
-              primaryColor={primary}
-              brands={visibleBrands}
-              onSelect={handleBrandClick}
-            />
-          )}
-
           <div className="mt-10 w-full max-w-5xl">
             {(hasQuery || hasBrandFilter) ? (
               loading ? (
@@ -841,14 +773,6 @@ function StorePage() {
               )}
           </div>
 
-          {showBrandShowcase && (hasQuery || hasBrandFilter) && (
-            <BrandShowcase
-              primaryColor={primary}
-              brands={visibleBrands}
-              onSelect={handleBrandClick}
-              className="mt-10"
-            />
-          )}
         </div>
       </main>
 
@@ -873,97 +797,6 @@ function StorePage() {
       />
     </div>
   );
-}
-
-function BrandShowcase({
-  primaryColor,
-  brands,
-  onSelect,
-  className = "mt-10",
-}: {
-  primaryColor?: string;
-  brands: Array<{ name: string; logoUrl: string | null }>;
-  onSelect: (brandName: string) => void;
-  className?: string;
-}) {
-  if (brands.length === 0) return null;
-
-  const renderBrands = (rowIndex: number) => (
-    <div className="store-brand-marquee__track flex w-max items-center gap-3 motion-reduce:translate-x-0">
-      {[0, 1].map((copyIndex) => (
-        <div
-          key={copyIndex}
-          className="flex shrink-0 items-center gap-3 pr-3"
-          aria-hidden={copyIndex === 1 ? "true" : undefined}
-        >
-          {brands.map((brandItem) => (
-            <button
-              key={`${copyIndex}-${brandItem.name}`}
-              type="button"
-              tabIndex={copyIndex === 1 ? -1 : undefined}
-              onClick={() => onSelect(brandItem.name)}
-              title={`Ver produtos ${brandItem.name}`}
-              aria-label={`Ver produtos da marca ${brandItem.name}`}
-              className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-background p-2 text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:h-24 sm:w-24 sm:p-2.5"
-            >
-              {brandItem.logoUrl ? (
-                <img
-                  src={brandItem.logoUrl}
-                  alt={brandItem.name}
-                  className="max-h-full max-w-full object-contain"
-                  loading="lazy"
-                  onError={(event) => {
-                    const image = event.currentTarget;
-                    if (image.dataset.retry !== "true") {
-                      image.dataset.retry = "true";
-                      const separator = image.src.includes("?") ? "&" : "?";
-                      image.src = `${image.src}${separator}brand_logo_retry=${Date.now()}`;
-                      return;
-                    }
-                    image.style.display = "none";
-                    const parent = image.parentElement;
-                    if (parent && !parent.querySelector("[data-brand-fallback]")) {
-                      const fallback = document.createElement("span");
-                      fallback.dataset.brandFallback = "true";
-                      fallback.className = "line-clamp-2 px-1 text-[10px] font-semibold leading-snug text-foreground sm:text-sm";
-                      fallback.textContent = brandItem.name;
-                      parent.appendChild(fallback);
-                    }
-                  }}
-                />
-              ) : (
-                <span className="line-clamp-2 px-1 text-[10px] font-semibold leading-snug text-foreground sm:text-sm">
-                  {brandItem.name}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-
-  return (
-    <section
-      className={`-mx-2 w-[calc(100%+1rem)] overflow-hidden pb-2 sm:-mx-6 sm:w-[calc(100%+3rem)] ${className}`}
-      aria-labelledby={`store-brands-title-${rowAriaId(brands)}`}
-    >
-      <h3
-        id={`store-brands-title-${rowAriaId(brands)}`}
-        className="mb-4 px-2 text-center text-lg font-semibold sm:px-6 sm:text-xl"
-        style={primaryColor ? { color: primaryColor } : undefined}
-      >
-        As melhores marcas estão aqui
-      </h3>
-      <div className="store-brand-marquee group relative w-full overflow-hidden py-1" data-row={rowAriaId(brands)}>
-        <div data-brand-row="forward">{renderBrands(0)}</div>
-      </div>
-    </section>
-  );
-}
-
-function rowAriaId(brands: Array<{ name: string }>): string {
-  return brands.map((brand) => normalizeBrandName(brand.name)).join("-").slice(0, 80);
 }
 
 function ProductSection({

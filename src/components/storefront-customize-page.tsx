@@ -37,7 +37,6 @@ type CompanyForm = {
   store_enabled: boolean;
   store_maintenance_message: string;
   store_show_stock: boolean;
-  store_show_brand_showcase: boolean;
   store_search_filter: "brand" | "category";
   logo_url: string | null;
   og_title: string;
@@ -122,7 +121,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
       const { data: raw, error } = await supabase
         .from("companies")
         .select(
-          "id, name, store_display_name, whatsapp_number, primary_color, accent_color, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_show_brand_showcase, store_search_filter, logo_url, og_title, og_description, og_image_url" as any,
+          "id, name, store_display_name, whatsapp_number, primary_color, accent_color, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_search_filter, logo_url, og_title, og_description, og_image_url" as any,
         )
         .eq("slug", slug)
         .maybeSingle();
@@ -150,7 +149,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         store_enabled: data.store_enabled !== false,
         store_maintenance_message: data.store_maintenance_message ?? "",
         store_show_stock: data.store_show_stock === true,
-        store_show_brand_showcase: data.store_show_brand_showcase !== false,
         store_search_filter: data.store_search_filter === "category" ? "category" : "brand",
         logo_url: data.logo_url ?? null,
         og_title: data.og_title ?? "",
@@ -215,7 +213,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
           store_enabled: form.store_enabled,
           store_maintenance_message: form.store_maintenance_message.trim() || null,
           store_show_stock: form.store_show_stock,
-          store_show_brand_showcase: form.store_show_brand_showcase,
           store_search_filter: form.store_search_filter,
           logo_url: form.logo_url,
           og_title: form.og_title.trim() || null,
@@ -383,13 +380,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                 <p className="text-xs text-muted-foreground">Exibe "N un." ou "Esgotado" nos produtos.</p>
               </div>
               <Switch id="show-stock" checked={form.store_show_stock} onCheckedChange={(v) => setForm({ ...form, store_show_stock: v })} />
-            </div>
-            <div className="flex items-center justify-between gap-4 py-3">
-              <div>
-                <Label htmlFor="show-brands">Faixa "As melhores marcas estão aqui"</Label>
-                <p className="text-xs text-muted-foreground">Cards de marcas em movimento na página da loja.</p>
-              </div>
-              <Switch id="show-brands" checked={form.store_show_brand_showcase} onCheckedChange={(v) => setForm({ ...form, store_show_brand_showcase: v })} />
             </div>
             <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>

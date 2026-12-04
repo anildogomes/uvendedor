@@ -855,7 +855,7 @@ function SearchPage() {
                   )}
                 </div>
                 <span className="whitespace-nowrap text-xs text-[#94A3B8]">
-                  {sortedProducts.length} {sortedProducts.length === 1 ? "resultado" : "resultados"}
+                  {sortedProducts?.length ?? 0} {(sortedProducts?.length ?? 0) === 1 ? "resultado" : "resultados"}
                 </span>
               </div>
           </div>

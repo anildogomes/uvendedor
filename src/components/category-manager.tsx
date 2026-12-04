@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, Pencil, Trash2, ChevronDown, Loader2, Layers3, Package } from "lucide-react";
+import { Folder, FolderPlus, Pencil, Power, ChevronDown, Loader2, Layers3, Package } from "lucide-react";
 import { toast } from "sonner";
 import { categoriesQuery } from "@/lib/product-categories-query";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -59,20 +59,21 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
     return { direct, line: lineCounts };
   }, [assignments.data, childrenByParent, lines]);
 
-  const removeCategory = useMutation({
-    mutationFn: async ({ id, name }: { id: string; name: string }) => {
-      const { error } = await supabase.rpc("delete_product_category", {
-        _category: id,
-        _company: companyId,
-      });
+  const toggleCategory = useMutation({
+    mutationFn: async ({ id, isActive, name }: { id: string; isActive: boolean; name: string }) => {
+      const { error } = await supabase
+        .from("product_categories")
+        .update({ is_active: isActive })
+        .eq("id", id)
+        .eq("company_id", companyId);
       if (error) throw new Error(error.message);
-      return name;
+      return { name, isActive };
     },
-    onSuccess: async (name) => {
+    onSuccess: async ({ name, isActive }) => {
       await client.invalidateQueries({ queryKey: ["product-categories", companyId] });
       await client.invalidateQueries({ queryKey: ["category-assignments", companyId] });
       await client.invalidateQueries({ queryKey: ["category-products", companyId] });
-      toast.success(`"${name}" foi excluída. Os produtos e o estoque não foram alterados.`);
+      toast.success(`"${name}" foi ${isActive ? "ativada" : "desativada"}. Os produtos e o estoque não foram alterados.`);
     },
     onError: (error) => toast.error(error.message),
   });
@@ -128,7 +129,7 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
                 <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground"><Package className="h-3.5 w-3.5" />{productCounts.line.get(line.id) ?? 0} produto(s) na linha</p>
               </div>
               <Button size="icon" variant="ghost" title="Editar linha" aria-label={`Editar linha ${line.name}`} onClick={() => setEditor({ mode: "line", categoryId: line.id })}><Pencil className="h-4 w-4" /></Button>
-              <Button size="icon" variant="ghost" title="Excluir linha e suas subcategorias" aria-label={`Excluir linha ${line.name}`} disabled={removeCategory.isPending} onClick={() => removeCategory.mutate({ id: line.id, name: line.name })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+              <Button size="icon" variant="ghost" title={line.is_active ? "Desativar linha" : "Ativar linha"} aria-label={`${line.is_active ? "Desativar" : "Ativar"} linha ${line.name}`} disabled={toggleCategory.isPending} onClick={() => toggleCategory.mutate({ id: line.id, isActive: !line.is_active, name: line.name })}><Power className={`h-4 w-4 ${line.is_active ? "text-muted-foreground" : "text-emerald-600"}`} /></Button>
             </div>
 
             {isExpanded && <div className="border-t border-border bg-muted/20 p-3 sm:p-4">
@@ -144,7 +145,7 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
                     <p className="text-xs text-muted-foreground">{productCounts.direct.get(category.id) ?? 0} produto(s)</p>
                   </div>
                   <Button size="icon" variant="ghost" title="Editar categoria" aria-label={`Editar categoria ${category.name}`} onClick={() => setEditor({ mode: "category", categoryId: category.id, parentId: line.id })}><Pencil className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" title="Excluir categoria" aria-label={`Excluir categoria ${category.name}`} disabled={removeCategory.isPending} onClick={() => removeCategory.mutate({ id: category.id, name: category.name })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                  <Button size="icon" variant="ghost" title={category.is_active ? "Desativar categoria" : "Ativar categoria"} aria-label={`${category.is_active ? "Desativar" : "Ativar"} categoria ${category.name}`} disabled={toggleCategory.isPending} onClick={() => toggleCategory.mutate({ id: category.id, isActive: !category.is_active, name: category.name })}><Power className={`h-4 w-4 ${category.is_active ? "text-muted-foreground" : "text-emerald-600"}`} /></Button>
                 </div>)}
               </div>}
               <CategoryProducts companyId={companyId} categoryId={line.id} />

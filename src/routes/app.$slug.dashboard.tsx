@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -679,8 +679,8 @@ function SearchPage() {
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <Popover>
-                <PopoverTrigger asChild>
+              <Dialog>
+                <DialogTrigger asChild>
                   <button
                     type="button"
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#F3F4F6] text-[#334155] outline-none transition hover:bg-[#E5E7EB] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
@@ -690,10 +690,8 @@ function SearchPage() {
                     <Filter className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent
-                  align="start"
-                  side="bottom"
-                  className="w-[min(24rem,calc(100vw-1rem))] max-h-[min(42rem,calc(100dvh-2rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
+                <DialogContent
+                  className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
                 >
                   <div className="space-y-3">
                     <DashboardFilterPanel
@@ -722,8 +720,8 @@ function SearchPage() {
                       onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
                     />
                   </div>
-                </PopoverContent>
-              </Popover>
+                </DialogContent>
+              </Dialog>
             }             tools={
             <>
               <Button

@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
@@ -691,7 +691,7 @@ function SearchPage() {
                   </button>
                 </DialogTrigger>
                 <DialogContent
-                  className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)]"
+                  className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)] [&>button]:hidden"
                 >
                   <div className="space-y-3">
                     <DashboardFilterPanel
@@ -720,6 +720,11 @@ function SearchPage() {
                       onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
                     />
                   </div>
+                  <DialogClose asChild>
+                    <Button type="button" className="mt-3 w-full" variant="outline">
+                      Concluir
+                    </Button>
+                  </DialogClose>
                 </DialogContent>
               </Dialog>
             }             tools={

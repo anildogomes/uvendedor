@@ -11,6 +11,7 @@ import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
 import { buildSearchOrFilter } from "@/lib/store-search-query";
+import { fetchAllRows } from "@/lib/fetch-all-rows";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -140,12 +141,15 @@ export const Route = createFileRoute("/store/$slug")({
     type CategoryGroup = { id: string; title: string; path: string; parentId: string | null; products: StoreProduct[] };
     let categoryGroups: CategoryGroup[] = [];
     {
-      const { data: assignmentRows, error: assignmentError } = await supabase
-        .from("product_category_assignments" as any)
-        .select("category_id, product_id")
-        .eq("company_id", company.id);
-      if (assignmentError) console.error("[store] product_category_assignments:", assignmentError);
-      const assignments = (assignmentRows ?? []) as { category_id: string; product_id: string }[];
+      let assignments: { category_id: string; product_id: string }[] = [];
+      try {
+        assignments = await fetchAllRows<{ category_id: string; product_id: string }>(() => supabase
+          .from("product_category_assignments")
+          .select("category_id, product_id")
+          .eq("company_id", company.id));
+      } catch (assignmentError) {
+        console.error("[store] product_category_assignments:", assignmentError);
+      }
 
       const productIds = Array.from(new Set(assignments.map((a) => a.product_id)));
       const productsById = new Map<string, StoreProduct>();
@@ -822,7 +826,7 @@ function StorePage() {
               ) : results && results.length > 0 ? (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {brand}</button></span>}
+                    {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {selectedFacetLabel}</button></span>}
                   </p>
                   {viewMode === "list" && !isNarrow ? (
                     <div className="space-y-2">
@@ -885,7 +889,7 @@ function StorePage() {
               )
                           ) : (
                 <div className="space-y-8 sm:space-y-10">
-                  {sections.length === 0 ? (
+                  {sections.length === 0 && categoryGroups.length === 0 ? (
                     <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
                   ) : (
                     sections.map((sec) => {
@@ -905,17 +909,12 @@ function StorePage() {
                       );
                     })
                   )}
-                </div>
-              )}
-
-              {categoryGroups.length > 0 && (
-                <div className="space-y-8 sm:space-y-10">
                   {categoryGroups.map((group) => (
                     <ProductSection
                       key={`cat-${group.id}`}
-                      title={group.parentId ? group.title : group.path}
+                      title={group.parentId ? group.path : group.title}
                       primaryColor={primary}
-                      items={group.products}
+                      items={group.products.filter(matchesFilters)}
                       renderItem={renderCard}
                     />
                   ))}

@@ -9,6 +9,7 @@ import { ProductCard } from "@/components/product-card";
 import { ImageLightbox } from "@/components/image-lightbox";
 import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
+import { DashboardFilterPanel } from "@/components/dashboard-filter-panel";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -260,6 +261,32 @@ function StorePage() {
   });
   const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set(hiddenBrandKeys ?? []));
 
+  // Opções exibidas na coluna lateral de filtros da loja virtual.
+  const filterOptions = filterField === "category" ? allCategories : brandOptions;
+
+  const toggleFacet = (option: string) => {
+    if (brand === option) {
+      setBrand("__all");
+      setQuery("");
+      setDebounced("");
+      setResults(null);
+    } else {
+      setBrand(option);
+      setQuery("");
+      setDebounced("");
+    }
+  };
+
+  const resetFilters = () => {
+    setBrand("__all");
+    setQuery("");
+    setDebounced("");
+    setResults(null);
+    setStockFilter("all");
+    setSortBy("sku_asc");
+    setViewMode("grid");
+  };
+
   // Realtime multi-tenant: o filter company_id=eq.X garante que cada loja só
   // recebe eventos dos próprios produtos; RLS no Postgres reforça do lado do servidor.
   const productsTick = useProductsRealtime(company.id, (payloads) => {
@@ -493,8 +520,65 @@ function StorePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-2 pt-8 pb-16 sm:px-6">
-        <div className="flex flex-col items-center">
+      <main className="mx-auto w-full max-w-6xl px-2 pt-8 pb-16 sm:px-6">
+        <div className="flex items-start gap-6">
+          {/* Coluna lateral de filtros da loja virtual (mesmo padrão do CRM) */}
+          <aside className="hidden w-64 shrink-0 lg:block">
+            <div className="sticky top-6 rounded-xl border border-border/60 bg-card p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Filtros</h2>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-xs text-muted-foreground transition hover:text-foreground"
+                >
+                  Limpar
+                </button>
+              </div>
+              <div className="space-y-4">
+                <div>
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                    {filterLabel}
+                  </p>
+                  <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                    {filterOptions.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">Nenhuma opção disponível.</p>
+                    ) : (
+                      filterOptions.map((option) => (
+                        <label
+                          key={option}
+                          className="flex cursor-pointer items-center gap-2 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={brand === option}
+                            onChange={() => toggleFacet(option)}
+                            className="h-4 w-4 shrink-0 rounded border-border accent-primary"
+                          />
+                          <span className="truncate">{option}</span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+                </div>
+                <DashboardFilterPanel
+                  priceList={null}
+                  onPriceListChange={() => {}}
+                  priceListOptions={[]}
+                  showPriceList={false}
+                  availability={stockFilter}
+                  onAvailabilityChange={(value) => setStockFilter(value)}
+                  sortBy={sortBy}
+                  onSortByChange={setSortBy}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  onReset={resetFilters}
+                />
+              </div>
+            </div>
+          </aside>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-col items-center">
           <div className="w-full text-center">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" style={primary ? { color: primary } : undefined}>
               O que você procura?
@@ -773,6 +857,8 @@ function StorePage() {
               )}
           </div>
 
+            </div>
+          </div>
         </div>
       </main>
 

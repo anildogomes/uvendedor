@@ -708,7 +708,7 @@ function SearchPage() {
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1 xl:hidden">
                 {mobileSelectionLabel && (
                   <span className="flex max-w-[9rem] items-center gap-1 rounded-full border border-black/10 bg-[#F3F4F6] py-1 pl-2 pr-1 text-[10px] font-semibold text-[#334155]">
                     <span className="truncate">{mobileSelectionLabel}</span>

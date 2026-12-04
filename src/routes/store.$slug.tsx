@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench } from "lucide-react";
+import { ChevronDown, Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, SlidersHorizontal, LayoutGrid, List, Wrench, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -522,59 +522,59 @@ function StorePage() {
 
       <main className="mx-auto w-full max-w-6xl px-2 pt-8 pb-16 sm:px-6">
         <div className="flex items-start gap-6">
-          {/* Coluna lateral de filtros da loja virtual (mesmo padrão do CRM) */}
+          {/* Coluna lateral de filtros da loja virtual — mesmo layout/padrão do CRM */}
           <aside className="hidden w-64 shrink-0 lg:block">
-            <div className="sticky top-6 rounded-xl border border-border/60 bg-card p-4">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Filtros</h2>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="text-xs text-muted-foreground transition hover:text-foreground"
-                >
-                  Limpar
-                </button>
-              </div>
-              <div className="space-y-4">
-                <div>
-                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {filterLabel}
-                  </p>
-                  <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
-                    {filterOptions.length === 0 ? (
-                      <p className="text-xs text-muted-foreground">Nenhuma opção disponível.</p>
-                    ) : (
-                      filterOptions.map((option) => (
+            <div className="sticky top-6 space-y-4">
+              <DashboardFilterPanel
+                priceList={null}
+                onPriceListChange={() => {}}
+                priceListOptions={[]}
+                showPriceList={false}
+                availability={stockFilter}
+                onAvailabilityChange={(value) => setStockFilter(value)}
+                sortBy={sortBy}
+                onSortByChange={setSortBy}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
+                onReset={resetFilters}
+              />
+              <section className="flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-black/10 bg-white">
+                <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[#C6C6C8] bg-white px-3 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Filter className="h-4 w-4 shrink-0 text-[#8E8E93]" strokeWidth={2} aria-hidden="true" />
+                    <h2 className="truncate text-[17px] font-semibold leading-5 text-[#1C1C1E]">{filterLabel}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="shrink-0 text-[13px] leading-5 text-[#007AFF] transition hover:opacity-70"
+                  >
+                    Limpar
+                  </button>
+                </header>
+                <div className="mx-2 my-2 max-h-64 overflow-y-auto rounded-md border border-[#C6C6C8]/70 p-2">
+                  {filterOptions.length === 0 ? (
+                    <p className="px-1 py-1 text-[13px] text-[#8E8E93]">Nenhuma opção disponível.</p>
+                  ) : (
+                    <div className="space-y-0.5">
+                      {filterOptions.map((option) => (
                         <label
                           key={option}
-                          className="flex cursor-pointer items-center gap-2 text-sm"
+                          className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[15px] leading-5 text-[#1C1C1E] transition hover:bg-[#EFEFF0]"
                         >
                           <input
                             type="checkbox"
                             checked={brand === option}
                             onChange={() => toggleFacet(option)}
-                            className="h-4 w-4 shrink-0 rounded border-border accent-primary"
+                            className="h-4 w-4 shrink-0 rounded border-[#C6C6C8] accent-[#007AFF]"
                           />
                           <span className="truncate">{option}</span>
                         </label>
-                      ))
-                    )}
-                  </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <DashboardFilterPanel
-                  priceList={null}
-                  onPriceListChange={() => {}}
-                  priceListOptions={[]}
-                  showPriceList={false}
-                  availability={stockFilter}
-                  onAvailabilityChange={(value) => setStockFilter(value)}
-                  sortBy={sortBy}
-                  onSortByChange={setSortBy}
-                  viewMode={viewMode}
-                  onViewModeChange={setViewMode}
-                  onReset={resetFilters}
-                />
-              </div>
+              </section>
             </div>
           </aside>
           <div className="min-w-0 flex-1">

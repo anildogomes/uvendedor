@@ -11,7 +11,7 @@ import { storeCart, type CartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
 import { buildSearchOrFilter } from "@/lib/store-search-query";
-import { fetchAllRows } from "@/lib/fetch-all-rows";
+import { initialStoreFacetMode, storeFacetLabel } from "@/lib/store-facet-selection";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -137,68 +137,6 @@ export const Route = createFileRoute("/store/$slug")({
       ...legacyUnique.map((name) => ({ id: `legacy:${name}`, label: name, parentId: null as string | null })),
     ];
 
-    // Categorias/subcategorias do CRM com os produtos agrupados, para exibição na loja.
-    type CategoryGroup = { id: string; title: string; path: string; parentId: string | null; products: StoreProduct[] };
-    let categoryGroups: CategoryGroup[] = [];
-    {
-      let assignments: { category_id: string; product_id: string }[] = [];
-      try {
-        assignments = await fetchAllRows<{ category_id: string; product_id: string }>(() => supabase
-          .from("product_category_assignments")
-          .select("category_id, product_id")
-          .eq("company_id", company.id));
-      } catch (assignmentError) {
-        console.error("[store] product_category_assignments:", assignmentError);
-      }
-
-      const productIds = Array.from(new Set(assignments.map((a) => a.product_id)));
-      const productsById = new Map<string, StoreProduct>();
-      for (let i = 0; i < productIds.length; i += 200) {
-        const slice = productIds.slice(i, i + 200);
-        const { data } = await supabase
-          .from("visible_products")
-          .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
-          .eq("company_id", company.id)
-          .eq("hidden" as any, false)
-          .in("id", slice);
-        for (const row of (data ?? []) as StoreProduct[]) productsById.set(row.id, row);
-      }
-
-      const directByCategory = new Map<string, string[]>();
-      for (const assignment of assignments) {
-        directByCategory.set(assignment.category_id, [...(directByCategory.get(assignment.category_id) ?? []), assignment.product_id]);
-      }
-
-      const childrenByParent = new Map<string, string[]>();
-      for (const category of categoryRows) {
-        if (!category.parent_id) continue;
-        childrenByParent.set(category.parent_id, [...(childrenByParent.get(category.parent_id) ?? []), category.category_id]);
-      }
-
-      const collect = (categoryId: string): string[] => {
-        const ids = [...(directByCategory.get(categoryId) ?? [])];
-        for (const child of childrenByParent.get(categoryId) ?? []) ids.push(...collect(child));
-        return ids;
-      };
-
-      categoryGroups = categoryRows
-        .map((category) => ({
-          id: category.category_id,
-          title: category.name,
-          path: category.path,
-          parentId: category.parent_id,
-          products: Array.from(new Set(collect(category.category_id)))
-            .map((productId) => productsById.get(productId))
-            .filter((product): product is StoreProduct => !!product),
-        }))
-        .filter((group) => group.products.length > 0)
-        .sort((a, b) => {
-          if (!a.parentId && b.parentId) return -1;
-          if (a.parentId && !b.parentId) return 1;
-          return a.title.localeCompare(b.title, "pt-BR");
-        });
-    }
-
     // Carrega as marcas administradas no CRM e as logos associadas.
     const { data: logoRows } = await supabase
       .from("brand_logos")
@@ -235,7 +173,7 @@ export const Route = createFileRoute("/store/$slug")({
       shareResults = (data as StoreProduct[]) ?? [];
     }
 
-    return { company, featured, sections, allBrands, allCategories, categoryGroups, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
+    return { company, featured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
   },
   validateSearch: (search: Record<string, unknown>) => ({
     q: typeof search.q === "string" ? search.q : "",
@@ -302,16 +240,14 @@ function StorePage() {
     sections: { id: string; title: string; product_ids: string[]; position: number }[];
     allBrands: string[];
     allCategories: Array<{ id: string; label: string; parentId: string | null }>;
-    categoryGroups: Array<{ id: string; title: string; path: string; parentId: string | null; products: StoreProduct[] }>;
     hiddenBrandKeys: string[];
     shareQuery: string;
     shareBrand: string;
     shareStock: string;
     shareResults: StoreProduct[] | null;
   };
-  const { company, featured: initialFeatured, sections, allBrands, allCategories, categoryGroups, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
-  const configuredFilterField: "brand" | "category" = company.store_search_filter === "category" ? "category" : "brand";
-  const [filterField, setFilterField] = useState<"brand" | "category">(configuredFilterField);
+  const { company, featured: initialFeatured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
+  const [filterField, setFilterField] = useState<"brand" | "category">(() => initialStoreFacetMode(shareBrand));
   const filterLabel = filterField === "category" ? "Categorias" : "Marcas";
   const showStock = company.store_show_stock === true;
   const showPrice = company.show_prices !== false;
@@ -380,11 +316,7 @@ function StorePage() {
   const filterOptions = filterField === "category"
     ? categoryOptions
     : brandOptions.map((name) => ({ id: name, label: name, parentId: null }));
-  const selectOptions = filterField === "category"
-    ? categoryOptions.map((c) => ({ id: c.id, label: c.label }))
-    : brandOptions.map((name) => ({ id: name, label: name }));
-  const selectedFacetLabel =
-    brand === "__all" ? filterLabel : selectOptions.find((option) => option.id === brand)?.label ?? brand;
+  const selectedFacetLabel = storeFacetLabel(filterField, brand, allCategories);
 
   const toggleFacet = (option: string) => {
     if (brand === option) {
@@ -738,7 +670,7 @@ function StorePage() {
                   type="search"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
-                  placeholder={brand && brand !== "__all" ? `Buscar em "${brand}"...` : "Buscar..."}
+                  placeholder={brand !== "__all" ? `Buscar em "${selectedFacetLabel}"...` : "Buscar..."}
                   aria-label="Buscar produtos"
                   style={{ border: 0, boxShadow: "none", outline: "none", background: "transparent", minHeight: 0, borderRadius: 0, fontFamily: "Quicksand, Nunito, ui-sans-serif, system-ui, sans-serif" }}
                   className="order-1 h-full w-0 min-w-[60px] flex-1 basis-0 bg-transparent px-0 text-base font-normal text-black outline-none placeholder:text-black [&::-webkit-search-cancel-button]:hidden"
@@ -889,7 +821,7 @@ function StorePage() {
               )
                           ) : (
                 <div className="space-y-8 sm:space-y-10">
-                  {sections.length === 0 && categoryGroups.length === 0 ? (
+                  {sections.length === 0 ? (
                     <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
                   ) : (
                     sections.map((sec) => {
@@ -909,15 +841,7 @@ function StorePage() {
                       );
                     })
                   )}
-                  {categoryGroups.map((group) => (
-                    <ProductSection
-                      key={`cat-${group.id}`}
-                      title={group.parentId ? group.path : group.title}
-                      primaryColor={primary}
-                      items={group.products.filter(matchesFilters)}
-                      renderItem={renderCard}
-                    />
-                  ))}
+
                 </div>
               )}
           </div>

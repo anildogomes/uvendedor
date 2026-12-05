@@ -64,7 +64,11 @@ export function StoreFilterPanel({
         onChange={() => onSelect(option.id)}
         className="h-4 w-4 shrink-0 rounded border-[#C6C6C8] accent-[#007AFF]"
       />
-      <span className="truncate">{option.label}</span>
+      <span className="truncate">
+        {nested
+          ? option.label.replace(/^.*?\s*\/\s*/, "")
+          : option.label}
+      </span>
     </label>
   );
 

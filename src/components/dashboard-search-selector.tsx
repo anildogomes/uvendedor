@@ -109,7 +109,7 @@ export function DashboardSearchSelector({
   return (
     <section className="text-left" aria-label="Modo de seleção de produtos">
       {mode === "brands" ? (
-        <div className="mt-2 max-h-64 overflow-y-auto pr-1">
+        <div className="mt-2 pr-1">
           {brands.length === 0 ? (
             <p className="rounded-lg bg-[#F8FAFC] px-3 py-5 text-center text-sm text-[#64748B]">Nenhuma marca encontrada.</p>
           ) : brands.map((brand) => (
@@ -120,7 +120,7 @@ export function DashboardSearchSelector({
           ))}
         </div>
       ) : (
-        <div className="mt-2 max-h-[22rem] overflow-y-auto pr-1">
+        <div className="mt-2 pr-1">
           {loading ? (
             <p className="px-3 py-6 text-center text-sm text-[#64748B]">Carregando categorias...</p>
           ) : roots.length === 0 ? (

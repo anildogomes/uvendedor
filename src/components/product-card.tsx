@@ -251,7 +251,7 @@ export function ProductCard({
             quantidade digitável (3 dígitos) e comando de adicionar ao carrinho */}
         <div
           className={cn(
-            "product-card group flex cursor-pointer items-stretch gap-2.5 p-2 sm:hidden",
+            "product-card group flex cursor-pointer items-stretch gap-2.5 px-2 py-3 sm:hidden",
             className,
           )}
           onClick={() => onEdit?.()}

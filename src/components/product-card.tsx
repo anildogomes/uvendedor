@@ -273,7 +273,9 @@ export function ProductCard({
                 {product.name}
               </p>
               {showPrice && (
-                <span className="shrink-0 whitespace-nowrap rounded-md bg-[#0F172A] px-1.5 py-0.5 text-[11px] font-bold tabular-nums tracking-[-0.02em] text-white">
+                /* Preço sem bloco de fundo: o texto com peso tipográfico já
+                   separa o valor do título e mantém a linha leve. */
+                <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums tracking-[-0.02em] text-foreground">
                   {brl.format(Number(product.price))}
                 </span>
               )}

@@ -207,14 +207,13 @@ export function ProductCard({
       </div>
     );
 
-    // Versão mobile da arte: a caixa é alta e estreita, então o
-    // enquadramento usa "contain" para não cortar o produto.
+    // Versão mobile da arte: a caixa é grande (92px) e acompanha a altura
+    // da linha, então o enquadramento é "cover" para preencher o bloco.
     const thumbTall = product.image_url || product.image_thumbnail_url ? (
       <ProductImage
         src={product.image_thumbnail_url || product.image_url!}
         fallbackSrc={product.image_url}
         alt={product.name}
-        contain
       />
     ) : (
       <div className="grid h-full w-full place-items-center">
@@ -257,9 +256,10 @@ export function ProductCard({
           )}
           onClick={() => onEdit?.()}
         >
-          {/* A imagem ocupa toda a altura da linha — da descrição até a faixa
-              de quantidade/adicionar — e ganha largura para leitura clara. */}
-          <div className="relative w-[64px] shrink-0 self-stretch overflow-hidden rounded-[12px] bg-black/[0.04] ring-1 ring-black/[0.07]">
+          {/* A arte do produto é o elemento de maior peso da linha: ocupa
+              toda a altura (da descrição até a faixa de quantidade/adicionar)
+              com largura generosa para leitura clara do item. */}
+          <div className="relative w-[92px] min-h-[92px] shrink-0 self-stretch overflow-hidden rounded-[14px] bg-black/[0.04] ring-1 ring-black/[0.07]">
             {thumbTall}
           </div>
 

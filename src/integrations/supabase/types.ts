@@ -241,6 +241,7 @@ export type Database = {
           store_show_brand_showcase: boolean
           store_show_stock: boolean
           tax_id: string | null
+          timezone: string
           updated_at: string
           whatsapp_number: string | null
         }
@@ -271,6 +272,7 @@ export type Database = {
           store_show_brand_showcase?: boolean
           store_show_stock?: boolean
           tax_id?: string | null
+          timezone?: string
           updated_at?: string
           whatsapp_number?: string | null
         }
@@ -300,10 +302,216 @@ export type Database = {
           store_show_brand_showcase?: boolean
           store_show_stock?: boolean
           tax_id?: string | null
+          timezone?: string
           updated_at?: string
           whatsapp_number?: string | null
         }
         Relationships: []
+      }
+      crm_notifications: {
+        Row: {
+          body: string | null
+          company_id: string
+          created_at: string
+          id: string
+          interaction_id: string | null
+          read_at: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string | null
+          company_id: string
+          created_at?: string
+          id?: string
+          interaction_id?: string | null
+          read_at?: string | null
+          title: string
+          type: string
+          user_id: string
+        }
+        Update: {
+          body?: string | null
+          company_id?: string
+          created_at?: string
+          id?: string
+          interaction_id?: string | null
+          read_at?: string | null
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_notifications_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_prospect_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          company_id: string
+          created_at: string
+          from_status: string | null
+          id: string
+          notes: string | null
+          prospect_id: string
+          to_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string
+          actor_id?: string | null
+          company_id: string
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          notes?: string | null
+          prospect_id: string
+          to_status?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          company_id?: string
+          created_at?: string
+          from_status?: string | null
+          id?: string
+          notes?: string | null
+          prospect_id?: string
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_prospect_history_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_prospects: {
+        Row: {
+          city: string | null
+          company_id: string
+          company_name: string
+          contact_name: string | null
+          created_at: string
+          created_by: string | null
+          customer_id: string | null
+          first_contact_at: string | null
+          id: string
+          next_contact_at: string | null
+          notes: string | null
+          opportunity: string | null
+          origin: string | null
+          owner_id: string | null
+          phone: string | null
+          status: Database["public"]["Enums"]["crm_prospect_status"]
+          updated_at: string
+          whatsapp: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          city?: string | null
+          company_id: string
+          company_name: string
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          first_contact_at?: string | null
+          id?: string
+          next_contact_at?: string | null
+          notes?: string | null
+          opportunity?: string | null
+          origin?: string | null
+          owner_id?: string | null
+          phone?: string | null
+          status?: Database["public"]["Enums"]["crm_prospect_status"]
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Update: {
+          city?: string | null
+          company_id?: string
+          company_name?: string
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          customer_id?: string | null
+          first_contact_at?: string | null
+          id?: string
+          next_contact_at?: string | null
+          notes?: string | null
+          opportunity?: string | null
+          origin?: string | null
+          owner_id?: string | null
+          phone?: string | null
+          status?: Database["public"]["Enums"]["crm_prospect_status"]
+          updated_at?: string
+          whatsapp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_prospects_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_prospects_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      crm_seller_profiles: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          seller_type: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          seller_type?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          seller_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "crm_seller_profiles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       company_usage_daily: {
         Row: {
@@ -1782,9 +1990,64 @@ export type Database = {
           },
         ]
       }
+      service_interaction_history: {
+        Row: {
+          action: string
+          actor_id: string | null
+          company_id: string
+          created_at: string
+          from_scheduled_at: string | null
+          from_status: string | null
+          id: string
+          interaction_id: string
+          notes: string | null
+          result: string | null
+          to_scheduled_at: string | null
+          to_status: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          company_id: string
+          created_at?: string
+          from_scheduled_at?: string | null
+          from_status?: string | null
+          id?: string
+          interaction_id: string
+          notes?: string | null
+          result?: string | null
+          to_scheduled_at?: string | null
+          to_status?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          company_id?: string
+          created_at?: string
+          from_scheduled_at?: string | null
+          from_status?: string | null
+          id?: string
+          interaction_id?: string
+          notes?: string | null
+          result?: string | null
+          to_scheduled_at?: string | null
+          to_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_interaction_history_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_interactions: {
         Row: {
           assigned_to: string | null
+          cancel_reason: string | null
           channel: Database["public"]["Enums"]["service_channel"]
           check_in_at: string | null
           check_out_at: string | null
@@ -1794,22 +2057,30 @@ export type Database = {
           created_by: string | null
           customer_id: string | null
           description: string | null
+          follow_up_of: string | null
           id: string
           last_contact_at: string | null
+          objective: string | null
           prospect_name: string | null
           prospect_phone: string | null
+          rescheduled_at: string | null
+          rescheduled_by: string | null
           result: Database["public"]["Enums"]["service_result"] | null
+          result_notes: string | null
           scheduled_at: string | null
+          seller_type: string | null
           status: Database["public"]["Enums"]["service_status"]
           subject: string | null
           type: Database["public"]["Enums"]["service_type"]
           updated_at: string
           visit_address: string | null
+          visit_location: string | null
           visit_notes: string | null
         }
         ComputedFields: never
         Insert: {
           assigned_to?: string | null
+          cancel_reason?: string | null
           channel?: Database["public"]["Enums"]["service_channel"]
           check_in_at?: string | null
           check_out_at?: string | null
@@ -1819,21 +2090,29 @@ export type Database = {
           created_by?: string | null
           customer_id?: string | null
           description?: string | null
+          follow_up_of?: string | null
           id?: string
           last_contact_at?: string | null
+          objective?: string | null
           prospect_name?: string | null
           prospect_phone?: string | null
+          rescheduled_at?: string | null
+          rescheduled_by?: string | null
           result?: Database["public"]["Enums"]["service_result"] | null
+          result_notes?: string | null
           scheduled_at?: string | null
+          seller_type?: string | null
           status?: Database["public"]["Enums"]["service_status"]
           subject?: string | null
           type?: Database["public"]["Enums"]["service_type"]
           updated_at?: string
           visit_address?: string | null
+          visit_location?: string | null
           visit_notes?: string | null
         }
         Update: {
           assigned_to?: string | null
+          cancel_reason?: string | null
           channel?: Database["public"]["Enums"]["service_channel"]
           check_in_at?: string | null
           check_out_at?: string | null
@@ -1843,17 +2122,24 @@ export type Database = {
           created_by?: string | null
           customer_id?: string | null
           description?: string | null
+          follow_up_of?: string | null
           id?: string
           last_contact_at?: string | null
+          objective?: string | null
           prospect_name?: string | null
           prospect_phone?: string | null
+          rescheduled_at?: string | null
+          rescheduled_by?: string | null
           result?: Database["public"]["Enums"]["service_result"] | null
+          result_notes?: string | null
           scheduled_at?: string | null
+          seller_type?: string | null
           status?: Database["public"]["Enums"]["service_status"]
           subject?: string | null
           type?: Database["public"]["Enums"]["service_type"]
           updated_at?: string
           visit_address?: string | null
+          visit_location?: string | null
           visit_notes?: string | null
         }
         Relationships: [
@@ -1869,6 +2155,13 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
             referencedColumns: ["id"]
           },
         ]
@@ -2159,6 +2452,52 @@ export type Database = {
       }
     }
     Views: {
+      crm_appointments: {
+        Row: {
+          assigned_to: string | null
+          cancel_reason: string | null
+          channel: Database["public"]["Enums"]["service_channel"]
+          check_in_at: string | null
+          check_out_at: string | null
+          company_id: string
+          company_timezone: string
+          company_today: string
+          completed_at: string | null
+          completed_local: string | null
+          created_at: string
+          created_by: string | null
+          customer_city: string | null
+          customer_document: string | null
+          customer_id: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          description: string | null
+          follow_up_of: string | null
+          id: string
+          last_contact_at: string | null
+          objective: string | null
+          prospect_name: string | null
+          prospect_phone: string | null
+          rescheduled_at: string | null
+          rescheduled_by: string | null
+          result: Database["public"]["Enums"]["service_result"] | null
+          result_notes: string | null
+          scheduled_at: string | null
+          scheduled_local: string | null
+          seller_name: string | null
+          seller_type: string | null
+          status: Database["public"]["Enums"]["service_status"]
+          status_derived: string
+          subject: string | null
+          type: Database["public"]["Enums"]["service_type"]
+          updated_at: string
+          visit_address: string | null
+          visit_location: string | null
+          visit_notes: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       crm_categorized_products: {
         Row: {
           brand: string | null
@@ -2430,6 +2769,79 @@ export type Database = {
           slug: string
         }[]
       }
+      crm_alerts: {
+        Args: { p_company: string }
+        Returns: {
+          body: string
+          delay_minutes: number
+          id: string
+          interaction_id: string
+          scheduled_at: string
+          title: string
+          type: string
+          user_id: string
+        }[]
+      }
+      crm_cancel_appointment: {
+        Args: { p_interaction: string; p_reason: string }
+        Returns: undefined
+      }
+      crm_company_sellers: {
+        Args: { p_company: string }
+        Returns: {
+          email: string | null
+          is_manager: boolean
+          name: string
+          role: Database["public"]["Enums"]["membership_role"]
+          seller_type: string | null
+          user_id: string
+        }[]
+      }
+      crm_convert_prospect: {
+        Args: { p_payload: Json; p_prospect: string }
+        Returns: string
+      }
+      crm_create_appointment: {
+        Args: { p_company: string; p_payload: Json }
+        Returns: Json
+      }
+      crm_create_prospect: {
+        Args: { p_company: string; p_payload: Json }
+        Returns: string
+      }
+      crm_period_bounds: {
+        Args: { p_anchor?: string; p_company: string; p_period: string }
+        Returns: {
+          end_at: string
+          start_at: string
+        }[]
+      }
+      crm_register_contact: {
+        Args: {
+          p_close?: boolean
+          p_interaction: string
+          p_next?: Json
+          p_notes: string
+          p_result: string
+        }
+        Returns: Json
+      }
+      crm_reschedule_appointment: {
+        Args: { p_interaction: string; p_reason: string; p_scheduled_at: string }
+        Returns: undefined
+      }
+      crm_set_seller_profile: {
+        Args: { p_company: string; p_seller_type: string }
+        Returns: string
+      }
+      crm_update_appointment: {
+        Args: { p_interaction: string; p_payload: Json }
+        Returns: undefined
+      }
+      crm_update_prospect: {
+        Args: { p_payload: Json; p_prospect: string }
+        Returns: undefined
+      }
       current_user_companies: {
         Args: Record<PropertyKey, never>
         Returns: string[]
@@ -2580,6 +2992,14 @@ export type Database = {
       }
     }
     Enums: {
+      crm_prospect_status:
+        | "novo"
+        | "primeiro_contato"
+        | "em_negociacao"
+        | "aguardando_retorno"
+        | "convertido"
+        | "sem_interesse"
+        | "perdido"
       entity_type: "PF" | "PJ"
       invite_status: "PENDING" | "ACCEPTED" | "REVOKED"
       membership_role: "OWNER" | "SELLER"
@@ -2589,18 +3009,25 @@ export type Database = {
         | "whatsapp"
         | "presencial_interno"
         | "presencial_externo"
+        | "redes_sociais"
+        | "presencial"
       service_result:
         | "sem_resposta"
         | "interessado"
         | "negociando"
         | "venda_concluida"
         | "nao_interessado"
+        | "contato_realizado"
+        | "nao_conseguiu_contato"
+        | "solicitou_cotacao"
+        | "retornar_depois"
       service_status:
         | "aberto"
         | "em_andamento"
         | "aguardando_retorno"
         | "concluido"
-      service_type: "venda" | "financeiro" | "suporte" | "prospeccao"
+        | "cancelado"
+      service_type: "venda" | "financeiro" | "suporte" | "prospeccao" | "atendimento"
       user_role: "admin" | "owner" | "seller"
     }
     CompositeTypes: {
@@ -2729,6 +3156,15 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      crm_prospect_status: [
+        "novo",
+        "primeiro_contato",
+        "em_negociacao",
+        "aguardando_retorno",
+        "convertido",
+        "sem_interesse",
+        "perdido",
+      ],
       entity_type: ["PF", "PJ"],
       invite_status: ["PENDING", "ACCEPTED", "REVOKED"],
       membership_role: ["OWNER", "SELLER"],
@@ -2738,6 +3174,8 @@ export const Constants = {
         "whatsapp",
         "presencial_interno",
         "presencial_externo",
+        "redes_sociais",
+        "presencial",
       ],
       service_result: [
         "sem_resposta",
@@ -2745,14 +3183,25 @@ export const Constants = {
         "negociando",
         "venda_concluida",
         "nao_interessado",
+        "contato_realizado",
+        "nao_conseguiu_contato",
+        "solicitou_cotacao",
+        "retornar_depois",
       ],
       service_status: [
         "aberto",
         "em_andamento",
         "aguardando_retorno",
         "concluido",
+        "cancelado",
       ],
-      service_type: ["venda", "financeiro", "suporte", "prospeccao"],
+      service_type: [
+        "venda",
+        "financeiro",
+        "suporte",
+        "prospeccao",
+        "atendimento",
+      ],
       user_role: ["admin", "owner", "seller"],
     },
   },

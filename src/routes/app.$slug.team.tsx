@@ -371,12 +371,13 @@ function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onCl
     manage_demands: "Gerenciar demandas",
     manage_prices: "Gerenciar preços",
     create_products: "Novo produto (cadastro manual e importar XLSX)",
+    manage_crm: "Gerenciar o CRM comercial (agenda de atendimentos)",
   };
 
   const permKeys = [
     "create_orders", "create_quotes", "manage_products", "manage_customers",
     "view_financial", "manage_team", "view_reports", "manage_settings",
-    "manage_demands", "manage_prices", "create_products",
+    "manage_demands", "manage_prices", "create_products", "manage_crm",
   ];
 
   return (

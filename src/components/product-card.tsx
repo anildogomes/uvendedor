@@ -279,7 +279,7 @@ export function ProductCard({
               )}
             </div>
 
-            {/* Linha 2 — SKU, marca e estoque disponível */}
+            {/* Linha 2 — SKU e marca */}
             <div className="flex min-w-0 items-center gap-1.5 text-[10px] leading-tight">
               {product.sku && (
                 <span className="min-w-0 shrink truncate font-mono uppercase tracking-[0.04em] text-[#64748B]">
@@ -291,21 +291,21 @@ export function ProductCard({
                   {product.brand}
                 </span>
               )}
-              {showStock && product.stock != null && (
-                <span
-                  className={cn(
-                    "shrink-0 rounded px-1 py-px text-[9px] font-semibold uppercase tracking-[0.03em]",
-                    out ? "bg-destructive/10 text-destructive" : "bg-[#E8F8EE] text-[#168A46]",
-                  )}
-                >
-                  {out ? "Esgotado" : `${product.stock} un.`}
-                </span>
-              )}
             </div>
 
-            {/* Linha 3 — quantidade digitável + adicionar ao carrinho */}
+            {/* Linha 3 — quantidade disponível, quantidade digitável e adicionar */}
             {mode !== "manage" && (
               <div className="flex items-center gap-1.5" onClick={stop}>
+                {showStock && product.stock != null && (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded px-1 py-px text-[9px] font-semibold uppercase tracking-[0.03em]",
+                      out ? "bg-destructive/10 text-destructive" : "bg-[#E8F8EE] text-[#168A46]",
+                    )}
+                  >
+                    {out ? "Esgotado" : `${product.stock} un.`}
+                  </span>
+                )}
                 {out ? (
                   <Button
                     size="sm"

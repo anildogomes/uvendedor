@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Plus, Search, Trash2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -50,12 +50,11 @@ function NewQuotePage() {
   const navigate = useNavigate();
   const create = useServerFn(createQuote);
 
-  const [open, setOpen] = useState(true);
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    scrollRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [step]);
 
 
@@ -346,8 +345,7 @@ function NewQuotePage() {
   const canNext = (step === 1 && !!customer) || (step === 2 && cart.length > 0);
 
   const closeAndBack = () => {
-    setOpen(false);
-    setTimeout(() => navigate({ to: "/app/$slug/orders", params: { slug } }), 120);
+    navigate({ to: "/app/$slug/orders", params: { slug } });
   };
 
   const handleConfirm = async () => {
@@ -426,27 +424,36 @@ function NewQuotePage() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) closeAndBack(); }}>
-      <DialogContent className="flex h-[100svh] max-w-none flex-col gap-0 rounded-none border-0 bg-[#f2f2f7]/95 p-0 backdrop-blur-xl sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[22px] sm:border sm:bg-background/95">
-        <DialogHeader className="space-y-1 border-b border-black/[0.06] bg-white/75 px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] backdrop-blur-xl sm:px-6 sm:pt-5">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={closeAndBack}
-              aria-label="Voltar"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-blue-600 text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-700 active:scale-95 lg:hidden"
-            >
-              <ArrowLeft className="h-5 w-5" />
-            </button>
-            <DialogTitle className="text-[19px] font-semibold tracking-[-0.02em] sm:text-xl">Novo orçamento</DialogTitle>
+    <div className="flex min-h-[80vh] flex-col bg-background">
+      <header className="space-y-2 border-b border-border bg-background px-4 pb-3 pt-4 sm:px-6 sm:pt-5">
+        <Link
+          to="/app/$slug/orders"
+          params={{ slug }}
+          aria-label="Voltar para Vendas"
+          className="hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+        >
+          <ArrowLeft className="h-4 w-4" /> Vendas
+        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            to="/app/$slug/orders"
+            params={{ slug }}
+            aria-label="Voltar para Vendas"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.38)] ring-4 ring-[#0a84ff]/15 transition active:scale-90 lg:hidden"
+          >
+            <ArrowLeft className="h-6 w-6 stroke-[2.6]" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-[19px] font-semibold tracking-[-0.02em] sm:text-xl">Novo orçamento</h1>
+            <p className="text-xs text-muted-foreground sm:text-sm">
+              Etapa {step} de 3 — {STEP_LABELS[step - 1]}
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground sm:text-sm">
-            Etapa {step} de 3 — {STEP_LABELS[step - 1]}
-          </p>
-        </DialogHeader>
+        </div>
+      </header>
 
         {/* Progresso compacto (mobile) */}
-        <div className="flex items-center gap-1.5 px-4 pb-3 sm:hidden">
+        <div className="mx-auto flex w-full max-w-4xl items-center gap-1.5 px-4 pb-3 sm:hidden">
           {STEP_LABELS.map((_, idx) => {
             const n = (idx + 1) as 1 | 2 | 3;
             const reached = step >= n;
@@ -463,7 +470,7 @@ function NewQuotePage() {
         </div>
 
         {/* Stepper em pílulas (desktop) */}
-        <div className="hidden items-center gap-2 px-6 pb-4 sm:flex">
+        <div className="mx-auto hidden w-full max-w-4xl items-center gap-2 px-6 pb-4 sm:flex">
           {STEP_LABELS.map((label, idx) => {
             const n = (idx + 1) as 1 | 2 | 3;
             const active = step === n;
@@ -496,7 +503,7 @@ function NewQuotePage() {
           })}
         </div>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto overscroll-contain scroll-smooth px-4 pb-4 pt-1 sm:px-6 sm:pb-2" style={{ WebkitOverflowScrolling: "touch", paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}>
+        <div ref={scrollRef} className="mx-auto w-full max-w-4xl flex-1 px-4 py-4 sm:px-6">
 
           {/* Etapa 1 */}
           {step === 1 && (
@@ -804,7 +811,7 @@ function NewQuotePage() {
 
 
             {cart.length > 0 && (
-              <div className="sticky bottom-0 z-10 -mx-4 mt-3 border-t border-border bg-background/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6 md:hidden">
+              <div className="z-10 mt-3 rounded-xl border border-border bg-background/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -953,7 +960,7 @@ function NewQuotePage() {
           )}
         </div>
 
-        <DialogFooter className="flex flex-col-reverse gap-2 border-t border-black/[0.06] bg-white/85 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-xl sm:flex-row sm:px-6 sm:py-4">
+        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-full max-w-4xl flex-col-reverse gap-2 border-t border-border bg-background/95 px-4 py-3 backdrop-blur-xl sm:flex-row sm:px-6 sm:py-4 xl:bottom-0">
           {step < 3 ? (
             <>
               <Button
@@ -989,7 +996,7 @@ function NewQuotePage() {
               <Button variant="ghost" onClick={() => setStep(2)} className="flex-1">Voltar</Button>
             </>
           )}
-        </DialogFooter>
+        </div>
 
         {/* Novo cliente rápido */}
         <Dialog open={newCustOpen} onOpenChange={setNewCustOpen}>
@@ -1015,7 +1022,6 @@ function NewQuotePage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </DialogContent>
-    </Dialog>
+      </div>
   );
 }

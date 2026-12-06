@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
   ChevronDown,
@@ -57,7 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/app/$slug/orders")({
+export const Route = createFileRoute("/app/$slug/orders/")({
   head: () => ({ meta: [{ title: "Pedidos — Uvendedor" }] }),
   component: OrdersPage,
 });
@@ -842,7 +842,6 @@ function OrdersPage() {
         onClose={() => setPreviewRow(null)}
       />
 
-      <Outlet />
       </div>
     </>
   );

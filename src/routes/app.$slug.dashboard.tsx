@@ -1,5 +1,4 @@
-import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
-import { DashboardFilterPanel } from "@/components/dashboard-filter-panel";
+import { DashboardFilterSidebar } from "@/components/dashboard-filter-sidebar";
 import { PortalSlot } from "@/components/portal-slot";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
@@ -662,15 +661,15 @@ function SearchPage() {
 
   return (
 <div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
-      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[264px_minmax(0,1fr)]">
         {/* Barra de Busca Principal */}
         <div className="contents">
         <aside
           id="crm-dashboard-sidebar-filter"
           aria-label="Filtro de pesquisa"
-          className="sticky top-24 hidden w-full self-start rounded-none border-y border-r border-[#E2E8F0] bg-white p-4 shadow-sm xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block"
+          className="sticky top-24 hidden w-full self-start xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block"
         >
-          <DashboardFilterPanel
+          <DashboardFilterSidebar
             priceList={priceList}
             onPriceListChange={setPriceList}
             priceListOptions={priceListOptions}
@@ -681,24 +680,20 @@ function SearchPage() {
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             onReset={resetFilters}
-          />
-          <div className="my-4 border-t border-[#E2E8F0]" />
-          <DashboardSearchFilter
-            expanded
-            mode={searchMode}
+            searchMode={searchMode}
             categories={categories.data ?? []}
             assignments={categoryAssignments.data ?? []}
             brands={brandOptions}
             selectedBrands={selectedBrands}
             selectedCategoryIds={selectedCategoryIds}
             loading={categories.isPending || categoryAssignments.isPending}
-            onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+            onSearchModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
             onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
             onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
           />
         </aside>
         <main className="min-w-0 xl:col-start-2 xl:row-start-1">
-          <div className="mb-8 grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
             <ImageUploadersPanel companyId={currentCompanyId ?? null} />
             <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           </div>
@@ -710,7 +705,7 @@ function SearchPage() {
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
               <div className="flex shrink-0 items-center gap-1 xl:hidden">
                 {mobileSelectionLabel && (
-                  <span className="flex max-w-[9rem] items-center gap-1 rounded-full border border-black/10 bg-[#F3F4F6] py-1 pl-2 pr-1 text-[10px] font-semibold text-[#334155]">
+                  <span className="flex max-w-[9rem] items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 py-1 pl-2 pr-1 text-[10px] font-semibold text-emerald-700">
                     <span className="truncate">{mobileSelectionLabel}</span>
                     <button
                       type="button"
@@ -738,7 +733,7 @@ function SearchPage() {
                   className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(24rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl border-[#E2E8F0] bg-white p-3 shadow-[0_24px_60px_rgba(15,23,42,0.16)] [&>button]:hidden"
                 >
                   <div className="space-y-3">
-                    <DashboardFilterPanel
+                    <DashboardFilterSidebar
                       priceList={priceList}
                       onPriceListChange={setPriceList}
                       priceListOptions={priceListOptions}
@@ -749,17 +744,14 @@ function SearchPage() {
                       viewMode={viewMode}
                       onViewModeChange={setViewMode}
                       onReset={resetFilters}
-                    />
-                    <DashboardSearchFilter
-                      expanded
-                      mode={searchMode}
+                      searchMode={searchMode}
                       categories={categories.data ?? []}
                       assignments={categoryAssignments.data ?? []}
                       brands={brandOptions}
                       selectedBrands={selectedBrands}
                       selectedCategoryIds={selectedCategoryIds}
                       loading={categories.isPending || categoryAssignments.isPending}
-                      onModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+                      onSearchModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
                       onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
                       onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
                       onClose={() => setMobileFilterOpen(false)}
@@ -837,7 +829,7 @@ function SearchPage() {
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1 rounded-full border border-[#3B82F6] bg-[#3B82F6] px-2 py-1 text-xs font-medium text-white transition hover:bg-[#2563EB] sm:px-3 sm:py-1.5"
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-700 bg-emerald-700 px-2 py-1 text-xs font-medium text-white transition hover:bg-emerald-800 sm:px-3 sm:py-1.5"
                       aria-label="Ações de seleção"
                     >
                       <MoreHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
@@ -908,7 +900,7 @@ function SearchPage() {
                       onClick={() => toggleSel(p.id)}
                       aria-label={selected.has(p.id) ? "Desmarcar" : "Selecionar"}
                       className={cn(
-                        "absolute left-2 top-2 z-20 grid h-7 w-7 place-items-center rounded-xl border-2 bg-background/95 backdrop-blur transition-all",
+                        "absolute left-1.5 top-1.5 z-20 grid h-8 w-8 place-items-center rounded-xl border-2 bg-background/95 backdrop-blur transition-all sm:left-2 sm:top-2 sm:h-7 sm:w-7",
                         selected.has(p.id) 
                           ? "border-primary bg-primary text-primary-foreground shadow-lg shadow-primary/30" 
                           : "border-white/20 hover:border-primary/50",
@@ -921,7 +913,7 @@ function SearchPage() {
                     className={cn(
                       "transition-colors",
                       viewMode === "list"
-                        ? cn("px-3 py-2", selectMode && "pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
+                        ? cn("px-2 py-1 sm:px-3 sm:py-2", selectMode && "pl-10 sm:pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
                         : cn("min-w-0", selectMode && "cursor-pointer", selected.has(p.id) && "rounded-2xl ring-2 ring-primary"),
                     )}
                     onClickCapture={(e) => {

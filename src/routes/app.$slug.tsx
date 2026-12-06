@@ -177,6 +177,22 @@ function AppLayout() {
     ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin", icon: Shield, params: {} as Record<string, string> }] : []),
   ];
 
+  // A seção "Vendas" do CRM inclui pedidos, clientes, agendamentos e lixeira.
+  const salesSectionPaths = ["/orders", "/customers", "/atendimentos", "/lixeira"];
+  // A seção "Produtos" do CRM inclui catálogo, etiquetas, ocultos, avise-me e fornecedores.
+  const productsSectionPaths = ["/produtos", "/etiquetas", "/suppliers"];
+  const isNavActive = (to: string) => {
+    const base = to.replace("$slug", slug);
+    if (pathname.startsWith(base)) return true;
+    if (base.endsWith("/orders")) {
+      return salesSectionPaths.some((section) => pathname.startsWith(`/app/${slug}${section}`));
+    }
+    if (base.endsWith("/produtos")) {
+      return productsSectionPaths.some((section) => pathname.startsWith(`/app/${slug}${section}`));
+    }
+    return false;
+  };
+
 
   const sidebarWidth = expanded ? "w-60" : "w-60 md:w-20";
   const mainPad = "";
@@ -234,7 +250,7 @@ function AppLayout() {
 
           <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sidebarExpanded ? "pl-3" : "px-3")}>
             {navItems.map(({ to, label, icon, children }) => {
-              const active = pathname.startsWith(to.replace("$slug", slug));
+              const active = isNavActive(to);
               const childActive = children?.some((c) => pathname.startsWith(c.to.replace("$slug", slug)));
               return (
                 <div key={to}>

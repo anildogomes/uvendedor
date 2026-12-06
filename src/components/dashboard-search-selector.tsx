@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { ProductCategory } from "@/lib/product-categories";
+import { cn } from "@/lib/utils";
 
 type SelectionMode = "brands" | "categories";
 
@@ -113,7 +114,13 @@ export function DashboardSearchSelector({
           {brands.length === 0 ? (
             <p className="rounded-lg bg-[#F8FAFC] px-3 py-5 text-center text-sm text-[#64748B]">Nenhuma marca encontrada.</p>
           ) : brands.map((brand) => (
-            <label key={brand} className="flex min-h-10 cursor-pointer items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium text-[#334155] hover:bg-[#F8FAFC]">
+            <label
+              key={brand}
+              className={cn(
+                "flex min-h-9 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-[13px] font-medium hover:bg-[#F8FAFC]",
+                selectedBrands.includes(brand) ? "bg-emerald-50 text-emerald-700" : "text-[#334155]",
+              )}
+            >
               <Checkbox checked={selectedBrands.includes(brand)} onCheckedChange={() => toggleBrand(brand)} aria-label={`Selecionar marca ${brand}`} />
               <span className="min-w-0 flex-1 truncate">{brand}</span>
             </label>
@@ -130,7 +137,12 @@ export function DashboardSearchSelector({
             const rootSelected = selectedCategoryIds.includes(root.id);
             return (
               <div key={root.id} className="border-b border-[#F1F5F9] py-1 last:border-0">
-                <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-bold text-[#334155] hover:bg-[#F8FAFC]">
+                <label
+                  className={cn(
+                    "flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-[13px] font-bold hover:bg-[#F8FAFC]",
+                    rootSelected ? "bg-emerald-50 text-emerald-700" : "text-[#334155]",
+                  )}
+                >
                   <Checkbox
                     checked={rootSelected}
                     onCheckedChange={() => toggleAll(root)}
@@ -143,7 +155,13 @@ export function DashboardSearchSelector({
                 {children.length > 0 && (
                   <div className="mb-2 ml-7 space-y-1 rounded-lg bg-[#F8FAFC] p-2">
                     {children.map((child) => (
-                      <label key={child.id} className="flex min-h-9 cursor-pointer items-center gap-3 rounded-md px-2 text-xs font-semibold text-[#475569] hover:bg-white">
+                      <label
+                        key={child.id}
+                        className={cn(
+                          "flex min-h-8 cursor-pointer items-center gap-3 rounded-md px-2 text-xs font-semibold hover:bg-white",
+                          selectedCategoryIds.includes(child.id) ? "bg-emerald-50 text-emerald-700" : "text-[#475569]",
+                        )}
+                      >
                         <Checkbox
                           checked={selectedCategoryIds.includes(child.id)}
                           onCheckedChange={() => toggleChild(child.id)}

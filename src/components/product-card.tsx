@@ -95,26 +95,30 @@ export type ProductCardMode = "quote" | "cart" | "manage";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-function QtyStepper({ value, onChange, max, compact = false, borderless = false }: { value: number; onChange: (n: number) => void; max?: number | null; compact?: boolean; borderless?: boolean }) {
+function QtyStepper({ value, onChange, max, compact = false, borderless = false, bare = false }: { value: number; onChange: (n: number) => void; max?: number | null; compact?: boolean; borderless?: boolean; bare?: boolean }) {
   const setSafe = (n: number) => {
     if (isNaN(n) || n < 1) n = 1;
     if (max != null && n > max) n = max;
     onChange(n);
   };
-  const btn = compact ? "h-6 w-6" : "h-7 w-7";
+  const btn = bare ? "h-8 w-7" : compact ? "h-6 w-6" : "h-7 w-7";
   return (
     <div
       className={cn(
-        "inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-xl bg-slate-100/90 p-0.5 ring-1 ring-inset ring-slate-200/80",
-        borderless ? "border-0" : "border border-[#D9E2E8]",
-        compact ? "h-8" : "h-9",
+        bare
+          ? "inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-full border border-[#D9E2E8] bg-white"
+          : cn(
+              "inline-flex max-w-full shrink-0 items-center overflow-hidden rounded-xl bg-slate-100/90 p-0.5 ring-1 ring-inset ring-slate-200/80",
+              borderless ? "border-0" : "border border-[#D9E2E8]",
+              compact ? "h-8" : "h-9",
+            ),
       )}
     >
       <button
         type="button"
         aria-label="Diminuir quantidade"
         onClick={(e) => { e.stopPropagation(); setSafe(value - 1); }}
-        className={cn("grid shrink-0 place-items-center rounded-[10px] text-slate-500 transition hover:bg-white hover:text-slate-900 active:scale-90 disabled:pointer-events-none disabled:opacity-30", btn)}
+        className={cn("grid shrink-0 place-items-center text-slate-500 transition hover:bg-[#F1F5F9] hover:text-slate-900 active:scale-90 disabled:pointer-events-none disabled:opacity-30", bare ? cn(btn, "disabled:opacity-30") : cn("rounded-[10px]", btn))}
         disabled={value <= 1}
       >
         <Minus className="h-3.5 w-3.5" />
@@ -129,14 +133,14 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false 
         onValueChange={(n) => setSafe(n)}
         className={cn(
           "min-h-0! min-w-0 rounded-md border-0 bg-transparent px-0 text-center font-bold tabular-nums text-slate-900 shadow-none focus-visible:ring-0",
-          compact ? "h-6 w-7 text-[11px]" : "h-7 w-8 text-xs",
+          bare ? "h-8 w-6 text-[12px]" : compact ? "h-6 w-7 text-[11px]" : "h-7 w-8 text-xs",
         )}
       />
       <button
         type="button"
         aria-label="Aumentar quantidade"
         onClick={(e) => { e.stopPropagation(); setSafe(value + 1); }}
-        className={cn("grid shrink-0 place-items-center rounded-[10px] text-slate-500 transition hover:bg-white hover:text-slate-900 active:scale-90", btn)}
+        className={cn("grid shrink-0 place-items-center text-slate-500 transition hover:bg-[#F1F5F9] hover:text-slate-900 active:scale-90", bare ? cn(btn, "border-l border-[#E2E8F0]") : "rounded-[10px]")}
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
@@ -180,75 +184,144 @@ export function ProductCard({
   const isList = layout === "list";
 
   if (isList) {
+    const thumb = product.image_url || product.image_thumbnail_url ? (
+      <ProductImage
+        src={product.image_thumbnail_url || product.image_url!}
+        fallbackSrc={product.image_url}
+        alt={product.name}
+      />
+    ) : (
+      <div className="grid h-full w-full place-items-center">
+        <Package className="h-5 w-5 text-muted-foreground sm:h-6 sm:w-6" />
+      </div>
+    );
+
+    // Ações da versão desktop (mesmos comportamentos do mobile)
+    const actions = (
+      <div className="flex shrink-0 items-center gap-1" onClick={stop}>
+        {mode !== "manage" ? (
+          out ? (
+            <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] sm:px-3 sm:text-xs" onClick={() => setNotifyOpen(true)}>
+              <BellRing className="h-3.5 w-3.5" /> Avise-me
+            </Button>
+          ) : (
+            <>
+              <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare />
+              <Button size="sm" className="h-8 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold sm:h-8 sm:px-4 sm:text-xs" onClick={() => onAdd?.(qty)}>
+                <Plus className="h-3.5 w-3.5" /> Adicionar
+              </Button>
+            </>
+          )
+        ) : onDelete ? (
+          <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete} aria-label="Excluir">
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        ) : null}
+      </div>
+    );
+
     return (
       <>
+        {/* Mobile: linha compacta de 2 níveis — nome + preço, depois referência/estoque + ações */}
         <div
           className={cn(
-            "product-card group grid cursor-pointer grid-cols-[3.5rem_1fr_auto] items-center gap-x-3 gap-y-2 py-1 sm:grid-cols-[3.5rem_1fr_7rem_auto] sm:gap-x-4",
+            "product-card group flex cursor-pointer items-start gap-2 sm:hidden",
             className,
           )}
           onClick={() => onEdit?.()}
         >
-          {/* Miniatura */}
-          <div className="relative h-14 w-14 overflow-hidden rounded-2xl bg-black/[0.04] ring-1 ring-black/[0.04]">
-            {product.image_url || product.image_thumbnail_url ? (
-              <ProductImage
-                src={product.image_thumbnail_url || product.image_url!}
-                fallbackSrc={product.image_url}
-                alt={product.name}
-              />
-            ) : (
-              <div className="grid h-full w-full place-items-center">
-                <Package className="h-6 w-6 text-muted-foreground" />
-              </div>
-            )}
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-black/[0.04] ring-1 ring-black/[0.04]">
+            {thumb}
           </div>
 
-          {/* Nome + referência e marca */}
-          <div className="min-w-0">
-            <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.015em] text-foreground" title={product.name}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex min-w-0 items-baseline gap-2">
+              <p className="min-w-0 flex-1 truncate text-[13px] font-semibold leading-tight tracking-[-0.015em] text-foreground" title={product.name}>
+                {product.name}
+              </p>
+              {showPrice && (
+                <p className="shrink-0 whitespace-nowrap text-[13px] font-bold tabular-nums tracking-[-0.015em] text-foreground">
+                  {brl.format(Number(product.price))}
+                </p>
+              )}
+            </div>
+
+            <div className="flex min-w-0 items-center gap-1.5">
+              <p className="flex min-w-0 flex-1 items-center gap-1 text-[10px] text-muted-foreground">
+                {product.sku && <span className="min-w-0 truncate font-mono font-medium uppercase tracking-wide">{product.sku}</span>}
+                {product.sku && showStock && product.stock != null && <span aria-hidden className="shrink-0">·</span>}
+                {showStock && product.stock != null && (
+                  <span className={cn("shrink-0", out && "font-semibold text-destructive")}>
+                    {out ? "esgotado" : `${product.stock} un.`}
+                  </span>
+                )}
+              </p>
+
+              <div className="flex shrink-0 items-center gap-1.5" onClick={stop}>
+                {mode !== "manage" ? (
+                  out ? (
+                    <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px]" onClick={() => setNotifyOpen(true)}>
+                      <BellRing className="h-3.5 w-3.5" /> Avise-me
+                    </Button>
+                  ) : (
+                    <>
+                      <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare />
+                      <button
+                        type="button"
+                        onClick={() => onAdd?.(qty)}
+                        aria-label="Adicionar ao orçamento"
+                        title="Adicionar"
+                        className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#12B76A] text-white shadow-[0_4px_10px_rgba(18,183,106,0.28)] transition hover:bg-[#0FA968] active:scale-95"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </>
+                  )
+                ) : onDelete ? (
+                  <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete} aria-label="Excluir">
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Desktop: linha em colunas — nome/referência, preço/estoque e ações */}
+        <div
+          className={cn(
+            "product-card group hidden cursor-pointer items-center gap-3 sm:flex",
+            className,
+          )}
+          onClick={() => onEdit?.()}
+        >
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-black/[0.04] ring-1 ring-black/[0.04]">
+            {thumb}
+          </div>
+
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="min-w-0 truncate text-[15px] font-semibold leading-tight tracking-[-0.015em] text-foreground" title={product.name}>
               {product.name}
             </p>
-            <p className="mt-1 flex min-w-0 items-center gap-1.5 truncate text-xs text-muted-foreground">
+            <p className="min-w-0 truncate text-xs text-muted-foreground">
               {product.sku && <span className="font-mono text-[11px] font-medium uppercase tracking-wide">{product.sku}</span>}
-              {product.sku && product.brand && <span aria-hidden>·</span>}
-              {product.brand && <span className="truncate">{product.brand}</span>}
+              {product.sku && product.brand && <span aria-hidden className="mx-1">·</span>}
+              {product.brand && <span>{product.brand}</span>}
             </p>
           </div>
 
-          {/* Preço + estoque */}
-          <div className="text-right">
+          <div className="w-28 shrink-0 text-right">
             {showPrice && (
-              <p className="text-[15px] font-semibold tabular-nums tracking-[-0.015em] text-foreground">{brl.format(Number(product.price))}</p>
+              <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums tracking-[-0.015em] text-foreground">{brl.format(Number(product.price))}</p>
             )}
             {showStock && product.stock != null && (
-              <p className={cn("mt-0.5 text-xs", out ? "text-destructive" : "text-muted-foreground")}>
+              <p className={cn("mt-0.5 whitespace-nowrap text-xs", out ? "text-destructive" : "text-muted-foreground")}>
                 {out ? "Esgotado" : `${product.stock} em estoque`}
               </p>
             )}
           </div>
 
-          {/* Ações */}
-          <div className="col-span-3 flex flex-col items-stretch gap-2 sm:col-span-1 sm:flex-row sm:items-center sm:justify-end" onClick={stop}>
-            {mode !== "manage" ? (
-              out ? (
-                <Button size="sm" variant="outline" className="h-8 gap-1.5 rounded-full px-3 text-xs" onClick={() => setNotifyOpen(true)}>
-                  <BellRing className="h-3.5 w-3.5" /> Avise-me
-                </Button>
-              ) : (
-                <>
-                  <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} />
-                  <Button size="sm" className="h-8 w-full rounded-full px-4 text-xs font-semibold sm:w-auto" onClick={() => onAdd?.(qty)}>
-                    <Plus className="h-3.5 w-3.5" /> Adicionar
-                  </Button>
-                </>
-              )
-            ) : onDelete ? (
-              <Button size="icon" variant="ghost" className="h-8 w-8 rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete} aria-label="Excluir">
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            ) : null}
-          </div>
+          {actions}
         </div>
 
         <NotifyMeDialog

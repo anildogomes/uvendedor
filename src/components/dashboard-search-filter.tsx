@@ -65,8 +65,8 @@ export function DashboardSearchFilter({
   const showCloseAction = expanded ? Boolean(onClose) : true;
 
   const selector = (
-    <div className="min-w-0 space-y-3">
-      <div className="grid grid-cols-2 rounded-xl border border-black/[0.08] bg-white p-1" role="radiogroup" aria-label="Navegar por marcas ou categorias">
+    <div className="min-w-0 space-y-2">
+      <div className="grid grid-cols-2 rounded-lg border border-black/[0.08] bg-white p-0.5" role="radiogroup" aria-label="Navegar por marcas ou categorias">
         {(["brands", "categories"] as const).map((option) => (
           <button
             key={option}
@@ -81,7 +81,7 @@ export function DashboardSearchFilter({
               onModeChange(option);
             }}
             className={cn(
-              "h-9 min-w-0 rounded-[9px] px-3 text-[12px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
+              "h-8 min-w-0 rounded-md px-3 text-[12px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
               mode === option
                 ? "bg-emerald-700 text-white shadow-[0_2px_7px_rgba(4,120,87,0.20)]"
                 : "bg-white text-[#334155] hover:bg-[#F3F4F6]",
@@ -92,21 +92,34 @@ export function DashboardSearchFilter({
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-black/[0.07] bg-white">
-        <div className="max-h-[230px] min-h-0 overflow-y-auto overscroll-contain">
+      <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
+        <div className="max-h-[200px] min-h-0 overflow-y-auto overscroll-contain">
           {loading ? (
             <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Carregando categorias...</p>
           ) : mode === "brands" ? (
             brands.length === 0 ? (
               <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Nenhuma marca encontrada.</p>
             ) : brands.map((brand) => (
-              <label key={brand} className="flex min-h-10 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-3 py-2 last:border-0 hover:bg-[#F8FAFC]">
+              <label
+                key={brand}
+                className={cn(
+                  "flex min-h-9 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1.5 last:border-0 hover:bg-[#F8FAFC]",
+                  selectedBrands.includes(brand) && "bg-emerald-50",
+                )}
+              >
                 <Checkbox
                   checked={selectedBrands.includes(brand)}
                   onCheckedChange={(checked) => onBrandsChange(checked ? [brand] : [])}
                   aria-label={`Selecionar marca ${brand}`}
                 />
-                <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-[#334155]">{brand}</span>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate text-[12px] font-medium",
+                    selectedBrands.includes(brand) ? "text-emerald-700" : "text-[#334155]",
+                  )}
+                >
+                  {brand}
+                </span>
               </label>
             ))
           ) : (
@@ -125,7 +138,7 @@ export function DashboardSearchFilter({
           )}
         </div>
 
-        <footer className="flex min-h-11 items-center justify-between gap-3 border-t border-black/[0.06] bg-[#FAFAFA] px-3 py-2">
+        <footer className="flex min-h-9 items-center justify-between gap-2 border-t border-black/[0.06] bg-[#FAFAFA] px-2.5 py-1.5">
           <span className="text-[11px] font-semibold text-emerald-700">
             {activeCount} {activeCount === 1 ? "selecionada" : "selecionadas"}
           </span>

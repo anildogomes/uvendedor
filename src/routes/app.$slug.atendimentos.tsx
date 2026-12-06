@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useCallback } from "react";
 import { toast } from "sonner";
 import {
   Phone, MessageCircle, MapPin, Calendar as CalendarIcon, CheckCircle2,
-  Clock, AlertTriangle, Plus, Loader2, History,
+  Clock, AlertTriangle, Plus, Loader2, History, ArrowLeft,
   LogIn, LogOut as LogOutIcon, Search, Pencil, Trash2, ChevronRight,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -305,11 +305,14 @@ function AtendimentosPage() {
         </Link>
         <h2 className="text-2xl font-bold tracking-tight">Agendamentos</h2>
       </div>
-      <nav aria-label="breadcrumb" className="hidden items-center gap-1 text-xs text-muted-foreground lg:flex">
-        <Link to="/app/$slug/orders" params={{ slug }} className="hover:text-foreground">Vendas</Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="text-foreground">Agendamentos</span>
-      </nav>
+      <Link
+        to="/app/$slug/orders"
+        params={{ slug }}
+        aria-label="Voltar para Vendas"
+        className="hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+      >
+        <ArrowLeft className="h-4 w-4" /> Vendas
+      </Link>
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div className="hidden lg:block">

@@ -22,6 +22,15 @@ function SuppliersPage() {
         <h1 className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Fornecedores</h1>
       </div>
 
+      <Link
+        to="/app/$slug/produtos"
+        params={{ slug }}
+        aria-label="Voltar para Produtos"
+        className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground xl:inline-flex"
+      >
+        <ArrowLeft className="h-4 w-4" /> Produtos
+      </Link>
+
       <div className="mb-6 hidden items-center gap-3 xl:flex">
         <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
           <Truck className="h-5 w-5" />

@@ -90,9 +90,7 @@ function ProdutosPage() {
             <Package className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">Catálogo</p>
-            <h1 className="mt-0.5 text-3xl font-semibold leading-tight tracking-[-0.02em]">Produtos</h1>
-            <p className="mt-1 text-sm leading-relaxed text-muted-foreground">Gerencie o catálogo e acompanhe as solicitações do seu time.</p>
+            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.02em]">Produtos</h1>
           </div>
         </header>
 
@@ -132,6 +130,16 @@ function ProdutosPage() {
                 <ArrowLeft className="h-6 w-6 stroke-[2.6]" />
               </button>
               <span className="text-[26px] font-bold leading-tight tracking-[-0.04em]">Categorias</span>
+            </div>
+            <div className="hidden xl:block">
+              <button
+                type="button"
+                onClick={() => setCategoriesOpen(false)}
+                aria-label="Voltar para Produtos"
+                className="mb-3 inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+              >
+                <ArrowLeft className="h-4 w-4" /> Produtos
+              </button>
             </div>
             <DialogHeader className="hidden xl:block">
               <DialogTitle>Categorias</DialogTitle>

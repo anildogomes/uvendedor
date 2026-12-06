@@ -1,4 +1,13 @@
-import { DashboardFilterPanel } from "@/components/dashboard-filter-panel";
+import { LayoutGrid, List, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  ConditionRow,
+  SegmentedControl,
+  SORT_OPTIONS,
+  filterCardClass,
+  filterTriggerClass,
+} from "@/components/filter-panel-primitives";
 import { cn } from "@/lib/utils";
 
 export type StoreFacetMode = "brand" | "category";
@@ -10,8 +19,10 @@ export interface StoreFacetOption {
 }
 
 /**
- * Coluna lateral de filtros da loja virtual, no mesmo padrão do CRM:
- * filtro por marca ou categoria + Visualização, Estoque e Ordenar por.
+ * Coluna lateral de filtros da loja virtual, com o mesmo visual e layout
+ * de designer da barra lateral do CRM dashboard (cards brancos compactos,
+ * linhas com rótulo à esquerda e alternativas à direita, estados selecionados
+ * em verde).
  * O campo "Lista de preços" não existe na loja virtual.
  */
 export interface StoreFilterPanelProps {
@@ -50,102 +61,165 @@ export function StoreFilterPanel({
     childrenByParent.set(option.parentId, [...(childrenByParent.get(option.parentId) ?? []), option]);
   }
 
-  const renderOption = (option: StoreFacetOption, nested = false) => (
-    <label
-      key={option.id}
-      className={cn(
-        "flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-[15px] leading-5 text-[#1C1C1E] transition hover:bg-[#EFEFF0]",
-        nested && "pl-5",
-      )}
-    >
-      <input
-        type="checkbox"
-        checked={selected === option.id}
-        onChange={() => onSelect(option.id)}
-        className="h-4 w-4 shrink-0 rounded border-[#C6C6C8] accent-[#007AFF]"
-      />
-      <span className="truncate">
-        {nested
-          ? option.label.replace(/^.*?\s*\/\s*/, "")
-          : option.label}
-      </span>
-    </label>
-  );
+  const renderOption = (option: StoreFacetOption, nested = false) => {
+    const isSelected = selected === option.id;
+    const label = nested ? option.label.replace(/^.*?\s*\/\s*/, "") : option.label;
+    return (
+      <label
+        key={option.id}
+        className={cn(
+          "flex min-h-9 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1.5 last:border-0 transition hover:bg-[#F8FAFC]",
+          nested && "pl-5",
+          isSelected && "bg-emerald-50",
+        )}
+      >
+        <Checkbox
+          checked={isSelected}
+          onCheckedChange={() => onSelect(option.id)}
+          aria-label={`Selecionar ${label}`}
+        />
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-[12px] font-medium",
+            isSelected ? "text-emerald-700" : "text-[#334155]",
+          )}
+        >
+          {label}
+        </span>
+      </label>
+    );
+  };
 
   return (
-    <div className="space-y-4">
-      <DashboardFilterPanel
-        priceList={null}
-        onPriceListChange={() => {}}
-        priceListOptions={[]}
-        showPriceList={false}
-        availability={availability}
-        onAvailabilityChange={onAvailabilityChange}
-        sortBy={sortBy}
-        onSortByChange={onSortByChange}
-        viewMode={viewMode}
-        onViewModeChange={onViewModeChange}
-        onReset={onReset}
-      />
-
-      <section
-        aria-label="Filtrar por marca ou categoria"
-        className="flex w-full min-w-0 flex-col overflow-hidden rounded-lg border border-black/10 bg-white"
-      >
-        <header className="flex min-h-11 shrink-0 items-center justify-between gap-2 border-b border-[#C6C6C8] bg-white px-3 py-2">
-          <h2 className="truncate text-[17px] font-semibold leading-5 text-[#1C1C1E]">Filtrar por</h2>
-          <button
-            type="button"
-            onClick={onReset}
-            className="shrink-0 text-[13px] leading-5 text-[#007AFF] transition hover:opacity-70"
-          >
-            Limpar
-          </button>
+    <section aria-label="Filtros" className="flex w-full min-w-0 flex-col gap-2.5">
+      {/* Condições: visualização, estoque e ordenação */}
+      <div className={filterCardClass}>
+        <header className="mb-1.5 flex items-center justify-between gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-[#E7F4EE] text-[#047857]">
+              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+            </span>
+            <h2 className="truncate text-[13px] font-semibold leading-4 text-[#1C1C1E]">Filtros</h2>
+          </div>
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[11px] font-semibold text-[#64748B] outline-none transition hover:bg-[#F1F5F9] hover:text-[#1C1C1E] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+            >
+              <RotateCcw className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+              Limpar
+            </button>
+          </div>
         </header>
 
-        <div className="mx-2 my-2 space-y-2">
+        <div id="store-sidebar-conditions">
+          <ConditionRow id="store-view-mode" label="Visualização">
+            <SegmentedControl
+              ariaLabel="Visualização"
+              value={viewMode}
+              onChange={onViewModeChange}
+              options={[
+                { value: "grid", label: "Grade", icon: <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> },
+                { value: "list", label: "Lista", icon: <List className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> },
+              ]}
+            />
+          </ConditionRow>
+
+          <ConditionRow id="store-availability" label="Estoque">
+            <SegmentedControl
+              ariaLabel="Estoque"
+              value={availability}
+              onChange={onAvailabilityChange}
+              options={[
+                { value: "available", label: "Disponível" },
+                { value: "all", label: "Todos" },
+              ]}
+            />
+          </ConditionRow>
+
+          <ConditionRow id="store-sort-by" label="Ordenar por">
+            <Select value={sortBy} onValueChange={onSortByChange}>
+              <SelectTrigger id="store-sort-by" className={filterTriggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ConditionRow>
+        </div>
+      </div>
+
+      {/* Filtro por marca ou categoria */}
+      <div className={filterCardClass}>
+        <div className="min-w-0 space-y-2">
           <div
             role="radiogroup"
             aria-label="Escolher entre marcas ou categorias"
-            className="grid grid-cols-2 rounded-xl border border-black/[0.08] bg-white p-1"
+            className="grid grid-cols-2 gap-0.5 rounded-lg bg-[#F1F5F9] p-px"
           >
-            {(["category", "brand"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={mode === option}
-                onClick={() => onModeChange(option)}
-                className={cn(
-                  "h-9 min-w-0 rounded-[9px] px-3 text-[12px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-[#007AFF]/30",
-                  mode === option
-                    ? "bg-[#007AFF] text-white shadow-[0_2px_7px_rgba(0,122,255,0.20)]"
-                    : "bg-white text-[#334155] hover:bg-[#F3F4F6]",
-                )}
-              >
-                {option === "brand" ? "Marcas" : "Categorias"}
-              </button>
-            ))}
+            {(["brand", "category"] as const).map((option) => {
+              const active = mode === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => onModeChange(option)}
+                  className={cn(
+                    "inline-flex h-7 min-w-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
+                    active
+                      ? "bg-emerald-700 text-white shadow-[0_1px_3px_rgba(4,120,87,0.25)]"
+                      : "text-[#64748B] hover:bg-white/70 hover:text-emerald-700",
+                  )}
+                >
+                  <span className="truncate">{option === "brand" ? "Marcas" : "Categorias"}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="max-h-64 overflow-y-auto rounded-md border border-[#C6C6C8]/70 p-2">
-            {options.length === 0 ? (
-              <p className="px-1 py-1 text-[13px] text-[#8E8E93]">Nenhuma opção disponível.</p>
-            ) : mode === "category" ? (
-              <div className="space-y-0.5">
-                {rootOptions.map((option) => (
-                  <div key={option.id}>
-                    {renderOption(option)}
-                    {(childrenByParent.get(option.id) ?? []).map((child) => renderOption(child, true))}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-0.5">{options.map((option) => renderOption(option))}</div>
-            )}
+          <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
+            <div className="max-h-[220px] min-h-0 overflow-y-auto overscroll-contain">
+              {options.length === 0 ? (
+                <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Nenhuma opção disponível.</p>
+              ) : mode === "category" ? (
+                <div>
+                  {rootOptions.map((option) => (
+                    <div key={option.id}>
+                      {renderOption(option)}
+                      {(childrenByParent.get(option.id) ?? []).map((child) => renderOption(child, true))}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div>{options.map((option) => renderOption(option))}</div>
+              )}
+            </div>
+
+            <footer className="flex min-h-9 items-center justify-between gap-2 border-t border-black/[0.06] bg-[#FAFAFA] px-2.5 py-1.5">
+              <span className="text-[11px] font-semibold text-emerald-700">
+                {selected ? "1 selecionada" : "0 selecionadas"}
+              </span>
+              <button
+                type="button"
+                onClick={() => selected && onSelect(selected)}
+                disabled={!selected}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-700 outline-none transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Limpar seleção
+              </button>
+            </footer>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

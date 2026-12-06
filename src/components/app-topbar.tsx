@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useState } from "react";
-import { Bell, CalendarPlus, Copy, Download, ExternalLink, FileText, LayoutGrid, LifeBuoy, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LifeBuoy, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Sparkles, Store, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import { performLogout } from "@/lib/logout";
+import { isCustomerFormOpen, requestOpenNewCustomer, subscribeCustomerFormState } from "@/lib/customer-form-bridge";
 import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
@@ -55,10 +56,41 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const { items: notifications, unread, markAllRead } = useNotifications();
   const [qrOpen, setQrOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [quickAccessOpen, setQuickAccessOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [customerFormOpen, setCustomerFormOpenState] = useState(isCustomerFormOpen);
 
-  const isDashboardActive = pathname.endsWith("/dashboard");
-  const isQuickAccessActive = pathname.includes("/acesso-rapido");
-  const isCreateActive = pathname.includes("/quotes/new") || pathname.includes("/produtos/cadastrar") || pathname.includes("/customers");
+  useEffect(() => subscribeCustomerFormState(setCustomerFormOpenState), []);
+
+  // Só um botão do grupo do cabeçalho fica com indicativo por vez: o Dashboard
+  // acende "Buscar"; as seções de Vendas, Produtos e Financeiro acendem
+  // "Navegar"; telas de criação acendem "Criar".
+  const isMenuOpen = quickAccessOpen || createOpen;
+  const isDashboardActive = pathname.endsWith("/dashboard") && !isMenuOpen;
+  // Telas reais de criação: novo orçamento (pedido em creation), novo produto e novo cliente.
+  const isNewQuoteActive = pathname.includes("/orders/new") || pathname.includes("/quotes/new");
+  // "Novo cliente" abre como formulário dentro de Clientes (ponte interna).
+  const isNewCustomerActive = customerFormOpen;
+  const isCreateActive = createOpen || isNewQuoteActive || isNewCustomerActive || pathname.includes("/produtos/cadastrar");
+  // Seção "Vendas" do CRM: pedidos, clientes, agendamentos e lixeira.
+  // A tela de novo orçamento é da seção, mas pertence a "Criar" — por isso
+  // fica de fora daqui para o indicador do cabeçalho nunca acender dois botões.
+  const isVendasActive =
+    (pathname.includes("/orders") && !isNewQuoteActive) ||
+    pathname.includes("/customers") ||
+    pathname.includes("/atendimentos") ||
+    pathname.includes("/lixeira");
+  // Seção "Produtos" do CRM: catálogo, etiquetas, ocultos, avise-me e fornecedores.
+  const isProdutosActive =
+    (pathname.includes("/produtos") && !pathname.includes("/produtos/cadastrar")) ||
+    pathname.includes("/etiquetas") ||
+    pathname.includes("/suppliers");
+  const isFinanceiroActive = pathname.includes("/finance");
+  // "Navegar" fica verde (cor padrão do sistema) enquanto o menu de acessos
+  // (Vendas, Produtos, Financeiro) está aberto e também nas páginas dessas
+  // seções, indicando a escolha atual do usuário.
+  const isQuickAccessActive =
+    quickAccessOpen || isVendasActive || isProdutosActive || isFinanceiroActive;
   const membership = memberships.find((item) => item.company?.slug === slug);
   const company = membership?.company;
   const isOwner = membership?.role === "OWNER";
@@ -111,14 +143,14 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     <DropdownMenuContent align="start" className="w-56">
       <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
       <DropdownMenuItem asChild>
-        <Link to="/app/$slug/orders" params={{ slug }} className="flex items-center gap-2"><FileText className="h-4 w-4" /> Vendas</Link>
+        <Link to="/app/$slug/orders" params={{ slug }} aria-current={isVendasActive ? "page" : undefined} className={cn("flex items-center gap-2", isVendasActive && "font-semibold text-primary")}><FileText className="h-4 w-4" /> Vendas{isVendasActive && <Check className="ml-auto h-4 w-4" />}</Link>
       </DropdownMenuItem>
       <DropdownMenuItem asChild>
-        <Link to="/app/$slug/produtos" params={{ slug }} className="flex items-center gap-2"><Package className="h-4 w-4" /> Produtos</Link>
+        <Link to="/app/$slug/produtos" params={{ slug }} aria-current={isProdutosActive ? "page" : undefined} className={cn("flex items-center gap-2", isProdutosActive && "font-semibold text-primary")}><Package className="h-4 w-4" /> Produtos{isProdutosActive && <Check className="ml-auto h-4 w-4" />}</Link>
       </DropdownMenuItem>
       {isOwner && (
         <DropdownMenuItem asChild>
-          <Link to="/app/$slug/finance" params={{ slug }} className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Financeiro</Link>
+          <Link to="/app/$slug/finance" params={{ slug }} aria-current={isFinanceiroActive ? "page" : undefined} className={cn("flex items-center gap-2", isFinanceiroActive && "font-semibold text-primary")}><Wallet className="h-4 w-4" /> Financeiro{isFinanceiroActive && <Check className="ml-auto h-4 w-4" />}</Link>
         </DropdownMenuItem>
       )}
     </DropdownMenuContent>
@@ -128,13 +160,13 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     <DropdownMenuContent align="end" sideOffset={10} className="w-64 rounded-xl p-2 shadow-lg">
       <DropdownMenuLabel className="px-2 pb-2 pt-1 text-xs text-muted-foreground">Criar</DropdownMenuLabel>
       <DropdownMenuItem asChild className="rounded-lg py-2.5">
-        <Link to="/app/$slug/quotes/new" params={{ slug }} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><FileText className="h-4 w-4" /></span><span className="font-medium">Criar orçamento</span></Link>
+        <Link to="/app/$slug/orders/new" params={{ slug }} aria-current={isNewQuoteActive ? "page" : undefined} className={cn("flex items-center gap-3", isNewQuoteActive && "font-semibold text-primary")}><span className={cn("grid h-8 w-8 place-items-center rounded-full", isNewQuoteActive ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary")}><FileText className="h-4 w-4" /></span><span className="font-medium">Criar orçamento</span>{isNewQuoteActive && <Check className="ml-auto h-4 w-4" />}</Link>
       </DropdownMenuItem>
       <DropdownMenuItem asChild className="rounded-lg py-2.5">
         <Link to="/app/$slug/produtos/cadastrar" params={{ slug }} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Package className="h-4 w-4" /></span><span className="font-medium">Criar produto</span></Link>
       </DropdownMenuItem>
       <DropdownMenuItem asChild className="rounded-lg py-2.5">
-        <Link to="/app/$slug/customers" params={{ slug }} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span><span className="font-medium">Criar cliente</span></Link>
+        <Link to="/app/$slug/customers" params={{ slug }} onClick={() => requestOpenNewCustomer()} aria-current={isNewCustomerActive ? "page" : undefined} className={cn("flex items-center gap-3", isNewCustomerActive && "font-semibold text-primary")}><span className={cn("grid h-8 w-8 place-items-center rounded-full", isNewCustomerActive ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary")}><Users className="h-4 w-4" /></span><span className="font-medium">Criar cliente</span>{isNewCustomerActive && <Check className="ml-auto h-4 w-4" />}</Link>
       </DropdownMenuItem>
       <DropdownMenuItem asChild className="rounded-lg py-2.5">
         <Link to="/app/$slug/atendimentos" params={{ slug }} className="flex items-center gap-3"><span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></span><span className="font-medium">Novo agendamento</span></Link>
@@ -165,9 +197,9 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             <TooltipContent>Buscar</TooltipContent>
           </Tooltip>
 
-          <DropdownMenu>
+          <DropdownMenu onOpenChange={setQuickAccessOpen}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Navegar" title="Navegar">
+              <Button variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
                 <span className={cn("grid h-8 w-8 place-items-center rounded-full", isQuickAccessActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}><LayoutGrid className="h-4 w-4" /></span>
                 <span className="leading-none">Navegar</span>
               </Button>
@@ -175,9 +207,9 @@ export function AppTopbar({ slug }: AppTopbarProps) {
             {navigationMenu}
           </DropdownMenu>
 
-          <DropdownMenu>
+          <DropdownMenu onOpenChange={setCreateOpen}>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Criar" title="Criar">
+              <Button variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Criar" title="Criar" aria-current={isCreateActive ? "page" : undefined}>
                 <span className={cn("grid h-8 w-8 place-items-center rounded-full", isCreateActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}><Plus className="h-4 w-4" /></span>
                 <span className="leading-none">Criar</span>
               </Button>
@@ -267,12 +299,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           <Button asChild variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold sm:text-xs", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Buscar" title="Buscar" aria-current={isDashboardActive ? "page" : undefined}>
             <Link to="/app/$slug/dashboard" params={{ slug }} className="flex h-full w-full flex-col items-center justify-center gap-1"><span className={cn("grid h-7 w-7 place-items-center rounded-full", isDashboardActive ? "bg-primary text-primary-foreground" : "bg-black text-white")}><Search className="h-[1.05rem] w-[1.05rem]" /></span><span className="leading-none">Buscar</span></Link>
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" title="Navegar"><span className="flex h-full w-full flex-col items-center justify-center gap-1"><span className={cn("grid h-7 w-7 place-items-center rounded-full", isQuickAccessActive ? "bg-primary text-primary-foreground" : "bg-black text-white")}><LayoutGrid className="h-[1.05rem] w-[1.05rem]" /></span><span className="leading-none">Navegar</span></span></Button></DropdownMenuTrigger>
+          <DropdownMenu onOpenChange={setQuickAccessOpen}>
+            <DropdownMenuTrigger asChild><Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold sm:text-xs", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}><span className="flex h-full w-full flex-col items-center justify-center gap-1"><span className={cn("grid h-7 w-7 place-items-center rounded-full", isQuickAccessActive ? "bg-primary text-primary-foreground" : "bg-black text-white")}><LayoutGrid className="h-[1.05rem] w-[1.05rem]" /></span><span className="leading-none">Navegar</span></span></Button></DropdownMenuTrigger>
             {navigationMenu}
           </DropdownMenu>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Criar" title="Criar"><span className="flex h-full w-full flex-col items-center justify-center gap-1"><span className={cn("grid h-7 w-7 place-items-center rounded-full", isCreateActive ? "bg-primary text-primary-foreground" : "bg-black text-white")}><Plus className="h-[1.15rem] w-[1.15rem]" /></span><span className="leading-none">Criar</span></span></Button></DropdownMenuTrigger>
+          <DropdownMenu onOpenChange={setCreateOpen}>
+            <DropdownMenuTrigger asChild><Button variant="ghost" className={cn("h-auto min-h-12 flex-col gap-1 rounded-[1rem] px-0.5 py-1 text-[9px] font-semibold sm:text-xs", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-black/[0.04]")} aria-label="Criar" title="Criar" aria-current={isCreateActive ? "page" : undefined}><span className="flex h-full w-full flex-col items-center justify-center gap-1"><span className={cn("grid h-7 w-7 place-items-center rounded-full", isCreateActive ? "bg-primary text-primary-foreground" : "bg-black text-white")}><Plus className="h-[1.15rem] w-[1.15rem]" /></span><span className="leading-none">Criar</span></span></Button></DropdownMenuTrigger>
             {createMenu}
           </DropdownMenu>
         </div>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AccessDenied } from "@/components/access-denied";
@@ -74,43 +74,77 @@ function Stat({ title, value, detail, icon: Icon }: { title: string; value: stri
 function FinancePage() {
   const { slug } = Route.useParams();
   const { currentMembership, isOwner } = useAuth();
+  // "menu" exibe os acessos do Financeiro; "report" abre os relatórios de vendas.
   const [view, setView] = useState<"menu" | "report">("menu");
   if (currentMembership && !isOwner) return <AccessDenied />;
-  const rows = [
-    { icon: TrendingUp, title: "Relatórios de vendas", onClick: () => setView("report") },
-  ];
   const rowClass = "group flex min-h-[78px] w-full items-center gap-3.5 bg-white/58 px-4 text-left text-black transition active:bg-[#0a84ff]/[0.09]";
   const iconBase = "grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm";
-  const iconBox = `${iconBase} bg-[#0a84ff]/12 text-[#0064d8]`;
   const chevBox = "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.035] text-black/25 transition-transform group-active:translate-x-0.5";
   const titleCls = "min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.025em]";
+  const pcCardClass = "group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]";
   return (
     <>
-      <div className={view === "menu" ? "mx-auto w-full max-w-3xl px-4 pb-10 pt-6 sm:px-6 xl:hidden" : "hidden"}>
-        <h1 className="mb-5 px-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em] text-black">Financeiro</h1>
-        <div className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150">
-          {rows.map((row) => (
-            <button key={row.title} type="button" onClick={row.onClick} className={rowClass}>
-              <span className={iconBox}><row.icon className="h-[22px] w-[22px] stroke-[2.1]" /></span>
-              <span className={titleCls}>{row.title}</span>
-              <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
-            </button>
-          ))}
-          <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
-            <span className={`${iconBase} bg-[#30d158]/14 text-[#16803b]`}><Tag className="h-[22px] w-[22px] stroke-[2.1]" /></span>
-            <span className={titleCls}>Listas de preços</span>
-            <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
-          </Link>
-          <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
-            <span className={`${iconBase} bg-[#ff9f0a]/14 text-[#b25f00]`}><Receipt className="h-[22px] w-[22px] stroke-[2.1]" /></span>
-            <span className={titleCls}>Regras de pagamento</span>
-            <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
-          </Link>
-        </div>
-      </div>
-      <div className={view === "report" ? "" : "hidden xl:block"}>
-        <FinanceReport onBack={() => setView("menu")} />
-      </div>
+      {view === "menu" && (
+        <>
+          {/* Celular e tablet: lista de acessos estilo Ajustes */}
+          <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-6 sm:px-6 xl:hidden">
+            <h1 className="mb-5 px-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em] text-black">Financeiro</h1>
+            <div className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150">
+              <button type="button" onClick={() => setView("report")} className={rowClass}>
+                <span className={`${iconBase} bg-[#0a84ff]/12 text-[#0064d8]`}><TrendingUp className="h-[22px] w-[22px] stroke-[2.1]" /></span>
+                <span className={titleCls}>Relatórios de vendas</span>
+                <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
+              </button>
+              <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
+                <span className={`${iconBase} bg-[#30d158]/14 text-[#16803b]`}><Tag className="h-[22px] w-[22px] stroke-[2.1]" /></span>
+                <span className={titleCls}>Lista de preços</span>
+                <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
+              </Link>
+              <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
+                <span className={`${iconBase} bg-[#ff9f0a]/14 text-[#b25f00]`}><Receipt className="h-[22px] w-[22px] stroke-[2.1]" /></span>
+                <span className={titleCls}>Regras de pagamento</span>
+                <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
+              </Link>
+            </div>
+          </div>
+
+          {/* PC */}
+          <div className="mx-auto hidden w-full max-w-5xl px-4 pb-10 pt-5 sm:px-6 xl:block">
+              <header className="mb-6 flex items-start gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
+                  <Wallet className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h1 className="text-3xl font-semibold leading-tight tracking-[-0.02em]">Financeiro</h1>
+                </div>
+              </header>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button type="button" onClick={() => setView("report")} className={pcCardClass}>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0a84ff]/12 text-[#0064d8]"><TrendingUp className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="font-semibold">Relatórios de vendas</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Pedidos fechados, lucro estimado e recebimentos previstos.</p>
+                  </div>
+                </button>
+                <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={pcCardClass}>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#30d158]/14 text-[#16803b]"><Tag className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="font-semibold">Lista de preços</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Crie listas exibidas nas buscas de produtos.</p>
+                  </div>
+                </Link>
+                <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={pcCardClass}>
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#ff9f0a]/14 text-[#b25f00]"><Receipt className="h-5 w-5" /></div>
+                  <div className="min-w-0">
+                    <p className="font-semibold">Regras de pagamento</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Prazos e condições de pagamento dos pedidos.</p>
+                  </div>
+                </Link>
+              </div>
+          </div>
+        </>
+      )}
+      {view === "report" && <FinanceReport onBack={() => setView("menu")} />}
     </>
   );
 }
@@ -170,6 +204,9 @@ function FinanceReport({ onBack }: { onBack: () => void }) {
         </button>
         <h2 className="text-xl font-semibold">Relatórios de vendas</h2>
       </div>
+      <button type="button" onClick={onBack} aria-label="Voltar para Financeiro" className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground xl:inline-flex">
+        <ArrowLeft className="h-4 w-4" /> Financeiro
+      </button>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">

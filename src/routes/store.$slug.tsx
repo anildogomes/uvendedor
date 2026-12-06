@@ -624,8 +624,8 @@ function StorePage() {
       <main className="mx-auto w-full max-w-6xl px-2 pt-8 pb-16 sm:px-6">
         <div className="flex items-start gap-6">
           {/* Coluna lateral de filtros da loja virtual — mesmo layout/padrão do CRM */}
-          <aside className="hidden w-64 shrink-0 lg:block">
-            <div className="sticky top-6 space-y-4">
+          <aside className="hidden w-[264px] shrink-0 lg:block">
+            <div className="sticky top-6 space-y-2.5">
               <StoreFilterPanel
                 mode={filterField}
                 onModeChange={(next) => {

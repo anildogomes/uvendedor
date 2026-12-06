@@ -453,14 +453,15 @@ function DemandsPage() {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-      {/* Breadcrumb */}
-      <nav aria-label="breadcrumb" className="mb-3 hidden items-center gap-1 text-xs text-muted-foreground xl:flex">
-        <Link to="/app/$slug/produtos" params={{ slug }} className="hover:text-foreground">
-          Produtos
-        </Link>
-        <ChevronRight className="h-3 w-3" />
-        <span className="text-foreground">Avise-me</span>
-      </nav>
+      {/* Back to Produtos */}
+      <Link
+        to="/app/$slug/produtos"
+        params={{ slug }}
+        aria-label="Voltar para Produtos"
+        className="mb-3 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground xl:inline-flex"
+      >
+        <ArrowLeft className="h-4 w-4" /> Produtos
+      </Link>
 
       {/* Header */}
       <header className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">

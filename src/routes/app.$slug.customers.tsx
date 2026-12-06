@@ -4,6 +4,11 @@ import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import {
+  consumeOpenNewCustomerRequest,
+  setCustomerFormOpen,
+  subscribeOpenNewCustomer,
+} from "@/lib/customer-form-bridge";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -197,6 +202,29 @@ function CustomersPage() {
     setOpenForm(true);
   }
 
+  // Atalho "Criar cliente" do cabeçalho: pede a abertura do formulário. Pode chegar
+  // antes da página montar (usuário veio de outra tela) ou com a página já aberta.
+  useEffect(() => {
+    if (consumeOpenNewCustomerRequest()) openCreate();
+    return subscribeOpenNewCustomer(() => {
+      consumeOpenNewCustomerRequest();
+      openCreate();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Mantém o indicador verde do botão "Criar" do cabeçalho enquanto o formulário está aberto.
+  useEffect(() => {
+    setCustomerFormOpen(openForm);
+    return () => setCustomerFormOpen(false);
+  }, [openForm]);
+
+  function closeForm() {
+    setOpenForm(false);
+    setEditingId(null);
+    setForm(EMPTY);
+  }
+
   async function loadContacts(customerId: string) {
     const { data, error } = await supabase
       .from("customer_contacts")
@@ -302,9 +330,7 @@ function CustomersPage() {
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success(editingId ? "Cliente atualizado" : "Cliente cadastrado");
-    setForm(EMPTY);
-    setEditingId(null);
-    setOpenForm(false);
+    closeForm();
     void runSearch(search);
   }
 
@@ -480,6 +506,14 @@ function CustomersPage() {
         </Link>
         <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
       </div>
+      <Link
+        to="/app/$slug/orders"
+        params={{ slug }}
+        aria-label="Voltar para Vendas"
+        className="mb-3 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+      >
+        <ArrowLeft className="h-4 w-4" /> Vendas
+      </Link>
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="hidden items-center gap-3 lg:flex">
           <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -604,7 +638,7 @@ function CustomersPage() {
       </Dialog>
 
       {/* Formulário (criar/editar) */}
-      <Dialog open={openForm} onOpenChange={(o) => { setOpenForm(o); if (!o) { setEditingId(null); setForm(EMPTY); } }}>
+      <Dialog open={openForm} onOpenChange={(o) => { setOpenForm(o); if (!o) closeForm(); }}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingId ? "Editar cliente" : "Novo cliente"}</DialogTitle>
@@ -805,7 +839,7 @@ function CustomersPage() {
 
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => { setOpenForm(false); setEditingId(null); setForm(EMPTY); }}>Cancelar</Button>
+              <Button type="button" variant="outline" onClick={closeForm}>Cancelar</Button>
               <Button type="submit" disabled={saving}>
                 {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 {editingId ? "Salvar alterações" : "Cadastrar"}

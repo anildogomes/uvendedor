@@ -129,12 +129,20 @@ function TrashPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <Link
+        to="/app/$slug/orders"
+        params={{ slug }}
+        aria-label="Voltar para Vendas"
+        className="mb-3 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+      >
+        <ArrowLeft className="h-4 w-4" /> Vendas
+      </Link>
       <div className="mb-4 flex items-center gap-3">
         <Link
           to="/app/$slug/orders"
           params={{ slug }}
           aria-label="Voltar"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3]"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3] lg:hidden"
         >
           <ArrowLeft className="h-6 w-6 stroke-[2.5]" />
         </Link>

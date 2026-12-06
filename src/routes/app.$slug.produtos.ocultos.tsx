@@ -99,7 +99,7 @@ function OcultosPage() {
         params={{ slug }}
         className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground hover:text-foreground xl:inline-flex"
       >
-        <ArrowLeft className="h-4 w-4" /> Voltar para Produtos
+        <ArrowLeft className="h-4 w-4" /> Produtos
       </Link>
 
       <header className="mb-5 flex items-start gap-3">

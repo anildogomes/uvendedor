@@ -207,6 +207,21 @@ export function ProductCard({
       </div>
     );
 
+    // Versão mobile da arte: a caixa é alta e estreita, então o
+    // enquadramento usa "contain" para não cortar o produto.
+    const thumbTall = product.image_url || product.image_thumbnail_url ? (
+      <ProductImage
+        src={product.image_thumbnail_url || product.image_url!}
+        fallbackSrc={product.image_url}
+        alt={product.name}
+        contain
+      />
+    ) : (
+      <div className="grid h-full w-full place-items-center">
+        <Package className="h-6 w-6 text-muted-foreground" />
+      </div>
+    );
+
     // Ações da versão desktop (mesmos comportamentos do mobile)
     const actions = (
       <div className="flex shrink-0 items-center gap-1" onClick={stop}>
@@ -237,13 +252,15 @@ export function ProductCard({
             quantidade digitável (3 dígitos) e comando de adicionar ao carrinho */}
         <div
           className={cn(
-            "product-card group flex cursor-pointer items-start gap-2 p-2 sm:hidden",
+            "product-card group flex cursor-pointer items-stretch gap-2.5 p-2 sm:hidden",
             className,
           )}
           onClick={() => onEdit?.()}
         >
-          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[10px] bg-black/[0.04] ring-1 ring-black/[0.07]">
-            {thumb}
+          {/* A imagem ocupa toda a altura da linha — da descrição até a faixa
+              de quantidade/adicionar — e ganha largura para leitura clara. */}
+          <div className="relative w-[64px] shrink-0 self-stretch overflow-hidden rounded-[12px] bg-black/[0.04] ring-1 ring-black/[0.07]">
+            {thumbTall}
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-1">

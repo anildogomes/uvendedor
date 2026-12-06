@@ -279,15 +279,18 @@ export function ProductCard({
               )}
             </div>
 
-            {/* Linha 2 — SKU e marca */}
-            <div className="flex min-w-0 items-center gap-1.5 text-[10px] leading-tight">
+            {/* Linha 2 — referência à esquerda e marca encostada no canto direito */}
+            <div className="flex min-w-0 items-center justify-between gap-2 text-[10px] leading-tight">
               {product.sku && (
-                <span className="min-w-0 shrink truncate font-mono uppercase tracking-[0.04em] text-[#64748B]">
+                <span className="min-w-0 truncate font-mono uppercase tracking-[0.04em] text-[#64748B]">
                   REF: {product.sku}
                 </span>
               )}
               {product.brand && (
-                <span className="min-w-0 flex-1 truncate text-muted-foreground" title={product.brand}>
+                <span
+                  className="ml-auto max-w-[55%] shrink-0 truncate text-right text-muted-foreground"
+                  title={product.brand}
+                >
                   {product.brand}
                 </span>
               )}

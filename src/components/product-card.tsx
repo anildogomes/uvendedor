@@ -101,7 +101,7 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false,
     if (max != null && n > max) n = max;
     onChange(n);
   };
-  const btn = bare ? (compact ? "h-7 w-7" : "h-8 w-7") : compact ? "h-6 w-6" : "h-7 w-7";
+  const btn = bare ? (compact ? "h-7 w-6" : "h-8 w-6") : compact ? "h-6 w-6" : "h-7 w-7";
   return (
     <div
       className={cn(
@@ -132,8 +132,8 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false,
         onClick={(e) => e.stopPropagation()}
         onValueChange={(n) => setSafe(n)}
         className={cn(
-          "min-h-0! min-w-0 rounded-md border-0 bg-transparent px-0 text-center font-bold tabular-nums text-slate-900 shadow-none focus-visible:ring-0",
-          bare ? (compact ? "h-7 w-5 text-[11px]" : "h-8 w-6 text-[12px]") : compact ? "h-6 w-7 text-[11px]" : "h-7 w-8 text-xs",
+          "min-h-0! min-w-0 rounded-md border-0 bg-transparent px-0 text-center font-bold tabular-nums tracking-[-0.02em] text-slate-900 shadow-none focus-visible:ring-0",
+          bare ? (compact ? "h-7 w-[22px] text-[11px]" : "h-8 w-[22px] text-[11px]") : compact ? "h-6 w-7 text-[11px]" : "h-7 w-8 text-xs",
         )}
       />
       <button

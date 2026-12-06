@@ -283,7 +283,7 @@ export function ProductCard({
             <div className="flex min-w-0 items-center gap-1.5 text-[10px] leading-tight">
               {product.sku && (
                 <span className="min-w-0 shrink truncate font-mono uppercase tracking-[0.04em] text-[#64748B]">
-                  {product.sku}
+                  REF: {product.sku}
                 </span>
               )}
               {product.brand && (
@@ -359,7 +359,7 @@ export function ProductCard({
               {product.name}
             </p>
             <p className="min-w-0 truncate text-xs text-muted-foreground">
-              {product.sku && <span className="font-mono text-[11px] font-medium uppercase tracking-wide">{product.sku}</span>}
+              {product.sku && <span className="font-mono text-[11px] font-medium uppercase tracking-wide">REF: {product.sku}</span>}
               {product.sku && product.brand && <span aria-hidden className="mx-1">·</span>}
               {product.brand && <span>{product.brand}</span>}
             </p>

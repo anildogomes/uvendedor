@@ -268,14 +268,6 @@ function StorePage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
-  const [isNarrow, setIsNarrow] = useState<boolean>(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 639px)");
-    const onChange = () => setIsNarrow(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
 
   const applyOrder = (req: any) => {
     switch (sortBy) {
@@ -562,11 +554,12 @@ function StorePage() {
     // results será limpo pelo efeito de busca por marca (brand="__all")
   };
 
-  const renderCard = (p: StoreProduct) => (
+  const renderCard = (p: StoreProduct, layout: "grid" | "list" = "grid") => (
     <ProductCard
       key={p.id}
       product={p}
       mode="cart"
+      layout={layout}
       showStock={showStock}
       showPrice={effectiveShowPrice}
       onAdd={(qty) => {
@@ -760,51 +753,21 @@ function StorePage() {
                   <p className="mb-3 text-xs text-muted-foreground">
                     {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {selectedFacetLabel}</button></span>}
                   </p>
-                  {viewMode === "list" && !isNarrow ? (
-                    <div className="space-y-2">
+                  {viewMode === "list" ? (
+                    /* Padrão SaaS de lista: linhas separadas por filete (divide-y),
+                       sem cards — cada produto é distinguido do próximo apenas
+                       pela linha divisória. O conteúdo da linha vem do
+                       ProductCard em layout="list" (mesmo componente do
+                       dashboard), garantindo imagem grande, descrição em até
+                       duas linhas, REF + marca, estoque, quantidade digitável
+                       de três dígitos e o botão de adicionar. */
+                    <div className="flex flex-col divide-y divide-black/[0.07] sm:divide-border sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none">
                       {results.map((p) => (
-                        <div key={p.id} className="flex gap-3 rounded-xl border bg-background p-3">
-                          {p.image_url ? (
-                            <button
-                              type="button"
-                              onClick={() => setLightboxProduct(p)}
-                              aria-label={`Ampliar imagem de ${p.name}`}
-                              className="h-20 w-20 shrink-0 cursor-zoom-in overflow-hidden rounded-lg"
-                            >
-                              <img src={(p as StoreProduct & { image_thumbnail_url?: string | null }).image_thumbnail_url || p.image_url} alt={p.name} loading="lazy" decoding="async" className="h-20 w-20 object-cover" />
-                            </button>
-                          ) : (
-                            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-lg bg-muted">
-                              <span className="text-xs text-muted-foreground">Sem foto</span>
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium">{p.name}</p>
-                            {p.brand && <p className="text-xs text-muted-foreground">{p.brand}</p>}
-                            <p className="text-xs text-muted-foreground">Ref: {p.sku || "-"}</p>
-                          </div>
-                          <div className="flex flex-col items-end justify-between">
-                            {effectiveShowPrice && (
-                              <p className="text-sm font-semibold">{BRL(Number(p.price))}</p>
-                            )}
-                            {showStock && p.stock != null && (
-                              <p className={`text-xs ${Number(p.stock) > 0 ? "text-green-600" : "text-red-500"}`}>
-                                {Number(p.stock) > 0 ? `${p.stock} un.` : "Esgotado"}
-                              </p>
-                            )}
-                            <Button
-                              size="sm"
-                              className="mt-1"
-                              onClick={() => {
-                                storeCart.add(company.slug, {
-                                  product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty: 1,
-                                });
-                                toast.success(`${p.name} adicionado ao carrinho`);
-                              }}
-                            >
-                              Adicionar
-                            </Button>
-                          </div>
+                        <div
+                          key={p.id}
+                          className="relative overflow-hidden py-0 pl-0 pr-0 transition sm:px-3 sm:py-2 sm:overflow-visible hover:bg-black/[0.02] sm:hover:bg-muted/50"
+                        >
+                          {renderCard(p, "list")}
                         </div>
                       ))}
                     </div>
@@ -823,6 +786,33 @@ function StorePage() {
                 <div className="space-y-8 sm:space-y-10">
                   {sections.length === 0 ? (
                     <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
+                  ) : viewMode === "list" ? (
+                    /* Na visualização "Lista" as seções também usam o padrão SaaS:
+                       linhas separadas por filete, sem cards. */
+                    sections.map((sec) => {
+                      const items = (sec.product_ids ?? [])
+                        .map((id) => productById.get(id))
+                        .filter((p): p is StoreProduct => !!p)
+                        .filter(matchesFilters);
+                      if (items.length === 0) return null;
+                      return (
+                        <section key={sec.id} aria-label={sec.title}>
+                          <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primaryColor ? { color: primaryColor } : undefined}>
+                            {sec.title}
+                          </h3>
+                          <div className="flex flex-col divide-y divide-black/[0.07] sm:divide-border sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none">
+                            {items.map((p) => (
+                              <div
+                                key={p.id}
+                                className="relative overflow-hidden py-0 pl-0 pr-0 transition sm:px-3 sm:py-2 sm:overflow-visible hover:bg-black/[0.02] sm:hover:bg-muted/50"
+                              >
+                                {renderCard(p, "list")}
+                              </div>
+                            ))}
+                          </div>
+                        </section>
+                      );
+                    })
                   ) : (
                     sections.map((sec) => {
                       const items = (sec.product_ids ?? [])
@@ -861,7 +851,7 @@ function StorePage() {
                 alt: lightboxProduct.name,
                 title: lightboxProduct.name,
                 subtitle: [
-                  lightboxProduct.sku && `Ref: ${lightboxProduct.sku}`,
+                  lightboxProduct.sku && `REF: ${lightboxProduct.sku}`,
                   lightboxProduct.brand,
                 ]
                   .filter(Boolean)

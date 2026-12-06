@@ -56,6 +56,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
+import { ShortcutList, type ShortcutItem } from "@/components/section-shortcut-list";
 
 export const Route = createFileRoute("/app/$slug/orders/")({
   head: () => ({ meta: [{ title: "Pedidos — Uvendedor" }] }),
@@ -262,32 +263,17 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
 
 function SettingsStyleShortcuts({ slug, hidden, onOpenTab }: { slug: string; hidden?: boolean; onOpenTab: (t: TabKey) => void }) {
   const navigate = useNavigate();
-  const rows = [
-    { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]", go: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
-    { label: "Orçamentos", icon: Clock, color: "bg-[#30d158]", go: () => onOpenTab("open") },
-    { label: "Pedidos", icon: Check, color: "bg-[#5e5ce6]", go: () => onOpenTab("closed") },
-    { label: "Clientes", icon: Users, color: "bg-[#bf5af2]", go: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
-    { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]", go: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
-    { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]", go: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+  const rows: ShortcutItem[] = [
+    { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    { label: "Orçamentos", icon: Clock, color: "bg-[#30d158]", onClick: () => onOpenTab("open") },
+    { label: "Pedidos", icon: Check, color: "bg-[#5e5ce6]", onClick: () => onOpenTab("closed") },
+    { label: "Clientes", icon: Users, color: "bg-[#bf5af2]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
+    { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]", onClick: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
+    { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
   ];
   return (
-    <div className={cn("mt-5 overflow-hidden rounded-[12px] bg-white shadow-[0_0_0_0.5px_rgba(0,0,0,0.08)] lg:hidden", hidden && "hidden")}>
-      {rows.map(({ label, icon: Icon, color, go }, i) => (
-        <button
-          key={label}
-          type="button"
-          onClick={go}
-          className="flex w-full items-center gap-3 bg-white pl-4 text-left active:bg-black/[0.06]"
-        >
-          <span className={cn("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[7px] text-white", color)}>
-            <Icon className="h-[18px] w-[18px]" />
-          </span>
-          <span className={cn("flex min-h-[48px] flex-1 items-center justify-between pr-3 text-[17px]", i > 0 && "border-t border-black/[0.08]")}>
-            {label}
-            <ChevronRight className="h-[18px] w-[18px] text-black/25" />
-          </span>
-        </button>
-      ))}
+    <div className={cn("mt-5 lg:hidden", hidden && "hidden")}>
+      <ShortcutList ariaLabel="Menu de vendas" items={rows} />
     </div>
   );
 }

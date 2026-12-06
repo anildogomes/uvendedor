@@ -236,14 +236,8 @@ function SearchPage() {
     try { localStorage.setItem("uv:dashboard:viewMode", storedViewMode); } catch {}
   }, [storedViewMode]);
   const isMobile = useIsMobile();
-  const [isNarrow, setIsNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 639px)");
-    const onChange = () => setIsNarrow(mq.matches);
-    onChange();
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
+  // A visualização escolhida pelo usuário é sempre respeitada, inclusive
+  // em telas estreitas: o padrão de lista não deve voltar para a grade.
   const viewMode: "grid" | "list" = storedViewMode;
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);

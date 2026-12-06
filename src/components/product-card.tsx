@@ -232,8 +232,15 @@ export function ProductCard({
           ) : (
             <>
               <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare />
-              <Button size="sm" className="h-8 shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold sm:h-8 sm:px-4 sm:text-xs" onClick={() => onAdd?.(qty)}>
-                <Plus className="h-3.5 w-3.5" /> Adicionar
+              <Button
+                size="sm"
+                className="h-8 shrink-0 gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold tabular-nums sm:h-8 sm:px-4 sm:text-xs"
+                onClick={() => onAdd?.(qty)}
+                title={showPrice ? `Adicionar ${brl.format(Number(product.price))}` : "Adicionar"}
+                aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? brl.format(Number(product.price)) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? brl.format(Number(product.price)) : ""}`.trim()}
+              >
+                <ShoppingCart className="h-3.5 w-3.5" />
+                {showPrice ? brl.format(Number(product.price)) : "Adicionar"}
               </Button>
             </>
           )
@@ -264,22 +271,16 @@ export function ProductCard({
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            {/* Linha 1 — descrição do produto (até 2 linhas) + preço */}
-            <div className="flex min-w-0 items-start justify-between gap-2">
-              <p
-                className="product-card-list-title line-clamp-2 min-w-0 flex-1 text-[13px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground"
-                title={product.name}
-              >
-                {product.name}
-              </p>
-              {showPrice && (
-                /* Preço sem bloco de fundo: o texto com peso tipográfico já
-                   separa o valor do título e mantém a linha leve. */
-                <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold tabular-nums tracking-[-0.02em] text-foreground">
-                  {brl.format(Number(product.price))}
-                </span>
-              )}
-            </div>
+            {/* Linha 1 — descrição do produto (até 2 linhas).
+                O preço não fica mais ao lado da descrição: ele virou o
+                próprio título do botão de adicionar (ícone do carrinho +
+                valor), evitando duplicar o valor na linha. */}
+            <p
+              className="product-card-list-title line-clamp-2 min-w-0 text-[13px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground"
+              title={product.name}
+            >
+              {product.name}
+            </p>
 
             {/* Linha 2 — referência à esquerda e marca encostada no canto direito */}
             <div className="flex min-w-0 items-center justify-between gap-2 text-[10px] leading-tight">
@@ -326,11 +327,14 @@ export function ProductCard({
                     <button
                       type="button"
                       onClick={() => onAdd?.(qty)}
-                      aria-label={mode === "cart" ? "Adicionar ao carrinho" : "Adicionar ao orçamento"}
+                      aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? brl.format(Number(product.price)) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? brl.format(Number(product.price)) : ""}`.trim()}
+                      title={showPrice ? `Adicionar ${brl.format(Number(product.price))}` : "Adicionar"}
                       className="relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-lg bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-2 text-[11px] font-bold uppercase tracking-[0.05em] text-white transition active:scale-[0.98]"
                     >
                       <ShoppingCart className="relative h-3.5 w-3.5 shrink-0" />
-                      <span className="relative truncate">Adicionar</span>
+                      <span className="relative truncate tabular-nums tracking-[-0.01em]">
+                        {showPrice ? brl.format(Number(product.price)) : "Adicionar"}
+                      </span>
                     </button>
                   </>
                 )}
@@ -370,12 +374,11 @@ export function ProductCard({
             </p>
           </div>
 
-          <div className="w-28 shrink-0 text-right">
-            {showPrice && (
-              <p className="whitespace-nowrap text-[15px] font-semibold tabular-nums tracking-[-0.015em] text-foreground">{brl.format(Number(product.price))}</p>
-            )}
+          {/* Coluna de estoque: o preço não aparece mais aqui — ele é o
+              título do botão de adicionar (ícone do carrinho + valor). */}
+          <div className="w-24 shrink-0 text-right">
             {showStock && product.stock != null && (
-              <p className={cn("mt-0.5 whitespace-nowrap text-xs", out ? "text-destructive" : "text-muted-foreground")}>
+              <p className={cn("whitespace-nowrap text-xs", out ? "text-destructive" : "text-muted-foreground")}>
                 {out ? "Esgotado" : `${product.stock} em estoque`}
               </p>
             )}
@@ -456,17 +459,13 @@ export function ProductCard({
         </p>
 
         {mode !== "manage" && (
+          /* Na grade o preço também não aparece ao lado do nome: ele é o
+             título do botão de adicionar (ícone do carrinho + valor).
+             Aqui ficam apenas a marca e o estoque. */
           <div className="mt-2 flex items-end justify-between gap-2">
-            <div className="min-w-0">
-              {showPrice && (
-                <p className="text-[15px] font-semibold tabular-nums text-[#F04438] sm:text-base">
-                  {brl.format(Number(product.price))}
-                </p>
-              )}
-              <p className="mt-1 min-w-0 truncate text-[10px] font-medium uppercase text-[#8795A1]" title={product.brand || undefined}>
-                {product.brand || "—"}
-              </p>
-            </div>
+            <p className="min-w-0 truncate text-[10px] font-medium uppercase text-[#8795A1]" title={product.brand || undefined}>
+              {product.brand || "—"}
+            </p>
             {showStock && product.stock != null && (
               <p className={cn("shrink-0 text-right text-[10px]", out ? "text-destructive" : "text-[#8795A1]")}>
                 {out ? "Avisar-me quando chegar" : `${product.stock} un.`}
@@ -489,11 +488,16 @@ export function ProductCard({
                   </div>
                   <Button
                     size="sm"
-                    className="relative h-8 min-w-0 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-1 text-[8px] font-bold uppercase tracking-[0.04em] text-white shadow-[0_6px_16px_rgba(18,183,106,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.32)] active:translate-y-0 active:scale-[0.98] sm:px-2 sm:text-[10px] sm:tracking-[0.08em]"
+                    className="relative h-8 min-w-0 gap-1 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-1 text-[9px] font-bold tabular-nums text-white shadow-[0_6px_16px_rgba(18,183,106,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.32)] active:translate-y-0 active:scale-[0.98] sm:px-2 sm:text-[10px]"
                     onClick={() => onAdd?.(qty)}
+                    title={showPrice ? `Adicionar ${brl.format(Number(product.price))}` : "Adicionar"}
+                    aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? brl.format(Number(product.price)) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? brl.format(Number(product.price)) : ""}`.trim()}
                   >
                     <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_20%,rgba(255,255,255,0.22)_45%,transparent_70%)] transition-transform duration-500 hover:translate-x-full" />
-                    <span className="relative block w-full truncate text-center leading-none">Adicionar</span>
+                    <ShoppingCart className="relative h-3 w-3 shrink-0" />
+                    <span className="relative truncate leading-none">
+                      {showPrice ? brl.format(Number(product.price)) : "Adicionar"}
+                    </span>
                   </Button>
                 </>
               )}

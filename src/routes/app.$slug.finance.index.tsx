@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowLeft, ArrowUpRight, CalendarDays, ChevronLeft, ChevronRight, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowUpRight, CalendarDays, ChevronLeft, Receipt, Tag, TrendingUp, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { AccessDenied } from "@/components/access-denied";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { fetchProductCosts } from "@/lib/product-costs";
+import { SectionHeader, ShortcutList } from "@/components/section-shortcut-list";
 import { type FinanceOrder, receivablesByMonth, salesByMonth, summarizeFinance } from "@/lib/finance-report";
 
 export const Route = createFileRoute("/app/$slug/finance/")({
@@ -77,35 +78,25 @@ function FinancePage() {
   // "menu" exibe os acessos do Financeiro; "report" abre os relatórios de vendas.
   const [view, setView] = useState<"menu" | "report">("menu");
   if (currentMembership && !isOwner) return <AccessDenied />;
-  const rowClass = "group flex min-h-[78px] w-full items-center gap-3.5 bg-white/58 px-4 text-left text-black transition active:bg-[#0a84ff]/[0.09]";
-  const iconBase = "grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm";
-  const chevBox = "grid h-8 w-8 shrink-0 place-items-center rounded-full bg-black/[0.035] text-black/25 transition-transform group-active:translate-x-0.5";
-  const titleCls = "min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.025em]";
   const pcCardClass = "group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]";
   return (
     <>
       {view === "menu" && (
         <>
-          {/* Celular e tablet: lista de acessos estilo Ajustes */}
-          <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-6 sm:px-6 xl:hidden">
-            <h1 className="mb-5 px-1 text-[34px] font-bold leading-[1.08] tracking-[-0.055em] text-black">Financeiro</h1>
-            <div className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150">
-              <button type="button" onClick={() => setView("report")} className={rowClass}>
-                <span className={`${iconBase} bg-[#0a84ff]/12 text-[#0064d8]`}><TrendingUp className="h-[22px] w-[22px] stroke-[2.1]" /></span>
-                <span className={titleCls}>Relatórios de vendas</span>
-                <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
-              </button>
-              <Link to="/app/$slug/finance/price-lists" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
-                <span className={`${iconBase} bg-[#30d158]/14 text-[#16803b]`}><Tag className="h-[22px] w-[22px] stroke-[2.1]" /></span>
-                <span className={titleCls}>Lista de preços</span>
-                <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
-              </Link>
-              <Link to="/app/$slug/finance/payment-rules" params={{ slug }} className={`${rowClass} border-t border-black/[0.055]`}>
-                <span className={`${iconBase} bg-[#ff9f0a]/14 text-[#b25f00]`}><Receipt className="h-[22px] w-[22px] stroke-[2.1]" /></span>
-                <span className={titleCls}>Regras de pagamento</span>
-                <span className={chevBox}><ChevronRight className="h-[17px] w-[17px]" /></span>
-              </Link>
-            </div>
+          {/* Celular e tablet: lista de acessos no mesmo padrão da página de Vendas
+              (ícone quadrado com gradiente + título grande + lista agrupada no
+              estilo Ajustes do iOS, com ícones de cor sólida). */}
+          <div className="mx-auto w-full max-w-5xl px-4 pb-10 pt-6 sm:px-6 xl:hidden">
+            <SectionHeader icon={Wallet} title="Financeiro" />
+            <ShortcutList
+              ariaLabel="Menu financeiro"
+              slug={slug}
+              items={[
+                { label: "Relatórios de vendas", icon: TrendingUp, color: "bg-[#0a84ff]", onClick: () => setView("report") },
+                { label: "Lista de preços", icon: Tag, color: "bg-[#30d158]", to: "/app/$slug/finance/price-lists" },
+                { label: "Regras de pagamento", icon: Receipt, color: "bg-[#ff9f0a]", to: "/app/$slug/finance/payment-rules" },
+              ]}
+            />
           </div>
 
           {/* PC */}

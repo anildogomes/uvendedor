@@ -843,6 +843,32 @@ iframe[src*="lovable.dev/badge"] {
   min-height: 0 !important;
 }
 
+/* Campo de quantidade: o tema iOS global define font-size, borda e fundo
+   para inputs com seletor mais específico. O wrapper .product-card-qty tem
+   largura fixa (34px) para 3 dígitos, então o input precisa ficar
+   transparente, sem borda e com a tipografia da pílula. */
+.product-card .product-card-qty {
+  overflow: hidden;
+}
+
+.product-card .product-card-qty input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 12px !important;
+  line-height: 1 !important;
+  text-align: center;
+}
+
 .product-card [class*="truncate"] {
   white-space: nowrap;
   overflow: hidden;
@@ -854,6 +880,13 @@ iframe[src*="lovable.dev/badge"] {
   .product-card [class*="line-clamp-2"] {
     -webkit-line-clamp: 3;
     line-clamp: 3;
+  }
+
+  /* Na lista do dashboard o nome do produto para em duas linhas,
+     mantendo a linha compacta. */
+  .product-card .product-card-list-title {
+    -webkit-line-clamp: 2 !important;
+    line-clamp: 2 !important;
   }
 
   /* As ações do card precisam permanecer numa única faixa em smartphones.

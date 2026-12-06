@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Package, Plus, Minus, Trash2, BellRing } from "lucide-react";
+import { Package, Plus, Minus, Trash2, BellRing, ShoppingCart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,7 +101,7 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false,
     if (max != null && n > max) n = max;
     onChange(n);
   };
-  const btn = bare ? "h-8 w-7" : compact ? "h-6 w-6" : "h-7 w-7";
+  const btn = bare ? (compact ? "h-8 w-6" : "h-8 w-7") : compact ? "h-6 w-6" : "h-7 w-7";
   return (
     <div
       className={cn(
@@ -123,19 +123,30 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false,
       >
         <Minus className="h-3.5 w-3.5" />
       </button>
-      <NumberInput
-        integer
-        min={1}
-        max={max ?? undefined}
-        emptyValue={1}
-        value={value}
-        onClick={(e) => e.stopPropagation()}
-        onValueChange={(n) => setSafe(n)}
+      {/* O campo numérico fica dentro de um wrapper de largura fixa: o Input do
+          shadcn aplica `w-full`, que dentro de um inline-flex esticaria o
+          controle. Envolver em um container com `width` fixa garante que o
+          campo ocupe apenas a largura desejada (3 dígitos cabem em 34px). */}
+      <span
         className={cn(
-          "min-h-0! min-w-0 grow-0 rounded-md border-0 bg-transparent px-0 text-center font-bold tabular-nums tracking-[-0.02em] text-slate-900 shadow-none focus-visible:ring-0",
-          bare ? "h-8 w-[30px]! text-[12px]" : compact ? "h-6 w-7! text-[11px]" : "h-7 w-8! text-xs",
+          "product-card-qty flex h-8 shrink-0 items-center justify-center",
+          bare ? (compact ? "w-[34px]" : "w-[36px]") : compact ? "w-6 h-6" : "w-8 h-7",
         )}
-      />
+      >
+        <NumberInput
+          integer
+          min={1}
+          max={max ?? undefined}
+          emptyValue={1}
+          value={value}
+          onClick={(e) => e.stopPropagation()}
+          onValueChange={(n) => setSafe(n)}
+          className={cn(
+            "h-full w-full min-h-0! min-w-0 grow-0 rounded-md border-0 bg-transparent px-0 text-center font-bold tabular-nums tracking-[-0.02em] text-slate-900 shadow-none focus-visible:ring-0",
+            bare ? "text-[12px]" : compact ? "text-[11px]" : "text-xs",
+          )}
+        />
+      </span>
       <button
         type="button"
         aria-label="Aumentar quantidade"
@@ -222,43 +233,51 @@ export function ProductCard({
 
     return (
       <>
-        {/* Mobile: card moderno — arte com profundidade, título + preço em chip, metadados em chips e barra de ação */}
+        {/* Mobile: linha compacta — imagem, nome (até 2 linhas), SKU/marca/estoque,
+            quantidade digitável (3 dígitos) e comando de adicionar ao carrinho */}
         <div
           className={cn(
-            "product-card group relative flex cursor-pointer items-start gap-3 p-3 sm:hidden",
+            "product-card group flex cursor-pointer items-start gap-2 p-2 sm:hidden",
             className,
           )}
           onClick={() => onEdit?.()}
         >
-          <span aria-hidden className="pointer-events-none absolute -right-7 -top-9 h-24 w-24 rounded-full bg-[#12B76A]/[0.14] blur-2xl" />
-
-          <div className="relative z-10 h-[58px] w-[58px] shrink-0 overflow-hidden rounded-2xl bg-black/[0.04] shadow-[0_6px_16px_rgba(15,23,42,0.16)] ring-1 ring-black/[0.07]">
+          <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-[10px] bg-black/[0.04] ring-1 ring-black/[0.07]">
             {thumb}
-            <span aria-hidden className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/25" />
           </div>
 
-          <div className="relative z-10 flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {/* Linha 1 — descrição do produto (até 2 linhas) + preço */}
             <div className="flex min-w-0 items-start justify-between gap-2">
-              <p className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-tight tracking-[-0.02em] text-foreground" title={product.name}>
+              <p
+                className="product-card-list-title line-clamp-2 min-w-0 flex-1 text-[13px] font-semibold leading-[1.25] tracking-[-0.01em] text-foreground"
+                title={product.name}
+              >
                 {product.name}
               </p>
               {showPrice && (
-                <span className="shrink-0 whitespace-nowrap rounded-xl bg-[#0F172A] px-2 py-1 text-[12px] font-bold tabular-nums tracking-[-0.02em] text-white shadow-[0_4px_12px_rgba(15,23,42,0.24)]">
+                <span className="shrink-0 whitespace-nowrap rounded-md bg-[#0F172A] px-1.5 py-0.5 text-[11px] font-bold tabular-nums tracking-[-0.02em] text-white">
                   {brl.format(Number(product.price))}
                 </span>
               )}
             </div>
 
-            <div className="flex min-w-0 items-center gap-1.5">
+            {/* Linha 2 — SKU, marca e estoque disponível */}
+            <div className="flex min-w-0 items-center gap-1.5 text-[10px] leading-tight">
               {product.sku && (
-                <span className="min-w-0 truncate rounded-lg bg-[#EEF2F6] px-1.5 py-[3px] font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#64748B]">
+                <span className="min-w-0 shrink truncate font-mono uppercase tracking-[0.04em] text-[#64748B]">
                   {product.sku}
+                </span>
+              )}
+              {product.brand && (
+                <span className="min-w-0 flex-1 truncate text-muted-foreground" title={product.brand}>
+                  {product.brand}
                 </span>
               )}
               {showStock && product.stock != null && (
                 <span
                   className={cn(
-                    "shrink-0 rounded-lg px-1.5 py-[3px] text-[10px] font-semibold uppercase tracking-[0.06em]",
+                    "shrink-0 rounded px-1 py-px text-[9px] font-semibold uppercase tracking-[0.03em]",
                     out ? "bg-destructive/10 text-destructive" : "bg-[#E8F8EE] text-[#168A46]",
                   )}
                 >
@@ -267,30 +286,28 @@ export function ProductCard({
               )}
             </div>
 
+            {/* Linha 3 — quantidade digitável + adicionar ao carrinho */}
             {mode !== "manage" && (
-              <div className="mt-0.5 flex items-center gap-2" onClick={stop}>
+              <div className="flex items-center gap-1.5" onClick={stop}>
                 {out ? (
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-9 w-full min-w-0 shrink-0 gap-1.5 rounded-xl border-[#12B76A]/35 bg-[#E8F8EE] text-[12px] font-semibold text-[#168A46] hover:bg-[#D6F2E1]"
+                    className="h-8 w-full min-w-0 shrink-0 gap-1 rounded-lg border-[#12B76A]/35 bg-[#E8F8EE] text-[11px] font-semibold text-[#168A46] hover:bg-[#D6F2E1]"
                     onClick={() => setNotifyOpen(true)}
                   >
                     <BellRing className="h-3.5 w-3.5" /> Avise-me
                   </Button>
                 ) : (
                   <>
-                    <div className="shrink-0">
-                      <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare compact />
-                    </div>
+                    <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare compact />
                     <button
                       type="button"
                       onClick={() => onAdd?.(qty)}
-                      aria-label="Adicionar ao orçamento"
-                      className="relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-2 text-[11px] font-bold uppercase tracking-[0.08em] text-white shadow-[0_6px_16px_rgba(18,183,106,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.34)] active:translate-y-0 active:scale-[0.98]"
+                      aria-label={mode === "cart" ? "Adicionar ao carrinho" : "Adicionar ao orçamento"}
+                      className="relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-lg bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-2 text-[11px] font-bold uppercase tracking-[0.05em] text-white transition active:scale-[0.98]"
                     >
-                      <span aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_20%,rgba(255,255,255,0.28)_45%,transparent_70%)]" />
-                      <Plus className="relative h-3.5 w-3.5" />
+                      <ShoppingCart className="relative h-3.5 w-3.5 shrink-0" />
                       <span className="relative truncate">Adicionar</span>
                     </button>
                   </>
@@ -300,8 +317,8 @@ export function ProductCard({
           </div>
 
           {mode === "manage" && onDelete && (
-            <div className="relative z-10 flex shrink-0 items-center" onClick={stop}>
-              <Button size="icon" variant="ghost" className="h-9 w-9 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete} aria-label="Excluir">
+            <div className="flex shrink-0 items-center" onClick={stop}>
+              <Button size="icon" variant="ghost" className="h-8 w-8 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onDelete} aria-label="Excluir">
                 <Trash2 className="h-4 w-4" />
               </Button>
             </div>

@@ -889,7 +889,7 @@ function SearchPage() {
 
             <div className={cn(
               viewMode === "list"
-                ? "flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
+                ? "flex flex-col divide-y divide-black/[0.06] overflow-hidden rounded-2xl bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)] ring-1 ring-black/[0.05] sm:divide-border sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none sm:ring-0"
                 : "dashboard-results-grid grid gap-2.5 sm:gap-3",
             )}>
               {sortedProducts.map((p) => (
@@ -913,7 +913,7 @@ function SearchPage() {
                     className={cn(
                       "transition-colors",
                       viewMode === "list"
-                        ? cn("px-2 py-1 sm:px-3 sm:py-2", selectMode && "pl-10 sm:pl-11", isOwner && !selectMode && "pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
+                        ? cn("px-3 py-2.5 sm:px-3 sm:py-2", selectMode && "pl-10 sm:pl-11", isOwner && !selectMode && "sm:pr-11", selected.has(p.id) ? "bg-primary/5" : "hover:bg-muted/50", selectMode && "cursor-pointer")
                         : cn("min-w-0", selectMode && "cursor-pointer", selected.has(p.id) && "rounded-2xl ring-2 ring-primary"),
                     )}
                     onClickCapture={(e) => {

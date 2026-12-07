@@ -2416,7 +2416,6 @@ export type Database = {
         Returns: Json
       }
       consolidate_company_traffic: { Args: { _date?: string }; Returns: Json }
-      convert_quote: { Args: { _quote: string }; Returns: undefined }
       count_audit_log: { Args: Record<PropertyKey, never>; Returns: number }
       create_company_with_owner: {
         Args: {

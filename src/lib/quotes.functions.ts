@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { validatePayment } from "@/lib/payment-rules";
+import { safeDatabaseMessage } from "@/lib/quote-security";
 
 
 const itemSchema = z.object({
@@ -85,7 +86,7 @@ export const createQuote = createServerFn({ method: "POST" })
       })
       .select("id, number")
       .single();
-    if (qErr) throw new Error("Não foi possível salvar o orçamento.");
+    if (qErr) throw new Error(safeDatabaseMessage(qErr, "Não foi possível salvar o orçamento."));
 
     const requestedIds = Array.from(
       new Set(data.items.map((i) => i.product_id).filter((v): v is string => !!v))

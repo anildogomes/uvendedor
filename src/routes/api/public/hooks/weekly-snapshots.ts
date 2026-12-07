@@ -13,7 +13,7 @@ export const Route = createFileRoute("/api/public/hooks/weekly-snapshots")({
     handlers: {
       POST: async ({ request }) => {
         const apiKey = request.headers.get("x-cron-secret");
-        if (!apiKey) {
+        if (!apiKey || !/^[a-f0-9]{64}$/.test(apiKey)) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

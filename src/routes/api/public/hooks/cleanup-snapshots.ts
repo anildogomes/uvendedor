@@ -9,9 +9,9 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-snapshots")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Each task has a distinct generated credential, verified by a service-only RPC.
+        // A short-lived, single-use task nonce is consumed by the service-only verifier.
         const apiKey = request.headers.get("x-cron-secret");
-        if (!apiKey) {
+        if (!apiKey || !/^[a-f0-9]{64}$/.test(apiKey)) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },

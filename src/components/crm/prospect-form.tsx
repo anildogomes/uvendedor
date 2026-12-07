@@ -23,6 +23,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import {
   createProspect,
+  crmLoadErrorMessage,
   linkProspectCustomer,
   searchCustomers,
   updateProspect,
@@ -252,7 +253,7 @@ export function ProspectForm({
       }
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível salvar a prospecção.");
+      toast.error(crmLoadErrorMessage(err, "Não foi possível salvar a prospecção."));
     } finally {
       setSaving(false);
     }

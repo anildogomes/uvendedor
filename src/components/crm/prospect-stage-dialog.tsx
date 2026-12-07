@@ -23,6 +23,7 @@ import {
   LOSS_REASON_OPTIONS,
   PROSPECT_STAGE_ORDER,
   PROSPECT_STATUS_LABEL,
+  crmLoadErrorMessage,
   setProspectStage,
   type ProspectOverview,
 } from "@/lib/crm-commercial";
@@ -77,9 +78,7 @@ export function ProspectStageDialog({
       onDone();
       onOpenChange(false);
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Não foi possível atualizar a etapa da prospecção.",
-      );
+      toast.error(crmLoadErrorMessage(err, "Não foi possível atualizar a etapa da prospecção."));
     } finally {
       setSaving(false);
     }

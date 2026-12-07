@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import {
   CHANNEL_OPTIONS,
+  crmLoadErrorMessage,
   localDate,
   localDateTimeParts,
   registerContact,
@@ -95,7 +96,7 @@ export function ProgramarRetornoDialog({
       onDone(registered.follow_up_id);
       onOpenChange(false);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível agendar o retorno.";
+      const message = crmLoadErrorMessage(err, "Não foi possível agendar o retorno.");
       setError(message);
       toast.error(message);
     } finally {

@@ -34,6 +34,7 @@ import {
   STATUS_LABEL,
   VISIT_LOCATION_LABEL,
   cancelAppointment,
+  crmLoadErrorMessage,
   fetchInteractionHistory,
   fmtDate,
   fmtTime,
@@ -121,7 +122,7 @@ export function AtendimentoDetail({
       onChanged();
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível cancelar o retorno.");
+      toast.error(crmLoadErrorMessage(err, "Não foi possível cancelar o retorno."));
     } finally {
       setCancelling(false);
     }

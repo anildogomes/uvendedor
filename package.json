@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "crm:install": "node scripts/build-crm-install.mjs",
+    "lint:crm": "eslint src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   CHANNEL_OPTIONS,
   createAppointment,
+  crmLoadErrorMessage,
   localDate,
   zonedToUtc,
   type ProspectOverview,
@@ -98,7 +99,7 @@ export function ProspectScheduleDialog({
       onDone();
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível programar o contato.");
+      toast.error(crmLoadErrorMessage(err, "Não foi possível programar o contato."));
     } finally {
       setSaving(false);
     }

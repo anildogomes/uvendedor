@@ -32,6 +32,28 @@ Por isso: **um "Run" por arquivo**, na ordem abaixo.
 
 ## Passo a passo (SQL Editor do Supabase)
 
+### Opção A — 3 arquivos prontos (recomendado)
+
+No terminal do projeto:
+
+```bash
+npm run crm:install
+```
+
+O script concatena as 12 migrations (fonte da verdade em `supabase/migrations/`)
+em **3 arquivos** em `supabase/crm_install/`:
+
+1. `01_enums.sql` — só enums (precisa ser a primeira execução);
+2. `02_modulo.sql` — tabelas, RLS, funções e views do CRM;
+3. `03_prospeccao_alertas.sql` — prospects, alertas/painel gerencial e a
+   correção final (aplicar por último).
+
+Cole cada arquivo inteiro no SQL Editor e clique em **Run** — uma execução por
+arquivo, na ordem 01 → 02 → 03. Se uma parte falhar, **pare** e envie a
+mensagem de erro completa.
+
+### Opção B — uma migration por vez
+
 1. Abra o projeto `wioommkwagemepenepcl` → **SQL Editor** → **New query**.
 2. Abra, no editor de código, o arquivo da etapa 1 em `supabase/migrations/`, **copie o
    conteúdo inteiro** (não reescreva) e cole na query do Supabase.

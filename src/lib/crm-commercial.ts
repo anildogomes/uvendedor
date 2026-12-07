@@ -12,6 +12,56 @@ import type { Database, Json } from "@/integrations/supabase/types";
      pedir, mas nunca amplia o que o banco devolve.
    ========================================================= */
 
+/* ---------- Erros de leitura (mensagem útil ao usuário) ----------
+   O cliente do Supabase não lança `Error`: ele devolve um objeto simples
+   (`{ message, code, details, hint }`). Por isso `err instanceof Error` é
+   falso e a causa real (ex.: view/função ainda não instalada no banco)
+   acabava escondida atrás de uma mensagem genérica. */
+
+const SCHEMA_MISSING_CODES = ["42P01", "42703", "42883", "PGRST202", "PGRST205"];
+
+/** O erro indica que um objeto do CRM ainda não existe no banco
+    (tabela, view, coluna ou função). */
+export function isCrmSchemaMissing(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { code?: string; message?: string; details?: string; hint?: string };
+  if (SCHEMA_MISSING_CODES.includes(String(e.code ?? ""))) return true;
+  const text = `${e.message ?? ""} ${e.details ?? ""} ${e.hint ?? ""}`.toLowerCase();
+  return (
+    text.includes("does not exist") ||
+    text.includes("não existe") ||
+    text.includes("could not find the function") ||
+    text.includes("schema cache")
+  );
+}
+
+/** Texto exibido quando o módulo do CRM ainda não foi instalado no banco. */
+export const CRM_SCHEMA_MISSING_MESSAGE =
+  "Banco do CRM ainda não atualizado: faltam as migrations de supabase/migrations (20261206120000 a 20261206150000). Aplique-as no projeto Supabase (guia em supabase/CRM_DEPLOY.md) e clique em Atualizar.";
+
+/** Extrai a mensagem real do erro (PostgREST/Supabase ou Error comum). */
+export function crmErrorMessage(
+  err: unknown,
+  fallback = "Não foi possível carregar os registros.",
+): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === "object") {
+    const e = err as { message?: string; details?: string; hint?: string };
+    if (typeof e.message === "string" && e.message.trim()) return e.message;
+    if (typeof e.details === "string" && e.details.trim()) return e.details;
+    if (typeof e.hint === "string" && e.hint.trim()) return e.hint;
+  }
+  if (typeof err === "string" && err.trim()) return err;
+  return fallback;
+}
+
+/** Mensagem exibível de um erro de carga: banco desatualizado vira uma
+    instrução clara; os demais erros mostram o texto do Postgres. */
+export function crmLoadErrorMessage(err: unknown, fallback?: string): string {
+  if (isCrmSchemaMissing(err)) return CRM_SCHEMA_MISSING_MESSAGE;
+  return crmErrorMessage(err, fallback);
+}
+
 export type Appointment = Database["public"]["Views"]["crm_appointments"]["Row"];
 export type CustomerInteraction = Database["public"]["Views"]["crm_customer_interactions"]["Row"];
 export type Prospect = Database["public"]["Tables"]["crm_prospects"]["Row"];

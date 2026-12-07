@@ -27,6 +27,7 @@ import {
   SELLER_TYPE_LABEL,
   VISIT_LOCATION_LABEL,
   createAppointment,
+  crmLoadErrorMessage,
   localDate,
   localDateTimeParts,
   registerContact,
@@ -600,7 +601,7 @@ export function AtendimentoForm({
       resetForm();
       onOpenChange(false);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível salvar o atendimento.";
+      const message = crmLoadErrorMessage(err, "Não foi possível salvar o atendimento.");
       setError(message);
       toast.error(message);
     } finally {

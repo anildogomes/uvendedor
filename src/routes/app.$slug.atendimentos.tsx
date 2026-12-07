@@ -2,6 +2,7 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  AlertTriangle,
   ArrowDownUp,
   ArrowLeft,
   CalendarClock,
@@ -60,6 +61,8 @@ import { cn } from "@/lib/utils";
 import {
   CHANNEL_LABEL,
   CHANNEL_OPTIONS,
+  CRM_SCHEMA_MISSING_MESSAGE,
+  crmLoadErrorMessage,
   EMPTY_INDICATORS,
   EMPTY_PROSPECT_INDICATORS,
   PERIODO_OPTIONS,
@@ -93,6 +96,7 @@ import {
   fetchSellers,
   fmtDate,
   fmtTime,
+  isCrmSchemaMissing,
   isSuccessfulContact,
   localDate,
   localPeriodBounds,
@@ -283,6 +287,11 @@ function AgendamentosPage() {
   const [followUpMap, setFollowUpMap] = useState<Record<string, Appointment>>({});
   const [loadingRows, setLoadingRows] = useState(false);
 
+  /* Aviso de banco desatualizado: quando o módulo do CRM ainda não foi
+     instalado no Supabase (migrations pendentes), a causa real do erro é
+     exibida na tela em vez de uma mensagem genérica. */
+  const [schemaError, setSchemaError] = useState<string | null>(null);
+
   /* ETAPA 6 — central de alertas (§1) e painel gerencial (§3). */
   const [alerts, setAlerts] = useState<CrmAlertCenterItem[]>([]);
   const [loadingAlerts, setLoadingAlerts] = useState(false);
@@ -326,6 +335,19 @@ function AgendamentosPage() {
   }, [classifications]);
 
   /* ---------- Carga inicial: empresa, vendedores e dicionário ---------- */
+
+  /**
+   * Traduz o erro de carga em uma mensagem exibível. O cliente do Supabase
+   * devolve um objeto simples (não é `Error`), então a causa real — por
+   * exemplo, a view do CRM ainda não instalada no banco — precisa ser lida
+   * do próprio erro.
+   */
+  const reportLoadError = useCallback((err: unknown, fallback: string) => {
+    console.error("[CRM] Erro ao carregar os registros:", err);
+    if (isCrmSchemaMissing(err)) setSchemaError(CRM_SCHEMA_MISSING_MESSAGE);
+    toast.error(crmLoadErrorMessage(err, fallback));
+  }, []);
+
   useEffect(() => {
     if (!companyId) return;
     let disposed = false;
@@ -344,14 +366,19 @@ function AgendamentosPage() {
     /* A lista de prospecções alimenta o seletor do formulário de
        atendimento (ETAPA 3) — o prospect é uma opção de cliente em
       _trânsito, sem duplicar o cadastro de clientes. */
-    void fetchProspects({ companyId, limit: 200 }).then((res) => {
-      if (!disposed) setProspects(res.rows);
-    });
+    void fetchProspects({ companyId, limit: 200 })
+      .then((res) => {
+        if (!disposed) setProspects(res.rows);
+      })
+      .catch((err) => {
+        if (disposed) return;
+        reportLoadError(err, "Não foi possível carregar as prospecções.");
+      });
     setFilters((prev) => ({ ...prev, companyId }));
     return () => {
       disposed = true;
     };
-  }, [companyId]);
+  }, [companyId, reportLoadError]);
 
   /* ---------- Indicadores ---------- */
   const loadIndicators = useCallback(async () => {
@@ -367,6 +394,7 @@ function AgendamentosPage() {
   }, [loadIndicators]);
 
   /* ---------- Listagens (filtros e paginação aplicados no banco) ---------- */
+
   const loadRows = useCallback(async () => {
     if (!companyId) return;
     setLoadingRows(true);
@@ -398,6 +426,7 @@ function AgendamentosPage() {
           order: "asc",
         });
         setAgendaOverdue(vencidos.rows);
+        setSchemaError(null);
       } else if (tab === "followup") {
         /* Os cinco agrupamentos são cinco consultas ao banco (janela +
            situação); o "último atendimento" do cliente vem em lote (§12). */
@@ -415,6 +444,7 @@ function AgendamentosPage() {
           });
         });
         setLastCompleted(await fetchLastCompletedByCustomer(customerIds));
+        setSchemaError(null);
       } else if (tab === "atendimentos") {
         const { rows, count } = await fetchCustomerInteractions({
           filters: base,
@@ -432,6 +462,7 @@ function AgendamentosPage() {
           if (f.follow_up_of) map[f.follow_up_of] = f;
         });
         setFollowUpMap(map);
+        setSchemaError(null);
       } else if (tab === "historico" || tab === "prospec") {
         /* A linha do tempo comercial (§8) e a listagem de prospecções
            (§7) têm consultas próprias — carregadas nos efeitos
@@ -458,10 +489,10 @@ function AgendamentosPage() {
           order: "asc",
         });
         setFollowRows(pending);
+        setSchemaError(null);
       }
     } catch (err) {
-      console.error("[CRM] Erro ao carregar a listagem:", err);
-      toast.error(err instanceof Error ? err.message : "Não foi possível carregar os registros.");
+      reportLoadError(err, "Não foi possível carregar os registros.");
     } finally {
       setLoadingRows(false);
     }
@@ -474,6 +505,7 @@ function AgendamentosPage() {
     debouncedSearch,
     agendaView,
     agendaAnchor,
+    reportLoadError,
   ]);
 
   useEffect(() => {
@@ -499,14 +531,11 @@ function AgendamentosPage() {
       setProspectRows(rows);
       setProspectTotal(count);
     } catch (err) {
-      console.error("[CRM] Erro ao carregar as prospecções:", err);
-      toast.error(
-        err instanceof Error ? err.message : "Não foi possível carregar as prospecções.",
-      );
+      reportLoadError(err, "Não foi possível carregar as prospecções.");
     } finally {
       setLoadingProspects(false);
     }
-  }, [companyId, prospectQueryFilters, prospectPage]);
+  }, [companyId, prospectQueryFilters, prospectPage, reportLoadError]);
 
   const loadProspectIndicators = useCallback(async () => {
     if (!companyId) return;
@@ -546,8 +575,7 @@ function AgendamentosPage() {
       setTimelineRows(rows);
       setTimelineTotal(count);
     } catch (err) {
-      console.error("[CRM] Erro ao carregar o histórico comercial:", err);
-      toast.error(err instanceof Error ? err.message : "Não foi possível carregar o histórico.");
+      reportLoadError(err, "Não foi possível carregar o histórico.");
     } finally {
       setLoadingRows(false);
     }
@@ -559,6 +587,7 @@ function AgendamentosPage() {
     timeZone,
     timelinePage,
     timelineOrder,
+    reportLoadError,
   ]);
 
   useEffect(() => {
@@ -581,17 +610,15 @@ function AgendamentosPage() {
           await syncAlerts(companyId, PROXIMIDADE_MINUTOS);
         }
         setAlerts(await fetchAlertCenter(companyId));
+        setSchemaError(null);
       } catch (err) {
-        console.error("[CRM] Erro ao carregar a central de alertas:", err);
-        toast.error(
-          err instanceof Error ? err.message : "Não foi possível carregar os alertas.",
-        );
+        reportLoadError(err, "Não foi possível carregar os alertas.");
       } finally {
         setLoadingAlerts(false);
         setRefreshingAlerts(false);
       }
     },
-    [companyId],
+    [companyId, reportLoadError],
   );
 
   useEffect(() => {
@@ -1104,6 +1131,29 @@ function AgendamentosPage() {
           </Button>
         </div>
       </div>
+
+      {/* Aviso de banco desatualizado — orienta a instalação do módulo
+          do CRM no Supabase (migrations pendentes) sem esconder a causa. */}
+      {schemaError ? (
+        <div className="mb-4 flex flex-wrap items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <div className="min-w-0 flex-1">
+            <p className="font-semibold">Não foi possível carregar os registros</p>
+            <p className="mt-0.5 text-amber-800">{schemaError}</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setSchemaError(null);
+              afterChange();
+            }}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" /> Tentar novamente
+          </Button>
+        </div>
+      ) : null}
 
       {/* Indicadores */}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">

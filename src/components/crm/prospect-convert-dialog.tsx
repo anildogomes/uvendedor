@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
   convertProspectToCustomer,
+  crmLoadErrorMessage,
   searchCustomers,
   type CustomerOption,
   type ProspectOverview,
@@ -122,7 +123,7 @@ export function ProspectConvertDialog({
       onDone(customerId);
       onOpenChange(false);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível converter a prospecção.");
+      toast.error(crmLoadErrorMessage(err, "Não foi possível converter a prospecção."));
     } finally {
       setSaving(false);
     }

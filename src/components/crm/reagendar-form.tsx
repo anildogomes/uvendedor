@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import {
   CHANNEL_OPTIONS,
+  crmLoadErrorMessage,
   localDate,
   localDateTimeParts,
   rescheduleAppointment,
@@ -95,7 +96,7 @@ export function ReagendarForm({
       onDone();
       onOpenChange(false);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível reagendar o compromisso.";
+      const message = crmLoadErrorMessage(err, "Não foi possível reagendar o compromisso.");
       setError(message);
       toast.error(message);
     } finally {

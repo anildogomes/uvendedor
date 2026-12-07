@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { cancelAppointment, type Appointment } from "@/lib/crm-commercial";
+import { cancelAppointment, crmLoadErrorMessage, type Appointment } from "@/lib/crm-commercial";
 
 /**
  * ETAPA 4 — §9: cancelamento de compromisso.
@@ -54,7 +54,7 @@ export function CancelarForm({ open, onOpenChange, appointment, onDone }: Cancel
       onDone();
       onOpenChange(false);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Não foi possível cancelar o compromisso.";
+      const message = crmLoadErrorMessage(err, "Não foi possível cancelar o compromisso.");
       setError(message);
       toast.error(message);
     } finally {

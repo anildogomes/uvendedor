@@ -432,5 +432,19 @@ CREATE POLICY "Members insert company prospect history"
 -- ---------------------------------------------------------------
 -- 7. Tempo real
 -- ---------------------------------------------------------------
-ALTER PUBLICATION supabase_realtime ADD TABLE public.service_interactions;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.crm_prospects;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'service_interactions'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.service_interactions;
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'crm_prospects'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.crm_prospects;
+  END IF;
+END $$;

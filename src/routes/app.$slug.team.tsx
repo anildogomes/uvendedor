@@ -25,6 +25,7 @@ import {
 import { TeamInviteDialog } from "@/components/team-invite-dialog";
 import { InviteShare } from "@/components/invite-share";
 import { functionToDb, roleLabel, type FunctionChoice, type InviteRow } from "@/lib/team-invites";
+import { PERMISSION_KEYS, PERMISSION_LABEL } from "@/lib/permission-labels";
 import { cn } from "@/lib/utils";
 
 const fnChip = (on: boolean) => cn(
@@ -359,26 +360,8 @@ function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onCl
     }
   };
 
-  const permissionLabels: Record<string, string> = {
-    create_orders: "Criar pedidos",
-    create_quotes: "Criar orçamentos",
-    manage_products: "Gerenciar produtos",
-    manage_customers: "Gerenciar clientes",
-    view_financial: "Ver financeiro",
-    manage_team: "Gerenciar equipe",
-    view_reports: "Ver relatórios",
-    manage_settings: "Gerenciar configurações",
-    manage_demands: "Gerenciar demandas",
-    manage_prices: "Gerenciar preços",
-    create_products: "Novo produto (cadastro manual e importar XLSX)",
-    manage_crm: "Gerenciar o CRM comercial (agenda de atendimentos)",
-  };
-
-  const permKeys = [
-    "create_orders", "create_quotes", "manage_products", "manage_customers",
-    "view_financial", "manage_team", "view_reports", "manage_settings",
-    "manage_demands", "manage_prices", "create_products", "manage_crm",
-  ];
+  const permissionLabels = PERMISSION_LABEL;
+  const permKeys = PERMISSION_KEYS;
 
   return (
     <Dialog open={!!member} onOpenChange={(o) => !o && onClose()}>

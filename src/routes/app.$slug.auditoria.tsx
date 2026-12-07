@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { Activity, ArrowLeft, ImageIcon, PlusCircle, Pencil, Trash2, Loader2 } from "lucide-react";
+import { Activity, ArrowLeft, ImageIcon, PlusCircle, Pencil, ShieldCheck, Trash2, Loader2 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { AccessDenied } from "@/components/access-denied";
@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { permissionLabel } from "@/lib/permission-labels";
 
 export const Route = createFileRoute("/app/$slug/auditoria")({
   head: () => ({
@@ -40,6 +41,10 @@ interface FeedRow {
   id: string; user_id: string; user_name: string; action: string;
   entity_type: string | null; entity_name: string | null; created_at: string;
 }
+interface PermissionAuditRow {
+  id: string; user_id: string | null; user_name: string | null; action: string;
+  entity_name: string | null; created_at: string; metadata: Record<string, unknown> | null;
+}
 
 function localDate(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
@@ -69,10 +74,17 @@ const ACTION_LABEL: Record<string, string> = {
   "product.image.upload": "enviou imagem",
   INSERT: "cadastrou", UPDATE: "editou", DELETE: "excluiu",
   "order.submit": "enviou pedido", "product.demand.create": "registrou demanda",
+  "permission.create": "concedeu permissão", "permission.update": "alterou permissão",
+  "permission.delete": "revogou permissão",
 };
 const ENTITY_LABEL: Record<string, string> = {
   products: "produto", product: "produto", customers: "cliente", quotes: "pedido/orçamento",
-  orders: "pedido", product_demands: "demanda",
+  orders: "pedido", product_demands: "demanda", member_permissions: "permissão",
+};
+const PERMISSION_ACTION_LABEL: Record<string, string> = {
+  "permission.create": "concedeu a permissão",
+  "permission.update": "alterou a permissão",
+  "permission.delete": "revogou a permissão",
 };
 
 function AuditPage() {
@@ -86,18 +98,31 @@ function AuditPage() {
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [users, setUsers] = useState<SummaryRow[]>([]);
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]);
+  const [membershipOwners, setMembershipOwners] = useState<Record<string, string>>({});
   const [feed, setFeed] = useState<FeedRow[]>([]);
+  const [permissionFeed, setPermissionFeed] = useState<PermissionAuditRow[]>([]);
+  const [loadingPermissions, setLoadingPermissions] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!currentCompanyId || !isOwner) return;
     let alive = true;
-    supabase.from("memberships").select("user_id").eq("company_id", currentCompanyId).then(async ({ data }) => {
-      const ids = [...new Set((data ?? []).map((member) => member.user_id))];
-      if (!ids.length) { if (alive) setMembers([]); return; }
+    supabase.from("memberships").select("id, user_id").eq("company_id", currentCompanyId).then(async ({ data }) => {
+      const rows = data ?? [];
+      const ids = [...new Set(rows.map((member) => member.user_id))];
+      const owners: Record<string, string> = {};
+      if (!ids.length) {
+        if (alive) { setMembers([]); setMembershipOwners(owners); }
+        return;
+      }
       const { data: profiles } = await supabase.from("profiles").select("id, name").in("id", ids);
-      if (alive) setMembers(ids.map((id) => ({ id, name: profiles?.find((p) => p.id === id)?.name ?? "Usuário" })));
+      const byId = new Map((profiles ?? []).map((profile) => [profile.id, profile.name ?? "Usuário"]));
+      rows.forEach((member) => { owners[member.id] = byId.get(member.user_id) ?? "Usuário"; });
+      if (alive) {
+        setMembers(ids.map((id) => ({ id, name: byId.get(id) ?? "Usuário" })));
+        setMembershipOwners(owners);
+      }
     });
     return () => { alive = false; };
   }, [currentCompanyId, isOwner]);
@@ -136,6 +161,35 @@ function AuditPage() {
     }).catch(() => { if (alive) { setError("Não foi possível carregar a auditoria."); setLoading(false); } });
     return () => { alive = false; };
   }, [currentCompanyId, isOwner, period, startDate, endDate, userFilter, actionFilter]);
+
+  /* Alterações de permissões (§9 — auditoria comercial).
+     Leitura filtrada no banco, limitada ao log da empresa; a visibilidade
+     é garantida pelas políticas RLS do `audit_log`. */
+  useEffect(() => {
+    if (!currentCompanyId || !isOwner) return;
+    const selectedRange = range(period, startDate, endDate);
+    if (!selectedRange) { setPermissionFeed([]); return; }
+    const { from, to } = selectedRange;
+    let alive = true;
+    setLoadingPermissions(true);
+    const base = supabase
+      .from("audit_log")
+      .select("id,user_id,user_name,action,entity_name,created_at,metadata")
+      .eq("company_id", currentCompanyId)
+      .eq("entity_type", "member_permissions")
+      .gte("created_at", from.toISOString())
+      .lte("created_at", to.toISOString())
+      .order("created_at", { ascending: false })
+      .limit(50);
+    const query = userFilter ? base.eq("user_id", userFilter) : base;
+    void query.then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setError("Não foi possível carregar as alterações de permissões.");
+      setPermissionFeed((data ?? []) as PermissionAuditRow[]);
+      setLoadingPermissions(false);
+    });
+    return () => { alive = false; };
+  }, [currentCompanyId, isOwner, period, startDate, endDate, userFilter]);
 
   const totals = useMemo(() => summary.reduce(
     (acc, r) => ({ images: acc.images + r.images, creates: acc.creates + r.creates, updates: acc.updates + r.updates, deletes: acc.deletes + r.deletes }),
@@ -273,6 +327,58 @@ function AuditPage() {
                 </span>
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="rounded-xl border bg-card shadow-sm">
+        <div className="border-b p-4">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <ShieldCheck className="h-4 w-4 text-primary" /> Alterações de permissões
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Quem alterou, para quem e em qual data cada permissão foi concedida, bloqueada ou revogada.
+            O log de permissões é mantido por 7 dias, como o restante da auditoria do sistema.
+          </p>
+        </div>
+        {loadingPermissions ? (
+          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Carregando…</div>
+        ) : permissionFeed.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">
+            Nenhuma alteração de permissão no período selecionado.
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {permissionFeed.map((row) => {
+              const meta = (row.metadata ?? {}) as Record<string, unknown>;
+              const key = (meta.permission_key as string) ?? row.entity_name ?? "";
+              const membershipId = (meta.membership_id as string) ?? "";
+              const allowed = meta.allowed as boolean | undefined;
+              const previous = meta.allowed_anterior as boolean | undefined;
+              const owner = membershipId ? membershipOwners[membershipId] : undefined;
+              return (
+                <li key={row.id} className="flex items-start gap-3 px-4 py-2.5 text-sm">
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
+                  <p className="min-w-0 flex-1">
+                    <span className="font-medium">{row.user_name ?? "Usuário"}</span>{" "}
+                    {PERMISSION_ACTION_LABEL[row.action] ?? row.action}{" "}
+                    <span className="font-medium">{permissionLabel(key)}</span>
+                    {owner ? <span className="text-muted-foreground"> — {owner}</span> : null}
+                    {allowed !== undefined ? (
+                      <span className="text-muted-foreground">
+                        {" "}· {allowed ? "liberada" : "bloqueada"}
+                        {previous !== undefined && previous !== allowed
+                          ? ` (antes: ${previous ? "liberada" : "bloqueada"})`
+                          : ""}
+                      </span>
+                    ) : null}
+                  </p>
+                  <span className="shrink-0 text-xs text-muted-foreground">
+                    {new Date(row.created_at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

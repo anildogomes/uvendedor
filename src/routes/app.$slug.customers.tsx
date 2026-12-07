@@ -2,8 +2,11 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, ArrowLeft } from "lucide-react";
+import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, ArrowLeft, History } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
+import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
+import { CustomerHistoryDialog } from "@/components/crm/customer-history-dialog";
+import { fetchCompany, fetchSellers, type Seller } from "@/lib/crm-commercial";
 import {
   consumeOpenNewCustomerRequest,
   setCustomerFormOpen,
@@ -122,7 +125,11 @@ const EMPTY_CONTACT: ContactForm = { name: "", role: "", birth_date: "", whatsap
 
 function CustomersPage() {
   const { slug } = useParams({ from: "/app/$slug/customers" });
-  const { currentCompanyId, isOwner } = useAuth();
+  const { currentCompanyId, isOwner, user } = useAuth();
+  const { allowed: canManageCrm } = usePermission(PERMISSIONS.MANAGE_CRM);
+  const [timeZone, setTimeZone] = useState("America/Fortaleza");
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [historyCustomer, setHistoryCustomer] = useState<{ id: string; name: string } | null>(null);
   const [contacts, setContacts] = useState<CustomerContact[]>([]);
   const [contactForm, setContactForm] = useState<ContactForm>(EMPTY_CONTACT);
   const [contactEditingId, setContactEditingId] = useState<string | null>(null);
@@ -137,6 +144,9 @@ function CustomersPage() {
       .order("is_default", { ascending: false })
       .order("name")
       .then(({ data }) => { if (data) setPriceLists(data as any); });
+    /* Fuso e vendedores alimentam o histórico comercial do cliente (ETAPA 5 — §9). */
+    void fetchCompany(currentCompanyId).then((company) => setTimeZone(company.timezone));
+    void fetchSellers(currentCompanyId).then((rows) => setSellers(rows));
   }, [currentCompanyId]);
   const [items, setItems] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
@@ -632,10 +642,33 @@ function CustomersPage() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setViewing(null)}>Fechar</Button>
+            {viewing && (
+              <Button
+                variant="outline"
+                onClick={() => setHistoryCustomer({ id: viewing.id, name: viewing.name })}
+              >
+                <History className="mr-2 h-4 w-4" /> Histórico comercial
+              </Button>
+            )}
             {viewing && <Button onClick={() => openEdit(viewing)}><Pencil className="mr-2 h-4 w-4" /> Editar</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Histórico individual do cliente (ETAPA 5 — §9) */}
+      <CustomerHistoryDialog
+        open={!!historyCustomer}
+        onOpenChange={(open) => {
+          if (!open) setHistoryCustomer(null);
+        }}
+        companyId={currentCompanyId ?? ""}
+        customerId={historyCustomer?.id ?? null}
+        customerName={historyCustomer?.name ?? null}
+        timeZone={timeZone}
+        sellers={sellers}
+        currentUserId={user?.id ?? null}
+        canViewAllSellers={canManageCrm || isOwner}
+      />
 
       {/* Formulário (criar/editar) */}
       <Dialog open={openForm} onOpenChange={(o) => { setOpenForm(o); if (!o) closeForm(); }}>

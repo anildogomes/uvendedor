@@ -1,935 +1,2069 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Phone, MessageCircle, MapPin, Calendar as CalendarIcon, CheckCircle2,
-  Clock, AlertTriangle, Plus, Loader2, History, ArrowLeft,
-  LogIn, LogOut as LogOutIcon, Search, Pencil, Trash2, ChevronRight,
+  ArrowDownUp,
+  ArrowLeft,
+  CalendarClock,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
+  History,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+  Target,
+  TrendingUp,
+  UserPlus,
+  Users,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
 import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AgendaPanel, FollowUpPanel } from "@/components/crm/agenda-panels";
+import { AtendimentoForm } from "@/components/crm/atendimento-form";
+import { AtendimentoDetail } from "@/components/crm/atendimento-detail";
+import { CancelarForm } from "@/components/crm/cancelar-form";
+import { CompromissoDetail } from "@/components/crm/compromisso-detail";
+import { ProgramarRetornoDialog } from "@/components/crm/programar-retorno-dialog";
+import { ProspectForm } from "@/components/crm/prospect-form";
+import { ProspectPanel } from "@/components/crm/prospect-panel";
+import { ProspectDetail } from "@/components/crm/prospect-detail";
+import { ProspectStageDialog } from "@/components/crm/prospect-stage-dialog";
+import { ProspectConvertDialog } from "@/components/crm/prospect-convert-dialog";
+import { ProspectScheduleDialog } from "@/components/crm/prospect-schedule-dialog";
+import { CustomerHistoryDialog } from "@/components/crm/customer-history-dialog";
+import { CommercialTimeline } from "@/components/crm/commercial-timeline";
+import { AlertsCenter } from "@/components/crm/alerts-center";
+import { ManagementDashboardPanel } from "@/components/crm/management-dashboard";
+import { ReagendarForm } from "@/components/crm/reagendar-form";
+import { RetornoPrompt } from "@/components/crm/retorno-prompt";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from "@/components/ui/dialog";
+  consumeOpenCrmFormRequest,
+  setCrmFormOpen,
+  subscribeOpenCrmForm,
+} from "@/lib/crm-form-bridge";
 import {
-  Table, TableHeader, TableBody, TableRow, TableHead, TableCell,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+  ConditionRow,
+  SegmentedControl,
+  filterCardClass,
+  filterTriggerClass,
+} from "@/components/filter-panel-primitives";
 import { cn } from "@/lib/utils";
+import {
+  CHANNEL_LABEL,
+  CHANNEL_OPTIONS,
+  EMPTY_INDICATORS,
+  EMPTY_PROSPECT_INDICATORS,
+  PERIODO_OPTIONS,
+  PROSPECT_ORIGIN_OPTIONS,
+  PROSPECT_STATUS_LABEL,
+  PROXIMIDADE_MINUTOS,
+  RESULT_LABEL,
+  RESULT_OPTIONS,
+  SELLER_TYPE_LABEL,
+  SITUACAO_OPTIONS,
+  STATUS_LABEL,
+  agendaWindow,
+  cancelAppointment,
+  defaultFilters,
+  defaultProspectFilters,
+  fetchAlertCenter,
+  fetchAppointmentById,
+  fetchAppointments,
+  fetchClassifications,
+  fetchCommercialTimeline,
+  fetchCompany,
+  fetchCrmIndicators,
+  fetchCustomerInteractions,
+  fetchFollowUpBuckets,
+  fetchFollowUpsOf,
+  fetchLastCompletedByCustomer,
+  fetchProspectIndicators,
+  fetchProspectOverview,
+  fetchProspectOverviewById,
+  fetchProspects,
+  fetchSellers,
+  fmtDate,
+  fmtTime,
+  isSuccessfulContact,
+  localDate,
+  localPeriodBounds,
+  markAlertViewed,
+  registerContact,
+  syncAlerts,
+  type AgendaView,
+  type Appointment,
+  type CrmAlertCenterItem,
+  type CrmFilters,
+  type CrmIndicators,
+  type CustomerInteraction,
+  type FollowUpBuckets,
+  type PeriodoFilter,
+  type Prospect,
+  type ProspectIndicators,
+  type ProspectListFilters,
+  type ProspectOverview,
+  type Seller,
+  type TimelineEvent,
+} from "@/lib/crm-commercial";
 
 export const Route = createFileRoute("/app/$slug/atendimentos")({
-  head: () => ({ meta: [
-    { title: "Agendamentos — Uvendedor" },
-    { name: "description", content: "Acompanhe contatos, retornos e visitas dos seus clientes no CRM Uvendedor." },
-    { property: "og:title", content: "Agendamentos — Uvendedor" },
-    { property: "og:description", content: "Acompanhamento de contatos, retornos e visitas no CRM Uvendedor." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary" },
-  ] }),
-  component: AtendimentosPage,
+  head: () => ({
+    meta: [
+      { title: "Agendamentos — Uvendedor" },
+      {
+        name: "description",
+        content: "Gerencie atendimentos, compromissos e retornos comerciais do Uvendedor.",
+      },
+      { property: "og:title", content: "Agendamentos — Uvendedor" },
+      {
+        property: "og:description",
+        content: "CRM comercial do Uvendedor: atendimentos, agenda e follow-ups.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: AgendamentosPage,
 });
 
-/* ---------- Types & constants ---------- */
+type TabKey =
+  | "visao"
+  | "agenda"
+  | "atendimentos"
+  | "followup"
+  | "prospec"
+  | "historico"
+  /* ETAPA 6 — central de alertas e painel gerencial. */
+  | "alertas"
+  | "desempenho";
 
-type SType = "venda" | "financeiro" | "suporte" | "prospeccao";
-type SChannel = "telefone" | "whatsapp" | "presencial_interno" | "presencial_externo";
-type SStatus = "aberto" | "em_andamento" | "aguardando_retorno" | "concluido";
-type SResult = "sem_resposta" | "interessado" | "negociando" | "venda_concluida" | "nao_interessado";
+const PAGE_SIZE = 20;
 
-type Interaction = {
-  id: string;
-  company_id: string;
-  customer_id: string | null;
-  prospect_name: string | null;
-  prospect_phone: string | null;
-  type: SType;
-  channel: SChannel;
-  status: SStatus;
-  result: SResult | null;
-  subject: string | null;
-  description: string | null;
-  assigned_to: string | null;
-  created_by: string | null;
-  last_contact_at: string | null;
-  scheduled_at: string | null;
-  completed_at: string | null;
-  visit_address: string | null;
-  check_in_at: string | null;
-  check_out_at: string | null;
-  visit_notes: string | null;
-  created_at: string;
-  updated_at: string;
+const TAB_TIPO: Record<TabKey, CrmFilters["tipo"]> = {
+  visao: "todos",
+  /* A agenda e o follow-up trabalham com compromissos (agendamentos e
+     retornos); o conceito é filtrado dentro de cada tela. */
+  agenda: "todos",
+  atendimentos: "atendimento",
+  followup: "todos",
+  prospec: "todos",
+  historico: "atendimento",
+  /* A central de alertas e o painel gerencial têm escopo próprio
+     (visibilidade validada na RPC do banco). */
+  alertas: "todos",
+  desempenho: "todos",
 };
 
-type Customer = { id: string; name: string; phone: string | null };
+/** Conceitos exibidos na agenda (§1/§2). */
+const AGENDA_TIPO_OPTIONS: { value: CrmFilters["tipo"]; label: string }[] = [
+  { value: "todos", label: "Todos os compromissos" },
+  { value: "agendamento", label: "Agendamentos" },
+  { value: "follow_up", label: "Retornos (follow-up)" },
+];
 
-const TYPE_LABEL: Record<SType, string> = {
-  venda: "Venda", financeiro: "Financeiro", suporte: "Suporte", prospeccao: "Prospecção",
-};
-const CHANNEL_LABEL: Record<SChannel, string> = {
-  telefone: "Telefone", whatsapp: "WhatsApp",
-  presencial_interno: "Presencial (interno)", presencial_externo: "Presencial (externo)",
-};
-const STATUS_LABEL: Record<SStatus, string> = {
-  aberto: "Aberto", em_andamento: "Em andamento",
-  aguardando_retorno: "Aguardando retorno", concluido: "Concluído",
-};
-const RESULT_LABEL: Record<SResult, string> = {
-  sem_resposta: "Sem resposta", interessado: "Interessado", negociando: "Negociando",
-  venda_concluida: "Venda concluída", nao_interessado: "Não interessado",
-};
-
-/* ---------- Utils ---------- */
-
-const onlyDigits = (s: string) => s.replace(/\D+/g, "");
-const fmtDateTime = (iso: string | null) => {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
-};
-const fmtDate = (iso: string | null) => {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR");
-};
-const startOfToday = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
-const endOfToday = () => { const d = new Date(); d.setHours(23,59,59,999); return d; };
-const isOverdue = (i: Interaction) =>
-  i.status !== "concluido" && !!i.scheduled_at && new Date(i.scheduled_at) < new Date();
-const daysAgo = (iso: string | null) => {
-  if (!iso) return 0;
-  return Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 86400000));
+/** Estado do aviso "deseja agendar um novo retorno?" (§7). */
+type RetornoPromptState = {
+  open: boolean;
+  /** Atendimento que acabou de ser registrado. */
+  interactionId: string;
+  /** Compromisso de origem (concluído ou mantido como pendente). */
+  originId: string;
+  /** O contato foi efetivamente realizado? */
+  sucesso: boolean;
+  channel: string | null;
+  objective: string | null;
 };
 
-const statusVariant = (i: Interaction): "default" | "secondary" | "destructive" | "outline" => {
-  if (i.status === "concluido") return "default";
-  if (isOverdue(i)) return "destructive";
-  if (i.status === "aguardando_retorno") return "secondary";
-  return "outline";
-};
-const statusClass = (i: Interaction) => {
-  if (i.status === "concluido") return "bg-emerald-500 hover:bg-emerald-500 text-white";
-  if (isOverdue(i)) return "";
-  if (i.status === "aguardando_retorno") return "bg-amber-500 hover:bg-amber-500 text-white";
-  return "";
-};
+/** Compromissos comercializados: agendamentos e retornos (§1/§3). */
+const COMPROMISSOS = ["agendamento", "follow_up"];
 
-/* ---------- Page ---------- */
+/** Etapas do funil de prospecção (§3) — filtro da listagem (§7). */
+const PROSPECT_STAGE_OPTIONS = [
+  { value: "todos", label: "Todas as etapas" },
+  { value: "novo", label: PROSPECT_STATUS_LABEL.novo },
+  { value: "primeiro_contato", label: PROSPECT_STATUS_LABEL.primeiro_contato },
+  { value: "em_negociacao", label: PROSPECT_STATUS_LABEL.em_negociacao },
+  { value: "aguardando_retorno", label: PROSPECT_STATUS_LABEL.aguardando_retorno },
+  { value: "convertido", label: PROSPECT_STATUS_LABEL.convertido },
+  { value: "perdidas", label: "Perdidas / sem interesse" },
+];
 
-function AtendimentosPage() {
+/** Situação do retorno do prospect (§7). */
+const PROSPECT_FOLLOWUP_OPTIONS = [
+  { value: "todos", label: "Todos" },
+  { value: "vencido", label: "Com retorno vencido" },
+  { value: "sem_proximo_contato", label: "Sem próximo contato" },
+];
+
+function useDebounced<T>(value: T, delay = 350) {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(value), delay);
+    return () => window.clearTimeout(timer);
+  }, [value, delay]);
+  return debounced;
+}
+
+function periodWindow(timeZone: string, periodo: CrmFilters["periodo"]) {
+  if (periodo === "todos") return null;
+  return localPeriodBounds(
+    timeZone,
+    periodo === "hoje" ? "dia" : periodo === "semana" ? "semana" : "mes",
+  );
+}
+
+function AgendamentosPage() {
   const { slug } = useParams({ from: "/app/$slug/atendimentos" });
-  const { currentCompanyId, user, isOwner } = useAuth();
-  const { allowed: canDelete } = usePermission(PERMISSIONS.DELETE_INTERACTIONS);
-  const canDeleteInteractions = isOwner || canDelete;
+  const { user, currentCompanyId } = useAuth();
+  const { allowed: canManageCrm } = usePermission(PERMISSIONS.MANAGE_CRM);
 
+  const [timeZone, setTimeZone] = useState("America/Fortaleza");
+  const [sellers, setSellers] = useState<Seller[]>([]);
+  const [classifications, setClassifications] = useState<
+    { categoria: string; codigo: string; ordem: number; rotulo: string; valor: string }[]
+  >([]);
+  const [filters, setFilters] = useState<CrmFilters>(() => defaultFilters(""));
+  const [tab, setTab] = useState<TabKey>("visao");
+  const [page, setPage] = useState(0);
 
-  const [items, setItems] = useState<Interaction[]>([]);
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  /* Estado da agenda (ETAPA 4 — §1): visão, âncora de navegação e escopo. */
+  const [agendaView, setAgendaView] = useState<AgendaView>("dia");
+  const [agendaAnchor, setAgendaAnchor] = useState("");
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
 
-  // Filters
-  const [q, setQ] = useState("");
-  const [typeF, setTypeF] = useState<"all" | SType>("all");
-  const [channelF, setChannelF] = useState<"all" | SChannel>("all");
-  const [statusF, setStatusF] = useState<"all" | SStatus | "vencido">("all");
-  const [periodF, setPeriodF] = useState<"all" | "today" | "week" | "month">("all");
+  const [indicators, setIndicators] = useState<CrmIndicators>(EMPTY_INDICATORS);
+  const [loadingIndicators, setLoadingIndicators] = useState(true);
 
-  // Dialogs
-  const [editing, setEditing] = useState<Interaction | null>(null);
-  const [openNew, setOpenNew] = useState(false);
-  const [timelineCustomer, setTimelineCustomer] = useState<Customer | null>(null);
+  const [agendaRows, setAgendaRows] = useState<Appointment[]>([]);
+  const [agendaCount, setAgendaCount] = useState(0);
+  const [atendRows, setAtendRows] = useState<CustomerInteraction[]>([]);
+  const [atendCount, setAtendCount] = useState(0);
+  const [followRows, setFollowRows] = useState<Appointment[]>([]);
+  const [agendaOverdue, setAgendaOverdue] = useState<Appointment[]>([]);
+  const [followBuckets, setFollowBuckets] = useState<FollowUpBuckets | null>(null);
+  const [lastCompleted, setLastCompleted] = useState<Record<string, CustomerInteraction>>({});
+  const [histRows, setHistRows] = useState<CustomerInteraction[]>([]);
+  const [histCount, setHistCount] = useState(0);
+  const [prospects, setProspects] = useState<Prospect[]>([]);
 
-  const load = useCallback(async () => {
-    if (!currentCompanyId) return;
-    setLoading(true);
-    const [intsRes, custRes] = await Promise.all([
-      supabase
-        .from("service_interactions" as any)
-        .select("*")
-        .eq("company_id", currentCompanyId)
-        .order("scheduled_at", { ascending: true, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .limit(2000),
-      supabase
-        .from("customers")
-        .select("id, name, phone")
-        .eq("company_id", currentCompanyId)
-        .order("name"),
-    ]);
-    if (intsRes.error) toast.error(intsRes.error.message);
-    setItems(((intsRes.data as any) ?? []) as Interaction[]);
-    setCustomers(((custRes.data as any) ?? []) as Customer[]);
-    setLoading(false);
-  }, [currentCompanyId]);
+  /* ETAPA 5 — prospecções e histórico comercial (§1, §3, §7, §8, §9, §11) */
+  const [prospectFilters, setProspectFilters] = useState<ProspectListFilters>(() =>
+    defaultProspectFilters(""),
+  );
+  const [prospectRows, setProspectRows] = useState<ProspectOverview[]>([]);
+  const [prospectTotal, setProspectTotal] = useState(0);
+  const [prospectPage, setProspectPage] = useState(0);
+  const [loadingProspects, setLoadingProspects] = useState(false);
+  const [prospectIndicators, setProspectIndicators] = useState<ProspectIndicators>(
+    EMPTY_PROSPECT_INDICATORS,
+  );
+  const [loadingProspectIndicators, setLoadingProspectIndicators] = useState(false);
+  const [timelineRows, setTimelineRows] = useState<TimelineEvent[]>([]);
+  const [timelineTotal, setTimelineTotal] = useState(0);
+  const [timelinePage, setTimelinePage] = useState(0);
+  const [timelineOrder, setTimelineOrder] = useState<"asc" | "desc">("desc");
+  const [selectedProspect, setSelectedProspect] = useState<ProspectOverview | null>(null);
+  const [prospectDetailOpen, setProspectDetailOpen] = useState(false);
+  const [editingProspect, setEditingProspect] = useState<ProspectOverview | null>(null);
+  const [stageDialogOpen, setStageDialogOpen] = useState(false);
+  const [convertDialogOpen, setConvertDialogOpen] = useState(false);
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [attendeeProspect, setAttendeeProspect] = useState<ProspectOverview | null>(null);
+  const [historyCustomer, setHistoryCustomer] = useState<{ id: string; name: string } | null>(null);
+  const [followUpMap, setFollowUpMap] = useState<Record<string, Appointment>>({});
+  const [loadingRows, setLoadingRows] = useState(false);
 
-  useEffect(() => { load(); }, [load]);
+  /* ETAPA 6 — central de alertas (§1) e painel gerencial (§3). */
+  const [alerts, setAlerts] = useState<CrmAlertCenterItem[]>([]);
+  const [loadingAlerts, setLoadingAlerts] = useState(false);
+  const [refreshingAlerts, setRefreshingAlerts] = useState(false);
 
-  const custMap = useMemo(() => {
-    const m: Record<string, Customer> = {};
-    customers.forEach((c) => { m[c.id] = c; });
-    return m;
-  }, [customers]);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<CustomerInteraction | null>(null);
+  const [editingFollowUp, setEditingFollowUp] = useState<Appointment | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailRow, setDetailRow] = useState<CustomerInteraction | null>(null);
+  const [detailFollowUp, setDetailFollowUp] = useState<Appointment | null>(null);
+  const [prospectFormOpen, setProspectFormOpen] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const nameOf = (i: Interaction) =>
-    (i.customer_id && custMap[i.customer_id]?.name) || i.prospect_name || "—";
-  const phoneOf = (i: Interaction) =>
-    (i.customer_id && custMap[i.customer_id]?.phone) || i.prospect_phone || "";
+  /* Compromissos (ETAPA 4 — §7/§8/§9/§10). */
+  const [compromissoOpen, setCompromissoOpen] = useState(false);
+  const [compromissoRow, setCompromissoRow] = useState<Appointment | null>(null);
+  const [reagendarRow, setReagendarRow] = useState<Appointment | null>(null);
+  const [cancelarRow, setCancelarRow] = useState<Appointment | null>(null);
+  const [originAppointment, setOriginAppointment] = useState<Appointment | null>(null);
+  const [retornoPrompt, setRetornoPrompt] = useState<RetornoPromptState | null>(null);
+  const [novoRetornoOpen, setNovoRetornoOpen] = useState(false);
 
-  /* ---------- Filtering ---------- */
+  const debouncedSearch = useDebounced(filters.q);
+  const debouncedProspectSearch = useDebounced(prospectFilters.q);
+  const companyId = currentCompanyId ?? "";
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    const sToday = startOfToday(); const eToday = endOfToday();
-    const weekEnd = new Date(eToday); weekEnd.setDate(weekEnd.getDate() + 7);
-    const monthEnd = new Date(eToday); monthEnd.setDate(monthEnd.getDate() + 30);
+  /* Escopo efetivo dos filtros: "Meu calendário" (§2) restringe ao
+     vendedor autenticado; os demais filtros valem para todas as abas. */
+  const effectiveFilters = useMemo<CrmFilters>(() => {
+    const vendedor = onlyMine ? (user?.id ?? "todos") : filters.vendedor;
+    return { ...filters, vendedor };
+  }, [filters, onlyMine, user?.id]);
 
-    return items.filter((i) => {
-      if (typeF !== "all" && i.type !== typeF) return false;
-      if (channelF !== "all" && i.channel !== channelF) return false;
-      if (statusF === "vencido") { if (!isOverdue(i)) return false; }
-      else if (statusF !== "all" && i.status !== statusF) return false;
+  const resultOptions = useMemo(() => {
+    const fromDb = classifications
+      .filter((c) => c.categoria === "resultado")
+      .sort((a, b) => a.ordem - b.ordem);
+    if (fromDb.length) return fromDb.map((c) => ({ value: c.valor, label: c.rotulo }));
+    return RESULT_OPTIONS;
+  }, [classifications]);
 
-      if (periodF !== "all") {
-        const ref = i.scheduled_at ? new Date(i.scheduled_at) : null;
-        if (!ref) return false;
-        if (periodF === "today" && (ref < sToday || ref > eToday)) return false;
-        if (periodF === "week" && (ref < sToday || ref > weekEnd)) return false;
-        if (periodF === "month" && (ref < sToday || ref > monthEnd)) return false;
-      }
-      if (term) {
-        const hay = `${nameOf(i)} ${i.subject ?? ""} ${i.description ?? ""}`.toLowerCase();
-        if (!hay.includes(term)) return false;
-      }
-      return true;
+  /* ---------- Carga inicial: empresa, vendedores e dicionário ---------- */
+  useEffect(() => {
+    if (!companyId) return;
+    let disposed = false;
+    void fetchCompany(companyId).then((company) => {
+      if (disposed) return;
+      setTimeZone(company.timezone);
+      /* A âncora da agenda segue o fuso da empresa (§4). */
+      setAgendaAnchor((prev) => prev || localDate(company.timezone));
     });
-  }, [items, q, typeF, channelF, statusF, periodF, custMap]);
+    void fetchSellers(companyId).then((rows) => {
+      if (!disposed) setSellers(rows);
+    });
+    void fetchClassifications().then((rows) => {
+      if (!disposed) setClassifications(rows);
+    });
+    /* A lista de prospecções alimenta o seletor do formulário de
+       atendimento (ETAPA 3) — o prospect é uma opção de cliente em
+      _trânsito, sem duplicar o cadastro de clientes. */
+    void fetchProspects({ companyId, limit: 200 }).then((res) => {
+      if (!disposed) setProspects(res.rows);
+    });
+    setFilters((prev) => ({ ...prev, companyId }));
+    return () => {
+      disposed = true;
+    };
+  }, [companyId]);
 
-  /* ---------- KPIs ---------- */
+  /* ---------- Indicadores ---------- */
+  const loadIndicators = useCallback(async () => {
+    if (!companyId) return;
+    setLoadingIndicators(true);
+    const data = await fetchCrmIndicators(companyId, timeZone, effectiveFilters);
+    setIndicators(data);
+    setLoadingIndicators(false);
+  }, [companyId, timeZone, effectiveFilters]);
 
-  const kpis = useMemo(() => {
-    const sToday = startOfToday(); const eToday = endOfToday();
-    const todayCount = items.filter((i) =>
-      i.scheduled_at && new Date(i.scheduled_at) >= sToday && new Date(i.scheduled_at) <= eToday
-    ).length;
-    const overdue = items.filter(isOverdue).length;
-    const future = items.filter((i) =>
-      i.status !== "concluido" && i.scheduled_at && new Date(i.scheduled_at) > eToday
-    ).length;
-    const visitsToday = items.filter((i) =>
-      i.channel === "presencial_externo" &&
-      i.scheduled_at && new Date(i.scheduled_at) >= sToday && new Date(i.scheduled_at) <= eToday
-    ).length;
-    return { todayCount, overdue, future, visitsToday };
-  }, [items]);
+  useEffect(() => {
+    void loadIndicators();
+  }, [loadIndicators]);
 
-  /* ---------- Actions ---------- */
+  /* ---------- Listagens (filtros e paginação aplicados no banco) ---------- */
+  const loadRows = useCallback(async () => {
+    if (!companyId) return;
+    setLoadingRows(true);
+    const offset = page * PAGE_SIZE;
+    const base = effectiveFilters;
+    const window = periodWindow(timeZone, base.periodo);
 
-  const completeOne = async (id: string) => {
-    const { error } = await supabase.from("service_interactions" as any)
-      .update({ status: "concluido", completed_at: new Date().toISOString(), last_contact_at: new Date().toISOString() })
-      .eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Agendamento concluído.");
-    load();
+    try {
+      if (tab === "agenda") {
+        /* A agenda consulta apenas a janela visionada (dia, semana ou mês) —
+           nunca o histórico inteiro (§12). Os vencidos vêm em uma consulta
+           à parte, sem limite de data, para nunca sumirem da tela (§5). */
+        const recordKinds = base.tipo === "todos" ? COMPROMISSOS : [base.tipo];
+        const agenda = await fetchAppointments({
+          filters: { ...base, tipo: "todos" },
+          window: agendaWindow(timeZone, agendaView, agendaAnchor || localDate(timeZone)),
+          recordKinds,
+          limit: 400,
+          count: true,
+          order: "asc",
+        });
+        setAgendaRows(agenda.rows);
+        setAgendaCount(agenda.count);
+
+        const vencidos = await fetchAppointments({
+          filters: { ...base, tipo: "todos", situacao: "vencido" },
+          recordKinds,
+          limit: 100,
+          order: "asc",
+        });
+        setAgendaOverdue(vencidos.rows);
+      } else if (tab === "followup") {
+        /* Os cinco agrupamentos são cinco consultas ao banco (janela +
+           situação); o "último atendimento" do cliente vem em lote (§12). */
+        const buckets = await fetchFollowUpBuckets({
+          filters: { ...base, tipo: "todos" },
+          timeZone,
+          limit: 60,
+          recordKinds: COMPROMISSOS,
+        });
+        setFollowBuckets(buckets);
+        const customerIds: string[] = [];
+        (Object.keys(buckets) as (keyof FollowUpBuckets)[]).forEach((key) => {
+          buckets[key].rows.forEach((row) => {
+            if (row.customer_id) customerIds.push(row.customer_id);
+          });
+        });
+        setLastCompleted(await fetchLastCompletedByCustomer(customerIds));
+      } else if (tab === "atendimentos") {
+        const { rows, count } = await fetchCustomerInteractions({
+          filters: base,
+          window,
+          limit: PAGE_SIZE,
+          offset,
+          count: true,
+          order: "desc",
+        });
+        setAtendRows(rows);
+        setAtendCount(count);
+        const followUps = await fetchFollowUpsOf(rows.map((r) => r.id));
+        const map: Record<string, Appointment> = {};
+        followUps.forEach((f) => {
+          if (f.follow_up_of) map[f.follow_up_of] = f;
+        });
+        setFollowUpMap(map);
+      } else if (tab === "historico" || tab === "prospec") {
+        /* A linha do tempo comercial (§8) e a listagem de prospecções
+           (§7) têm consultas próprias — carregadas nos efeitos
+           dedicados abaixo. */
+      } else if (tab === "alertas" || tab === "desempenho") {
+        /* A central de alertas (§1) e o painel gerencial (§3) têm
+           consultas próprias e agregadas — carregadas nos efeitos
+           dedicados abaixo. Nada é carregado aqui para não duplicar
+           consultas nem carregar históricos integrais (§10). */
+      } else {
+        // VISÃO GERAL: compromissos de hoje e pendentes
+        const hoje = localPeriodBounds(timeZone, "dia");
+        const { rows: today } = await fetchAppointments({
+          filters: { ...base, tipo: "todos", situacao: "todos" },
+          window: { start: hoje.start, end: hoje.end },
+          limit: 8,
+          order: "asc",
+        });
+        setAgendaRows(today);
+        const { rows: pending } = await fetchAppointments({
+          filters: { ...base, tipo: "todos", situacao: "pendente" },
+          window: null,
+          limit: 8,
+          order: "asc",
+        });
+        setFollowRows(pending);
+      }
+    } catch (err) {
+      console.error("[CRM] Erro ao carregar a listagem:", err);
+      toast.error(err instanceof Error ? err.message : "Não foi possível carregar os registros.");
+    } finally {
+      setLoadingRows(false);
+    }
+  }, [
+    companyId,
+    effectiveFilters,
+    page,
+    tab,
+    timeZone,
+    debouncedSearch,
+    agendaView,
+    agendaAnchor,
+  ]);
+
+  useEffect(() => {
+    void loadRows();
+  }, [loadRows]);
+
+  /* ---------- ETAPA 5 — listagem de prospecções (§7) ---------- */
+  const prospectQueryFilters = useMemo<ProspectListFilters>(
+    () => ({ ...prospectFilters, q: debouncedProspectSearch }),
+    [prospectFilters, debouncedProspectSearch],
+  );
+
+  const loadProspectRows = useCallback(async () => {
+    if (!companyId) return;
+    setLoadingProspects(true);
+    try {
+      const { rows, count } = await fetchProspectOverview({
+        filters: prospectQueryFilters,
+        limit: PAGE_SIZE,
+        offset: prospectPage * PAGE_SIZE,
+        count: true,
+      });
+      setProspectRows(rows);
+      setProspectTotal(count);
+    } catch (err) {
+      console.error("[CRM] Erro ao carregar as prospecções:", err);
+      toast.error(
+        err instanceof Error ? err.message : "Não foi possível carregar as prospecções.",
+      );
+    } finally {
+      setLoadingProspects(false);
+    }
+  }, [companyId, prospectQueryFilters, prospectPage]);
+
+  const loadProspectIndicators = useCallback(async () => {
+    if (!companyId) return;
+    setLoadingProspectIndicators(true);
+    try {
+      const data = await fetchProspectIndicators(prospectQueryFilters, timeZone);
+      setProspectIndicators(data);
+    } finally {
+      setLoadingProspectIndicators(false);
+    }
+  }, [companyId, prospectQueryFilters, timeZone]);
+
+  useEffect(() => {
+    void loadProspectRows();
+  }, [loadProspectRows]);
+
+  useEffect(() => {
+    void loadProspectIndicators();
+  }, [loadProspectIndicators]);
+
+  /* ---------- ETAPA 5 — linha do tempo comercial (§8) ---------- */
+  const loadTimeline = useCallback(async () => {
+    if (!companyId) return;
+    setLoadingRows(true);
+    try {
+      const { rows, count } = await fetchCommercialTimeline({
+        companyId,
+        vendedor: onlyMine ? (user?.id ?? "todos") : effectiveFilters.vendedor,
+        canal: effectiveFilters.canal,
+        resultado: effectiveFilters.resultado,
+        window: periodWindow(timeZone, effectiveFilters.periodo),
+        limit: PAGE_SIZE,
+        offset: timelinePage * PAGE_SIZE,
+        count: true,
+        order: timelineOrder,
+      });
+      setTimelineRows(rows);
+      setTimelineTotal(count);
+    } catch (err) {
+      console.error("[CRM] Erro ao carregar o histórico comercial:", err);
+      toast.error(err instanceof Error ? err.message : "Não foi possível carregar o histórico.");
+    } finally {
+      setLoadingRows(false);
+    }
+  }, [
+    companyId,
+    onlyMine,
+    user?.id,
+    effectiveFilters,
+    timeZone,
+    timelinePage,
+    timelineOrder,
+  ]);
+
+  useEffect(() => {
+    void loadTimeline();
+  }, [loadTimeline]);
+
+  /* ---------- ETAPA 6 — central de alertas (§1) ----------
+     Os alertas são materializados no banco pela RPC `crm_sync_alerts`
+     (sem duplicar: `dedupe_key` por compromisso/prospecção) e lidos pela
+     RPC `crm_alerts_center`, que aplica a visibilidade por perfil.
+     A sincronização roda apenas na aba de alertas e sob demanda —
+     sem polling excessivo. */
+  const loadAlerts = useCallback(
+    async (sincronizar = false) => {
+      if (!companyId) return;
+      if (sincronizar) setRefreshingAlerts(true);
+      else setLoadingAlerts(true);
+      try {
+        if (sincronizar) {
+          await syncAlerts(companyId, PROXIMIDADE_MINUTOS);
+        }
+        setAlerts(await fetchAlertCenter(companyId));
+      } catch (err) {
+        console.error("[CRM] Erro ao carregar a central de alertas:", err);
+        toast.error(
+          err instanceof Error ? err.message : "Não foi possível carregar os alertas.",
+        );
+      } finally {
+        setLoadingAlerts(false);
+        setRefreshingAlerts(false);
+      }
+    },
+    [companyId],
+  );
+
+  useEffect(() => {
+    if (tab !== "alertas") return;
+    void loadAlerts(false);
+  }, [tab, loadAlerts]);
+
+  /* ---------- Atualização em tempo real (sem recarregar a aplicação) ---------- */
+  const refreshRef = useRef<() => void>(() => {});
+  refreshRef.current = () => {
+    void loadIndicators();
+    void loadRows();
   };
 
-  const checkIn = async (id: string) => {
-    const { error } = await supabase.from("service_interactions" as any)
-      .update({ check_in_at: new Date().toISOString(), status: "em_andamento" })
-      .eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Check-in registrado.");
-    load();
-  };
-  const checkOut = async (id: string) => {
-    const { error } = await supabase.from("service_interactions" as any)
-      .update({ check_out_at: new Date().toISOString() })
-      .eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Check-out registrado.");
-    load();
-  };
+  useEffect(() => {
+    if (!companyId) return;
+    const channel = supabase
+      .channel(`crm-agenda-${companyId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "service_interactions",
+          filter: `company_id=eq.${companyId}`,
+        },
+        () => refreshRef.current(),
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "crm_prospects",
+          filter: `company_id=eq.${companyId}`,
+        },
+        () => refreshRef.current(),
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [companyId]);
 
-  const removeOne = async (id: string) => {
-    if (!canDeleteInteractions) {
-      toast.error("Você não tem permissão para excluir agendamentos.");
+  /* ---------- Relógio do vencimento (§4/§6) ----------
+     A situação vencida é derivada do relógio atual; o ticker mantém a agenda
+     e o follow-up em dia sem depender de atualização manual nem apenas do
+     realtime. */
+  useEffect(() => {
+    const timer = window.setInterval(() => refreshRef.current(), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  /* ---------- Ponte com o cabeçalho do CRM (abertura dos formulários) ---------- */
+  useEffect(() => {
+    const handleRequest = () => {
+      if (consumeOpenCrmFormRequest("atendimento")) openNewAtendimento();
+      if (consumeOpenCrmFormRequest("prospeccao")) setProspectFormOpen(true);
+    };
+    handleRequest();
+    return subscribeOpenCrmForm(handleRequest);
+  }, []);
+
+  /* Estado dos formulários para quem consulta a ponte. */
+  useEffect(() => {
+    setCrmFormOpen("atendimento", formOpen);
+  }, [formOpen]);
+  useEffect(() => {
+    setCrmFormOpen("prospeccao", prospectFormOpen);
+  }, [prospectFormOpen]);
+
+  /* ---------- Ações ---------- */
+  function updateFilter<K extends keyof CrmFilters>(key: K, value: CrmFilters[K]) {
+    setFilters((prev) => ({ ...prev, [key]: value }));
+    setPage(0);
+  }
+
+  function goToTab(next: TabKey) {
+    setTab(next);
+    setPage(0);
+    setProspectPage(0);
+    setTimelinePage(0);
+    setFilters((prev) => ({ ...prev, tipo: TAB_TIPO[next] }));
+  }
+
+  function openNewAtendimento() {
+    setEditing(null);
+    setEditingFollowUp(null);
+    setFormOpen(true);
+  }
+
+  async function openAtendimentoDetail(row: CustomerInteraction) {
+    setDetailRow(row);
+    setDetailFollowUp(null);
+    setDetailOpen(true);
+    if (row.next_appointment_id) {
+      const followUp = await fetchAppointmentById(row.next_appointment_id);
+      setDetailFollowUp(followUp);
+    }
+  }
+
+  function startEditing(row: CustomerInteraction, followUp: Appointment | null) {
+    setEditing(row);
+    setEditingFollowUp(followUp);
+    setDetailOpen(false);
+    setFormOpen(true);
+  }
+
+  function afterChange() {
+    void loadIndicators();
+    void loadRows();
+    void loadProspectRows();
+    void loadProspectIndicators();
+    void loadTimeline();
+    if (tab === "alertas") void loadAlerts(false);
+  }
+
+  /* ---------- ETAPA 6 — ações da central de alertas (§1) ---------- */
+
+  /** Abre o compromisso relacionado ao alerta (compromissos e retornos). */
+  async function openAlertInteraction(interactionId: string) {
+    const row = await fetchAppointmentById(interactionId);
+    if (!row) {
+      toast.info("Este registro não está mais disponível.");
       return;
     }
-    if (!confirm("Excluir este agendamento? Esta ação não pode ser desfeita.")) return;
-    const { error } = await supabase.from("service_interactions" as any).delete().eq("id", id);
-    if (error) return toast.error(error.message);
-    toast.success("Agendamento excluído.");
-    load();
-  };
+    openCompromisso(row);
+  }
 
+  /** Abre a prospecção relacionada ao alerta. */
+  async function openAlertProspect(prospectId: string) {
+    const row = await fetchProspectOverviewById(companyId, prospectId);
+    if (!row) {
+      toast.info("Esta prospecção não está mais disponível.");
+      return;
+    }
+    openProspectDetail(row);
+  }
 
-  const whatsappLink = (phone: string, name: string, subject: string) => {
-    const digits = onlyDigits(phone);
-    if (!digits) return null;
-    const intl = digits.startsWith("55") ? digits : `55${digits}`;
-    const msg = `Olá ${name || ""}, estou entrando em contato sobre ${subject || "seu atendimento"}.`;
-    return `https://wa.me/${intl}?text=${encodeURIComponent(msg)}`;
-  };
+  /**
+   * Marca o alerta como visto (ou desfaz). Apenas estado de leitura:
+   * NÃO conclui o compromisso nem altera a etapa da prospecção.
+   */
+  async function toggleAlertViewed(alert: CrmAlertCenterItem, viewed: boolean) {
+    try {
+      await markAlertViewed(companyId, alert.id, viewed);
+      setAlerts((prev) =>
+        prev.map((row) =>
+          row.id === alert.id
+            ? { ...row, viewed_at: viewed ? new Date().toISOString() : null }
+            : row,
+        ),
+      );
+      toast.success(
+        viewed
+          ? "Alerta marcado como visto. O compromisso continua pendente."
+          : "Alerta marcado como não visto.",
+      );
+    } catch (err) {
+      console.error("[CRM] Erro ao marcar o alerta como visto:", err);
+      toast.error(
+        err instanceof Error ? err.message : "Não foi possível marcar o alerta como visto.",
+      );
+    }
+  }
 
-  const visits = filtered.filter((i) => i.channel === "presencial_externo");
-  const overdueList = filtered.filter(isOverdue);
-  const agendaToday = filtered.filter((i) => {
-    if (!i.scheduled_at) return false;
-    const d = new Date(i.scheduled_at);
-    return d >= startOfToday() && d <= endOfToday();
-  });
-  const agendaNext = filtered.filter((i) => {
-    if (!i.scheduled_at || i.status === "concluido") return false;
-    return new Date(i.scheduled_at) > endOfToday();
-  });
+  /* ---------- ETAPA 5 — ações das prospecções (§3, §4, §5, §6, §9) ---------- */
 
-  /* ---------- Render ---------- */
+  /** Abre o detalhe da prospecção com o histórico de evolução. */
+  function openProspectDetail(row: ProspectOverview) {
+    setSelectedProspect(row);
+    setProspectDetailOpen(true);
+  }
+
+  /** §4 — registra um atendimento vinculado ao prospect (formulário da ETAPA 3). */
+  function startProspectAtendimento(row: ProspectOverview) {
+    setProspectDetailOpen(false);
+    setAttendeeProspect(row);
+    setEditing(null);
+    setEditingFollowUp(null);
+    setOriginAppointment(null);
+    setFormOpen(true);
+  }
+
+  /** §4 — programa o próximo contato (compromisso da agenda da ETAPA 4). */
+  function startProspectSchedule(row: ProspectOverview) {
+    setProspectDetailOpen(false);
+    setSelectedProspect(row);
+    setScheduleDialogOpen(true);
+  }
+
+  /** §3 — atualiza a etapa do funil (com motivo obrigatório na perda). */
+  function startProspectStage(row: ProspectOverview) {
+    setProspectDetailOpen(false);
+    setSelectedProspect(row);
+    setStageDialogOpen(true);
+  }
+
+  /** §4 — alteração do cadastro do prospect, conforme permissões. */
+  function startProspectEdit(row: ProspectOverview) {
+    setProspectDetailOpen(false);
+    setEditingProspect(row);
+    setProspectFormOpen(true);
+  }
+
+  /** §5 — conversão do prospect em cliente. */
+  function startProspectConvert(row: ProspectOverview) {
+    setProspectDetailOpen(false);
+    setSelectedProspect(row);
+    setConvertDialogOpen(true);
+  }
+
+  /** §9 — histórico completo do prospect (e do cliente já vinculado). */
+  function startProspectHistory(row: ProspectOverview) {
+    setProspectDetailOpen(false);
+    setHistoryCustomer({
+      id: row.customer_id ?? row.id,
+      name: row.customer_name ?? row.company_name,
+    });
+  }
+
+  /** §9 — histórico individual do cliente, a partir de atendimentos/agenda. */
+  function openCustomerHistory(customerId: string | null, customerName: string | null) {
+    if (!customerId) {
+      toast.info("Este registro ainda não está vinculado a um cliente.");
+      return;
+    }
+    setHistoryCustomer({ id: customerId, name: customerName ?? "cliente" });
+  }
+
+  /** Filtra a listagem pela etapa clicada no indicador (§1). */
+  function filterProspectStage(stage: string) {
+    setProspectFilters((prev) => ({ ...prev, etapa: stage }));
+    setProspectPage(0);
+    goToTab("prospec");
+  }
+
+  /* ---------- Compromissos (ETAPA 4 — §7/§8/§9/§10) ---------- */
+
+  /** Permissão de edição do compromisso: gestores veem tudo; o vendedor
+      comum só edita os compromissos que lhe são atribuídos ou que criou. */
+  function canEditRow(row: Appointment): boolean {
+    if (canManageCrm) return true;
+    const uid = user?.id;
+    return !!uid && (row.assigned_to === uid || row.created_by === uid);
+  }
+
+  function openCompromisso(row: Appointment) {
+    setCompromissoRow(row);
+    setCompromissoOpen(true);
+  }
+
+  /** §7 — abre o formulário de atendimento já preenchido com o compromisso. */
+  function startRegisterContact(row: Appointment) {
+    setCompromissoOpen(false);
+    setEditing(null);
+    setEditingFollowUp(null);
+    setOriginAppointment(row);
+    setFormOpen(true);
+  }
+
+  function startReschedule(row: Appointment) {
+    setCompromissoOpen(false);
+    setReagendarRow(row);
+  }
+
+  function startCancel(row: Appointment) {
+    setCompromissoOpen(false);
+    setCancelarRow(row);
+  }
+
+  /**
+   * §7 — depois de salvo o contato a partir do follow-up: o atendimento já
+   * está gravado e vinculado ao compromisso de origem; o compromisso é
+   * concluído quando o retorno foi efetivamente realizado (§7.2) e, em
+   * seguida, pergunta-se ao vendedor sobre um novo retorno (§7.4).
+   */
+  async function handleAtendimentoSaved(info: {
+    id: string;
+    followUpId: string | null;
+    result?: string | null;
+    notes?: string | null;
+  }) {
+    const origem = originAppointment;
+    setOriginAppointment(null);
+    afterChange();
+    if (!origem) return;
+
+    const sucesso = isSuccessfulContact(info.result);
+    if (sucesso) {
+      try {
+        await registerContact({
+          interactionId: origem.id,
+          result: info.result ?? null,
+          notes: info.notes ?? null,
+          close: true,
+        });
+      } catch (err) {
+        console.error("[CRM] Erro ao concluir o compromisso de origem:", err);
+        toast.error(
+          "O contato foi registrado, mas o compromisso de origem não pôde ser concluído.",
+        );
+      }
+      afterChange();
+    }
+    setRetornoPrompt({
+      open: true,
+      interactionId: info.id,
+      originId: origem.id,
+      sucesso,
+      channel: origem.channel ?? null,
+      objective: origem.objective ?? null,
+    });
+  }
+
+  function agendarNovoRetorno() {
+    setNovoRetornoOpen(true);
+  }
+
+  function naoAgendarNovoRetorno() {
+    setNovoRetornoOpen(false);
+    setRetornoPrompt(null);
+    afterChange();
+  }
+
+  /**
+   * §7.5 — quando o contato não foi realizado e o vendedor agenda um novo
+   * retorno, o compromisso anterior sai das pendências ativas com
+   * justificativa; o histórico é preservado (nada é apagado).
+   */
+  async function handleNovoRetornoAgendado(_followUpId: string | null) {
+    const prompt = retornoPrompt;
+    setNovoRetornoOpen(false);
+    setRetornoPrompt(null);
+    if (prompt && !prompt.sucesso) {
+      try {
+        await cancelAppointment(
+          prompt.originId,
+          "Contato não realizado — novo retorno agendado.",
+        );
+      } catch (err) {
+        console.error("[CRM] Erro ao encerrar o compromisso anterior:", err);
+        toast.error(
+          "O retorno foi agendado, mas o compromisso anterior permaneceu como pendente.",
+        );
+      }
+    }
+    afterChange();
+  }
+
+  const indicatorCards = [
+    {
+      key: "hoje",
+      label: "Atendimentos de hoje",
+      value: indicators.hoje,
+      icon: CalendarClock,
+      tone: "text-[#0a84ff]",
+      onClick: () => {
+        setAgendaView("dia");
+        setAgendaAnchor(localDate(timeZone));
+        goToTab("agenda");
+        setFilters((prev) => ({ ...prev, situacao: "todos", tipo: "todos" }));
+      },
+    },
+    {
+      key: "pendentes",
+      label: "Pendentes",
+      value: indicators.pendentes,
+      icon: ClipboardList,
+      tone: "text-emerald-700",
+      onClick: () => {
+        goToTab("followup");
+        setFilters((prev) => ({ ...prev, situacao: "pendente", tipo: "todos" }));
+      },
+    },
+    {
+      key: "vencidos",
+      label: "Vencidos",
+      value: indicators.vencidos,
+      icon: Target,
+      tone: "text-red-600",
+      onClick: () => {
+        setAgendaView("dia");
+        setAgendaAnchor(localDate(timeZone));
+        goToTab("agenda");
+        setFilters((prev) => ({ ...prev, situacao: "todos", tipo: "todos" }));
+      },
+    },
+    {
+      key: "proximos",
+      label: "Próximos retornos",
+      value: indicators.proximosRetornos,
+      icon: TrendingUp,
+      tone: "text-[#5e5ce6]",
+      onClick: () => {
+        setAgendaView("semana");
+        setAgendaAnchor(localDate(timeZone));
+        goToTab("agenda");
+        setFilters((prev) => ({ ...prev, situacao: "pendente", tipo: "todos" }));
+      },
+    },
+    {
+      key: "concluidos",
+      label: "Concluídos no mês",
+      value: indicators.concluidosMes,
+      icon: ClipboardList,
+      tone: "text-emerald-700",
+      onClick: () => {
+        goToTab("historico");
+        setFilters((prev) => ({ ...prev, periodo: "mes", situacao: "todos", tipo: "atendimento" }));
+      },
+    },
+    {
+      key: "prospec",
+      label: "Prospecções em andamento",
+      value: indicators.prospectosAndamento,
+      icon: Users,
+      tone: "text-[#ff9f0a]",
+      onClick: () => {
+        goToTab("prospec");
+        setFilters((prev) => ({ ...prev, situacao: "todos", periodo: "todos" }));
+      },
+    },
+  ];
+
+  const activeCount =
+    (onlyMine || filters.vendedor !== "todos" ? 1 : 0) +
+    (filters.tipoVendedor !== "todos" ? 1 : 0) +
+    (filters.canal !== "todos" ? 1 : 0) +
+    (filters.resultado !== "todos" ? 1 : 0) +
+    (filters.situacao !== "todos" ? 1 : 0) +
+    (filters.periodo !== "todos" ? 1 : 0);
+
+  const today = localDate(timeZone);
+
+  /** Total de compromissos pendentes exibidos nos cinco agrupamentos. */
+  const followBucketsTotal = useMemo(() => {
+    if (!followBuckets) return 0;
+    return (Object.keys(followBuckets) as (keyof FollowUpBuckets)[]).reduce(
+      (total, key) => total + (followBuckets[key]?.count ?? 0),
+      0,
+    );
+  }, [followBuckets]);
 
   return (
-    <div className="p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto">
-      <div className="flex items-center gap-3 lg:hidden">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      {/* Cabeçalho (mobile) */}
+      <div className="mb-5 flex items-center gap-3 lg:hidden">
         <Link
           to="/app/$slug/orders"
           params={{ slug }}
-          aria-label="Voltar para Vendas"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3]"
+          aria-label="Voltar"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-lg shadow-[#0a84ff]/30 transition active:scale-95 active:bg-[#0070e0]"
         >
-          <ChevronRight className="h-6 w-6 rotate-180 stroke-[2.5]" />
+          <ArrowLeft className="h-6 w-6" strokeWidth={2.5} />
         </Link>
-        <h2 className="text-2xl font-bold tracking-tight">Agendamentos</h2>
+        <h1 className="text-2xl font-bold tracking-tight">Agendamentos</h1>
       </div>
+
+      {/* Cabeçalho (desktop) */}
       <Link
         to="/app/$slug/orders"
         params={{ slug }}
         aria-label="Voltar para Vendas"
-        className="hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+        className="mb-3 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
       >
         <ArrowLeft className="h-4 w-4" /> Vendas
       </Link>
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-        <div className="hidden lg:block">
-          <h1 className="text-2xl font-bold tracking-tight">Agendamentos</h1>
-          <p className="text-sm text-muted-foreground">Centro operacional de contatos, follow-ups e visitas.</p>
-        </div>
-        <Button onClick={() => setOpenNew(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> Novo Agendamento
-        </Button>
-      </div>
 
-      {/* KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KpiCard title="Hoje" value={kpis.todayCount} icon={CalendarIcon} tone="default" />
-        <KpiCard title="Vencidos" value={kpis.overdue} icon={AlertTriangle} tone="danger" />
-        <KpiCard title="Agendamentos futuros" value={kpis.future} icon={Clock} tone="info" />
-        <KpiCard title="Visitas hoje" value={kpis.visitsToday} icon={MapPin} tone="warn" />
-      </div>
-
-      {/* Filters */}
-      <Card>
-        <CardContent className="pt-4 grid grid-cols-2 md:grid-cols-6 gap-2">
-          <div className="col-span-2 md:col-span-2 relative">
-            <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Buscar cliente, assunto..." value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="hidden items-center gap-3 lg:flex">
+          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
+            <CalendarClock className="h-5 w-5" />
           </div>
-          <Select value={typeF} onValueChange={(v) => setTypeF(v as any)}>
-            <SelectTrigger><SelectValue placeholder="Tipo" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os tipos</SelectItem>
-              {Object.entries(TYPE_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={channelF} onValueChange={(v) => setChannelF(v as any)}>
-            <SelectTrigger><SelectValue placeholder="Canal" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os canais</SelectItem>
-              {Object.entries(CHANNEL_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={statusF} onValueChange={(v) => setStatusF(v as any)}>
-            <SelectTrigger><SelectValue placeholder="Status" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os status</SelectItem>
-              {Object.entries(STATUS_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
-              <SelectItem value="vencido">Vencidos</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={periodF} onValueChange={(v) => setPeriodF(v as any)}>
-            <SelectTrigger><SelectValue placeholder="Período" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Qualquer período</SelectItem>
-              <SelectItem value="today">Hoje</SelectItem>
-              <SelectItem value="week">Próximos 7 dias</SelectItem>
-              <SelectItem value="month">Próximos 30 dias</SelectItem>
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
+          <div>
+            <h1 className="text-xl font-semibold">Agendamentos</h1>
+            <p className="text-sm text-muted-foreground">
+              Gerencie atendimentos, compromissos e retornos comerciais.
+            </p>
+          </div>
+        </div>
 
-      {/* Tabs */}
-      <Tabs defaultValue="lista" className="space-y-4">
-        <TabsList className="flex-wrap h-auto">
-          <TabsTrigger value="lista">Lista geral</TabsTrigger>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setRefreshing(true);
+              afterChange();
+              window.setTimeout(() => setRefreshing(false), 400);
+            }}
+            disabled={refreshing}
+          >
+            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Atualizar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setEditingProspect(null);
+              setProspectFormOpen(true);
+            }}
+          >
+            <UserPlus className="mr-2 h-4 w-4" /> + Nova Prospecção
+          </Button>
+          <Button type="button" size="sm" onClick={openNewAtendimento}>
+            <Plus className="mr-2 h-4 w-4" /> + Novo Atendimento
+          </Button>
+        </div>
+      </div>
+
+      {/* Indicadores */}
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        {indicatorCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={card.onClick}
+              className="rounded-xl border border-black/[0.06] bg-white p-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-emerald-600/40"
+            >
+              <span className="flex items-center gap-2">
+                <Icon className={`h-4 w-4 ${card.tone}`} />
+                <span className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {card.label}
+                </span>
+              </span>
+              <span className="mt-1 block text-2xl font-semibold tabular-nums text-slate-900">
+                {loadingIndicators ? "—" : card.value}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Busca e filtros — as abas de alertas (§1) e desempenho (§3)
+          possuem controles próprios e não compartilham esta barra. */}
+      {tab === "alertas" || tab === "desempenho" ? null : (
+      <div className={`${filterCardClass} mb-4 space-y-2`}>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={tab === "prospec" ? prospectFilters.q : filters.q}
+            onChange={(e) =>
+              tab === "prospec"
+                ? setProspectFilters((prev) => ({ ...prev, q: e.target.value }))
+                : updateFilter("q", e.target.value)
+            }
+            placeholder={
+              tab === "prospec"
+                ? "Buscar por empresa, telefone ou responsável..."
+                : "Buscar por cliente, empresa, telefone ou assunto..."
+            }
+            className="pl-9"
+            aria-label="Buscar atendimentos"
+          />
+        </div>
+
+        <div className="flex items-center justify-between gap-2 sm:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setFiltrosAbertos((v) => !v)}
+            aria-expanded={filtrosAbertos}
+          >
+            <SlidersHorizontal className="mr-2 h-4 w-4" />
+            {filtrosAbertos ? "Ocultar filtros" : "Filtros"}
+            {activeCount > 0 ? (
+              <span className="ml-2 rounded-full bg-black/[0.06] px-1.5 text-[10px] tabular-nums">
+                {activeCount}
+              </span>
+            ) : null}
+          </Button>
+        </div>
+
+        <div
+          className={cn(
+            "grid gap-x-4 sm:grid-cols-2",
+            filtrosAbertos ? "grid" : "hidden sm:grid",
+          )}
+        >
+          <ConditionRow id="filtro-vendedor" label="Vendedor">
+            <Select
+              value={onlyMine ? "meu" : filters.vendedor}
+              onValueChange={(v) => {
+                if (v === "meu") {
+                  setOnlyMine(true);
+                  updateFilter("vendedor", "todos");
+                  return;
+                }
+                setOnlyMine(false);
+                updateFilter("vendedor", v);
+              }}
+            >
+              <SelectTrigger id="filtro-vendedor" className={filterTriggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos os vendedores</SelectItem>
+                <SelectItem value="meu">Meu calendário</SelectItem>
+                {sellers.map((s) => (
+                  <SelectItem key={s.user_id} value={s.user_id}>
+                    {s.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ConditionRow>
+
+          <ConditionRow id="filtro-tipo-vendedor" label="Tipo de vendedor">
+            <Select
+              value={filters.tipoVendedor}
+              onValueChange={(v) => updateFilter("tipoVendedor", v)}
+            >
+              <SelectTrigger id="filtro-tipo-vendedor" className={filterTriggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                <SelectItem value="interno">{SELLER_TYPE_LABEL.interno}</SelectItem>
+                <SelectItem value="externo">{SELLER_TYPE_LABEL.externo}</SelectItem>
+              </SelectContent>
+            </Select>
+          </ConditionRow>
+
+          <ConditionRow id="filtro-canal" label="Canal">
+            <Select value={filters.canal} onValueChange={(v) => updateFilter("canal", v)}>
+              <SelectTrigger id="filtro-canal" className={filterTriggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                {CHANNEL_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ConditionRow>
+
+          <ConditionRow id="filtro-resultado" label="Resultado">
+            <Select value={filters.resultado} onValueChange={(v) => updateFilter("resultado", v)}>
+              <SelectTrigger id="filtro-resultado" className={filterTriggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="todos">Todos</SelectItem>
+                {resultOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ConditionRow>
+
+          <ConditionRow id="filtro-situacao" label="Situação">
+            <Select
+              value={filters.situacao}
+              onValueChange={(v) => updateFilter("situacao", v as CrmFilters["situacao"])}
+            >
+              <SelectTrigger id="filtro-situacao" className={filterTriggerClass}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SITUACAO_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ConditionRow>
+
+          {/* A agenda e o follow-up têm a própria navegação de período
+              (diária/semanal/mensal e os cinco agrupamentos). */}
+          {tab === "agenda" || tab === "followup" ? null : (
+            <ConditionRow id="filtro-periodo" label="Período">
+              <SegmentedControl
+                ariaLabel="Período"
+                value={filters.periodo}
+                onChange={(v) => updateFilter("periodo", v)}
+                options={PERIODO_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+              />
+            </ConditionRow>
+          )}
+        </div>
+
+        {activeCount > 0 ? (
+          <div className="flex items-center justify-between gap-2 border-t border-black/[0.06] pt-2">
+            <span className="text-[11px] text-slate-500">
+              {activeCount} filtro{activeCount > 1 ? "s" : ""} ativo{activeCount > 1 ? "s" : ""}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 text-[11px]"
+              onClick={() => {
+                setFilters((prev) => ({
+                  ...defaultFilters(prev.companyId),
+                  q: prev.q,
+                  tipo: prev.tipo,
+                }));
+                setOnlyMine(false);
+                setPage(0);
+              }}
+            >
+              Limpar filtros
+            </Button>
+          </div>
+        ) : null}
+      </div>
+      )}
+
+      {/* Abas */}
+      <Tabs value={tab} onValueChange={(value) => goToTab(value as TabKey)}>
+        <TabsList className="mb-3 flex w-full flex-wrap gap-1">
+          <TabsTrigger value="visao">Visão geral</TabsTrigger>
           <TabsTrigger value="agenda">Agenda</TabsTrigger>
-          <TabsTrigger value="visitas">Visitas externas</TabsTrigger>
-          <TabsTrigger value="vencidos" className="gap-2">
-            Vencidos
-            {kpis.overdue > 0 && <Badge variant="destructive" className="h-5 px-1.5">{kpis.overdue}</Badge>}
-          </TabsTrigger>
-          <TabsTrigger value="clientes">Clientes</TabsTrigger>
+          <TabsTrigger value="atendimentos">Atendimentos</TabsTrigger>
+          <TabsTrigger value="followup">Follow-up</TabsTrigger>
+          <TabsTrigger value="prospec">Prospecções</TabsTrigger>
+          <TabsTrigger value="historico">Histórico</TabsTrigger>
+          <TabsTrigger value="alertas">Alertas</TabsTrigger>
+          <TabsTrigger value="desempenho">Desempenho</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="lista">
-          <InteractionList
-            loading={loading} items={filtered}
-            nameOf={nameOf} phoneOf={phoneOf}
-            onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
-            whatsappLink={whatsappLink}
+        {/* ---------------- VISÃO GERAL ---------------- */}
+        <TabsContent value="visao" className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-xl border border-black/[0.06] bg-white p-3">
+              <h2 className="mb-2 text-sm font-semibold text-slate-900">Compromissos de hoje</h2>
+              {loadingRows ? (
+                <p className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando...
+                </p>
+              ) : agendaRows.length ? (
+                <ul className="divide-y divide-black/[0.06]">
+                  {agendaRows.map((row) => (
+                    <li key={row.id} className="py-2">
+                      <p className="truncate text-sm font-medium text-slate-800">
+                        {row.subject || row.customer_name || "Compromisso"}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {fmtTime(row.scheduled_at, timeZone)} ·{" "}
+                        {row.customer_name || row.prospect_company_name || "—"} ·{" "}
+                        {CHANNEL_LABEL[row.channel ?? ""] ?? row.channel}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">Nenhum compromisso para hoje.</p>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-black/[0.06] bg-white p-3">
+              <h2 className="mb-2 text-sm font-semibold text-slate-900">Pendentes</h2>
+              {loadingRows ? (
+                <p className="flex items-center gap-2 text-xs text-slate-500">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando...
+                </p>
+              ) : followRows.length ? (
+                <ul className="divide-y divide-black/[0.06]">
+                  {followRows.map((row) => (
+                    <li key={row.id} className="py-2">
+                      <p className="truncate text-sm font-medium text-slate-800">
+                        {row.subject || row.customer_name || "Compromisso"}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-500">
+                        {fmtDate(row.scheduled_at, timeZone)} {fmtTime(row.scheduled_at, timeZone)} ·{" "}
+                        {STATUS_LABEL[row.status_derived] ?? row.status}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500">Nenhum compromisso pendente.</p>
+              )}
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* ---------------- AGENDA (ETAPA 4 — §1/§5/§6) ---------------- */}
+        <TabsContent value="agenda">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              {loadingRows ? "Carregando..." : `${agendaCount} compromisso(s) no período`}
+            </p>
+            <Select
+              value={filters.tipo}
+              onValueChange={(v) => updateFilter("tipo", v as CrmFilters["tipo"])}
+            >
+              <SelectTrigger className="h-8 w-[190px] text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {AGENDA_TIPO_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <AgendaPanel
+            rows={agendaRows}
+            overdueRows={agendaOverdue}
+            timeZone={timeZone}
+            loading={loadingRows}
+            view={agendaView}
+            anchor={agendaAnchor || localDate(timeZone)}
+            onViewChange={(view) => setAgendaView(view)}
+            onAnchorChange={(anchor) => setAgendaAnchor(anchor)}
+            onOpen={openCompromisso}
+            onRegisterContact={startRegisterContact}
+            onReschedule={startReschedule}
           />
         </TabsContent>
 
-        <TabsContent value="agenda" className="space-y-4">
-          <Section title="Atrasados" tone="danger" count={overdueList.length}>
-            <InteractionList compact loading={loading} items={overdueList}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
-              whatsappLink={whatsappLink} />
-          </Section>
-          <Section title="Hoje" count={agendaToday.length}>
-            <InteractionList compact loading={loading} items={agendaToday}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
-              whatsappLink={whatsappLink} />
-          </Section>
-          <Section title="Próximos dias" count={agendaNext.length}>
-            <InteractionList compact loading={loading} items={agendaNext}
-              nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
-              whatsappLink={whatsappLink} />
-          </Section>
+        {/* ---------------- ATENDIMENTOS (ETAPA 3) ---------------- */}
+        <TabsContent value="atendimentos">
+          <p className="mb-2 text-xs text-muted-foreground">
+            {loadingRows
+              ? "Carregando..."
+              : `${atendCount} atendimento(s) registrado(s) · ${today}`}
+          </p>
+          <AtendimentosTable
+            rows={atendRows}
+            timeZone={timeZone}
+            followUps={followUpMap}
+            loading={loadingRows}
+            onOpen={(row) => void openAtendimentoDetail(row)}
+            onHistory={(row) => openCustomerHistory(row.customer_id, row.customer_name)}
+          />
+          <Pagination page={page} count={atendCount} onChange={setPage} loading={loadingRows} />
         </TabsContent>
 
-        <TabsContent value="visitas">
-          <VisitsList items={visits} loading={loading} nameOf={nameOf} phoneOf={phoneOf}
-            onCheckIn={checkIn} onCheckOut={checkOut} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined} />
+        {/* ---------------- FOLLOW-UP (ETAPA 4 — §3) ---------------- */}
+        <TabsContent value="followup">
+          <p className="mb-2 text-xs text-muted-foreground">
+            {loadingRows
+              ? "Carregando..."
+              : `${followBucketsTotal} compromisso(s) aguardando retorno`}
+          </p>
+          <FollowUpPanel
+            buckets={followBuckets}
+            lastCompleted={lastCompleted}
+            timeZone={timeZone}
+            loading={loadingRows}
+            onOpen={openCompromisso}
+            onRegisterContact={startRegisterContact}
+            onReschedule={startReschedule}
+          />
         </TabsContent>
 
-        <TabsContent value="vencidos">
-          <InteractionList loading={loading} items={overdueList}
-            nameOf={nameOf} phoneOf={phoneOf} onComplete={completeOne} onEdit={setEditing} onDelete={canDeleteInteractions ? removeOne : undefined}
-            whatsappLink={whatsappLink} highlightOverdue />
+        {/* ---------------- PROSPECÇÕES (ETAPA 5 — §1, §3, §7, §11) ---------------- */}
+        <TabsContent value="prospec">
+          {/* Filtros da listagem de prospecções (§7). */}
+          <div className={`${filterCardClass} mb-3 space-y-2`}>
+            <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+              <ConditionRow id="pf-vendedor" label="Vendedor">
+                <Select
+                  value={prospectFilters.vendedor}
+                  onValueChange={(v) => {
+                    setProspectFilters((prev) => ({ ...prev, vendedor: v }));
+                    setProspectPage(0);
+                  }}
+                >
+                  <SelectTrigger id="pf-vendedor" className={filterTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os vendedores</SelectItem>
+                    {sellers.map((s) => (
+                      <SelectItem key={s.user_id} value={s.user_id}>
+                        {s.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </ConditionRow>
+
+              <ConditionRow id="pf-tipo" label="Tipo de vendedor">
+                <Select
+                  value={prospectFilters.tipoVendedor}
+                  onValueChange={(v) => {
+                    setProspectFilters((prev) => ({ ...prev, tipoVendedor: v }));
+                    setProspectPage(0);
+                  }}
+                >
+                  <SelectTrigger id="pf-tipo" className={filterTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos</SelectItem>
+                    <SelectItem value="interno">{SELLER_TYPE_LABEL.interno}</SelectItem>
+                    <SelectItem value="externo">{SELLER_TYPE_LABEL.externo}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </ConditionRow>
+
+              <ConditionRow id="pf-origem" label="Origem">
+                <Select
+                  value={prospectFilters.origem}
+                  onValueChange={(v) => {
+                    setProspectFilters((prev) => ({ ...prev, origem: v }));
+                    setProspectPage(0);
+                  }}
+                >
+                  <SelectTrigger id="pf-origem" className={filterTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todas as origens</SelectItem>
+                    {PROSPECT_ORIGIN_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </ConditionRow>
+
+              <ConditionRow id="pf-etapa" label="Etapa">
+                <Select
+                  value={prospectFilters.etapa}
+                  onValueChange={(v) => {
+                    setProspectFilters((prev) => ({ ...prev, etapa: v }));
+                    setProspectPage(0);
+                  }}
+                >
+                  <SelectTrigger id="pf-etapa" className={filterTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROSPECT_STAGE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </ConditionRow>
+
+              <ConditionRow id="pf-cidade" label="Cidade">
+                <Input
+                  id="pf-cidade"
+                  value={prospectFilters.cidade}
+                  onChange={(e) => {
+                    setProspectFilters((prev) => ({ ...prev, cidade: e.target.value }));
+                    setProspectPage(0);
+                  }}
+                  placeholder="Filtrar por cidade"
+                  className={filterTriggerClass}
+                />
+              </ConditionRow>
+
+              <ConditionRow id="pf-retorno" label="Retorno">
+                <Select
+                  value={prospectFilters.followUp}
+                  onValueChange={(v) => {
+                    setProspectFilters((prev) => ({
+                      ...prev,
+                      followUp: v as ProspectListFilters["followUp"],
+                    }));
+                    setProspectPage(0);
+                  }}
+                >
+                  <SelectTrigger id="pf-retorno" className={filterTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PROSPECT_FOLLOWUP_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </ConditionRow>
+
+              <ConditionRow id="pf-periodo" label="Período">
+                <SegmentedControl
+                  ariaLabel="Período das prospecções"
+                  value={prospectFilters.periodo}
+                  onChange={(v) => {
+                    setProspectFilters((prev) => ({ ...prev, periodo: v }));
+                    setProspectPage(0);
+                  }}
+                  options={PERIODO_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                />
+              </ConditionRow>
+            </div>
+          </div>
+
+          <ProspectPanel
+            rows={prospectRows}
+            count={prospectTotal}
+            loading={loadingProspects}
+            timeZone={timeZone}
+            indicators={prospectIndicators}
+            indicatorsLoading={loadingProspectIndicators}
+            onOpen={openProspectDetail}
+            onFilterStage={filterProspectStage}
+          />
+          <Pagination
+            page={prospectPage}
+            count={prospectTotal}
+            onChange={setProspectPage}
+            loading={loadingProspects}
+          />
         </TabsContent>
 
-        <TabsContent value="clientes">
-          <ClientsTab customers={customers} items={items} onOpen={setTimelineCustomer} />
+        {/* ---------------- HISTÓRICO (ETAPA 5 — §8) ---------------- */}
+        <TabsContent value="historico">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              {loadingRows ? "Carregando..." : `${timelineTotal} registro(s) no histórico`}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setTimelineOrder((prev) => (prev === "desc" ? "asc" : "desc"));
+                setTimelinePage(0);
+              }}
+            >
+              <ArrowDownUp className="mr-2 h-3.5 w-3.5" />
+              {timelineOrder === "desc" ? "Mais recente → antiga" : "Mais antiga → recente"}
+            </Button>
+          </div>
+          <CommercialTimeline
+            events={timelineRows}
+            timeZone={timeZone}
+            loading={loadingRows}
+            emptyMessage="Nenhum registro no histórico para os filtros selecionados."
+          />
+          <Pagination
+            page={timelinePage}
+            count={timelineTotal}
+            onChange={setTimelinePage}
+            loading={loadingRows}
+          />
+        </TabsContent>
+
+        {/* ---------------- ALERTAS (ETAPA 6 — §1) ---------------- */}
+        <TabsContent value="alertas">
+          <AlertsCenter
+            alerts={alerts}
+            loading={loadingAlerts}
+            timeZone={timeZone}
+            refreshing={refreshingAlerts}
+            onRefresh={() => void loadAlerts(true)}
+            onOpenInteraction={(id) => void openAlertInteraction(id)}
+            onOpenProspect={(id) => void openAlertProspect(id)}
+            onToggleViewed={(alert, viewed) => void toggleAlertViewed(alert, viewed)}
+          />
+        </TabsContent>
+
+        {/* ---------------- DESEMPENHO COMERCIAL (ETAPA 6 — §3, §4, §5, §6, §7) ---------------- */}
+        <TabsContent value="desempenho">
+          <ManagementDashboardPanel
+            companyId={companyId}
+            timeZone={timeZone}
+            sellers={sellers}
+            canManage={canManageCrm}
+          />
         </TabsContent>
       </Tabs>
 
-      {/* New / Edit dialog */}
-      <InteractionDialog
-        open={openNew || !!editing}
-        onClose={() => { setOpenNew(false); setEditing(null); }}
-        onSaved={() => { setOpenNew(false); setEditing(null); load(); }}
-        companyId={currentCompanyId ?? ""}
+      {/* Formulários */}
+      <AtendimentoForm
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open) {
+            setEditing(null);
+            setEditingFollowUp(null);
+            setOriginAppointment(null);
+            setAttendeeProspect(null);
+          }
+        }}
+        companyId={companyId}
+        timeZone={timeZone}
         userId={user?.id ?? null}
-        customers={customers}
+        canAssignOthers={canManageCrm}
+        sellers={sellers}
+        prospects={prospects}
+        resultOptions={resultOptions}
         editing={editing}
+        existingFollowUp={editingFollowUp}
+        originAppointment={originAppointment}
+        defaultProspect={
+          attendeeProspect
+            ? {
+                id: attendeeProspect.id,
+                company_name: attendeeProspect.company_name,
+                phone: attendeeProspect.phone,
+                customer_id: attendeeProspect.customer_id,
+                customer_name: attendeeProspect.customer_name,
+              }
+            : null
+        }
+        onSaved={(info) => void handleAtendimentoSaved(info)}
       />
 
-      {/* Timeline 360 */}
-      <TimelineDialog
-        customer={timelineCustomer}
-        items={items}
-        onClose={() => setTimelineCustomer(null)}
+      <ProspectForm
+        open={prospectFormOpen}
+        onOpenChange={(open) => {
+          setProspectFormOpen(open);
+          if (!open) setEditingProspect(null);
+        }}
+        companyId={companyId}
+        userId={user?.id ?? null}
+        sellers={sellers}
+        canAssignOthers={canManageCrm}
+        editing={editingProspect}
+        onSaved={afterChange}
+      />
+
+      {/* Detalhe da prospecção (ETAPA 5 — §4 e §9) */}
+      <ProspectDetail
+        open={prospectDetailOpen}
+        onOpenChange={setProspectDetailOpen}
+        companyId={companyId}
+        prospect={selectedProspect}
+        timeZone={timeZone}
+        canEdit={canManageCrm}
+        onRegisterAtendimento={startProspectAtendimento}
+        onScheduleContact={startProspectSchedule}
+        onEdit={startProspectEdit}
+        onChangeStage={startProspectStage}
+        onConvert={startProspectConvert}
+        onViewHistory={startProspectHistory}
+        onChanged={afterChange}
+      />
+
+      {/* Atualização de etapa do funil (ETAPA 5 — §3 e §6) */}
+      <ProspectStageDialog
+        open={stageDialogOpen}
+        onOpenChange={setStageDialogOpen}
+        prospect={selectedProspect}
+        onDone={afterChange}
+      />
+
+      {/* Conversão em cliente (ETAPA 5 — §5) */}
+      <ProspectConvertDialog
+        open={convertDialogOpen}
+        onOpenChange={setConvertDialogOpen}
+        companyId={companyId}
+        prospect={selectedProspect}
+        onDone={afterChange}
+      />
+
+      {/* Programação do próximo contato (ETAPA 5 — §4) */}
+      <ProspectScheduleDialog
+        open={scheduleDialogOpen}
+        onOpenChange={setScheduleDialogOpen}
+        companyId={companyId}
+        timeZone={timeZone}
+        prospect={selectedProspect}
+        currentUserId={user?.id ?? null}
+        canAssignOthers={canManageCrm}
+        onDone={afterChange}
+      />
+
+      {/* Histórico individual do cliente (ETAPA 5 — §9) */}
+      <CustomerHistoryDialog
+        open={!!historyCustomer}
+        onOpenChange={(open) => {
+          if (!open) setHistoryCustomer(null);
+        }}
+        companyId={companyId}
+        customerId={historyCustomer?.id ?? null}
+        customerName={historyCustomer?.name ?? null}
+        timeZone={timeZone}
+        sellers={sellers}
+        currentUserId={user?.id ?? null}
+        canViewAllSellers={canManageCrm}
+      />
+
+      <AtendimentoDetail
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        interaction={detailRow}
+        followUp={detailFollowUp}
+        timeZone={timeZone}
+        canEdit={canManageCrm}
+        onEdit={() => {
+          if (detailRow) startEditing(detailRow, detailFollowUp);
+        }}
+        onOpenCommitment={() => {
+          setDetailOpen(false);
+          goToTab("agenda");
+          toast.info("O compromisso vinculado está na aba Agenda.");
+        }}
+        onChanged={afterChange}
+      />
+
+      {/* Compromissos (ETAPA 4 — §8/§9/§10) */}
+      <CompromissoDetail
+        open={compromissoOpen}
+        onOpenChange={setCompromissoOpen}
+        appointment={compromissoRow}
+        timeZone={timeZone}
+        canEdit={compromissoRow ? canEditRow(compromissoRow) : false}
+        onRegisterContact={startRegisterContact}
+        onReschedule={startReschedule}
+        onCancel={startCancel}
+        onViewHistory={openCustomerHistory}
+      />
+
+      <ReagendarForm
+        open={!!reagendarRow}
+        onOpenChange={(open) => {
+          if (!open) setReagendarRow(null);
+        }}
+        appointment={reagendarRow}
+        timeZone={timeZone}
+        onDone={afterChange}
+      />
+
+      <CancelarForm
+        open={!!cancelarRow}
+        onOpenChange={(open) => {
+          if (!open) setCancelarRow(null);
+        }}
+        appointment={cancelarRow}
+        onDone={afterChange}
+      />
+
+      {/* §7 — novo retorno vinculado ao contato registrado */}
+      <RetornoPrompt
+        open={!!retornoPrompt && !novoRetornoOpen}
+        onOpenChange={(open) => {
+          if (!open) setRetornoPrompt(null);
+        }}
+        sucesso={retornoPrompt?.sucesso ?? false}
+        onAgendar={agendarNovoRetorno}
+        onNaoAgendar={naoAgendarNovoRetorno}
+      />
+
+      <ProgramarRetornoDialog
+        open={novoRetornoOpen}
+        onOpenChange={(open) => {
+          if (!open) setNovoRetornoOpen(false);
+        }}
+        interactionId={retornoPrompt?.interactionId ?? null}
+        timeZone={timeZone}
+        defaultObjective={retornoPrompt?.objective ?? null}
+        defaultChannel={retornoPrompt?.channel ?? null}
+        onDone={(followUpId) => void handleNovoRetornoAgendado(followUpId)}
       />
     </div>
   );
 }
 
-/* ---------- Subcomponents ---------- */
+/* =========================================================
+   Componentes auxiliares da página
+   ========================================================= */
 
-function KpiCard({ title, value, icon: Icon, tone }: {
-  title: string; value: number; icon: any; tone: "default" | "danger" | "info" | "warn";
-}) {
-  const toneClass = {
-    default: "text-foreground",
-    danger: "text-destructive",
-    info: "text-blue-600 dark:text-blue-400",
-    warn: "text-amber-600 dark:text-amber-400",
-  }[tone];
-  return (
-    <Card>
-      <CardContent className="p-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{title}</p>
-          <p className={cn("text-2xl font-bold mt-1", toneClass)}>{value}</p>
-        </div>
-        <Icon className={cn("h-8 w-8 opacity-60", toneClass)} />
-      </CardContent>
-    </Card>
-  );
-}
-
-function Section({ title, count, tone, children }: { title: string; count: number; tone?: "danger"; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="flex items-center gap-2 mb-2">
-        <h3 className={cn("text-sm font-semibold", tone === "danger" && "text-destructive")}>{title}</h3>
-        <Badge variant="outline">{count}</Badge>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function InteractionList({
-  items, loading, nameOf, phoneOf, onComplete, onEdit, onDelete, whatsappLink, compact, highlightOverdue,
+function Pagination({
+  page,
+  count,
+  onChange,
+  loading,
 }: {
-  items: Interaction[]; loading: boolean;
-  nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
-  onComplete: (id: string) => void; onEdit: (i: Interaction) => void;
-  onDelete?: (id: string) => void;
-  whatsappLink: (phone: string, name: string, subject: string) => string | null;
-  compact?: boolean; highlightOverdue?: boolean;
+  page: number;
+  count: number;
+  onChange: (page: number) => void;
+  loading: boolean;
+}) {
+  const totalPages = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  if (count === 0) return null;
+  return (
+    <div className="mt-3 flex items-center justify-between gap-2">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange(Math.max(0, page - 1))}
+        disabled={page === 0 || loading}
+      >
+        <ChevronLeft className="mr-1 h-4 w-4" /> Anterior
+      </Button>
+      <span className="text-xs text-muted-foreground">
+        Página {page + 1} de {totalPages}
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onChange(Math.min(totalPages - 1, page + 1))}
+        disabled={page + 1 >= totalPages || loading}
+      >
+        Próxima <ChevronRight className="ml-1 h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function AtendimentosTable({
+  rows,
+  timeZone,
+  followUps,
+  loading,
+  onOpen,
+  onHistory,
+}: {
+  rows: CustomerInteraction[];
+  timeZone: string;
+  followUps: Record<string, Appointment>;
+  loading: boolean;
+  onOpen: (row: CustomerInteraction) => void;
+  /** ETAPA 5 — §9: abre o histórico individual do cliente. */
+  onHistory?: (row: CustomerInteraction) => void;
 }) {
   if (loading) {
-    return <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-14 w-full" />)}</div>;
+    return (
+      <p className="flex items-center gap-2 rounded-xl border border-black/[0.06] bg-white p-4 text-xs text-slate-500">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando atendimentos...
+      </p>
+    );
   }
-  if (!items.length) {
-    return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Nenhum agendamento.</CardContent></Card>;
+  if (!rows.length) {
+    return (
+      <p className="rounded-xl border border-black/[0.06] bg-white p-4 text-xs text-slate-500">
+        Nenhum atendimento encontrado para os filtros selecionados.
+      </p>
+    );
   }
 
   return (
     <>
-      {/* Desktop */}
-      <Card className="hidden md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Tipo</TableHead>
-              <TableHead>Canal</TableHead>
-              <TableHead>Próx. contato</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((i) => {
-              const overdue = isOverdue(i);
-              const phone = phoneOf(i);
-              const wpp = phone ? whatsappLink(phone, nameOf(i), i.subject || "") : null;
-              return (
-                <TableRow key={i.id} className={cn(highlightOverdue && overdue && "bg-destructive/5")}>
-                  <TableCell>
-                    <div className="font-medium">{nameOf(i)}</div>
-                    {i.subject && <div className="text-xs text-muted-foreground">{i.subject}</div>}
-                  </TableCell>
-                  <TableCell><Badge variant="outline">{TYPE_LABEL[i.type]}</Badge></TableCell>
-                  <TableCell className="text-sm">{CHANNEL_LABEL[i.channel]}</TableCell>
-                  <TableCell className="text-sm">
-                    {fmtDateTime(i.scheduled_at)}
-                    {overdue && <div className="text-xs text-destructive font-medium">{daysAgo(i.scheduled_at)}d atraso</div>}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant(i)} className={statusClass(i)}>
-                      {overdue ? "Vencido" : STATUS_LABEL[i.status]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1">
-                      {phone && (
-                        <Button size="icon" variant="ghost" asChild title="Ligar">
-                          <a href={`tel:${onlyDigits(phone)}`}><Phone className="h-4 w-4" /></a>
-                        </Button>
-                      )}
-                      {wpp && (
-                        <Button size="icon" variant="ghost" asChild title="WhatsApp">
-                          <a href={wpp} target="_blank" rel="noreferrer"><MessageCircle className="h-4 w-4 text-emerald-600" /></a>
-                        </Button>
-                      )}
-                      {i.status !== "concluido" && (
-                        <Button size="icon" variant="ghost" onClick={() => onComplete(i.id)} title="Concluir">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                        </Button>
-                      )}
-                      <Button size="icon" variant="ghost" onClick={() => onEdit(i)} title="Editar">
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      {onDelete && (
-                        <Button size="icon" variant="ghost" onClick={() => onDelete(i.id)} title="Excluir">
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Card>
-
-      {/* Mobile cards */}
-      <div className="md:hidden space-y-2">
-        {items.map((i) => {
-          const overdue = isOverdue(i);
-          const phone = phoneOf(i);
-          const wpp = phone ? whatsappLink(phone, nameOf(i), i.subject || "") : null;
+      {/* Mobile: cards (sem rolagem horizontal) */}
+      <ul className="space-y-2 md:hidden">
+        {rows.map((row) => {
+          const followUp = followUps[row.id];
           return (
-            <Card key={i.id} className={cn(overdue && "border-destructive/50")}>
-              <CardContent className="p-3 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-medium truncate">{nameOf(i)}</div>
-                    {i.subject && <div className="text-xs text-muted-foreground truncate">{i.subject}</div>}
-                  </div>
-                  <Badge variant={statusVariant(i)} className={statusClass(i)}>
-                    {overdue ? "Vencido" : STATUS_LABEL[i.status]}
+            <li key={row.id}>
+              <button
+                type="button"
+                onClick={() => onOpen(row)}
+                className="w-full rounded-xl border border-black/[0.06] bg-white px-3 py-2.5 text-left transition hover:border-emerald-600/40"
+              >
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className="truncate text-sm font-medium text-slate-800">
+                    {row.customer_name || row.prospect_company_name || "Atendimento"}
+                  </span>
+                  <Badge variant="outline" className="text-[10px]">
+                    {CHANNEL_LABEL[row.channel ?? ""] ?? row.channel}
                   </Badge>
-                </div>
-                <div className="text-xs text-muted-foreground flex flex-wrap gap-2">
-                  <span>{TYPE_LABEL[i.type]} · {CHANNEL_LABEL[i.channel]}</span>
-                  <span>· {fmtDateTime(i.scheduled_at)}</span>
-                </div>
-                <div className="flex gap-1 pt-1">
-                  {phone && <Button size="sm" variant="outline" asChild className="flex-1"><a href={`tel:${onlyDigits(phone)}`}><Phone className="h-3.5 w-3.5 mr-1" />Ligar</a></Button>}
-                  {wpp && <Button size="sm" variant="outline" asChild className="flex-1"><a href={wpp} target="_blank" rel="noreferrer"><MessageCircle className="h-3.5 w-3.5 mr-1 text-emerald-600" />WhatsApp</a></Button>}
-                  {i.status !== "concluido" && <Button size="sm" variant="outline" onClick={() => onComplete(i.id)}><CheckCircle2 className="h-3.5 w-3.5" /></Button>}
-                  <Button size="sm" variant="outline" onClick={() => onEdit(i)}><Pencil className="h-3.5 w-3.5" /></Button>
-                  {onDelete && <Button size="sm" variant="outline" onClick={() => onDelete(i.id)}><Trash2 className="h-3.5 w-3.5 text-destructive" /></Button>}
-                </div>
-              </CardContent>
-            </Card>
+                </span>
+                <span className="mt-0.5 block text-[11px] text-slate-500">
+                  {fmtDate(row.scheduled_at, timeZone)} · {fmtTime(row.scheduled_at, timeZone)} ·{" "}
+                  {row.seller_name || "—"}
+                </span>
+                <span className="mt-0.5 block truncate text-[12px] text-slate-700">
+                  {row.subject || "—"}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-slate-500">
+                  Resultado: {row.result ? (RESULT_LABEL[row.result] ?? row.result) : "—"} · Retorno:{" "}
+                  {followUp
+                    ? `${fmtDate(followUp.scheduled_at, timeZone)} ${fmtTime(followUp.scheduled_at, timeZone)}`
+                    : "—"}
+                </span>
+                {onHistory ? (
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onHistory(row);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.stopPropagation();
+                        onHistory(row);
+                      }
+                    }}
+                    className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700"
+                  >
+                    <History className="h-3 w-3" /> Histórico do cliente
+                  </span>
+                ) : null}
+              </button>
+            </li>
           );
         })}
-      </div>
-    </>
-  );
-}
+      </ul>
 
-function VisitsList({ items, loading, nameOf, phoneOf, onCheckIn, onCheckOut, onEdit, onDelete }: {
-  items: Interaction[]; loading: boolean;
-  nameOf: (i: Interaction) => string; phoneOf: (i: Interaction) => string;
-  onCheckIn: (id: string) => void; onCheckOut: (id: string) => void;
-  onEdit: (i: Interaction) => void;
-  onDelete?: (id: string) => void;
-}) {
-  if (loading) return <Skeleton className="h-32 w-full" />;
-  if (!items.length) return <Card><CardContent className="py-10 text-center text-sm text-muted-foreground">Sem visitas externas no filtro.</CardContent></Card>;
-  return (
-    <div className="grid gap-3 md:grid-cols-2">
-      {items.map((i) => (
-        <Card key={i.id}>
-          <CardContent className="p-4 space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="font-semibold">{nameOf(i)}</div>
-                <div className="text-xs text-muted-foreground">{fmtDateTime(i.scheduled_at)}</div>
-              </div>
-              <Badge variant={isOverdue(i) ? "destructive" : "outline"}>
-                {isOverdue(i) ? "Atrasada" : STATUS_LABEL[i.status]}
-              </Badge>
-            </div>
-            {i.visit_address && (
-              <div className="text-sm flex items-start gap-2">
-                <MapPin className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
-                <a className="hover:underline" target="_blank" rel="noreferrer"
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(i.visit_address)}`}>
-                  {i.visit_address}
-                </a>
-              </div>
-            )}
-            <div className="text-xs text-muted-foreground">
-              Check-in: {fmtDateTime(i.check_in_at)} · Check-out: {fmtDateTime(i.check_out_at)}
-            </div>
-            <div className="flex gap-2 pt-1 flex-wrap">
-              {!i.check_in_at && <Button size="sm" onClick={() => onCheckIn(i.id)}><LogIn className="h-4 w-4 mr-1" />Check-in</Button>}
-              {i.check_in_at && !i.check_out_at && <Button size="sm" variant="secondary" onClick={() => onCheckOut(i.id)}><LogOutIcon className="h-4 w-4 mr-1" />Check-out</Button>}
-              {phoneOf(i) && (
-                <Button size="sm" variant="outline" asChild>
-                  <a href={`tel:${onlyDigits(phoneOf(i))}`}><Phone className="h-4 w-4 mr-1" />Ligar</a>
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" onClick={() => onEdit(i)}><Pencil className="h-4 w-4" /></Button>
-              {onDelete && <Button size="sm" variant="ghost" onClick={() => onDelete(i.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-    </div>
-  );
-}
-
-function ClientsTab({ customers, items, onOpen }: {
-  customers: Customer[]; items: Interaction[]; onOpen: (c: Customer) => void;
-}) {
-  const [q, setQ] = useState("");
-  const counts = useMemo(() => {
-    const m: Record<string, { total: number; open: number; overdue: number; last: string | null }> = {};
-    items.forEach((i) => {
-      if (!i.customer_id) return;
-      const e = m[i.customer_id] || { total: 0, open: 0, overdue: 0, last: null };
-      e.total++;
-      if (i.status !== "concluido") e.open++;
-      if (isOverdue(i)) e.overdue++;
-      if (!e.last || new Date(i.created_at) > new Date(e.last)) e.last = i.created_at;
-      m[i.customer_id] = e;
-    });
-    return m;
-  }, [items]);
-
-  const list = customers
-    .filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase()))
-    .sort((a, b) => (counts[b.id]?.total ?? 0) - (counts[a.id]?.total ?? 0));
-
-  return (
-    <div className="space-y-3">
-      <div className="relative max-w-md">
-        <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <Input placeholder="Buscar cliente..." value={q} onChange={(e) => setQ(e.target.value)} className="pl-9" />
-      </div>
-      <Card>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Cliente</TableHead>
-              <TableHead className="text-center">Total</TableHead>
-              <TableHead className="text-center">Abertos</TableHead>
-              <TableHead className="text-center">Vencidos</TableHead>
-              <TableHead>Último contato</TableHead>
-              <TableHead></TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {list.slice(0, 200).map((c) => {
-              const k = counts[c.id] || { total: 0, open: 0, overdue: 0, last: null };
+      {/* Desktop: tabela */}
+      <div className="hidden overflow-x-auto rounded-xl border border-black/[0.06] bg-white md:block">
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="border-b border-black/[0.06] text-[10px] uppercase tracking-wide text-slate-500">
+              <th className="px-3 py-2 font-medium">Data</th>
+              <th className="px-3 py-2 font-medium">Hora</th>
+              <th className="px-3 py-2 font-medium">Cliente</th>
+              <th className="px-3 py-2 font-medium">Vendedor</th>
+              <th className="px-3 py-2 font-medium">Tipo</th>
+              <th className="px-3 py-2 font-medium">Canal</th>
+              <th className="px-3 py-2 font-medium">Assunto</th>
+              <th className="px-3 py-2 font-medium">Resultado</th>
+              <th className="px-3 py-2 font-medium">Próximo retorno</th>
+              {onHistory ? <th className="px-3 py-2 font-medium">Histórico</th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const followUp = followUps[row.id];
               return (
-                <TableRow key={c.id}>
-                  <TableCell className="font-medium">{c.name}</TableCell>
-                  <TableCell className="text-center">{k.total}</TableCell>
-                  <TableCell className="text-center">{k.open}</TableCell>
-                  <TableCell className="text-center">
-                    {k.overdue > 0 ? <Badge variant="destructive">{k.overdue}</Badge> : "—"}
-                  </TableCell>
-                  <TableCell className="text-sm">{fmtDate(k.last)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button size="sm" variant="outline" onClick={() => onOpen(c)}>
-                      <History className="h-4 w-4 mr-1" /> Timeline
-                    </Button>
-                  </TableCell>
-                </TableRow>
+                <tr
+                  key={row.id}
+                  onClick={() => onOpen(row)}
+                  className="cursor-pointer border-b border-black/[0.04] last:border-b-0 transition hover:bg-black/[0.02]"
+                >
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                    {fmtDate(row.scheduled_at, timeZone)}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                    {fmtTime(row.scheduled_at, timeZone)}
+                  </td>
+                  <td className="max-w-[220px] truncate px-3 py-2 font-medium text-slate-800">
+                    {row.customer_name || row.prospect_company_name || "—"}
+                  </td>
+                  <td className="max-w-[160px] truncate px-3 py-2 text-slate-700">
+                    {row.seller_name || "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                    {row.seller_type ? (SELLER_TYPE_LABEL[row.seller_type] ?? row.seller_type) : "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                    {CHANNEL_LABEL[row.channel ?? ""] ?? row.channel}
+                  </td>
+                  <td className="max-w-[200px] truncate px-3 py-2 text-slate-700">{row.subject || "—"}</td>
+                  <td className="max-w-[180px] truncate px-3 py-2 text-slate-700">
+                    {row.result ? (RESULT_LABEL[row.result] ?? row.result) : "—"}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-slate-700">
+                    {followUp
+                      ? `${fmtDate(followUp.scheduled_at, timeZone)} ${fmtTime(followUp.scheduled_at, timeZone)}`
+                      : "—"}
+                  </td>
+                  {onHistory ? (
+                    <td className="whitespace-nowrap px-3 py-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onHistory(row);
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700"
+                      >
+                        <History className="h-3 w-3" /> Ver histórico
+                      </button>
+                    </td>
+                  ) : null}
+                </tr>
               );
             })}
-            {!list.length && (
-              <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">Nenhum cliente.</TableCell></TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-    </div>
-  );
-}
-
-function TimelineDialog({ customer, items, onClose }: {
-  customer: Customer | null; items: Interaction[]; onClose: () => void;
-}) {
-  if (!customer) return null;
-  const list = items
-    .filter((i) => i.customer_id === customer.id)
-    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-  return (
-    <Dialog open={!!customer} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>{customer.name}</DialogTitle>
-          <DialogDescription>Histórico completo de agendamentos.</DialogDescription>
-        </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto space-y-3 pr-2">
-          {list.length === 0 && <p className="text-sm text-muted-foreground text-center py-6">Sem registros.</p>}
-          {list.map((i) => (
-            <div key={i.id} className="border-l-2 border-primary/30 pl-3 py-1">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{fmtDateTime(i.created_at)}</span>
-                <Badge variant="outline" className="h-5">{TYPE_LABEL[i.type]}</Badge>
-                <Badge variant="outline" className="h-5">{CHANNEL_LABEL[i.channel]}</Badge>
-                <Badge variant={statusVariant(i)} className={cn("h-5", statusClass(i))}>
-                  {isOverdue(i) ? "Vencido" : STATUS_LABEL[i.status]}
-                </Badge>
-              </div>
-              {i.subject && <div className="text-sm font-medium mt-1">{i.subject}</div>}
-              {i.description && <div className="text-sm text-muted-foreground whitespace-pre-wrap">{i.description}</div>}
-              {i.result && <div className="text-xs mt-1">Resultado: <span className="font-medium">{RESULT_LABEL[i.result]}</span></div>}
-              {i.scheduled_at && <div className="text-xs text-muted-foreground">Próx.: {fmtDateTime(i.scheduled_at)}</div>}
-            </div>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/* ---------- Create / Edit dialog ---------- */
-
-function InteractionDialog({
-  open, onClose, onSaved, companyId, userId, customers, editing,
-}: {
-  open: boolean; onClose: () => void; onSaved: () => void;
-  companyId: string; userId: string | null;
-  customers: Customer[]; editing: Interaction | null;
-}) {
-  const [busy, setBusy] = useState(false);
-  const [customerId, setCustomerId] = useState<string>("");
-  const [prospectName, setProspectName] = useState("");
-  const [prospectPhone, setProspectPhone] = useState("");
-  const [type, setType] = useState<SType>("venda");
-  const [channel, setChannel] = useState<SChannel>("telefone");
-  const [status, setStatus] = useState<SStatus>("aberto");
-  const [result, setResult] = useState<SResult | "">("");
-  const [subject, setSubject] = useState("");
-  const [description, setDescription] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
-  const [visitAddress, setVisitAddress] = useState("");
-
-  useEffect(() => {
-    if (!open) return;
-    if (editing) {
-      setCustomerId(editing.customer_id ?? "");
-      setProspectName(editing.prospect_name ?? "");
-      setProspectPhone(editing.prospect_phone ?? "");
-      setType(editing.type); setChannel(editing.channel); setStatus(editing.status);
-      setResult(editing.result ?? "");
-      setSubject(editing.subject ?? ""); setDescription(editing.description ?? "");
-      setScheduledAt(editing.scheduled_at ? editing.scheduled_at.slice(0, 16) : "");
-      setVisitAddress(editing.visit_address ?? "");
-    } else {
-      setCustomerId(""); setProspectName(""); setProspectPhone("");
-      setType("venda"); setChannel("telefone"); setStatus("aberto"); setResult("");
-      setSubject(""); setDescription(""); setScheduledAt(""); setVisitAddress("");
-    }
-  }, [open, editing]);
-
-  const save = async () => {
-    if (!companyId) return;
-    if (!customerId && !prospectName.trim()) {
-      toast.error("Informe um cliente ou nome do prospect.");
-      return;
-    }
-    setBusy(true);
-    const payload: any = {
-      company_id: companyId,
-      customer_id: customerId || null,
-      prospect_name: customerId ? null : prospectName.trim() || null,
-      prospect_phone: customerId ? null : prospectPhone.trim() || null,
-      type, channel, status,
-      result: result || null,
-      subject: subject.trim() || null,
-      description: description.trim() || null,
-      scheduled_at: scheduledAt ? new Date(scheduledAt).toISOString() : null,
-      visit_address: channel === "presencial_externo" ? (visitAddress.trim() || null) : null,
-    };
-    if (status === "concluido") {
-      payload.completed_at = new Date().toISOString();
-      payload.last_contact_at = new Date().toISOString();
-    }
-    let error;
-    if (editing) {
-      ({ error } = await supabase.from("service_interactions" as any).update(payload).eq("id", editing.id));
-    } else {
-      payload.assigned_to = userId;
-      payload.created_by = userId;
-      payload.last_contact_at = new Date().toISOString();
-      ({ error } = await supabase.from("service_interactions" as any).insert(payload));
-    }
-    setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success(editing ? "Agendamento atualizado." : "Agendamento registrado.");
-    onSaved();
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{editing ? "Editar agendamento" : "Novo agendamento"}</DialogTitle>
-          <DialogDescription>Registre o contato, agende retornos e acompanhe o pipeline.</DialogDescription>
-        </DialogHeader>
-
-        <div className="grid gap-3 py-2">
-          <div className="grid md:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-medium">Cliente</label>
-              <Select value={customerId || "none"} onValueChange={(v) => setCustomerId(v === "none" ? "" : v)}>
-                <SelectTrigger><SelectValue placeholder="Selecionar cliente" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">— Prospect (sem cadastro) —</SelectItem>
-                  {customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {!customerId && (
-              <div className="grid grid-cols-2 gap-2">
-                <Input placeholder="Nome do prospect" value={prospectName} onChange={(e) => setProspectName(e.target.value)} />
-                <Input placeholder="Telefone" value={prospectPhone} onChange={(e) => setProspectPhone(e.target.value)} />
-              </div>
-            )}
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-3">
-            <Select value={type} onValueChange={(v) => setType(v as SType)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(TYPE_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
-            </Select>
-            <Select value={channel} onValueChange={(v) => setChannel(v as SChannel)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(CHANNEL_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
-            </Select>
-            <Select value={status} onValueChange={(v) => setStatus(v as SStatus)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>{Object.entries(STATUS_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-
-          <Input placeholder="Assunto" value={subject} onChange={(e) => setSubject(e.target.value)} />
-          <Textarea placeholder="Descrição do agendamento" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} />
-
-          <div className="grid md:grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-medium">Próximo contato</label>
-              <Input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} />
-            </div>
-            <div>
-              <label className="text-xs font-medium">Resultado</label>
-              <Select value={result || "none"} onValueChange={(v) => setResult(v === "none" ? "" : v as SResult)}>
-                <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">—</SelectItem>
-                  {Object.entries(RESULT_LABEL).map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {channel === "presencial_externo" && (
-            <div>
-              <label className="text-xs font-medium">Endereço da visita</label>
-              <Input placeholder="Endereço completo" value={visitAddress} onChange={(e) => setVisitAddress(e.target.value)} />
-            </div>
-          )}
-        </div>
-
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button onClick={save} disabled={busy}>
-            {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            {editing ? "Salvar" : "Criar agendamento"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

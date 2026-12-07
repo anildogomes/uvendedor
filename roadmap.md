@@ -1,7 +1,7 @@
 - [x] Ajustar loja virtual: Categorias como padrão, nome legível no campo de busca e apenas seções personalizadas abaixo da busca; dez testes aprovados e loja IB AUTOPARTS verificada no computador e celular, incluindo Miniaturas com 98 produtos.
 - [x] Disponibilizar categorias e subcategorias cadastradas no CRM nos filtros da loja virtual, incluindo a IB AUTOPARTS; leitura pública liberada para lojas ativas.
 - [x] Restore the latest failed build: removed the invalid literal newline escape in the CRM header props; automatic build OK, all 189 app source files parsed without syntax errors, and preview returned HTTP 200 without runtime errors.
-- [ ] Corrigir exclusivamente os sete alertas de segurança selecionados em 03/12 — migrações canceladas antes da execução; pendente autorização/configuração para alterações de acesso e segredo dos backups.
+- [ ] Corrigir exclusivamente os 16 alertas de segurança selecionados em 07/12: validar permissões no banco e servidor, proteger preços e backups e registrar somente os alertas resolvidos.
 - [x] Corrigir compatibilidade do envio/recorte de imagens em computadores; seis testes aprovados e recorte real conferido sem Blob.arrayBuffer, com aviso visível para arquivo inválido.
 - [ ] Conferir envio e salvamento de foto com usuário real no computador afetado — sessão autenticada indisponível no Supabase externo e dispositivo não acessível.
 - [x] Categorias e subcategorias com múltiplas associações, alerta de duplicidade, seleção individual/em lote e gestão em CRM → Produtos; cinco testes passaram e salvamento concorrente protegido no banco.

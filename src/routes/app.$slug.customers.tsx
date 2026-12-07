@@ -137,7 +137,7 @@ function CustomersPage() {
   const [priceLists, setPriceLists] = useState<{ id: string; name: string; is_default: boolean }[]>([]);
   useEffect(() => {
     if (!currentCompanyId) return;
-    supabase
+    if (isOwner) supabase
       .from("price_lists")
       .select("id, name, is_default")
       .eq("company_id", currentCompanyId)
@@ -147,7 +147,7 @@ function CustomersPage() {
     /* Fuso e vendedores alimentam o histórico comercial do cliente (ETAPA 5 — §9). */
     void fetchCompany(currentCompanyId).then((company) => setTimeZone(company.timezone));
     void fetchSellers(currentCompanyId).then((rows) => setSellers(rows));
-  }, [currentCompanyId]);
+  }, [currentCompanyId, isOwner]);
   const [items, setItems] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(false);
   const [openForm, setOpenForm] = useState(false);

@@ -2411,13 +2411,6 @@ export type Database = {
           user_name: string
         }[]
       }
-      company_legal_details: {
-        Args: { _company: string }
-        Returns: {
-          legal_name: string
-          tax_id: string
-        }[]
-      }
       company_search_brands: {
         Args: { _company: string; _term?: string }
         Returns: Json
@@ -2481,7 +2474,6 @@ export type Database = {
         }[]
       }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
-      has_company_management: { Args: { _company: string }; Returns: boolean }
       has_company_role: {
         Args: {
           _company: string

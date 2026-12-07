@@ -30,7 +30,7 @@ export const createQuote = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => createSchema.parse(d))
   .handler(async ({ data, context }) => {
-    const { supabase, userId } = context as unknown as { supabase: typeof context.supabase; userId: string };
+    const { supabase, userId } = context;
 
     // Confirma membro ativo (RLS reforça, mas validamos cedo)
     const { data: mem } = await supabase
@@ -42,20 +42,25 @@ export const createQuote = createServerFn({ method: "POST" })
       .maybeSingle();
     if (!mem) throw new Error("Sem acesso a esta empresa.");
 
+    const { data: customer, error: customerError } = await supabase.from("customers")
+      .select("id,name").eq("id", data.customer_id).eq("company_id", data.company_id).maybeSingle();
+    if (customerError || !customer) throw new Error("Cliente não encontrado nesta empresa.");
+
     const { data: numRow, error: numErr } = await supabase.rpc("next_quote_number", {
       _company: data.company_id,
     });
-    if (numErr) throw new Error(numErr.message);
+    if (numErr) throw new Error("Não foi possível gerar o número do orçamento.");
     const number = Number(numRow);
 
-    const subtotal = data.items.reduce((s, i) => s + i.quantity * i.price, 0);
+    const subtotal = data.items.reduce((sum, item) => sum + item.quantity * item.price, 0);
     const total = Math.max(0, subtotal - data.discount);
 
-    const { data: rules } = await supabase
+    const { data: rules, error: rulesError } = await supabase
       .from("payment_rules")
       .select("min_installment_value, max_term_days, single_payment_max_days")
       .eq("company_id", data.company_id)
       .maybeSingle();
+    if (rulesError) throw new Error("Não foi possível validar as condições de pagamento.");
     const payErr = validatePayment(rules, { total, installments: data.installments, interval_days: data.interval_days });
     if (payErr) throw new Error(payErr);
 
@@ -67,7 +72,7 @@ export const createQuote = createServerFn({ method: "POST" })
         seller_id: userId,
         number,
         customer_id: data.customer_id,
-        customer_name: data.customer_name,
+        customer_name: customer.name,
         price_list_id: data.price_list_id ?? null,
         discount: data.discount,
         installments: data.installments,
@@ -80,7 +85,7 @@ export const createQuote = createServerFn({ method: "POST" })
       })
       .select("id, number")
       .single();
-    if (qErr) throw new Error(qErr.message);
+    if (qErr) throw new Error("Não foi possível salvar o orçamento.");
 
     const requestedIds = Array.from(
       new Set(data.items.map((i) => i.product_id).filter((v): v is string => !!v))
@@ -106,8 +111,8 @@ export const createQuote = createServerFn({ method: "POST" })
 
     const { error: iErr } = await supabase.from("quote_items").insert(itemsPayload);
     if (iErr) {
-      await supabase.from("quotes").delete().eq("id", quote.id);
-      throw new Error(iErr.message);
+      await supabase.from("quotes").delete().eq("id", quote.id).eq("company_id", data.company_id);
+      throw new Error("Não foi possível salvar os itens do orçamento.");
     }
 
     return { id: quote.id, number: quote.number };

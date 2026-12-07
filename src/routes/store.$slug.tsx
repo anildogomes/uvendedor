@@ -797,7 +797,7 @@ function StorePage() {
                       if (items.length === 0) return null;
                       return (
                         <section key={sec.id} aria-label={sec.title}>
-                          <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primaryColor ? { color: primaryColor } : undefined}>
+                          <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
                             {sec.title}
                           </h3>
                           <div className="flex flex-col divide-y divide-black/[0.07] sm:divide-border sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none">

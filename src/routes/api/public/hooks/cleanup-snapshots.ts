@@ -9,10 +9,9 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-snapshots")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        // Autenticação via segredo dedicado do agendador (CRON_SECRET).
+        // Each task has a distinct generated credential, verified by a service-only RPC.
         const apiKey = request.headers.get("x-cron-secret");
-        const expected = process.env.CRON_SECRET;
-        if (!apiKey || !expected || apiKey !== expected) {
+        if (!apiKey) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },
@@ -20,6 +19,8 @@ export const Route = createFileRoute("/api/public/hooks/cleanup-snapshots")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: authorized, error: authError } = await supabaseAdmin.rpc("verify_catalog_snapshot_cron", { _task: "cleanup", _secret: apiKey });
+        if (authError || authorized !== true) return Response.json({ error: "unauthorized" }, { status: 401 });
         const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
         const { data: old, error } = await supabaseAdmin

@@ -1,5 +1,9 @@
-import { supabase } from "@/integrations/supabase/client";
-import type { Database, Json } from "@/integrations/supabase/types";
+import { supabase as generatedSupabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import type { CrmDatabase as Database } from "@/lib/crm-commercial-schema";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+const supabase = generatedSupabase as unknown as SupabaseClient<Database>;
 
 /* =========================================================
    CRM Comercial — biblioteca de domínio da página de Agendamentos.

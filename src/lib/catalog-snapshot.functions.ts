@@ -127,7 +127,7 @@ const downloadInput = z.object({
   snapshot_id: z.string().uuid(),
 });
 
-export const getSnapshotDownloadUrl = createServerFn({ method: "POST" })
+export const downloadCatalogSnapshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => downloadInput.parse(d))
   .handler(async ({ data, context }) => {
@@ -155,11 +155,17 @@ export const getSnapshotDownloadUrl = createServerFn({ method: "POST" })
     if (!snap) throw new Error("Snapshot não encontrado.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: signed, error: sErr } = await supabaseAdmin.storage
+    const { data: file, error: sErr } = await supabaseAdmin.storage
       .from(BUCKET)
-      .createSignedUrl(snap.storage_path, 300, { download: true });
-    if (sErr || !signed) throw new Error(sErr?.message ?? "Falha ao gerar link.");
-    return { url: signed.signedUrl };
+      .download(snap.storage_path);
+    if (sErr || !file) throw new Error("Não foi possível baixar o backup.");
+    const content = await file.text();
+    // Recheck access after the storage read. Never issue a revocation-independent bearer URL.
+    const { requireCompanyOwner } = await import("@/lib/commercial-access.server");
+    await requireCompanyOwner(supabase, userId, data.company_id);
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
+    return { content, filename: `backup-${data.snapshot_id}.json` };
   });
 
 const deleteInput = z.object({

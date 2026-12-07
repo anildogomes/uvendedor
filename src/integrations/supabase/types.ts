@@ -2411,11 +2411,19 @@ export type Database = {
           user_name: string
         }[]
       }
+      company_legal_details: {
+        Args: { _company: string }
+        Returns: {
+          legal_name: string
+          tax_id: string
+        }[]
+      }
       company_search_brands: {
         Args: { _company: string; _term?: string }
         Returns: Json
       }
       consolidate_company_traffic: { Args: { _date?: string }; Returns: Json }
+      convert_quote: { Args: { _quote: string }; Returns: undefined }
       count_audit_log: { Args: Record<PropertyKey, never>; Returns: number }
       create_company_with_owner: {
         Args: {
@@ -2473,6 +2481,7 @@ export type Database = {
         }[]
       }
       get_user_company_id: { Args: { _user_id: string }; Returns: string }
+      has_company_management: { Args: { _company: string }; Returns: boolean }
       has_company_role: {
         Args: {
           _company: string
@@ -2577,6 +2586,10 @@ export type Database = {
       usage_traffic_daily_job: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      verify_catalog_snapshot_cron: {
+        Args: { _secret: string; _task: string }
+        Returns: boolean
       }
     }
     Enums: {

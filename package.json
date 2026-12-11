@@ -12,6 +12,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
+    "commit:auto": "node scripts/auto-commit-push.mjs",
     "crm:install": "node scripts/build-crm-install.mjs",
     "store:install": "node scripts/build-store-access-install.mjs",
     "lint:crm": "eslint src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\"",

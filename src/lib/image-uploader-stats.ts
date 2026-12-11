@@ -5,7 +5,9 @@ export interface ImageUploadEvent { user_id: string | null; user_name: string | 
 export interface ImageUploaderStat { key: string; name: string; uploads: number; avgIntervalMs: number | null; lastAt: string }
 
 export function imageUploaderStats(events: ImageUploadEvent[]): ImageUploaderStat[] {
-  // Replacing the image of the same product counts once: keep only the latest time per product.
+  // O banco já devolve somente a primeira imagem de cada produto
+  // (`company_image_uploads`); a deduplicação abaixo é apenas uma rede de
+  // segurança para o caso de a RPC antiga (sem filtro) ainda estar no banco.
   interface Group { name: string; byProduct: Map<string, number>; loose: number[] }
   const groups = new Map<string, Group>();
   for (const e of events) {

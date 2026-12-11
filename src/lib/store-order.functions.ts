@@ -4,7 +4,12 @@ import { z } from "zod";
 export type StoreOrderInput = {
   slug: string;
   customer: { name: string; phone?: string | null; company?: string | null; notes?: string | null };
-  items: { product_id: string; name: string; sku?: string | null; price: number; qty: number }[];
+  /**
+   * `price` é apenas informativo: o servidor SEMPRE recalcula o valor a
+   * partir do catálogo da loja (ou do preço protegido do lojista aprovado).
+   * `null` significa "sob consulta" (a distribuidora não publica o preço).
+   */
+  items: { product_id: string; name: string; sku?: string | null; price?: number | null; qty: number }[];
 };
 
 const orderSchema = z.object({
@@ -21,13 +26,100 @@ const orderSchema = z.object({
         product_id: z.string().uuid(),
         name: z.string().max(500),
         sku: z.string().max(200).nullish(),
-        price: z.number().optional(),
+        price: z.number().nullable().optional(),
         qty: z.number().int().min(1).max(100000),
       }),
     )
     .min(1, "Carrinho vazio")
     .max(500),
 });
+
+/**
+ * Identifica o usuário autenticado a partir do token da requisição.
+ * O ID NUNCA vem do corpo da requisição: é sempre lido do JWT validado
+ * pelo Supabase Auth (auth.uid()).
+ */
+async function resolveAuthenticatedUserId(): Promise<string | null> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    const { createClient } = await import("@supabase/supabase-js");
+
+    const request = getRequest();
+    const header = request?.headers?.get("authorization");
+    if (!header?.startsWith("Bearer ")) return null;
+    const token = header.slice("Bearer ".length).trim();
+    if (!token) return null;
+
+    const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL;
+    const key =
+      process.env.SUPABASE_PUBLISHABLE_KEY ??
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+      process.env.SUPABASE_ANON_KEY ??
+      process.env.VITE_SUPABASE_ANON_KEY;
+    if (!url || !key) return null;
+
+    const client = createClient(url, key, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+
+    const { data, error } = await client.auth.getClaims(token);
+    if (error || !data?.claims?.sub) return null;
+    return data.claims.sub;
+  } catch {
+    return null;
+  }
+}
+
+type BuyerContext = {
+  userId: string;
+  profileId: string | null;
+  profileStatus: string | null;
+  relationship: string | null;
+  linkedCustomerId: string | null;
+  profileName: string | null;
+};
+
+/**
+ * Resolve (no banco) o contexto de compra do solicitante:
+ * perfil global de lojista e vínculo com a distribuidora.
+ */
+async function resolveBuyer(
+  supabaseAdmin: any,
+  userId: string,
+  companyId: string,
+): Promise<BuyerContext> {
+  const { data: profile } = await supabaseAdmin
+    .from("customer_profiles")
+    .select("id, status, name")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  const context: BuyerContext = {
+    userId,
+    profileId: profile?.id ?? null,
+    profileStatus: profile?.status ?? null,
+    relationship: null,
+    linkedCustomerId: null,
+    profileName: profile?.name ?? null,
+  };
+
+  if (!profile?.id) return context;
+
+  const { data: link } = await supabaseAdmin
+    .from("distributor_customers")
+    .select("status, linked_customer_id")
+    .eq("company_id", companyId)
+    .eq("customer_id", profile.id)
+    .maybeSingle();
+
+  if (link) {
+    context.relationship = String(link.status ?? "").toLowerCase();
+    context.linkedCustomerId = link.linked_customer_id ?? null;
+  }
+
+  return context;
+}
 
 export const submitStoreOrder = createServerFn({ method: "POST" })
   .inputValidator((data: StoreOrderInput) => orderSchema.parse(data))
@@ -42,20 +134,74 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     if (cErr) throw new Error("Não foi possível enviar o pedido.");
     if (!company || !company.store_enabled || company.access_blocked) throw new Error("Loja não encontrada");
 
-    // Preços, nomes e SKUs vêm do catálogo da própria loja, nunca do navegador.
+    // ---------------------------------------------------------------------
+    // 1) Identidade: o lojista é o dono da sessão (auth.uid()), nunca um id
+    //    enviado pelo navegador.
+    // ---------------------------------------------------------------------
+    const userId = await resolveAuthenticatedUserId();
+    const buyer = userId ? await resolveBuyer(supabaseAdmin, userId, company.id) : null;
+
+    if (buyer?.profileStatus === "blocked") {
+      throw new Error("Seu acesso está bloqueado. Fale com o suporte da distribuidora.");
+    }
+
+    if (buyer?.relationship === "pending") {
+      throw new Error("Sua solicitação de acesso ainda está em análise. A compra é liberada após a aprovação.");
+    }
+    if (buyer?.relationship === "rejected") {
+      throw new Error("Seu acesso a esta distribuidora não foi aprovado.");
+    }
+    if (buyer?.relationship === "blocked") {
+      throw new Error("Seu acesso a esta distribuidora está bloqueado.");
+    }
+
+    // Só o lojista com vínculo aprovado tem preço protegido e pedido vinculado
+    // ao próprio perfil; os demais entram como solicitação do visitante.
+    const isApprovedBuyer = buyer?.relationship === "approved" && !!buyer.profileId;
+    // Perfil global do lojista (derivado de auth.uid() no servidor).
+    const buyerProfileId: string | null = isApprovedBuyer ? buyer?.profileId ?? null : null;
+    // Cliente da distribuidora vinculado ao perfil (tabela `customers`).
+    const buyerLinkedCustomerId: string | null = isApprovedBuyer ? buyer?.linkedCustomerId ?? null : null;
+
+    // ---------------------------------------------------------------------
+    // 2) Preços: recalculados no servidor (o navegador nunca define valor).
+    // ---------------------------------------------------------------------
     const ids = [...new Set(data.items.map((i) => i.product_id))];
     const { data: products, error: pErr } = await supabaseAdmin
-      .from("visible_products")
+      .from("products")
       .select("id, name, sku, price")
       .eq("company_id", company.id)
+      .eq("hidden", false)
       .in("id", ids);
     if (pErr) throw new Error("Não foi possível enviar o pedido.");
     const byId = new Map((products ?? []).map((p) => [p.id as string, p]));
     if (byId.size !== ids.length) throw new Error("Alguns produtos não estão mais disponíveis.");
-    const lines = data.items.map((l) => {
-      const p = byId.get(l.product_id)!;
-      return { product_id: l.product_id, name: p.name as string, sku: (p.sku as string | null) ?? null, price: Number(p.price), qty: l.qty };
-    });
+
+    const lines = await Promise.all(
+      data.items.map(async (l) => {
+        const p = byId.get(l.product_id)!;
+        let unitPrice = Number(p.price ?? 0);
+
+        if (isApprovedBuyer && buyerProfileId) {
+          // Preço protegido (negociado) calculado no banco.
+          const { data: effective, error: effErr } = await supabaseAdmin.rpc("b2b_effective_price", {
+            p_company_id: company.id,
+            p_customer_profile_id: buyerProfileId,
+            p_product_id: l.product_id,
+          });
+          if (effErr) throw new Error("Não foi possível enviar o pedido.");
+          unitPrice = Number(effective ?? p.price ?? 0);
+        }
+
+        return {
+          product_id: l.product_id,
+          name: p.name as string,
+          sku: (p.sku as string | null) ?? null,
+          price: unitPrice,
+          qty: l.qty,
+        };
+      }),
+    );
 
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
     const notesParts = [
@@ -64,6 +210,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       data.customer.phone ? `Telefone: ${data.customer.phone}` : null,
       data.customer.company ? `Empresa: ${data.customer.company}` : null,
       data.customer.notes ? `Observações: ${data.customer.notes}` : null,
+      isApprovedBuyer ? "Lojista com acesso aprovado (preço protegido aplicado no servidor)." : null,
     ].filter(Boolean);
 
     const { data: numRow } = await supabaseAdmin.rpc("next_quote_number", { _company: company.id });
@@ -73,8 +220,10 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       .from("quotes")
       .insert({
         company_id: company.id,
+        customer_id: buyerLinkedCustomerId,
         customer_name: data.customer.name,
         customer_company: data.customer.company ?? null,
+        buyer_customer_profile_id: buyerProfileId,
         total,
         status: "SENT",
         number,
@@ -92,7 +241,6 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       product_sku: l.sku ?? null,
       quantity: l.qty,
       price: l.price,
-      
     }));
     const { error: iErr } = await supabaseAdmin.from("quote_items").insert(itemsPayload);
     if (iErr) throw new Error(iErr.message);
@@ -101,7 +249,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     try {
       await supabaseAdmin.from("audit_log").insert({
         company_id: company.id,
-        user_id: null,
+        user_id: userId ?? null,
         user_name: `Loja Virtual – ${data.customer.name}`,
         action: "order.submit",
         entity_type: "quote",
@@ -111,6 +259,8 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
           customer: data.customer.name,
           total,
           item_count: lines.length,
+          approved_buyer: isApprovedBuyer,
+          buyer_customer_profile_id: buyerProfileId,
         },
       });
     } catch (auditErr) {

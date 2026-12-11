@@ -163,6 +163,11 @@ GRANT ALL ON public.crm_classifications TO service_role;
 --  R9  Interações realizadas e compromissos futuros permanecem
 --      separados pelo conceito (`record_kind`).
 -- ---------------------------------------------------------------
+-- A justificativa do reagendamento viaja no próprio registro (o banco
+-- não depende de configuração de sessão).
+ALTER TABLE public.service_interactions
+  ADD COLUMN IF NOT EXISTS reschedule_reason text;
+
 CREATE OR REPLACE FUNCTION public.service_interactions_business_rules()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
 DECLARE
@@ -239,7 +244,7 @@ BEGIN
     NEW.rescheduled_by := COALESCE(OLD.rescheduled_by, auth.uid());
 
     v_reason := COALESCE(
-      NULLIF(current_setting('crm.history_reason', true), ''),
+      NULLIF(btrim(COALESCE(NEW.reschedule_reason, '')), ''),
       'Data e hora do agendamento alteradas.'
     );
 
@@ -523,10 +528,9 @@ BEGIN
     RAISE EXCEPTION 'Informe a nova data e hora.' USING ERRCODE = '22023';
   END IF;
 
-  PERFORM set_config('crm.history_reason', COALESCE(NULLIF(btrim(COALESCE(p_reason, '')), ''), 'Reagendamento'), true);
-
   UPDATE public.service_interactions SET
     scheduled_at = p_scheduled_at,
+    reschedule_reason = COALESCE(NULLIF(btrim(COALESCE(p_reason, '')), ''), 'Reagendamento'),
     updated_at = now()
   WHERE id = p_interaction;
 

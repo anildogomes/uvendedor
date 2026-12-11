@@ -1189,78 +1189,11 @@ REVOKE ALL ON FUNCTION public.crm_update_prospect(uuid, jsonb) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.crm_update_prospect(uuid, jsonb) TO authenticated, service_role;
 
 -- 7.3 Auditoria das alterações de permissões (reaproveita `audit_log`).
-CREATE OR REPLACE FUNCTION public.crm_log_permission_change()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public AS $$
-DECLARE
-  v_company uuid;
-  v_user_id uuid;
-  v_user_name text;
-  v_permission text;
-  v_allowed boolean;
-  v_membership uuid;
-BEGIN
-  v_company := NULL;
-  v_permission := NULL;
-  v_allowed := NULL;
-  v_membership := NULL;
-
-  IF TG_OP = 'DELETE' THEN
-    v_membership := OLD.membership_id;
-    v_permission := OLD.permission_key;
-    v_allowed := OLD.allowed;
-  ELSE
-    v_membership := NEW.membership_id;
-    v_permission := NEW.permission_key;
-    v_allowed := NEW.allowed;
-  END IF;
-
-  SELECT m.company_id, m.user_id INTO v_company, v_user_id
-    FROM public.memberships m WHERE m.id = v_membership;
-
-  IF v_company IS NULL THEN
-    RETURN COALESCE(NEW, OLD);
-  END IF;
-
-  BEGIN
-    SELECT p.name::text INTO v_user_name FROM public.profiles p WHERE p.id = auth.uid();
-  EXCEPTION WHEN OTHERS THEN
-    v_user_name := NULL;
-  END IF;
-
-  INSERT INTO public.audit_log (
-    company_id, user_id, user_name, action, entity_type, entity_id, entity_name, metadata
-  ) VALUES (
-    v_company,
-    auth.uid(),
-    v_user_name,
-    CASE TG_OP
-      WHEN 'INSERT' THEN 'permission.create'
-      WHEN 'UPDATE' THEN 'permission.update'
-      ELSE 'permission.delete'
-    END,
-    'member_permissions',
-    COALESCE(NEW.id, OLD.id),
-    v_permission,
-    jsonb_build_object(
-      'membership_id', v_membership,
-      'permission_key', v_permission,
-      'allowed', v_allowed,
-      'allowed_anterior', CASE WHEN TG_OP = 'UPDATE' THEN OLD.allowed ELSE NULL END
-    )
-  );
-
-  RETURN COALESCE(NEW, OLD);
-END $$;
-REVOKE ALL ON FUNCTION public.crm_log_permission_change() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.crm_log_permission_change() TO authenticated, service_role;
-
-DROP TRIGGER IF EXISTS trg_crm_member_permissions_audit ON public.member_permissions;
-CREATE TRIGGER trg_crm_member_permissions_audit
-  AFTER INSERT OR UPDATE OR DELETE ON public.member_permissions
-  FOR EACH ROW EXECUTE FUNCTION public.crm_log_permission_change();
+--     A função `crm_log_permission_change()` e o gatilho
+--     `trg_crm_member_permissions_audit` têm fonte única em
+--     `20261206140001_crm_audit_permission_changes.sql` (aplicada logo
+--     depois desta migration) — não são redefinidos aqui para evitar
+--     duplicar o mecanismo de auditoria.
 
 -- ---------------------------------------------------------------
 -- 8. Permissões (§8) — conferência final das políticas da agenda

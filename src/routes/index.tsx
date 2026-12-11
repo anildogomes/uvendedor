@@ -192,11 +192,9 @@ function LandingPage() {
         <div className="flex min-h-[calc(100vh-6rem)] flex-col items-center px-6 pt-12 pb-6 text-center md:hidden">
           <div className="flex flex-1 flex-col items-center">
             <img src={logoAsset.url} alt="Uvendedor" className="h-40 w-40 object-contain" />
-            <h1 className="mt-2 text-3xl font-bold tracking-tight">
-              <span className="text-primary">U</span>vendedor
-            </h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">Uvendedor</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
+              Vendas, estoque e crescimento em um só lugar.
             </p>
             <p className="mt-6 max-w-sm text-sm text-muted-foreground">
               Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
@@ -219,13 +217,11 @@ function LandingPage() {
             <section className="flex-1 rounded-2xl border bg-card/60 p-8 shadow-sm">
               <div className="flex items-center gap-3">
                 <img src={logoAsset.url} alt="" className="h-14 w-14 object-contain" />
-                <span className="text-3xl font-bold tracking-tight">
-                  <span className="text-primary">U</span>vendedor
-                </span>
+                <span className="text-3xl font-bold tracking-tight">Uvendedor</span>
               </div>
               <h1 className="mt-8 text-3xl font-bold leading-tight tracking-tight text-foreground">
                 Controle suas vendas,<br />
-                estoque e <span className="text-primary">crescimento</span><br />
+                estoque e crescimento<br />
                 em um só lugar.
               </h1>
               <p className="mt-4 max-w-md text-sm text-muted-foreground">
@@ -248,7 +244,7 @@ function LandingPage() {
           <section className="flex flex-col">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground lg:text-5xl">
               Controle suas vendas,<br />
-              estoque e <span className="text-primary">crescimento</span><br />
+              estoque e crescimento<br />
               em um só lugar.
             </h1>
             <p className="mt-5 max-w-lg text-base text-muted-foreground">
@@ -260,7 +256,7 @@ function LandingPage() {
           <div className="flex flex-col items-center text-center lg:px-4">
             <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain lg:h-40 lg:w-40" />
             <p className="mt-3 max-w-[200px] text-sm text-muted-foreground">
-              Vendas, estoque e <span className="text-primary font-medium">crescimento</span> em um só lugar.
+              Vendas, estoque e crescimento em um só lugar.
             </p>
           </div>
 

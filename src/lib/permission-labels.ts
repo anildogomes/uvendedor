@@ -19,6 +19,7 @@ export const PERMISSION_LABEL: Record<string, string> = {
   manage_prices: "Gerenciar preços",
   create_products: "Novo produto (cadastro manual e importar XLSX)",
   manage_crm: "Gerenciar o CRM comercial (agenda de atendimentos)",
+  manage_access_requests: "Gerenciar solicitações de acesso de lojistas",
 };
 
 export const PERMISSION_KEYS: string[] = [
@@ -34,6 +35,7 @@ export const PERMISSION_KEYS: string[] = [
   "manage_prices",
   "create_products",
   "manage_crm",
+  "manage_access_requests",
 ];
 
 export function permissionLabel(key: string | null | undefined): string {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Package, Plus, Minus, Trash2, BellRing, ShoppingCart } from "lucide-react";
+import { Package, Plus, Minus, Trash2, BellRing, ShoppingCart, Eye, Clock, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,7 +85,8 @@ export type ProductCardData = {
   sku?: string | null;
   brand?: string | null;
   category?: string | null;
-  price: number | string;
+  /** `null` = preço não publicado (exibido como "Sob consulta"). */
+  price: number | string | null;
   stock?: number | null;
   image_url?: string | null;
   image_thumbnail_url?: string | null;
@@ -94,6 +95,14 @@ export type ProductCardData = {
 export type ProductCardMode = "quote" | "cart" | "manage";
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+// Preço ausente (não publicado pela distribuidora) nunca vira "R$ 0,00".
+function formatPrice(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "Sob consulta";
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return "Sob consulta";
+  return brl.format(parsed);
+}
 
 function QtyStepper({ value, onChange, max, compact = false, borderless = false, bare = false }: { value: number; onChange: (n: number) => void; max?: number | null; compact?: boolean; borderless?: boolean; bare?: boolean }) {
   const setSafe = (n: number) => {
@@ -159,11 +168,89 @@ function QtyStepper({ value, onChange, max, compact = false, borderless = false,
   );
 }
 
+/**
+ * Estado do controle de preço no card.
+ *  - `locked`  → botão "Ver preço" (clica para abrir o modal "Acessar preços");
+ *  - `pending` → "Aguardando aprovação" (desabilitado);
+ *  - `denied`  → "Acesso não autorizado" (sem preço).
+ */
+export type ProductPriceAccessState = "locked" | "pending" | "denied";
+
+const PRICE_ACCESS_LABEL: Record<ProductPriceAccessState, string> = {
+  locked: "Ver preço",
+  pending: "Aguardando aprovação",
+  denied: "Acesso não autorizado",
+};
+
+function PriceAccessControl({
+  state,
+  onRevealPrice,
+  className,
+  iconClass,
+}: {
+  state: ProductPriceAccessState | null | undefined;
+  onRevealPrice?: () => void;
+  className?: string;
+  iconClass?: string;
+}) {
+  if (!state) return null;
+
+  if (state === "locked") {
+    return (
+      <button
+        type="button"
+        onClick={(e) => { e.stopPropagation(); onRevealPrice?.(); }}
+        title="Entrar para ver o preço"
+        className={cn(
+          "inline-flex items-center justify-center gap-1 border border-[#D9E2E8] bg-white font-semibold text-[#17212B] transition hover:bg-[#F1F5F9] disabled:cursor-not-allowed disabled:opacity-70",
+          className,
+        )}
+      >
+        <Eye className={cn("h-3 w-3", iconClass)} /> {PRICE_ACCESS_LABEL.locked}
+      </button>
+    );
+  }
+
+  const denied = state === "denied";
+  return (
+    <span
+      title={
+        denied
+          ? "Seu acesso a esta loja foi recusado"
+          : "Sua solicitação de acesso está em análise"
+      }
+      className={cn(
+        "inline-flex items-center justify-center gap-1 border border-[#D9E2E8] bg-white font-semibold text-[#64748B]",
+        denied ? "cursor-not-allowed" : "cursor-not-allowed opacity-80",
+        className,
+      )}
+    >
+      {denied ? (
+        <ShieldAlert className={cn("h-3 w-3", iconClass)} />
+      ) : (
+        <Clock className={cn("h-3 w-3", iconClass)} />
+      )}
+      {PRICE_ACCESS_LABEL[state]}
+    </span>
+  );
+}
+
 export function ProductCard({
   product,
   mode = "quote",
   showStock = true,
   showPrice = true,
+  /** Preço não publicado para este visitante: o card mostra "Ver preço". */
+  priceLocked = false,
+  /**
+   * Estado do botão de preço quando a loja tem preços privados:
+   * "locked" (Ver preço), "pending" (Aguardando aprovação) ou
+   * "denied" (Acesso não autorizado).
+   */
+  priceAccessState = null,
+  onRevealPrice,
+  /** Âncora do card na página (usada para voltar ao mesmo produto). */
+  anchorId,
   canEdit = false,
   onAdd,
   onNotify,
@@ -178,6 +265,14 @@ export function ProductCard({
   mode?: ProductCardMode;
   showStock?: boolean;
   showPrice?: boolean;
+  /** `true` quando a distribuidora não publica o preço para este visitante. */
+  priceLocked?: boolean;
+  /** Estado do controle de preço (loja com preços privados). */
+  priceAccessState?: ProductPriceAccessState | null;
+  /** Chamado ao clicar em "Ver preço" (exigir login / vínculo aprovado). */
+  onRevealPrice?: () => void;
+  /** Identificador do produto na página (âncora "data-store-product"). */
+  anchorId?: string;
   canEdit?: boolean;
   onAdd?: (qty: number) => void;
   onNotify?: (qty: number, contact?: { name: string; whatsapp: string; customer_id?: string }) => Promise<void> | void;
@@ -193,6 +288,10 @@ export function ProductCard({
   const out = (product.stock ?? 0) <= 0 && product.stock != null;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   const isList = layout === "list";
+  // Estado efetivo do controle de preço: o novo `priceAccessState` tem
+  // precedência; sem ele, mantém o comportamento legado ("Ver preço").
+  const accessState: ProductPriceAccessState | null =
+    priceAccessState ?? (priceLocked ? "locked" : null);
 
   if (isList) {
     const thumb = product.image_url || product.image_thumbnail_url ? (
@@ -224,6 +323,14 @@ export function ProductCard({
     // Ações da versão desktop (mesmos comportamentos do mobile)
     const actions = (
       <div className="flex shrink-0 items-center gap-1" onClick={stop}>
+        {accessState ? (
+          <PriceAccessControl
+            state={accessState}
+            onRevealPrice={onRevealPrice}
+            iconClass="h-3.5 w-3.5"
+            className="h-8 shrink-0 gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] sm:px-3 sm:text-xs"
+          />
+        ) : null}
         {mode !== "manage" ? (
           out ? (
             <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] sm:px-3 sm:text-xs" onClick={() => setNotifyOpen(true)}>
@@ -236,11 +343,11 @@ export function ProductCard({
                 size="sm"
                 className="h-8 shrink-0 gap-1 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold tabular-nums sm:h-8 sm:px-4 sm:text-xs"
                 onClick={() => onAdd?.(qty)}
-                title={showPrice ? `Adicionar ${brl.format(Number(product.price))}` : "Adicionar"}
-                aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? brl.format(Number(product.price)) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? brl.format(Number(product.price)) : ""}`.trim()}
+                title={showPrice ? `Adicionar ${formatPrice(product.price)}` : "Adicionar"}
+                aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? formatPrice(product.price) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? formatPrice(product.price) : ""}`.trim()}
               >
                 <ShoppingCart className="h-3.5 w-3.5" />
-                {showPrice ? brl.format(Number(product.price)) : "Adicionar"}
+                {showPrice ? formatPrice(product.price) : "Adicionar"}
               </Button>
             </>
           )
@@ -257,6 +364,7 @@ export function ProductCard({
         {/* Mobile: linha compacta — imagem, nome (até 2 linhas), SKU/marca/estoque,
             quantidade digitável (3 dígitos) e comando de adicionar ao carrinho */}
         <div
+          data-store-product={anchorId}
           className={cn(
             "product-card group flex cursor-pointer items-stretch gap-2.5 px-2 py-3 sm:hidden",
             className,
@@ -299,6 +407,14 @@ export function ProductCard({
               )}
             </div>
 
+            {accessState ? (
+              <PriceAccessControl
+                state={accessState}
+                onRevealPrice={onRevealPrice}
+                className="inline-flex w-fit items-center gap-1 rounded-md border border-[#D9E2E8] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#17212B] transition hover:bg-[#F1F5F9]"
+              />
+            ) : null}
+
             {/* Linha 3 — quantidade disponível, quantidade digitável e adicionar */}
             {mode !== "manage" && (
               <div className="flex items-center gap-1.5" onClick={stop}>
@@ -327,13 +443,13 @@ export function ProductCard({
                     <button
                       type="button"
                       onClick={() => onAdd?.(qty)}
-                      aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? brl.format(Number(product.price)) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? brl.format(Number(product.price)) : ""}`.trim()}
-                      title={showPrice ? `Adicionar ${brl.format(Number(product.price))}` : "Adicionar"}
+                      aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? formatPrice(product.price) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? formatPrice(product.price) : ""}`.trim()}
+                      title={showPrice ? `Adicionar ${formatPrice(product.price)}` : "Adicionar"}
                       className="relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-lg bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-2 text-[11px] font-bold uppercase tracking-[0.05em] text-white transition active:scale-[0.98]"
                     >
                       <ShoppingCart className="relative h-3.5 w-3.5 shrink-0" />
                       <span className="relative truncate tabular-nums tracking-[-0.01em]">
-                        {showPrice ? brl.format(Number(product.price)) : "Adicionar"}
+                        {showPrice ? formatPrice(product.price) : "Adicionar"}
                       </span>
                     </button>
                   </>
@@ -353,6 +469,7 @@ export function ProductCard({
 
         {/* Desktop: linha em colunas — nome/referência, preço/estoque e ações */}
         <div
+          data-store-product={anchorId}
           className={cn(
             "product-card group hidden cursor-pointer items-center gap-3 sm:flex",
             className,
@@ -405,6 +522,7 @@ export function ProductCard({
 
   return (
     <div
+      data-store-product={anchorId}
       className={cn(
         "product-card group flex h-full flex-col overflow-hidden rounded-[18px] border border-[#D9E2E8] bg-white text-[#17212B] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-shadow hover:shadow-[0_8px_22px_rgba(15,23,42,0.10)]",
         className,
@@ -474,6 +592,14 @@ export function ProductCard({
           </div>
         )}
 
+        {mode !== "manage" && accessState ? (
+          <PriceAccessControl
+            state={accessState}
+            onRevealPrice={onRevealPrice}
+            className="mt-2 flex h-7 w-full shrink-0 items-center justify-center gap-1 rounded-lg border border-[#D9E2E8] bg-white text-[10px] font-semibold text-[#17212B] transition hover:bg-[#F1F5F9]"
+          />
+        ) : null}
+
         {mode !== "manage" && (
           <>
             <div className="product-card-actions mt-2 grid w-full min-w-0 shrink-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-1.5 overflow-visible sm:gap-2" onClick={stop}>
@@ -490,13 +616,13 @@ export function ProductCard({
                     size="sm"
                     className="relative h-8 min-w-0 gap-1 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-1 text-[9px] font-bold tabular-nums text-white shadow-[0_6px_16px_rgba(18,183,106,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.32)] active:translate-y-0 active:scale-[0.98] sm:px-2 sm:text-[10px]"
                     onClick={() => onAdd?.(qty)}
-                    title={showPrice ? `Adicionar ${brl.format(Number(product.price))}` : "Adicionar"}
-                    aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? brl.format(Number(product.price)) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? brl.format(Number(product.price)) : ""}`.trim()}
+                    title={showPrice ? `Adicionar ${formatPrice(product.price)}` : "Adicionar"}
+                    aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? formatPrice(product.price) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? formatPrice(product.price) : ""}`.trim()}
                   >
                     <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_20%,rgba(255,255,255,0.22)_45%,transparent_70%)] transition-transform duration-500 hover:translate-x-full" />
                     <ShoppingCart className="relative h-3 w-3 shrink-0" />
                     <span className="relative truncate leading-none">
-                      {showPrice ? brl.format(Number(product.price)) : "Adicionar"}
+                      {showPrice ? formatPrice(product.price) : "Adicionar"}
                     </span>
                   </Button>
                 </>

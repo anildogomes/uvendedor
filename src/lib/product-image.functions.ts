@@ -178,7 +178,15 @@ export const uploadProductImage = createServerFn({ method: "POST" })
         entity_type: "product",
         entity_id: product.id,
         entity_name: product.name ?? "Produto",
-        metadata: { image_url: originalUrl, image_thumbnail_url: thumbnailUrl },
+        metadata: {
+          image_url: originalUrl,
+          image_thumbnail_url: thumbnailUrl,
+          // Marca se o produto JÁ tinha imagem antes deste envio. O painel
+          // "Quem está inserindo imagens" só contabiliza a primeira imagem do
+          // produto; trocar a imagem de um produto que já tinha imagem não é
+          // inserção e, portanto, não entra na contagem.
+          had_previous_image: Boolean(product.image_url),
+        },
       });
     } catch (auditError) {
       console.error("[uploadProductImage] Falha ao registrar audit_log:", auditError);

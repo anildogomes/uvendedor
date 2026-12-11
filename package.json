@@ -9,10 +9,16 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
+    "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "crm:install": "node scripts/build-crm-install.mjs",
-    "lint:crm": "eslint src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\""
+    "store:install": "node scripts/build-store-access-install.mjs",
+    "lint:crm": "eslint src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\"",
+    "lint:images": "eslint src/components/image-uploaders-panel.tsx src/lib/image-uploader-stats.ts src/lib/image-uploaders-query.ts src/lib/product-image.functions.ts",
+    "lint:portal": "eslint src/components/portal src/lib/b2b-portal.ts src/routes/portal.tsx src/routes/portal.index.tsx src/routes/portal.distribuidoras.tsx src/routes/portal.carrinhos.tsx src/routes/portal.pedidos.tsx src/routes/portal.cadastro.tsx",
+    "format:portal": "prettier --write src/components/portal src/lib/b2b-portal.ts src/routes/portal.tsx src/routes/portal.index.tsx src/routes/portal.distribuidoras.tsx src/routes/portal.carrinhos.tsx src/routes/portal.pedidos.tsx src/routes/portal.cadastro.tsx",
+    "lint:crm:rules": "eslint --rule \"prettier/prettier: off\" src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

@@ -14,9 +14,16 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as MeusPedidosRouteImport } from './routes/meus-pedidos'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PortalRouteImport } from './routes/portal'
 import { Route as SelectCompanyRouteImport } from './routes/select-company'
 import { Route as AppSlugRouteImport } from './routes/app.$slug'
+import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as PortalCadastroRouteImport } from './routes/portal.cadastro'
+import { Route as PortalCarrinhosRouteImport } from './routes/portal.carrinhos'
+import { Route as PortalDistribuidorasRouteImport } from './routes/portal.distribuidoras'
+import { Route as PortalPedidosRouteImport } from './routes/portal.pedidos'
 import { Route as StoreSlugRouteImport } from './routes/store.$slug'
 import { Route as AppSlugAcessoRapidoRouteImport } from './routes/app.$slug.acesso-rapido'
 import { Route as AppSlugAtendimentosRouteImport } from './routes/app.$slug.atendimentos'
@@ -29,8 +36,11 @@ import { Route as AppSlugEtiquetasRouteImport } from './routes/app.$slug.etiquet
 import { Route as AppSlugLixeiraRouteImport } from './routes/app.$slug.lixeira'
 import { Route as AppSlugQuotesRouteImport } from './routes/app.$slug.quotes'
 import { Route as AppSlugSettingsRouteImport } from './routes/app.$slug.settings'
+import { Route as AppSlugSolicitacoesRouteImport } from './routes/app.$slug.solicitacoes'
+import { Route as AppSlugSolicitacoesCnpjRouteImport } from './routes/app.$slug.solicitacoes-cnpj'
 import { Route as AppSlugSuppliersRouteImport } from './routes/app.$slug.suppliers'
 import { Route as AppSlugTeamRouteImport } from './routes/app.$slug.team'
+import { Route as StoreSlugCarrinhoRouteImport } from './routes/store.$slug.carrinho'
 import { Route as ApiPublicHooksCleanupSnapshotsRouteImport } from './routes/api/public/hooks/cleanup-snapshots'
 import { Route as ApiPublicHooksWeeklySnapshotsRouteImport } from './routes/api/public/hooks/weekly-snapshots'
 import { Route as AppSlugFinanceIndexRouteImport } from './routes/app.$slug.finance.index'
@@ -73,9 +83,19 @@ const InviteRoute = InviteRouteImport.update({
   path: '/invite',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MeusPedidosRoute = MeusPedidosRouteImport.update({
+  id: '/meus-pedidos',
+  path: '/meus-pedidos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OnboardingRoute = OnboardingRouteImport.update({
   id: '/onboarding',
   path: '/onboarding',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/portal',
+  path: '/portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
@@ -87,6 +107,31 @@ const AppSlugRoute = AppSlugRouteImport.update({
   id: '/app/$slug',
   path: '/app/$slug',
   getParentRoute: () => rootRouteImport,
+} as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalCadastroRoute = PortalCadastroRouteImport.update({
+  id: '/cadastro',
+  path: '/cadastro',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalCarrinhosRoute = PortalCarrinhosRouteImport.update({
+  id: '/carrinhos',
+  path: '/carrinhos',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalDistribuidorasRoute = PortalDistribuidorasRouteImport.update({
+  id: '/distribuidoras',
+  path: '/distribuidoras',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalPedidosRoute = PortalPedidosRouteImport.update({
+  id: '/pedidos',
+  path: '/pedidos',
+  getParentRoute: () => PortalRoute,
 } as any)
 const StoreSlugRoute = StoreSlugRouteImport.update({
   id: '/store/$slug',
@@ -148,6 +193,16 @@ const AppSlugSettingsRoute = AppSlugSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppSlugRoute,
 } as any)
+const AppSlugSolicitacoesRoute = AppSlugSolicitacoesRouteImport.update({
+  id: '/solicitacoes',
+  path: '/solicitacoes',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugSolicitacoesCnpjRoute = AppSlugSolicitacoesCnpjRouteImport.update({
+  id: '/solicitacoes-cnpj',
+  path: '/solicitacoes-cnpj',
+  getParentRoute: () => AppSlugRoute,
+} as any)
 const AppSlugSuppliersRoute = AppSlugSuppliersRouteImport.update({
   id: '/suppliers',
   path: '/suppliers',
@@ -157,6 +212,11 @@ const AppSlugTeamRoute = AppSlugTeamRouteImport.update({
   id: '/team',
   path: '/team',
   getParentRoute: () => AppSlugRoute,
+} as any)
+const StoreSlugCarrinhoRoute = StoreSlugCarrinhoRouteImport.update({
+  id: '/carrinho',
+  path: '/carrinho',
+  getParentRoute: () => StoreSlugRoute,
 } as any)
 const ApiPublicHooksCleanupSnapshotsRoute =
   ApiPublicHooksCleanupSnapshotsRouteImport.update({
@@ -252,10 +312,17 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
+  '/meus-pedidos': typeof MeusPedidosRoute
   '/onboarding': typeof OnboardingRoute
+  '/portal': typeof PortalRouteWithChildren
   '/select-company': typeof SelectCompanyRoute
   '/app/$slug': typeof AppSlugRouteWithChildren
-  '/store/$slug': typeof StoreSlugRoute
+  '/portal/cadastro': typeof PortalCadastroRoute
+  '/portal/carrinhos': typeof PortalCarrinhosRoute
+  '/portal/distribuidoras': typeof PortalDistribuidorasRoute
+  '/portal/pedidos': typeof PortalPedidosRoute
+  '/store/$slug': typeof StoreSlugRouteWithChildren
+  '/portal/': typeof PortalIndexRoute
   '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
   '/app/$slug/atendimentos': typeof AppSlugAtendimentosRoute
   '/app/$slug/auditoria': typeof AppSlugAuditoriaRoute
@@ -267,8 +334,11 @@ export interface FileRoutesByFullPath {
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
   '/app/$slug/settings': typeof AppSlugSettingsRoute
+  '/app/$slug/solicitacoes': typeof AppSlugSolicitacoesRoute
+  '/app/$slug/solicitacoes-cnpj': typeof AppSlugSolicitacoesCnpjRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/store/$slug/carrinho': typeof StoreSlugCarrinhoRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
   '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
@@ -292,10 +362,16 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
+  '/meus-pedidos': typeof MeusPedidosRoute
   '/onboarding': typeof OnboardingRoute
   '/select-company': typeof SelectCompanyRoute
   '/app/$slug': typeof AppSlugRouteWithChildren
-  '/store/$slug': typeof StoreSlugRoute
+  '/portal/cadastro': typeof PortalCadastroRoute
+  '/portal/carrinhos': typeof PortalCarrinhosRoute
+  '/portal/distribuidoras': typeof PortalDistribuidorasRoute
+  '/portal/pedidos': typeof PortalPedidosRoute
+  '/store/$slug': typeof StoreSlugRouteWithChildren
+  '/portal': typeof PortalIndexRoute
   '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
   '/app/$slug/atendimentos': typeof AppSlugAtendimentosRoute
   '/app/$slug/auditoria': typeof AppSlugAuditoriaRoute
@@ -307,8 +383,11 @@ export interface FileRoutesByTo {
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
   '/app/$slug/settings': typeof AppSlugSettingsRoute
+  '/app/$slug/solicitacoes': typeof AppSlugSolicitacoesRoute
+  '/app/$slug/solicitacoes-cnpj': typeof AppSlugSolicitacoesCnpjRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/store/$slug/carrinho': typeof StoreSlugCarrinhoRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
   '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
@@ -333,10 +412,17 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
+  '/meus-pedidos': typeof MeusPedidosRoute
   '/onboarding': typeof OnboardingRoute
+  '/portal': typeof PortalRouteWithChildren
   '/select-company': typeof SelectCompanyRoute
   '/app/$slug': typeof AppSlugRouteWithChildren
-  '/store/$slug': typeof StoreSlugRoute
+  '/portal/cadastro': typeof PortalCadastroRoute
+  '/portal/carrinhos': typeof PortalCarrinhosRoute
+  '/portal/distribuidoras': typeof PortalDistribuidorasRoute
+  '/portal/pedidos': typeof PortalPedidosRoute
+  '/store/$slug': typeof StoreSlugRouteWithChildren
+  '/portal/': typeof PortalIndexRoute
   '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
   '/app/$slug/atendimentos': typeof AppSlugAtendimentosRoute
   '/app/$slug/auditoria': typeof AppSlugAuditoriaRoute
@@ -348,8 +434,11 @@ export interface FileRoutesById {
   '/app/$slug/lixeira': typeof AppSlugLixeiraRoute
   '/app/$slug/quotes': typeof AppSlugQuotesRouteWithChildren
   '/app/$slug/settings': typeof AppSlugSettingsRoute
+  '/app/$slug/solicitacoes': typeof AppSlugSolicitacoesRoute
+  '/app/$slug/solicitacoes-cnpj': typeof AppSlugSolicitacoesCnpjRoute
   '/app/$slug/suppliers': typeof AppSlugSuppliersRoute
   '/app/$slug/team': typeof AppSlugTeamRoute
+  '/store/$slug/carrinho': typeof StoreSlugCarrinhoRoute
   '/api/public/hooks/cleanup-snapshots': typeof ApiPublicHooksCleanupSnapshotsRoute
   '/api/public/hooks/weekly-snapshots': typeof ApiPublicHooksWeeklySnapshotsRoute
   '/app/$slug/finance/payment-rules': typeof AppSlugFinancePaymentRulesRoute
@@ -375,10 +464,17 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite'
+    | '/meus-pedidos'
     | '/onboarding'
+    | '/portal'
     | '/select-company'
     | '/app/$slug'
+    | '/portal/cadastro'
+    | '/portal/carrinhos'
+    | '/portal/distribuidoras'
+    | '/portal/pedidos'
     | '/store/$slug'
+    | '/portal/'
     | '/app/$slug/acesso-rapido'
     | '/app/$slug/atendimentos'
     | '/app/$slug/auditoria'
@@ -390,8 +486,11 @@ export interface FileRouteTypes {
     | '/app/$slug/lixeira'
     | '/app/$slug/quotes'
     | '/app/$slug/settings'
+    | '/app/$slug/solicitacoes'
+    | '/app/$slug/solicitacoes-cnpj'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/store/$slug/carrinho'
     | '/api/public/hooks/cleanup-snapshots'
     | '/api/public/hooks/weekly-snapshots'
     | '/app/$slug/finance/payment-rules'
@@ -415,10 +514,16 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite'
+    | '/meus-pedidos'
     | '/onboarding'
     | '/select-company'
     | '/app/$slug'
+    | '/portal/cadastro'
+    | '/portal/carrinhos'
+    | '/portal/distribuidoras'
+    | '/portal/pedidos'
     | '/store/$slug'
+    | '/portal'
     | '/app/$slug/acesso-rapido'
     | '/app/$slug/atendimentos'
     | '/app/$slug/auditoria'
@@ -430,8 +535,11 @@ export interface FileRouteTypes {
     | '/app/$slug/lixeira'
     | '/app/$slug/quotes'
     | '/app/$slug/settings'
+    | '/app/$slug/solicitacoes'
+    | '/app/$slug/solicitacoes-cnpj'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/store/$slug/carrinho'
     | '/api/public/hooks/cleanup-snapshots'
     | '/api/public/hooks/weekly-snapshots'
     | '/app/$slug/finance/payment-rules'
@@ -455,10 +563,17 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite'
+    | '/meus-pedidos'
     | '/onboarding'
+    | '/portal'
     | '/select-company'
     | '/app/$slug'
+    | '/portal/cadastro'
+    | '/portal/carrinhos'
+    | '/portal/distribuidoras'
+    | '/portal/pedidos'
     | '/store/$slug'
+    | '/portal/'
     | '/app/$slug/acesso-rapido'
     | '/app/$slug/atendimentos'
     | '/app/$slug/auditoria'
@@ -470,8 +585,11 @@ export interface FileRouteTypes {
     | '/app/$slug/lixeira'
     | '/app/$slug/quotes'
     | '/app/$slug/settings'
+    | '/app/$slug/solicitacoes'
+    | '/app/$slug/solicitacoes-cnpj'
     | '/app/$slug/suppliers'
     | '/app/$slug/team'
+    | '/store/$slug/carrinho'
     | '/api/public/hooks/cleanup-snapshots'
     | '/api/public/hooks/weekly-snapshots'
     | '/app/$slug/finance/payment-rules'
@@ -496,10 +614,12 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
   InviteRoute: typeof InviteRoute
+  MeusPedidosRoute: typeof MeusPedidosRoute
   OnboardingRoute: typeof OnboardingRoute
+  PortalRoute: typeof PortalRouteWithChildren
   SelectCompanyRoute: typeof SelectCompanyRoute
   AppSlugRoute: typeof AppSlugRouteWithChildren
-  StoreSlugRoute: typeof StoreSlugRoute
+  StoreSlugRoute: typeof StoreSlugRouteWithChildren
   ApiPublicHooksCleanupSnapshotsRoute: typeof ApiPublicHooksCleanupSnapshotsRoute
   ApiPublicHooksWeeklySnapshotsRoute: typeof ApiPublicHooksWeeklySnapshotsRoute
 }
@@ -541,11 +661,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof InviteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/meus-pedidos': {
+      id: '/meus-pedidos'
+      path: '/meus-pedidos'
+      fullPath: '/meus-pedidos'
+      preLoaderRoute: typeof MeusPedidosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/onboarding': {
       id: '/onboarding'
       path: '/onboarding'
       fullPath: '/onboarding'
       preLoaderRoute: typeof OnboardingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portal': {
+      id: '/portal'
+      path: '/portal'
+      fullPath: '/portal'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/select-company': {
@@ -561,6 +695,41 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/$slug'
       preLoaderRoute: typeof AppSlugRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/portal/': {
+      id: '/portal/'
+      path: '/'
+      fullPath: '/portal/'
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/cadastro': {
+      id: '/portal/cadastro'
+      path: '/cadastro'
+      fullPath: '/portal/cadastro'
+      preLoaderRoute: typeof PortalCadastroRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/carrinhos': {
+      id: '/portal/carrinhos'
+      path: '/carrinhos'
+      fullPath: '/portal/carrinhos'
+      preLoaderRoute: typeof PortalCarrinhosRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/distribuidoras': {
+      id: '/portal/distribuidoras'
+      path: '/distribuidoras'
+      fullPath: '/portal/distribuidoras'
+      preLoaderRoute: typeof PortalDistribuidorasRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/portal/pedidos': {
+      id: '/portal/pedidos'
+      path: '/pedidos'
+      fullPath: '/portal/pedidos'
+      preLoaderRoute: typeof PortalPedidosRouteImport
+      parentRoute: typeof PortalRoute
     }
     '/store/$slug': {
       id: '/store/$slug'
@@ -646,6 +815,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSlugSettingsRouteImport
       parentRoute: typeof AppSlugRoute
     }
+    '/app/$slug/solicitacoes': {
+      id: '/app/$slug/solicitacoes'
+      path: '/solicitacoes'
+      fullPath: '/app/$slug/solicitacoes'
+      preLoaderRoute: typeof AppSlugSolicitacoesRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/solicitacoes-cnpj': {
+      id: '/app/$slug/solicitacoes-cnpj'
+      path: '/solicitacoes-cnpj'
+      fullPath: '/app/$slug/solicitacoes-cnpj'
+      preLoaderRoute: typeof AppSlugSolicitacoesCnpjRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
     '/app/$slug/suppliers': {
       id: '/app/$slug/suppliers'
       path: '/suppliers'
@@ -659,6 +842,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/$slug/team'
       preLoaderRoute: typeof AppSlugTeamRouteImport
       parentRoute: typeof AppSlugRoute
+    }
+    '/store/$slug/carrinho': {
+      id: '/store/$slug/carrinho'
+      path: '/carrinho'
+      fullPath: '/store/$slug/carrinho'
+      preLoaderRoute: typeof StoreSlugCarrinhoRouteImport
+      parentRoute: typeof StoreSlugRoute
     }
     '/api/public/hooks/cleanup-snapshots': {
       id: '/api/public/hooks/cleanup-snapshots'
@@ -775,6 +965,25 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface PortalRouteChildren {
+  PortalCadastroRoute: typeof PortalCadastroRoute
+  PortalCarrinhosRoute: typeof PortalCarrinhosRoute
+  PortalDistribuidorasRoute: typeof PortalDistribuidorasRoute
+  PortalPedidosRoute: typeof PortalPedidosRoute
+  PortalIndexRoute: typeof PortalIndexRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalCadastroRoute: PortalCadastroRoute,
+  PortalCarrinhosRoute: PortalCarrinhosRoute,
+  PortalDistribuidorasRoute: PortalDistribuidorasRoute,
+  PortalPedidosRoute: PortalPedidosRoute,
+  PortalIndexRoute: PortalIndexRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 interface AppSlugQuotesRouteChildren {
   AppSlugQuotesNewRoute: typeof AppSlugQuotesNewRoute
 }
@@ -799,6 +1008,8 @@ interface AppSlugRouteChildren {
   AppSlugLixeiraRoute: typeof AppSlugLixeiraRoute
   AppSlugQuotesRoute: typeof AppSlugQuotesRouteWithChildren
   AppSlugSettingsRoute: typeof AppSlugSettingsRoute
+  AppSlugSolicitacoesRoute: typeof AppSlugSolicitacoesRoute
+  AppSlugSolicitacoesCnpjRoute: typeof AppSlugSolicitacoesCnpjRoute
   AppSlugSuppliersRoute: typeof AppSlugSuppliersRoute
   AppSlugTeamRoute: typeof AppSlugTeamRoute
   AppSlugFinancePaymentRulesRoute: typeof AppSlugFinancePaymentRulesRoute
@@ -828,6 +1039,8 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugLixeiraRoute: AppSlugLixeiraRoute,
   AppSlugQuotesRoute: AppSlugQuotesRouteWithChildren,
   AppSlugSettingsRoute: AppSlugSettingsRoute,
+  AppSlugSolicitacoesRoute: AppSlugSolicitacoesRoute,
+  AppSlugSolicitacoesCnpjRoute: AppSlugSolicitacoesCnpjRoute,
   AppSlugSuppliersRoute: AppSlugSuppliersRoute,
   AppSlugTeamRoute: AppSlugTeamRoute,
   AppSlugFinancePaymentRulesRoute: AppSlugFinancePaymentRulesRoute,
@@ -848,16 +1061,30 @@ const AppSlugRouteChildren: AppSlugRouteChildren = {
 const AppSlugRouteWithChildren =
   AppSlugRoute._addFileChildren(AppSlugRouteChildren)
 
+interface StoreSlugRouteChildren {
+  StoreSlugCarrinhoRoute: typeof StoreSlugCarrinhoRoute
+}
+
+const StoreSlugRouteChildren: StoreSlugRouteChildren = {
+  StoreSlugCarrinhoRoute: StoreSlugCarrinhoRoute,
+}
+
+const StoreSlugRouteWithChildren = StoreSlugRoute._addFileChildren(
+  StoreSlugRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
   InviteRoute: InviteRoute,
+  MeusPedidosRoute: MeusPedidosRoute,
   OnboardingRoute: OnboardingRoute,
+  PortalRoute: PortalRouteWithChildren,
   SelectCompanyRoute: SelectCompanyRoute,
   AppSlugRoute: AppSlugRouteWithChildren,
-  StoreSlugRoute: StoreSlugRoute,
+  StoreSlugRoute: StoreSlugRouteWithChildren,
   ApiPublicHooksCleanupSnapshotsRoute: ApiPublicHooksCleanupSnapshotsRoute,
   ApiPublicHooksWeeklySnapshotsRoute: ApiPublicHooksWeeklySnapshotsRoute,
 }

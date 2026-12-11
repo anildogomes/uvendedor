@@ -2,7 +2,7 @@
  * Gera os scripts de instalação do CRM Comercial para o SQL Editor do
  * Supabase (onde cada "Run" é uma transação única).
  *
- * As 12 migrations de `supabase/migrations/` são a fonte da verdade; este
+ * As 14 migrations de `supabase/migrations/` são a fonte da verdade; este
  * script apenas as concatena em 3 partes executáveis, na ordem correta.
  *
  *   1. 01_enums.sql           — só `ALTER TYPE … ADD VALUE` (precisa ser a
@@ -51,7 +51,9 @@ const parts = [
       "20261206128000_crm_commercial_rules_security_performance.sql",
       "20261206130000_crm_commercial_prospects_stage5.sql",
       "20261206140000_crm_commercial_stage6_alerts_management.sql",
+      "20261206140001_crm_audit_permission_changes.sql",
       "20261206150000_crm_enum_tolerance.sql",
+      "20261206160000_crm_companies_select_grants.sql",
     ],
   },
 ];

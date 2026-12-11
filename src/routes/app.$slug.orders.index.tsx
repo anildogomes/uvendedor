@@ -15,17 +15,14 @@ import {
   SlidersHorizontal,
   Trash2,
   Users,
+  XCircle,
 } from "lucide-react";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { generateOrderPdf } from "@/lib/order-pdf";
 import { OrderPdfPreview } from "@/components/order-pdf-preview";
 import { computeDueDates } from "@/lib/due-dates";
+import { B2B_STATUS_META, b2bNextStatus, b2bStatusLabel } from "@/lib/b2b-orders";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -69,6 +66,9 @@ interface QuoteItem {
   product_sku: string | null;
   quantity: number | null;
   price: number | string | null;
+  /** Snapshot B2B: preço de tabela e desconto unitário no momento da compra. */
+  base_price?: number | null;
+  discount?: number | null;
 }
 
 interface QuoteRow {
@@ -87,18 +87,32 @@ interface QuoteRow {
 
   expected_delivery: string | null;
   notes: string | null;
+  buyer_customer_profile_id?: string | null;
+  b2b_confirmed_at?: string | null;
+  commercial_terms?: Record<string, unknown> | null;
   quote_items?: QuoteItem[];
   customers?: { phone: string | null } | null;
 }
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-const OPEN_STATUSES = new Set(["DRAFT", "SENT", "APPROVED"]);
-const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED"]);
+// Pedidos B2B seguem o fluxo comercial próprio (recebido -> ... -> concluído)
+// e ficam "abertos" até a conclusão; concluídos/cancelados são encerrados.
+const OPEN_STATUSES = new Set([
+  "DRAFT",
+  "SENT",
+  "APPROVED",
+  "RECEIVED",
+  "IN_ANALYSIS",
+  "SEPARATION",
+  "INVOICED",
+  "OUT_FOR_DELIVERY",
+]);
+const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED", "COMPLETED"]);
 
 type TabKey = "open" | "closed";
 type PeriodKey = "today" | "week" | "month" | "quarter" | "year" | "all";
-type OriginKey = "all" | "store" | "crm";
+type OriginKey = "all" | "store" | "crm" | "b2b";
 type SortKey = "recent" | "oldest" | "highest" | "lowest";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
@@ -119,11 +133,17 @@ const SORT_LABELS: Record<SortKey, string> = {
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   DRAFT: { label: "Rascunho", cls: "bg-muted text-muted-foreground" },
-  SENT: { label: "Enviado", cls: "bg-status-sent/10 text-status-sent border border-status-sent/25" },
-  APPROVED: { label: "Aprovado", cls: "bg-status-approved/10 text-status-approved border border-status-approved/25" },
-  CONVERTED: { label: "Fechado", cls: "bg-status-converted/10 text-status-converted border border-status-converted/25" },
-  REJECTED: { label: "Recusado", cls: "bg-status-rejected/10 text-status-rejected border border-status-rejected/25" },
-  CANCELED: { label: "Cancelado", cls: "bg-status-neutral/10 text-status-neutral border border-status-neutral/25" },
+  CONVERTED: {
+    label: "Fechado",
+    cls: "bg-status-converted/10 text-status-converted border border-status-converted/25",
+  },
+  REJECTED: {
+    label: "Recusado",
+    cls: "bg-status-rejected/10 text-status-rejected border border-status-rejected/25",
+  },
+  // Estados do pedido B2B (Enviado -> Recebido -> Em análise -> Aprovado ->
+  // Separação -> Faturado -> Enviado para entrega -> Concluído / Cancelado).
+  ...B2B_STATUS_META,
 };
 
 function StatusBadge({ status, className }: { status: string | null; className?: string }) {
@@ -200,7 +220,9 @@ function buildWhatsAppText(r: QuoteRow): string {
   items.forEach((i) => {
     const qty = Number(i.quantity ?? 0);
     const price = Number(i.price ?? 0);
-    lines.push(`• ${i.product_name ?? "-"} — ${qty} x ${brl.format(price)} = ${brl.format(qty * price)}`);
+    lines.push(
+      `• ${i.product_name ?? "-"} — ${qty} x ${brl.format(price)} = ${brl.format(qty * price)}`,
+    );
   });
   lines.push("");
   if (Number(r.discount ?? 0) > 0) lines.push(`Desconto: ${brl.format(Number(r.discount))}`);
@@ -215,17 +237,42 @@ function buildWhatsAppText(r: QuoteRow): string {
 }
 
 const SELECT_COLS =
-  "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+  "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, buyer_customer_profile_id, b2b_confirmed_at, commercial_terms, quote_items(id, product_name, product_sku, quantity, price, base_price, discount), customers(phone)";
 
 function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () => void }) {
   const navigate = useNavigate();
 
   const items = [
-    { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]/12 text-[#0064d8]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
-    { label: "Lista de pedidos", icon: ClipboardList, color: "bg-[#30d158]/14 text-[#16803b]", onClick: onOpenList },
-    { label: "Clientes", icon: Users, color: "bg-[#bf5af2]/14 text-[#8944ab]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
-    { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]/14 text-[#b25f00]", onClick: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
-    { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]/12 text-[#d70015]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+    {
+      label: "Novo orçamento",
+      icon: Plus,
+      color: "bg-[#0a84ff]/12 text-[#0064d8]",
+      onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }),
+    },
+    {
+      label: "Lista de pedidos",
+      icon: ClipboardList,
+      color: "bg-[#30d158]/14 text-[#16803b]",
+      onClick: onOpenList,
+    },
+    {
+      label: "Clientes",
+      icon: Users,
+      color: "bg-[#bf5af2]/14 text-[#8944ab]",
+      onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }),
+    },
+    {
+      label: "Agendamentos",
+      icon: CalendarClock,
+      color: "bg-[#ff9f0a]/14 text-[#b25f00]",
+      onClick: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }),
+    },
+    {
+      label: "Lixeira",
+      icon: Trash2,
+      color: "bg-[#ff453a]/12 text-[#d70015]",
+      onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }),
+    },
   ];
 
   return (
@@ -235,7 +282,10 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
           <h2 className="text-[34px] font-bold leading-[1.08] tracking-[-0.055em]">Vendas</h2>
         </div>
 
-        <nav className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150" aria-label="Menu de vendas">
+        <nav
+          className="overflow-hidden rounded-[24px] border border-white/80 bg-white/66 shadow-[0_18px_50px_rgba(0,0,0,0.08)] backdrop-blur-2xl backdrop-saturate-150"
+          aria-label="Menu de vendas"
+        >
           {items.map(({ label, icon: Icon, color, onClick }) => (
             <button
               key={label}
@@ -243,7 +293,12 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
               onClick={onClick}
               className="group flex min-h-[78px] w-full items-center gap-3.5 bg-white/58 px-4 text-left text-black transition active:bg-[#0a84ff]/[0.09] [&:not(:first-child)]:border-t [&:not(:first-child)]:border-black/[0.055]"
             >
-              <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm", color)}>
+              <span
+                className={cn(
+                  "grid h-12 w-12 shrink-0 place-items-center rounded-[15px] shadow-sm",
+                  color,
+                )}
+              >
                 <Icon className="h-[22px] w-[22px] stroke-[2.1]" />
               </span>
               <span className="min-w-0 flex-1">
@@ -255,21 +310,48 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
             </button>
           ))}
         </nav>
-
       </main>
     </div>
   );
 }
 
-function SettingsStyleShortcuts({ slug, hidden, onOpenTab }: { slug: string; hidden?: boolean; onOpenTab: (t: TabKey) => void }) {
+function SettingsStyleShortcuts({
+  slug,
+  hidden,
+  onOpenTab,
+}: {
+  slug: string;
+  hidden?: boolean;
+  onOpenTab: (t: TabKey) => void;
+}) {
   const navigate = useNavigate();
   const rows: ShortcutItem[] = [
-    { label: "Novo orçamento", icon: Plus, color: "bg-[#0a84ff]", onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }) },
+    {
+      label: "Novo orçamento",
+      icon: Plus,
+      color: "bg-[#0a84ff]",
+      onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }),
+    },
     { label: "Orçamentos", icon: Clock, color: "bg-[#30d158]", onClick: () => onOpenTab("open") },
     { label: "Pedidos", icon: Check, color: "bg-[#5e5ce6]", onClick: () => onOpenTab("closed") },
-    { label: "Clientes", icon: Users, color: "bg-[#bf5af2]", onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }) },
-    { label: "Agendamentos", icon: CalendarClock, color: "bg-[#ff9f0a]", onClick: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }) },
-    { label: "Lixeira", icon: Trash2, color: "bg-[#ff453a]", onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }) },
+    {
+      label: "Clientes",
+      icon: Users,
+      color: "bg-[#bf5af2]",
+      onClick: () => navigate({ to: "/app/$slug/customers", params: { slug } }),
+    },
+    {
+      label: "Agendamentos",
+      icon: CalendarClock,
+      color: "bg-[#ff9f0a]",
+      onClick: () => navigate({ to: "/app/$slug/atendimentos", params: { slug } }),
+    },
+    {
+      label: "Lixeira",
+      icon: Trash2,
+      color: "bg-[#ff453a]",
+      onClick: () => navigate({ to: "/app/$slug/lixeira", params: { slug } }),
+    },
   ];
   return (
     <div className={cn("mt-5 lg:hidden", hidden && "hidden")}>
@@ -293,7 +375,10 @@ function OrdersPage() {
   const [pendingDelete, setPendingDelete] = useState<QuoteRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [mobileDetail, setMobileDetail] = useState<QuoteRow | null>(null);
-  const [companyInfo, setCompanyInfo] = useState<{ name?: string | null; logoUrl?: string | null } | null>(null);
+  const [companyInfo, setCompanyInfo] = useState<{
+    name?: string | null;
+    logoUrl?: string | null;
+  } | null>(null);
   const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
   const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(false);
   const [mobileListOpen, setMobileListOpen] = useState(false);
@@ -357,7 +442,12 @@ function OrdersPage() {
       .channel(`quotes-changes-${currentCompanyId}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "quotes", filter: `company_id=eq.${currentCompanyId}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "quotes",
+          filter: `company_id=eq.${currentCompanyId}`,
+        },
         () => load(),
       )
       .subscribe();
@@ -388,13 +478,17 @@ function OrdersPage() {
     () => filteredByPeriod.filter((r) => (r.origin ?? "CRM") === "STORE").length,
     [filteredByPeriod],
   );
-  const crmCount = filteredByPeriod.length - storeCount;
+  const b2bCount = useMemo(
+    () => filteredByPeriod.filter((r) => (r.origin ?? "CRM") === "B2B").length,
+    [filteredByPeriod],
+  );
+  const crmCount = filteredByPeriod.length - storeCount - b2bCount;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     let out = list;
     if (originFilter !== "all") {
-      const want = originFilter === "store" ? "STORE" : "CRM";
+      const want = originFilter === "store" ? "STORE" : originFilter === "b2b" ? "B2B" : "CRM";
       out = out.filter((r) => (r.origin ?? "CRM") === want);
     }
     if (!q) return out;
@@ -439,8 +533,7 @@ function OrdersPage() {
     setOriginFilter("all");
   };
 
-  const toggleExpand = (id: string) =>
-    setExpanded((e) => ({ ...e, [id]: !e[id] }));
+  const toggleExpand = (id: string) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
 
   const handleWhatsApp = (r: QuoteRow) => {
     const phone = (r.customers?.phone ?? "").replace(/\D/g, "");
@@ -450,11 +543,12 @@ function OrdersPage() {
   };
 
   const handleApprove = async (r: QuoteRow) => {
+    if ((r.origin ?? "CRM") === "B2B") {
+      await handleSetStatus(r, b2bNextStatus(r.status) ?? "");
+      return;
+    }
     setBusyId(r.id);
-    const { error } = await supabase
-      .from("quotes")
-      .update({ status: "CONVERTED" })
-      .eq("id", r.id);
+    const { error } = await supabase.from("quotes").update({ status: "CONVERTED" }).eq("id", r.id);
     setBusyId(null);
     if (error) {
       toast.error("Não foi possível aprovar.", { description: error.message });
@@ -464,8 +558,36 @@ function OrdersPage() {
     load();
   };
 
+  // Fluxo de status do pedido B2B: apenas a distribuidora do próprio pedido
+  // avança o fluxo (o banco valida a permissão e grava o responsável).
+  const handleSetStatus = async (r: QuoteRow, status: string) => {
+    if (!status) return;
+    setBusyId(r.id);
+    const { error } = await supabase.rpc("b2b_set_order_status", {
+      p_quote_id: r.id,
+      p_status: status,
+      p_note: null,
+    });
+    setBusyId(null);
+    if (error) {
+      toast.error("Não foi possível atualizar o status do pedido.", {
+        description: error.message,
+      });
+      return;
+    }
+    toast.success(`Pedido #${r.number ?? ""}: status ${b2bStatusLabel(status).toLowerCase()}.`);
+    load();
+  };
+
   const handleDelete = async () => {
     if (!pendingDelete) return;
+    if ((pendingDelete.origin ?? "CRM") === "B2B") {
+      setPendingDelete(null);
+      toast.error("Pedido B2B não pode ser excluído.", {
+        description: "O histórico de compras é preservado. Use o cancelamento do pedido.",
+      });
+      return;
+    }
     const id = pendingDelete.id;
     setPendingDelete(null);
     setBusyId(id);
@@ -486,348 +608,478 @@ function OrdersPage() {
     <>
       {mobileSalesMenuOpen && (
         <div>
-          <div className="lg:hidden"><SalesSectionMenu slug={slug} onOpenList={() => setMobileSalesMenuOpen(false)} /></div>
+          <div className="lg:hidden">
+            <SalesSectionMenu slug={slug} onOpenList={() => setMobileSalesMenuOpen(false)} />
+          </div>
         </div>
       )}
 
-      <div className={cn("mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12", mobileSalesMenuOpen && "hidden lg:block")}>
-      {/* Cabeçalho */}
-      <header className={cn("flex-wrap items-start justify-between gap-3", mobileListOpen ? "hidden lg:flex" : "flex")}>
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_10px_24px_rgba(10,132,255,0.35)] lg:h-14 lg:w-14 lg:rounded-[18px]">
-            <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
-          </div>
-          <div className="min-w-0">
-            
-            <h1 className="mt-0.5 text-[1.9rem] font-bold leading-tight tracking-[-0.045em] sm:text-3xl lg:text-[36px]">Vendas</h1>
-            
-          </div>
-        </div>
-        <div className="hidden items-center gap-2 lg:flex">
-          <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
-            <Link to="/app/$slug/customers" params={{ slug }}>
-              <Users className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Clientes</span>
-            </Link>
-          </Button>
-          <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
-            <Link to="/app/$slug/atendimentos" params={{ slug }}>
-              <CalendarClock className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Agendamentos</span>
-            </Link>
-          </Button>
-          <Button variant="outline" asChild className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm">
-            <Link to="/app/$slug/lixeira" params={{ slug }}>
-              <Trash2 className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Lixeira</span>
-            </Link>
-          </Button>
-          <Button asChild className="lg:h-11 lg:rounded-full lg:bg-[#0a84ff] lg:px-6 lg:shadow-[0_8px_20px_rgba(10,132,255,0.35)] lg:hover:bg-[#0071e3]">
-            <Link to="/app/$slug/orders/new" params={{ slug }}>
-              <Plus className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Novo orçamento</span>
-            </Link>
-          </Button>
-        </div>
-      </header>
-
-      <SettingsStyleShortcuts slug={slug} hidden={mobileListOpen} onOpenTab={(t) => { setTab(t); setMobileListOpen(true); }} />
-
-      {/* PC: seletor compacto no lugar dos boxes */}
-      <div className="mt-6 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8 lg:flex">
-        {([
-          { k: "open", label: `Orçamentos (${open.length})` },
-          { k: "closed", label: `Pedidos (${closed.length})` },
-        ] as { k: TabKey; label: string }[]).map((t) => (
-          <button
-            key={t.k}
-            type="button"
-            onClick={() => setTab(t.k)}
-            aria-pressed={tab === t.k}
-            className={cn(
-              "rounded-full px-5 py-2 text-sm font-medium transition-colors",
-              tab === t.k ? "bg-white text-black shadow-sm" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Resumo — cada cartão também funciona como aba (somente celular/tablet) */}
-      <div className="hidden">
-        <StatCard
-          icon={<Clock className="h-4 w-4" />}
-          label="Orçamentos"
-          count={open.length}
-          total={openTotal}
-          active={tab === "open"}
-          onClick={() => setTab("open")}
-        />
-        <StatCard
-          icon={<Check className="h-4 w-4" />}
-          label="Pedidos"
-          count={closed.length}
-          total={closedTotal}
-          active={tab === "closed"}
-          onClick={() => setTab("closed")}
-        />
-      </div>
-
-      <div className={cn(!mobileListOpen && "hidden lg:block")}>
-      <div className="mt-5 flex items-center gap-3 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileListOpen(false)}
-          aria-label="Voltar"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3]"
+      <div
+        className={cn(
+          "mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12",
+          mobileSalesMenuOpen && "hidden lg:block",
+        )}
+      >
+        {/* Cabeçalho */}
+        <header
+          className={cn(
+            "flex-wrap items-start justify-between gap-3",
+            mobileListOpen ? "hidden lg:flex" : "flex",
+          )}
         >
-          <ChevronRight className="h-6 w-6 rotate-180 stroke-[2.5]" />
-        </button>
-        <h2 className="text-2xl font-bold tracking-tight">{tab === "open" ? "Orçamentos" : "Pedidos"}</h2>
-      </div>
-      {/* Barra de filtros */}
-      <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-8 lg:rounded-[28px] lg:border-black/[0.05] lg:bg-white/90 lg:p-5 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Buscar cliente, empresa ou nº do pedido..."
-              className="pl-9 lg:h-12 lg:rounded-full lg:border-transparent lg:bg-[#f2f2f7] lg:pl-11 lg:text-[15px] lg:shadow-none lg:focus-visible:bg-white lg:focus-visible:ring-2 lg:focus-visible:ring-[#0a84ff]/40"
-            />
+          <div className="flex min-w-0 items-start gap-3">
+            <div className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-[#0a84ff] to-[#5e5ce6] text-white shadow-[0_10px_24px_rgba(10,132,255,0.35)] lg:h-14 lg:w-14 lg:rounded-[18px]">
+              <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="mt-0.5 text-[1.9rem] font-bold leading-tight tracking-[-0.045em] sm:text-3xl lg:text-[36px]">
+                Vendas
+              </h1>
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2 lg:w-96 lg:shrink-0">
-            <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
-              <SelectTrigger aria-label="Período">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(PERIOD_LABELS) as PeriodKey[]).map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {PERIOD_LABELS[k]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
-              <SelectTrigger aria-label="Ordenação">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {SORT_LABELS[k]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="hidden items-center gap-2 lg:flex">
+            <Button
+              variant="outline"
+              asChild
+              className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm"
+            >
+              <Link to="/app/$slug/customers" params={{ slug }}>
+                <Users className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Clientes</span>
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              asChild
+              className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm"
+            >
+              <Link to="/app/$slug/atendimentos" params={{ slug }}>
+                <CalendarClock className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Agendamentos</span>
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              asChild
+              className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm"
+            >
+              <Link to="/app/$slug/lixeira" params={{ slug }}>
+                <Trash2 className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Lixeira</span>
+              </Link>
+            </Button>
+            <Button
+              asChild
+              className="lg:h-11 lg:rounded-full lg:bg-[#0a84ff] lg:px-6 lg:shadow-[0_8px_20px_rgba(10,132,255,0.35)] lg:hover:bg-[#0071e3]"
+            >
+              <Link to="/app/$slug/orders/new" params={{ slug }}>
+                <Plus className="h-4 w-4 sm:mr-1" />
+                <span className="hidden sm:inline">Novo orçamento</span>
+              </Link>
+            </Button>
           </div>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {([
-            { k: "all", label: `Todos (${filteredByPeriod.length})` },
-            { k: "store", label: `Loja virtual (${storeCount})` },
-            { k: "crm", label: `CRM (${crmCount})` },
-          ] as { k: OriginKey; label: string }[]).map((o) => (
+        </header>
+
+        <SettingsStyleShortcuts
+          slug={slug}
+          hidden={mobileListOpen}
+          onOpenTab={(t) => {
+            setTab(t);
+            setMobileListOpen(true);
+          }}
+        />
+
+        {/* PC: seletor compacto no lugar dos boxes */}
+        <div className="mt-6 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8 lg:flex">
+          {(
+            [
+              { k: "open", label: `Orçamentos (${open.length})` },
+              { k: "closed", label: `Pedidos (${closed.length})` },
+            ] as { k: TabKey; label: string }[]
+          ).map((t) => (
             <button
-              key={o.k}
-              onClick={() => setOriginFilter(o.k)}
+              key={t.k}
+              type="button"
+              onClick={() => setTab(t.k)}
+              aria-pressed={tab === t.k}
               className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors lg:px-4 lg:py-1.5 lg:text-[13px]",
-                originFilter === o.k
-                  ? "border-primary/30 bg-primary/10 text-primary lg:border-transparent lg:bg-[#0a84ff] lg:text-white lg:shadow-sm"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground lg:border-transparent lg:bg-[#f2f2f7]",
+                "rounded-full px-5 py-2 text-sm font-medium transition-colors",
+                tab === t.k
+                  ? "bg-white text-black shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {o.label}
+              {t.label}
             </button>
           ))}
         </div>
-      </div>
 
-      {/* Contagem */}
-      {!loading && sorted.length > 0 && (
-        <p className="mt-4 px-1 text-xs text-muted-foreground">
-          {sorted.length} {sorted.length === 1 ? "pedido" : "pedidos"} · {PERIOD_LABELS[period].toLowerCase()}
-        </p>
-      )}
-
-      {/* Lista */}
-      <div className="mt-2">
-        {loading ? (
-          <ListSkeleton />
-        ) : sorted.length === 0 ? (
-          <EmptyState
-            tab={tab}
-            hasFilters={hasFilters}
-            onClear={clearFilters}
-            newOrderHref={{ to: "/app/$slug/orders/new", params: { slug } }}
+        {/* Resumo — cada cartão também funciona como aba (somente celular/tablet) */}
+        <div className="hidden">
+          <StatCard
+            icon={<Clock className="h-4 w-4" />}
+            label="Orçamentos"
+            count={open.length}
+            total={openTotal}
+            active={tab === "open"}
+            onClick={() => setTab("open")}
           />
-        ) : (
-          <>
-            {/* Mobile: linha com swipe */}
-            <ul className="hidden">
-              {sorted.map((r) => (
-                <MobileOrderRow
-                  key={r.id}
-                  r={r}
-                  isClosed={CLOSED_STATUSES.has(r.status ?? "")}
-                  busy={busyId === r.id}
-                  onOpen={() => setMobileDetail(r)}
-                  onEdit={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
-                  onApprove={() => handleApprove(r)}
-                  onDelete={() => setPendingDelete(r)}
-                  onWhats={() => handleWhatsApp(r)}
-                  onPdf={() => handlePdf(r)}
+          <StatCard
+            icon={<Check className="h-4 w-4" />}
+            label="Pedidos"
+            count={closed.length}
+            total={closedTotal}
+            active={tab === "closed"}
+            onClick={() => setTab("closed")}
+          />
+        </div>
+
+        <div className={cn(!mobileListOpen && "hidden lg:block")}>
+          <div className="mt-5 flex items-center gap-3 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileListOpen(false)}
+              aria-label="Voltar"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3]"
+            >
+              <ChevronRight className="h-6 w-6 rotate-180 stroke-[2.5]" />
+            </button>
+            <h2 className="text-2xl font-bold tracking-tight">
+              {tab === "open" ? "Orçamentos" : "Pedidos"}
+            </h2>
+          </div>
+          {/* Barra de filtros */}
+          <div className="mt-4 rounded-[20px] border border-white/70 bg-white/72 p-3 lg:mt-8 lg:rounded-[28px] lg:border-black/[0.05] lg:bg-white/90 lg:p-5 shadow-[0_10px_28px_rgba(0,0,0,0.05)] backdrop-blur-2xl">
+            <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Buscar cliente, empresa ou nº do pedido..."
+                  className="pl-9 lg:h-12 lg:rounded-full lg:border-transparent lg:bg-[#f2f2f7] lg:pl-11 lg:text-[15px] lg:shadow-none lg:focus-visible:bg-white lg:focus-visible:ring-2 lg:focus-visible:ring-[#0a84ff]/40"
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-2 lg:w-96 lg:shrink-0">
+                <Select value={period} onValueChange={(v) => setPeriod(v as PeriodKey)}>
+                  <SelectTrigger aria-label="Período">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(PERIOD_LABELS) as PeriodKey[]).map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {PERIOD_LABELS[k]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Select value={sortKey} onValueChange={(v) => setSortKey(v as SortKey)}>
+                  <SelectTrigger aria-label="Ordenação">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+                      <SelectItem key={k} value={k}>
+                        {SORT_LABELS[k]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { k: "all", label: `Todos (${filteredByPeriod.length})` },
+                  { k: "store", label: `Loja virtual (${storeCount})` },
+                  { k: "b2b", label: `Pedidos B2B (${b2bCount})` },
+                  { k: "crm", label: `CRM (${crmCount})` },
+                ] as { k: OriginKey; label: string }[]
+              ).map((o) => (
+                <button
+                  key={o.k}
+                  onClick={() => setOriginFilter(o.k)}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors lg:px-4 lg:py-1.5 lg:text-[13px]",
+                    originFilter === o.k
+                      ? "border-primary/30 bg-primary/10 text-primary lg:border-transparent lg:bg-[#0a84ff] lg:text-white lg:shadow-sm"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground lg:border-transparent lg:bg-[#f2f2f7]",
+                  )}
+                >
+                  {o.label}
+                </button>
               ))}
-            </ul>
-            {/* Desktop: linhas expansíveis */}
-            <ul className="divide-y divide-black/[0.05] overflow-hidden rounded-[24px] border border-black/[0.05] bg-white/90 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl lg:rounded-[30px]">
-              {sorted.map((r) => {
-                const items = r.quote_items ?? [];
-                const itemCount = items.length;
-                const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
-                const isOpen = expanded[r.id];
-                const isClosed = CLOSED_STATUSES.has(r.status ?? "");
-                return (
-                  <li key={r.id} className="group transition-colors hover:bg-[#0a84ff]/[0.04]">
-                    <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 lg:gap-5 lg:px-8 lg:py-5">
-                      <button
-                        type="button"
-                        onClick={() => toggleExpand(r.id)}
-                        aria-expanded={isOpen}
-                        aria-label={isOpen ? "Recolher itens do pedido" : "Ver itens do pedido"}
-                        className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                      >
-                        {isOpen ? (
-                          <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        ) : (
-                          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        )}
-                        <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0a84ff]/15 to-[#5e5ce6]/15 text-sm font-bold text-[#0a60d0] lg:grid">
-                          {(r.customer_name ?? "?").trim().slice(0, 2).toUpperCase()}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="truncate text-sm font-semibold lg:text-base lg:tracking-[-0.015em]">{r.customer_name ?? "—"}</span>
-                            <StatusBadge status={r.status} />
-                            {(r.origin ?? "CRM") === "STORE" && (
-                              <span className="shrink-0 rounded-full bg-status-converted/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-status-converted">
-                                Loja virtual
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {r.customer_company ? <><span className="font-medium text-foreground/80">{r.customer_company}</span> · </> : null}
-                            {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {itemCount} {itemCount === 1 ? "item" : "itens"} · qtde {qty}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base lg:text-lg lg:tracking-[-0.02em]">
-                          {brl.format(Number(r.total ?? 0))}
-                        </span>
-                      </button>
+            </div>
+          </div>
 
-                      <div className="flex shrink-0 items-center gap-1">
-                        {!isClosed && (
-                          <Button
-                            size="sm"
-                            className="h-8 gap-1 rounded-full px-3 lg:h-10 lg:bg-[#30d158] lg:px-5 lg:shadow-[0_6px_16px_rgba(48,209,88,0.35)] lg:hover:bg-[#28b84c]"
-                            onClick={() => handleApprove(r)}
-                            disabled={busyId === r.id}
+          {/* Contagem */}
+          {!loading && sorted.length > 0 && (
+            <p className="mt-4 px-1 text-xs text-muted-foreground">
+              {sorted.length} {sorted.length === 1 ? "pedido" : "pedidos"} ·{" "}
+              {PERIOD_LABELS[period].toLowerCase()}
+            </p>
+          )}
+
+          {/* Lista */}
+          <div className="mt-2">
+            {loading ? (
+              <ListSkeleton />
+            ) : sorted.length === 0 ? (
+              <EmptyState
+                tab={tab}
+                hasFilters={hasFilters}
+                onClear={clearFilters}
+                newOrderHref={{ to: "/app/$slug/orders/new", params: { slug } }}
+              />
+            ) : (
+              <>
+                {/* Mobile: linha com swipe */}
+                <ul className="hidden">
+                  {sorted.map((r) => (
+                    <MobileOrderRow
+                      key={r.id}
+                      r={r}
+                      isClosed={CLOSED_STATUSES.has(r.status ?? "")}
+                      busy={busyId === r.id}
+                      onOpen={() => setMobileDetail(r)}
+                      onEdit={() =>
+                        navigate({
+                          to: "/app/$slug/orders/$orderId/edit",
+                          params: { slug, orderId: r.id },
+                        })
+                      }
+                      onApprove={() => handleApprove(r)}
+                      onDelete={() => setPendingDelete(r)}
+                      onWhats={() => handleWhatsApp(r)}
+                      onPdf={() => handlePdf(r)}
+                    />
+                  ))}
+                </ul>
+                {/* Desktop: linhas expansíveis */}
+                <ul className="divide-y divide-black/[0.05] overflow-hidden rounded-[24px] border border-black/[0.05] bg-white/90 shadow-[0_18px_50px_rgba(0,0,0,0.07)] backdrop-blur-2xl lg:rounded-[30px]">
+                  {sorted.map((r) => {
+                    const items = r.quote_items ?? [];
+                    const itemCount = items.length;
+                    const qty = items.reduce((s, i) => s + Number(i.quantity ?? 0), 0);
+                    const isOpen = expanded[r.id];
+                    const isClosed = CLOSED_STATUSES.has(r.status ?? "");
+                    const isB2b = (r.origin ?? "CRM") === "B2B";
+                    const nextB2b = isB2b ? b2bNextStatus(r.status) : null;
+                    return (
+                      <li key={r.id} className="group transition-colors hover:bg-[#0a84ff]/[0.04]">
+                        <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 lg:gap-5 lg:px-8 lg:py-5">
+                          <button
+                            type="button"
+                            onClick={() => toggleExpand(r.id)}
+                            aria-expanded={isOpen}
+                            aria-label={isOpen ? "Recolher itens do pedido" : "Ver itens do pedido"}
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
                           >
-                            <Check className="h-3.5 w-3.5" />
-                            Aprovar
-                          </Button>
-                        )}
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <button
-                              type="button"
-                              aria-label="Mais ações do pedido"
-                              className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-10 lg:w-10 lg:rounded-full lg:bg-[#f2f2f7]"
-                            >
-                              <EllipsisVertical className="h-4 w-4" />
-                            </button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}>
-                              <Pencil className="mr-2 h-4 w-4" /> Editar
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleWhatsApp(r)}>
-                              <WhatsAppIcon className="mr-2 h-4 w-4" /> Enviar WhatsApp
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handlePdf(r)}>
-                              <FileText className="mr-2 h-4 w-4" /> Baixar PDF
-                            </DropdownMenuItem>
-                            {!isClosed && (
-                              <DropdownMenuItem onClick={() => handleApprove(r)} disabled={busyId === r.id}>
-                                <Check className="mr-2 h-4 w-4" /> Aprovar e fechar
-                              </DropdownMenuItem>
+                            {isOpen ? (
+                              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                             )}
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              className="text-destructive focus:text-destructive"
-                              onClick={() => setPendingDelete(r)}
-                            >
-                              <Trash2 className="mr-2 h-4 w-4" /> Excluir
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                    </div>
+                            <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#0a84ff]/15 to-[#5e5ce6]/15 text-sm font-bold text-[#0a60d0] lg:grid">
+                              {(r.customer_name ?? "?").trim().slice(0, 2).toUpperCase()}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className="truncate text-sm font-semibold lg:text-base lg:tracking-[-0.015em]">
+                                  {r.customer_name ?? "—"}
+                                </span>
+                                <StatusBadge status={r.status} />
+                                {(r.origin ?? "CRM") === "STORE" && (
+                                  <span className="shrink-0 rounded-full bg-status-converted/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-status-converted">
+                                    Loja virtual
+                                  </span>
+                                )}
+                                {isB2b && (
+                                  <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">
+                                    Pedido B2B
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                                {r.customer_company ? (
+                                  <>
+                                    <span className="font-medium text-foreground/80">
+                                      {r.customer_company}
+                                    </span>{" "}
+                                    ·{" "}
+                                  </>
+                                ) : null}
+                                {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {itemCount}{" "}
+                                {itemCount === 1 ? "item" : "itens"} · qtde {qty}
+                              </p>
+                            </div>
+                            <span className="shrink-0 text-sm font-bold tabular-nums sm:text-base lg:text-lg lg:tracking-[-0.02em]">
+                              {brl.format(Number(r.total ?? 0))}
+                            </span>
+                          </button>
 
-                    {isOpen && (
-                      <OrderDetailPanel r={r} isClosed={isClosed} />
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </>
-        )}
-      </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            {isB2b
+                              ? nextB2b && (
+                                  <Button
+                                    size="sm"
+                                    className="h-8 gap-1 rounded-full px-3 lg:h-10 lg:bg-[#30d158] lg:px-5 lg:shadow-[0_6px_16px_rgba(48,209,88,0.35)] lg:hover:bg-[#28b84c]"
+                                    onClick={() => void handleSetStatus(r, nextB2b)}
+                                    disabled={busyId === r.id}
+                                    title={`Avançar para ${b2bStatusLabel(nextB2b)}`}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    {b2bStatusLabel(nextB2b)}
+                                  </Button>
+                                )
+                              : !isClosed && (
+                                  <Button
+                                    size="sm"
+                                    className="h-8 gap-1 rounded-full px-3 lg:h-10 lg:bg-[#30d158] lg:px-5 lg:shadow-[0_6px_16px_rgba(48,209,88,0.35)] lg:hover:bg-[#28b84c]"
+                                    onClick={() => handleApprove(r)}
+                                    disabled={busyId === r.id}
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    Aprovar
+                                  </Button>
+                                )}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <button
+                                  type="button"
+                                  aria-label="Mais ações do pedido"
+                                  className="grid h-8 w-8 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:h-10 lg:w-10 lg:rounded-full lg:bg-[#f2f2f7]"
+                                >
+                                  <EllipsisVertical className="h-4 w-4" />
+                                </button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-48">
+                                {isB2b ? (
+                                  <>
+                                    {nextB2b && (
+                                      <DropdownMenuItem
+                                        onClick={() => void handleSetStatus(r, nextB2b)}
+                                        disabled={busyId === r.id}
+                                      >
+                                        <Check className="mr-2 h-4 w-4" /> Avançar para{" "}
+                                        {b2bStatusLabel(nextB2b)}
+                                      </DropdownMenuItem>
+                                    )}
+                                    {!isClosed && (
+                                      <DropdownMenuItem
+                                        onClick={() => void handleSetStatus(r, "CANCELED")}
+                                        disabled={busyId === r.id}
+                                      >
+                                        <XCircle className="mr-2 h-4 w-4" /> Cancelar pedido
+                                      </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuItem onClick={() => handleWhatsApp(r)}>
+                                      <WhatsAppIcon className="mr-2 h-4 w-4" /> Enviar WhatsApp
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handlePdf(r)}>
+                                      <FileText className="mr-2 h-4 w-4" /> Baixar PDF
+                                    </DropdownMenuItem>
+                                  </>
+                                ) : (
+                                  <>
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        navigate({
+                                          to: "/app/$slug/orders/$orderId/edit",
+                                          params: { slug, orderId: r.id },
+                                        })
+                                      }
+                                    >
+                                      <Pencil className="mr-2 h-4 w-4" /> Editar
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handleWhatsApp(r)}>
+                                      <WhatsAppIcon className="mr-2 h-4 w-4" /> Enviar WhatsApp
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => handlePdf(r)}>
+                                      <FileText className="mr-2 h-4 w-4" /> Baixar PDF
+                                    </DropdownMenuItem>
+                                    {!isClosed && (
+                                      <DropdownMenuItem
+                                        onClick={() => handleApprove(r)}
+                                        disabled={busyId === r.id}
+                                      >
+                                        <Check className="mr-2 h-4 w-4" /> Aprovar e fechar
+                                      </DropdownMenuItem>
+                                    )}
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
+                                      className="text-destructive focus:text-destructive"
+                                      onClick={() => setPendingDelete(r)}
+                                    >
+                                      <Trash2 className="mr-2 h-4 w-4" /> Excluir
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
+                        </div>
 
-      </div>
+                        {isOpen && (
+                          <OrderDetailPanel
+                            r={r}
+                            isClosed={isClosed}
+                            companyId={currentCompanyId ?? null}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            )}
+          </div>
+        </div>
 
-      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mover pedido para a lixeira?</AlertDialogTitle>
-            <AlertDialogDescription>
-              O pedido #{pendingDelete?.number ?? ""} de{" "}
-              {pendingDelete?.customer_name ?? ""} será movido para a lixeira. Você poderá
-              recuperá-lo ou excluí-lo definitivamente depois.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>Mover para a lixeira</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Mover pedido para a lixeira?</AlertDialogTitle>
+              <AlertDialogDescription>
+                O pedido #{pendingDelete?.number ?? ""} de {pendingDelete?.customer_name ?? ""} será
+                movido para a lixeira. Você poderá recuperá-lo ou excluí-lo definitivamente depois.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete}>Mover para a lixeira</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
-      <MobileDetailSheet
-        row={mobileDetail}
-        onClose={() => setMobileDetail(null)}
-        onEdit={(r) => {
-          setMobileDetail(null);
-          navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } });
-        }}
-        onApprove={(r) => { setMobileDetail(null); handleApprove(r); }}
-        onDelete={(r) => { setMobileDetail(null); setPendingDelete(r); }}
-        onWhats={handleWhatsApp}
-        onPdf={handlePdf}
-      />
+        <MobileDetailSheet
+          row={mobileDetail}
+          onClose={() => setMobileDetail(null)}
+          onEdit={(r) => {
+            setMobileDetail(null);
+            navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } });
+          }}
+          onApprove={(r) => {
+            setMobileDetail(null);
+            handleApprove(r);
+          }}
+          onDelete={(r) => {
+            setMobileDetail(null);
+            setPendingDelete(r);
+          }}
+          onCancel={(r) => {
+            setMobileDetail(null);
+            void handleSetStatus(r, "CANCELED");
+          }}
+          onWhats={handleWhatsApp}
+          onPdf={handlePdf}
+        />
 
-      <OrderPdfPreview
-        row={previewRow}
-        company={companyInfo}
-        onClose={() => setPreviewRow(null)}
-      />
-
+        <OrderPdfPreview
+          row={previewRow}
+          company={companyInfo}
+          onClose={() => setPreviewRow(null)}
+        />
       </div>
     </>
   );
@@ -862,11 +1114,18 @@ function StatCard({
           : "border-border bg-background hover:bg-muted/40 lg:border-black/[0.05] lg:bg-white/85",
       )}
     >
-      <div className={cn("flex items-center gap-1.5 text-xs font-medium", active ? "text-primary" : "text-muted-foreground")}>
+      <div
+        className={cn(
+          "flex items-center gap-1.5 text-xs font-medium",
+          active ? "text-primary" : "text-muted-foreground",
+        )}
+      >
         {icon}
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums leading-none lg:mt-3 lg:text-4xl lg:font-bold lg:tracking-[-0.04em]">{count}</div>
+      <div className="mt-2 text-2xl font-semibold tabular-nums leading-none lg:mt-3 lg:text-4xl lg:font-bold lg:tracking-[-0.04em]">
+        {count}
+      </div>
       <div className="mt-1 text-xs text-muted-foreground tabular-nums">{brl.format(total)}</div>
     </button>
   );
@@ -943,15 +1202,22 @@ function ListSkeleton() {
 
 /* ---------- Painel de detalhes (desktop) ---------- */
 
-function OrderDetailPanel({ r, isClosed }: { r: QuoteRow; isClosed: boolean }) {
+function OrderDetailPanel({
+  r,
+  isClosed,
+  companyId,
+}: {
+  r: QuoteRow;
+  isClosed: boolean;
+  companyId: string | null;
+}) {
   const items = r.quote_items ?? [];
+  const isB2b = (r.origin ?? "CRM") === "B2B";
   return (
     <div className="mx-3 mb-3 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm sm:mx-4">
       <div>
         <div className="mb-2 flex items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">
-            Itens
-          </p>
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Itens</p>
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground/80">
             {isClosed ? "Pedido" : "Orçamento"} Nº {r.number ?? "-"}
           </span>
@@ -964,6 +1230,7 @@ function OrderDetailPanel({ r, isClosed }: { r: QuoteRow; isClosed: boolean }) {
                 <th className="py-1 pr-3 text-left font-medium">Ref</th>
                 <th className="py-1 pr-3 text-left font-medium">Produto</th>
                 <th className="w-[104px] py-1 pr-3 text-right font-medium">Preço Unit.</th>
+                {isB2b && <th className="w-[84px] py-1 pr-3 text-right font-medium">Desconto</th>}
                 <th className="w-12 py-1 pr-3 text-center font-medium">Qtd</th>
                 <th className="py-1 text-right font-medium">Subtotal</th>
               </tr>
@@ -975,9 +1242,16 @@ function OrderDetailPanel({ r, isClosed }: { r: QuoteRow; isClosed: boolean }) {
                 return (
                   <tr key={i.id ?? idx} className="border-b border-border/50 last:border-0">
                     <td className="w-12 py-2 pr-3 text-left tabular-nums">{idx + 1}</td>
-                    <td className="py-2 pr-3 text-left text-xs text-muted-foreground">{i.product_sku ?? "—"}</td>
+                    <td className="py-2 pr-3 text-left text-xs text-muted-foreground">
+                      {i.product_sku ?? "—"}
+                    </td>
                     <td className="py-2 pr-3 text-left">{i.product_name ?? "—"}</td>
                     <td className="py-2 pr-3 text-right tabular-nums">{brl.format(p)}</td>
+                    {isB2b && (
+                      <td className="py-2 pr-3 text-right tabular-nums">
+                        {Number(i.discount ?? 0) > 0 ? brl.format(Number(i.discount ?? 0)) : "—"}
+                      </td>
+                    )}
                     <td className="w-12 py-2 pr-3 text-center tabular-nums">{q}</td>
                     <td className="py-2 text-right font-medium tabular-nums">
                       {brl.format(q * p)}
@@ -1020,7 +1294,9 @@ function OrderDetailPanel({ r, isClosed }: { r: QuoteRow; isClosed: boolean }) {
               className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
             >
               {arr.length > 1 && (
-                <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
+                <span className="mr-1 text-muted-foreground">
+                  {idx + 1}/{arr.length}
+                </span>
               )}
               {d.toLocaleDateString("pt-BR")}
             </li>
@@ -1030,11 +1306,105 @@ function OrderDetailPanel({ r, isClosed }: { r: QuoteRow; isClosed: boolean }) {
 
       {r.notes && (
         <div className="mt-4">
-          <p className="text-xs font-semibold uppercase text-muted-foreground">
-            Observações
-          </p>
+          <p className="text-xs font-semibold uppercase text-muted-foreground">Observações</p>
           <p className="mt-1 whitespace-pre-wrap">{r.notes}</p>
         </div>
+      )}
+
+      {isB2b && (
+        <>
+          <div className="mt-4 rounded-md border border-primary/20 bg-primary/5 p-3">
+            <p className="text-xs font-semibold uppercase text-muted-foreground">
+              Condições comerciais confirmadas
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Pedido B2B com valores congelados no momento da compra: alterações posteriores no
+              cadastro do produto não alteram este pedido.
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
+              <div>
+                <p className="text-xs text-muted-foreground">Confirmado em</p>
+                <p className="font-medium">{formatDate(r.b2b_confirmed_at ?? null)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Desconto total</p>
+                <p className="font-medium">
+                  {brl.format(Number((r.commercial_terms?.discount_total as number) ?? 0))}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Lista de preços</p>
+                <p className="font-medium">{String(r.commercial_terms?.price_list_name ?? "—")}</p>
+              </div>
+            </div>
+          </div>
+
+          <B2bStatusHistory quoteId={r.id} companyId={companyId} />
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Histórico de status do pedido B2B ---------- */
+
+interface StatusHistoryRow {
+  id: string;
+  previous_status: string | null;
+  new_status: string;
+  changed_by_name: string | null;
+  note: string | null;
+  created_at: string;
+}
+
+function B2bStatusHistory({ quoteId, companyId }: { quoteId: string; companyId: string | null }) {
+  const [history, setHistory] = useState<StatusHistoryRow[]>([]);
+
+  useEffect(() => {
+    if (!companyId) return;
+    let active = true;
+    supabase
+      .from("quote_status_history")
+      .select("id, previous_status, new_status, changed_by_name, note, created_at")
+      .eq("quote_id", quoteId)
+      .eq("company_id", companyId)
+      .order("created_at", { ascending: true })
+      .then(({ data }) => {
+        if (active) setHistory((data ?? []) as unknown as StatusHistoryRow[]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [quoteId, companyId]);
+
+  return (
+    <div className="mt-4">
+      <p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">
+        Histórico de status
+      </p>
+      {history.length === 0 ? (
+        <p className="text-xs text-muted-foreground">Sem movimentações registradas.</p>
+      ) : (
+        <ol className="space-y-1.5">
+          {history.map((h) => (
+            <li
+              key={h.id}
+              className="rounded-md border border-border/60 bg-background px-3 py-2 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-medium">
+                  {h.previous_status ? `${b2bStatusLabel(h.previous_status)} → ` : ""}
+                  {b2bStatusLabel(h.new_status)}
+                </span>
+                <span className="text-muted-foreground">{formatDate(h.created_at)}</span>
+              </div>
+              <p className="mt-0.5 text-muted-foreground">
+                Responsável: {h.changed_by_name ?? "sistema"}
+                {h.note ? ` · ${h.note}` : ""}
+              </p>
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );
@@ -1054,7 +1424,17 @@ interface MobileRowProps {
   onPdf: () => void;
 }
 
-function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileRowProps) {
+function MobileOrderRow({
+  r,
+  isClosed,
+  busy,
+  onOpen,
+  onEdit,
+  onApprove,
+  onDelete,
+  onWhats,
+  onPdf,
+}: MobileRowProps) {
   const ACTIONS_W = 192; // 4 botões * 48
   const [dx, setDx] = useState(0);
   const startX = useRef(0);
@@ -1097,7 +1477,10 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
 
   const handleClick = () => {
     if (moved.current) return;
-    if (dx !== 0) { setDx(0); return; }
+    if (dx !== 0) {
+      setDx(0);
+      return;
+    }
     onOpen();
   };
 
@@ -1110,7 +1493,10 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
       <div className="absolute inset-y-0 right-0 flex" style={{ width: ACTIONS_W }}>
         <button
           type="button"
-          onClick={() => { setDx(0); onWhats(); }}
+          onClick={() => {
+            setDx(0);
+            onWhats();
+          }}
           className="grid w-12 place-items-center bg-[#25D366] text-white"
           aria-label="WhatsApp"
         >
@@ -1118,7 +1504,10 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         </button>
         <button
           type="button"
-          onClick={() => { setDx(0); onPdf(); }}
+          onClick={() => {
+            setDx(0);
+            onPdf();
+          }}
           className="grid w-12 place-items-center bg-muted-foreground text-background"
           aria-label="PDF"
         >
@@ -1127,7 +1516,10 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         <button
           type="button"
           disabled={isClosed || busy}
-          onClick={() => { setDx(0); onApprove(); }}
+          onClick={() => {
+            setDx(0);
+            onApprove();
+          }}
           className="grid w-12 place-items-center bg-primary text-primary-foreground disabled:opacity-40"
           aria-label="Aprovar"
         >
@@ -1135,9 +1527,12 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         </button>
         <button
           type="button"
-          disabled={busy}
-          onClick={() => { setDx(0); onDelete(); }}
-          className="grid w-12 place-items-center bg-destructive text-white"
+          disabled={busy || (r.origin ?? "CRM") === "B2B"}
+          onClick={() => {
+            setDx(0);
+            onDelete();
+          }}
+          className="grid w-12 place-items-center bg-destructive text-white disabled:opacity-40"
           aria-label="Excluir"
         >
           <Trash2 className="h-4 w-4" />
@@ -1160,8 +1555,13 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
             <StatusBadge status={r.status} />
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {r.customer_company ? <><span className="font-medium text-foreground/80">{r.customer_company}</span> · </> : null}
-            {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {items.length} {items.length === 1 ? "item" : "itens"} · {qty}
+            {r.customer_company ? (
+              <>
+                <span className="font-medium text-foreground/80">{r.customer_company}</span> ·{" "}
+              </>
+            ) : null}
+            {formatDate(r.created_at)} · Nº {r.number ?? "-"} · {items.length}{" "}
+            {items.length === 1 ? "item" : "itens"} · {qty}
           </p>
         </div>
         <span className="shrink-0 text-sm font-bold tabular-nums">
@@ -1179,12 +1579,24 @@ interface MobileSheetProps {
   onEdit: (r: QuoteRow) => void;
   onApprove: (r: QuoteRow) => void;
   onDelete: (r: QuoteRow) => void;
+  onCancel: (r: QuoteRow) => void;
   onWhats: (r: QuoteRow) => void;
   onPdf: (r: QuoteRow) => void;
 }
 
-function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileSheetProps) {
+function MobileDetailSheet({
+  row,
+  onClose,
+  onEdit,
+  onApprove,
+  onDelete,
+  onCancel,
+  onWhats,
+  onPdf,
+}: MobileSheetProps) {
   const isClosed = row ? CLOSED_STATUSES.has(row.status ?? "") : false;
+  const isB2b = row ? (row.origin ?? "CRM") === "B2B" : false;
+  const nextB2b = isB2b ? b2bNextStatus(row?.status ?? "") : null;
   const items = row?.quote_items ?? [];
   return (
     <Sheet open={!!row} onOpenChange={(o) => !o && onClose()}>
@@ -1198,7 +1610,10 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                 </span>
                 <StatusBadge status={row.status} />
               </SheetTitle>
-              <p className="text-sm text-muted-foreground">{row.customer_name ?? "—"}{row.customer_company ? ` · ${row.customer_company}` : ""}</p>
+              <p className="text-sm text-muted-foreground">
+                {row.customer_name ?? "—"}
+                {row.customer_company ? ` · ${row.customer_company}` : ""}
+              </p>
             </SheetHeader>
 
             <div className="space-y-4 px-4 py-4 text-sm">
@@ -1209,18 +1624,29 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                     const q = Number(i.quantity ?? 0);
                     const p = Number(i.price ?? 0);
                     return (
-                      <li key={i.id ?? idx} className="flex items-start justify-between gap-3 px-3 py-2">
+                      <li
+                        key={i.id ?? idx}
+                        className="flex items-start justify-between gap-3 px-3 py-2"
+                      >
                         <div className="min-w-0 flex gap-2">
-                          <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">{idx + 1}.</span>
+                          <span className="shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
+                            {idx + 1}.
+                          </span>
                           <div className="min-w-0">
                             {i.product_sku && (
-                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{i.product_sku}</p>
+                              <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                                {i.product_sku}
+                              </p>
                             )}
                             <p className="truncate font-medium">{i.product_name ?? "—"}</p>
-                            <p className="text-xs text-muted-foreground">{q} × {brl.format(p)}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {q} × {brl.format(p)}
+                            </p>
                           </div>
                         </div>
-                        <span className="shrink-0 font-semibold tabular-nums">{brl.format(q * p)}</span>
+                        <span className="shrink-0 font-semibold tabular-nums">
+                          {brl.format(q * p)}
+                        </span>
                       </li>
                     );
                   })}
@@ -1257,7 +1683,9 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
                       className="rounded-md border border-border/60 bg-background px-2 py-0.5 text-xs tabular-nums"
                     >
                       {arr.length > 1 && (
-                        <span className="mr-1 text-muted-foreground">{idx + 1}/{arr.length}</span>
+                        <span className="mr-1 text-muted-foreground">
+                          {idx + 1}/{arr.length}
+                        </span>
                       )}
                       {d.toLocaleDateString("pt-BR")}
                     </li>
@@ -1267,30 +1695,59 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
 
               {row.notes && (
                 <div>
-                  <p className="text-xs font-semibold uppercase text-muted-foreground">Observações</p>
+                  <p className="text-xs font-semibold uppercase text-muted-foreground">
+                    Observações
+                  </p>
                   <p className="mt-1 whitespace-pre-wrap">{row.notes}</p>
                 </div>
               )}
             </div>
 
             <div className="sticky bottom-0 grid grid-cols-2 gap-2 border-t border-border bg-background/95 p-3 backdrop-blur">
-              <Button variant="outline" onClick={() => onEdit(row)}>
-                <Pencil className="mr-1 h-4 w-4" /> Editar
-              </Button>
-              <Button variant="outline" onClick={() => onWhats(row)}>
-                <WhatsAppIcon className="mr-1 h-4 w-4" /> WhatsApp
-              </Button>
-              <Button variant="outline" onClick={() => onPdf(row)}>
-                <FileText className="mr-1 h-4 w-4" /> PDF
-              </Button>
-              {!isClosed ? (
-                <Button onClick={() => onApprove(row)}>
-                  <Check className="mr-1 h-4 w-4" /> Aprovar
-                </Button>
+              {isB2b ? (
+                <>
+                  {nextB2b && (
+                    <Button onClick={() => onApprove(row)}>
+                      <Check className="mr-1 h-4 w-4" /> {b2bStatusLabel(nextB2b)}
+                    </Button>
+                  )}
+                  {!isClosed && (
+                    <Button variant="outline" onClick={() => onCancel(row)}>
+                      <XCircle className="mr-1 h-4 w-4" /> Cancelar
+                    </Button>
+                  )}
+                  <Button variant="outline" onClick={() => onWhats(row)}>
+                    <WhatsAppIcon className="mr-1 h-4 w-4" /> WhatsApp
+                  </Button>
+                  <Button variant="outline" onClick={() => onPdf(row)}>
+                    <FileText className="mr-1 h-4 w-4" /> PDF
+                  </Button>
+                </>
               ) : (
-                <Button variant="outline" className="text-destructive" onClick={() => onDelete(row)}>
-                  <Trash2 className="mr-1 h-4 w-4" /> Excluir
-                </Button>
+                <>
+                  <Button variant="outline" onClick={() => onEdit(row)}>
+                    <Pencil className="mr-1 h-4 w-4" /> Editar
+                  </Button>
+                  <Button variant="outline" onClick={() => onWhats(row)}>
+                    <WhatsAppIcon className="mr-1 h-4 w-4" /> WhatsApp
+                  </Button>
+                  <Button variant="outline" onClick={() => onPdf(row)}>
+                    <FileText className="mr-1 h-4 w-4" /> PDF
+                  </Button>
+                  {!isClosed ? (
+                    <Button onClick={() => onApprove(row)}>
+                      <Check className="mr-1 h-4 w-4" /> Aprovar
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      className="text-destructive"
+                      onClick={() => onDelete(row)}
+                    >
+                      <Trash2 className="mr-1 h-4 w-4" /> Excluir
+                    </Button>
+                  )}
+                </>
               )}
             </div>
           </>

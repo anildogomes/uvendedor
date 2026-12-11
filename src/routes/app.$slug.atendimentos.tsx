@@ -19,6 +19,7 @@ import {
   TrendingUp,
   UserPlus,
   Users,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -236,7 +237,8 @@ function AgendamentosPage() {
     { categoria: string; codigo: string; ordem: number; rotulo: string; valor: string }[]
   >([]);
   const [filters, setFilters] = useState<CrmFilters>(() => defaultFilters(""));
-  const [tab, setTab] = useState<TabKey>("visao");
+  /* A agenda é a tela de trabalho do dia: é ela que abre por padrão. */
+  const [tab, setTab] = useState<TabKey>("agenda");
   const [page, setPage] = useState(0);
 
   /* Estado da agenda (ETAPA 4 — §1): visão, âncora de navegação e escopo. */
@@ -244,6 +246,8 @@ function AgendamentosPage() {
   const [agendaAnchor, setAgendaAnchor] = useState("");
   const [onlyMine, setOnlyMine] = useState(false);
   const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  /* Filtros da listagem de prospecções (§7) — recolhidos por padrão. */
+  const [filtrosProspectAbertos, setFiltrosProspectAbertos] = useState(false);
 
   const [indicators, setIndicators] = useState<CrmIndicators>(EMPTY_INDICATORS);
   const [loadingIndicators, setLoadingIndicators] = useState(true);
@@ -323,8 +327,11 @@ function AgendamentosPage() {
      vendedor autenticado; os demais filtros valem para todas as abas. */
   const effectiveFilters = useMemo<CrmFilters>(() => {
     const vendedor = onlyMine ? (user?.id ?? "todos") : filters.vendedor;
-    return { ...filters, vendedor };
-  }, [filters, onlyMine, user?.id]);
+    /* A empresa vem SEMPRE do contexto de autenticação — nunca de um estado
+       que possa estar desatualizado (o id vazio faria o banco responder
+       `invalid input syntax for type uuid: ""`). */
+    return { ...filters, vendedor, companyId };
+  }, [filters, onlyMine, user?.id, companyId]);
 
   const resultOptions = useMemo(() => {
     const fromDb = classifications
@@ -375,6 +382,7 @@ function AgendamentosPage() {
         reportLoadError(err, "Não foi possível carregar as prospecções.");
       });
     setFilters((prev) => ({ ...prev, companyId }));
+    setProspectFilters((prev) => ({ ...prev, companyId }));
     return () => {
       disposed = true;
     };
@@ -399,7 +407,7 @@ function AgendamentosPage() {
     if (!companyId) return;
     setLoadingRows(true);
     const offset = page * PAGE_SIZE;
-    const base = effectiveFilters;
+    const base = { ...effectiveFilters, companyId };
     const window = periodWindow(timeZone, base.periodo);
 
     try {
@@ -514,8 +522,8 @@ function AgendamentosPage() {
 
   /* ---------- ETAPA 5 — listagem de prospecções (§7) ---------- */
   const prospectQueryFilters = useMemo<ProspectListFilters>(
-    () => ({ ...prospectFilters, q: debouncedProspectSearch }),
-    [prospectFilters, debouncedProspectSearch],
+    () => ({ ...prospectFilters, q: debouncedProspectSearch, companyId }),
+    [prospectFilters, debouncedProspectSearch, companyId],
   );
 
   const loadProspectRows = useCallback(async () => {
@@ -973,6 +981,7 @@ function AgendamentosPage() {
     {
       key: "hoje",
       label: "Atendimentos de hoje",
+      short: "Hoje",
       value: indicators.hoje,
       icon: CalendarClock,
       tone: "text-[#0a84ff]",
@@ -986,6 +995,7 @@ function AgendamentosPage() {
     {
       key: "pendentes",
       label: "Pendentes",
+      short: "Pendentes",
       value: indicators.pendentes,
       icon: ClipboardList,
       tone: "text-emerald-700",
@@ -997,6 +1007,7 @@ function AgendamentosPage() {
     {
       key: "vencidos",
       label: "Vencidos",
+      short: "Vencidos",
       value: indicators.vencidos,
       icon: Target,
       tone: "text-red-600",
@@ -1010,6 +1021,7 @@ function AgendamentosPage() {
     {
       key: "proximos",
       label: "Próximos retornos",
+      short: "Retornos",
       value: indicators.proximosRetornos,
       icon: TrendingUp,
       tone: "text-[#5e5ce6]",
@@ -1023,6 +1035,7 @@ function AgendamentosPage() {
     {
       key: "concluidos",
       label: "Concluídos no mês",
+      short: "Concluídos",
       value: indicators.concluidosMes,
       icon: ClipboardList,
       tone: "text-emerald-700",
@@ -1034,6 +1047,7 @@ function AgendamentosPage() {
     {
       key: "prospec",
       label: "Prospecções em andamento",
+      short: "Prospecções",
       value: indicators.prospectosAndamento,
       icon: Users,
       tone: "text-[#ff9f0a]",
@@ -1052,6 +1066,135 @@ function AgendamentosPage() {
     (filters.situacao !== "todos" ? 1 : 0) +
     (filters.periodo !== "todos" ? 1 : 0);
 
+  /** Etiquetas dos filtros ativos (removíveis): mostram o que está
+      restringindo a lista sem precisar abrir o painel de filtros. */
+  const activeChips: { key: string; label: string; clear: () => void }[] = [];
+  if (onlyMine) {
+    activeChips.push({
+      key: "meu",
+      label: "Meu calendário",
+      clear: () => {
+        setOnlyMine(false);
+        updateFilter("vendedor", "todos");
+      },
+    });
+  } else if (filters.vendedor !== "todos") {
+    const seller = sellers.find((s) => s.user_id === filters.vendedor);
+    activeChips.push({
+      key: "vendedor",
+      label: `Vendedor: ${seller?.name ?? "selecionado"}`,
+      clear: () => updateFilter("vendedor", "todos"),
+    });
+  }
+  if (filters.tipoVendedor !== "todos") {
+    activeChips.push({
+      key: "tipo",
+      label: `Tipo: ${SELLER_TYPE_LABEL[filters.tipoVendedor] ?? filters.tipoVendedor}`,
+      clear: () => updateFilter("tipoVendedor", "todos"),
+    });
+  }
+  if (filters.canal !== "todos") {
+    activeChips.push({
+      key: "canal",
+      label: `Canal: ${CHANNEL_LABEL[filters.canal] ?? filters.canal}`,
+      clear: () => updateFilter("canal", "todos"),
+    });
+  }
+  if (filters.resultado !== "todos") {
+    activeChips.push({
+      key: "resultado",
+      label: `Resultado: ${RESULT_LABEL[filters.resultado] ?? filters.resultado}`,
+      clear: () => updateFilter("resultado", "todos"),
+    });
+  }
+  if (filters.situacao !== "todos") {
+    activeChips.push({
+      key: "situacao",
+      label: `Situação: ${
+        SITUACAO_OPTIONS.find((o) => o.value === filters.situacao)?.label ?? filters.situacao
+      }`,
+      clear: () => updateFilter("situacao", "todos"),
+    });
+  }
+  if (filters.periodo !== "todos") {
+    activeChips.push({
+      key: "periodo",
+      label: `Período: ${
+        PERIODO_OPTIONS.find((o) => o.value === filters.periodo)?.label ?? filters.periodo
+      }`,
+      clear: () => updateFilter("periodo", "todos"),
+    });
+  }
+
+  /** Etiquetas dos filtros da listagem de prospecções (§7). */
+  const prospectChips: { key: string; label: string; clear: () => void }[] = [];
+  if (prospectFilters.vendedor !== "todos") {
+    const seller = sellers.find((s) => s.user_id === prospectFilters.vendedor);
+    prospectChips.push({
+      key: "pvendedor",
+      label: `Vendedor: ${seller?.name ?? "selecionado"}`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, vendedor: "todos" })),
+    });
+  }
+  if (prospectFilters.tipoVendedor !== "todos") {
+    prospectChips.push({
+      key: "ptipo",
+      label: `Tipo: ${
+        SELLER_TYPE_LABEL[prospectFilters.tipoVendedor] ?? prospectFilters.tipoVendedor
+      }`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, tipoVendedor: "todos" })),
+    });
+  }
+  if (prospectFilters.origem !== "todos") {
+    prospectChips.push({
+      key: "porigem",
+      label: `Origem: ${
+        PROSPECT_ORIGIN_OPTIONS.find((o) => o.value === prospectFilters.origem)?.label ??
+        prospectFilters.origem
+      }`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, origem: "todos" })),
+    });
+  }
+  if (prospectFilters.etapa !== "todos") {
+    prospectChips.push({
+      key: "petapa",
+      label: `Etapa: ${
+        PROSPECT_STAGE_OPTIONS.find((o) => o.value === prospectFilters.etapa)?.label ??
+        prospectFilters.etapa
+      }`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, etapa: "todos" })),
+    });
+  }
+  if (prospectFilters.cidade) {
+    prospectChips.push({
+      key: "pcidade",
+      label: `Cidade: ${prospectFilters.cidade}`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, cidade: "" })),
+    });
+  }
+  if (prospectFilters.followUp !== "todos") {
+    prospectChips.push({
+      key: "pretorno",
+      label: `Retorno: ${
+        PROSPECT_FOLLOWUP_OPTIONS.find((o) => o.value === prospectFilters.followUp)?.label ??
+        prospectFilters.followUp
+      }`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, followUp: "todos" })),
+    });
+  }
+  if (prospectFilters.periodo !== "todos") {
+    prospectChips.push({
+      key: "pperiodo",
+      label: `Período: ${
+        PERIODO_OPTIONS.find((o) => o.value === prospectFilters.periodo)?.label ??
+        prospectFilters.periodo
+      }`,
+      clear: () => setProspectFilters((prev) => ({ ...prev, periodo: "todos" })),
+    });
+  }
+
+  const prospectActiveCount = prospectChips.length;
+
   const today = localDate(timeZone);
 
   /** Total de compromissos pendentes exibidos nos cinco agrupamentos. */
@@ -1065,69 +1208,55 @@ function AgendamentosPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      {/* Cabeçalho (mobile) */}
-      <div className="mb-5 flex items-center gap-3 lg:hidden">
+      {/* Cabeçalho compacto: voltar, título e ações em uma faixa só. */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <Link
           to="/app/$slug/orders"
           params={{ slug }}
-          aria-label="Voltar"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-lg shadow-[#0a84ff]/30 transition active:scale-95 active:bg-[#0070e0]"
+          aria-label="Voltar para Vendas"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0a84ff] text-white transition active:scale-95 lg:h-auto lg:w-auto lg:gap-1 lg:rounded-none lg:bg-transparent lg:text-muted-foreground lg:hover:text-foreground"
         >
-          <ArrowLeft className="h-6 w-6" strokeWidth={2.5} />
+          <ArrowLeft className="h-5 w-5 lg:h-4 lg:w-4" strokeWidth={2.5} />
+          <span className="hidden text-sm lg:inline">Vendas</span>
         </Link>
-        <h1 className="text-2xl font-bold tracking-tight">Agendamentos</h1>
-      </div>
+        <h1 className="text-lg font-semibold tracking-tight sm:text-xl">Agendamentos</h1>
 
-      {/* Cabeçalho (desktop) */}
-      <Link
-        to="/app/$slug/orders"
-        params={{ slug }}
-        aria-label="Voltar para Vendas"
-        className="mb-3 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
-      >
-        <ArrowLeft className="h-4 w-4" /> Vendas
-      </Link>
-
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="hidden items-center gap-3 lg:flex">
-          <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-            <CalendarClock className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-semibold">Agendamentos</h1>
-            <p className="text-sm text-muted-foreground">
-              Gerencie atendimentos, compromissos e retornos comerciais.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
+        <div className="ml-auto flex w-full items-center gap-2 sm:w-auto">
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="shrink-0"
             onClick={() => {
               setRefreshing(true);
               afterChange();
               window.setTimeout(() => setRefreshing(false), 400);
             }}
             disabled={refreshing}
+            aria-label="Atualizar"
           >
-            <RefreshCw className={`mr-2 h-4 w-4 ${refreshing ? "animate-spin" : ""}`} /> Atualizar
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <span className="hidden sm:inline">Atualizar</span>
           </Button>
           <Button
             type="button"
             variant="outline"
             size="sm"
+            className="flex-1 sm:flex-none"
             onClick={() => {
               setEditingProspect(null);
               setProspectFormOpen(true);
             }}
           >
-            <UserPlus className="mr-2 h-4 w-4" /> + Nova Prospecção
+            <UserPlus className="mr-2 h-4 w-4" /> Nova Prospecção
           </Button>
-          <Button type="button" size="sm" onClick={openNewAtendimento}>
-            <Plus className="mr-2 h-4 w-4" /> + Novo Atendimento
+          <Button
+            type="button"
+            size="sm"
+            className="flex-1 sm:flex-none"
+            onClick={openNewAtendimento}
+          >
+            <Plus className="mr-2 h-4 w-4" /> Novo Atendimento
           </Button>
         </div>
       </div>
@@ -1155,25 +1284,27 @@ function AgendamentosPage() {
         </div>
       ) : null}
 
-      {/* Indicadores */}
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+      {/* Indicadores — faixa compacta (uma linha), cada atalho leva à
+          tela correspondente. */}
+      <div className="mb-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
         {indicatorCards.map((card) => {
           const Icon = card.icon;
           return (
             <button
               key={card.key}
               type="button"
+              title={card.label}
               onClick={card.onClick}
-              className="rounded-xl border border-black/[0.06] bg-white p-3 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-emerald-600/40"
+              className="flex items-center gap-2 rounded-lg border border-black/[0.06] bg-white px-2 py-1.5 text-left shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition hover:border-emerald-600/40"
             >
-              <span className="flex items-center gap-2">
-                <Icon className={`h-4 w-4 ${card.tone}`} />
-                <span className="truncate text-[11px] font-medium uppercase tracking-wide text-slate-500">
-                  {card.label}
+              <Icon className={`h-4 w-4 shrink-0 ${card.tone}`} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                  {card.short}
                 </span>
-              </span>
-              <span className="mt-1 block text-2xl font-semibold tabular-nums text-slate-900">
-                {loadingIndicators ? "—" : card.value}
+                <span className="block text-lg font-semibold leading-tight tabular-nums text-slate-900">
+                  {loadingIndicators ? "—" : card.value}
+                </span>
               </span>
             </button>
           );
@@ -1181,50 +1312,71 @@ function AgendamentosPage() {
       </div>
 
       {/* Busca e filtros — as abas de alertas (§1) e desempenho (§3)
-          possuem controles próprios e não compartilham esta barra. */}
+          possuem controles próprios e não compartilham esta barra.
+          Os controles ficam recolhidos por padrão: só a busca aparece e
+          os filtros ativos viram etiquetas removíveis. */}
       {tab === "alertas" || tab === "desempenho" ? null : (
-      <div className={`${filterCardClass} mb-4 space-y-2`}>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={tab === "prospec" ? prospectFilters.q : filters.q}
-            onChange={(e) =>
-              tab === "prospec"
-                ? setProspectFilters((prev) => ({ ...prev, q: e.target.value }))
-                : updateFilter("q", e.target.value)
-            }
-            placeholder={
-              tab === "prospec"
-                ? "Buscar por empresa, telefone ou responsável..."
-                : "Buscar por cliente, empresa, telefone ou assunto..."
-            }
-            className="pl-9"
-            aria-label="Buscar atendimentos"
-          />
+      <div className={`${filterCardClass} mb-3 space-y-2`}>
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={tab === "prospec" ? prospectFilters.q : filters.q}
+              onChange={(e) =>
+                tab === "prospec"
+                  ? setProspectFilters((prev) => ({ ...prev, q: e.target.value }))
+                  : updateFilter("q", e.target.value)
+              }
+              placeholder={
+                tab === "prospec"
+                  ? "Buscar por empresa, telefone ou responsável..."
+                  : "Buscar por cliente, empresa, telefone ou assunto..."
+              }
+              className="h-9 pl-9"
+              aria-label="Buscar atendimentos"
+            />
+          </div>
+          {tab === "prospec" ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 shrink-0"
+              onClick={() => setFiltrosAbertos((v) => !v)}
+              aria-expanded={filtrosAbertos}
+              aria-label="Filtros"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+              <span className="hidden sm:inline">Filtros</span>
+              {activeCount > 0 ? (
+                <span className="ml-1 rounded-full bg-emerald-700 px-1.5 text-[10px] tabular-nums text-white">
+                  {activeCount}
+                </span>
+              ) : null}
+            </Button>
+          )}
         </div>
 
-        <div className="flex items-center justify-between gap-2 sm:hidden">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setFiltrosAbertos((v) => !v)}
-            aria-expanded={filtrosAbertos}
-          >
-            <SlidersHorizontal className="mr-2 h-4 w-4" />
-            {filtrosAbertos ? "Ocultar filtros" : "Filtros"}
-            {activeCount > 0 ? (
-              <span className="ml-2 rounded-full bg-black/[0.06] px-1.5 text-[10px] tabular-nums">
-                {activeCount}
-              </span>
-            ) : null}
-          </Button>
-        </div>
+        {tab === "prospec" || activeChips.length === 0 ? null : (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={chip.clear}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 transition hover:bg-emerald-100"
+              >
+                {chip.label}
+                <X className="h-3 w-3" />
+              </button>
+            ))}
+          </div>
+        )}
 
         <div
           className={cn(
             "grid gap-x-4 sm:grid-cols-2",
-            filtrosAbertos ? "grid" : "hidden sm:grid",
+            tab !== "prospec" && filtrosAbertos ? "grid" : "hidden",
           )}
         >
           <ConditionRow id="filtro-vendedor" label="Vendedor">
@@ -1335,11 +1487,8 @@ function AgendamentosPage() {
           )}
         </div>
 
-        {activeCount > 0 ? (
-          <div className="flex items-center justify-between gap-2 border-t border-black/[0.06] pt-2">
-            <span className="text-[11px] text-slate-500">
-              {activeCount} filtro{activeCount > 1 ? "s" : ""} ativo{activeCount > 1 ? "s" : ""}
-            </span>
+        {tab === "prospec" || activeCount === 0 ? null : (
+          <div className="flex items-center justify-end gap-2 border-t border-black/[0.06] pt-2">
             <Button
               type="button"
               variant="ghost"
@@ -1347,7 +1496,7 @@ function AgendamentosPage() {
               className="h-7 text-[11px]"
               onClick={() => {
                 setFilters((prev) => ({
-                  ...defaultFilters(prev.companyId),
+                  ...defaultFilters(companyId),
                   q: prev.q,
                   tipo: prev.tipo,
                 }));
@@ -1358,7 +1507,7 @@ function AgendamentosPage() {
               Limpar filtros
             </Button>
           </div>
-        ) : null}
+        )}
       </div>
       )}
 
@@ -1506,9 +1655,48 @@ function AgendamentosPage() {
 
         {/* ---------------- PROSPECÇÕES (ETAPA 5 — §1, §3, §7, §11) ---------------- */}
         <TabsContent value="prospec">
-          {/* Filtros da listagem de prospecções (§7). */}
+          {/* Filtros da listagem de prospecções (§7) — recolhidos por padrão
+              e resumidos em etiquetas removíveis. */}
           <div className={`${filterCardClass} mb-3 space-y-2`}>
-            <div className="grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-1.5 text-[11px] font-medium text-emerald-700"
+                onClick={() => setFiltrosProspectAbertos((v) => !v)}
+                aria-expanded={filtrosProspectAbertos}
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                Filtros de prospecção
+                {prospectActiveCount > 0 ? (
+                  <span className="rounded-full bg-emerald-700 px-1.5 text-[10px] tabular-nums text-white">
+                    {prospectActiveCount}
+                  </span>
+                ) : null}
+              </Button>
+              {prospectChips.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {prospectChips.map((chip) => (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={chip.clear}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-800 transition hover:bg-emerald-100"
+                    >
+                      {chip.label}
+                      <X className="h-3 w-3" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div
+              className={cn(
+                "grid gap-x-4 sm:grid-cols-2 lg:grid-cols-3",
+                filtrosProspectAbertos ? "grid" : "hidden",
+              )}
+            >
               <ConditionRow id="pf-vendedor" label="Vendedor">
                 <Select
                   value={prospectFilters.vendedor}

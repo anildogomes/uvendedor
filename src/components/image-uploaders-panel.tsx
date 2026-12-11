@@ -34,7 +34,7 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
       {isPending ? <Skeleton className="h-16 w-full" /> : isError ? (
         <p className="text-sm text-muted-foreground">Não foi possível carregar os usuários.</p>
       ) : stats.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhuma imagem inserida neste período.</p>
+        <p className="text-sm text-muted-foreground">Nenhuma imagem nova inserida neste período.</p>
       ) : (
         <ul className="divide-y divide-border">
           {stats.map((s) => (
@@ -50,6 +50,11 @@ export function ImageUploadersPanel({ companyId }: { companyId: string | null })
           ))}
         </ul>
       )}
+      <p className="mt-2 text-[11px] leading-snug text-muted-foreground/80">
+        {
+          "Conta apenas a primeira imagem de cada produto: trocar a imagem de um produto que já tinha imagem não entra na contagem."
+        }
+      </p>
     </section>
   );
 }

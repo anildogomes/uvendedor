@@ -10,11 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import logoAsset from "@/assets/logo.png.asset.json";
 
-type AuthSearch = { redirect?: string };
+type AuthSearch = { redirect?: string; mode?: "signin" | "signup" };
 
 export const Route = createFileRoute("/auth")({
   validateSearch: (search: Record<string, unknown>): AuthSearch => ({
     redirect: typeof search.redirect === "string" ? search.redirect : undefined,
+    // `mode=signup` abre direto a aba "Criar conta" (usado pela loja virtual).
+    mode: search.mode === "signup" ? "signup" : "signin",
   }),
   head: () => ({
     meta: [
@@ -32,7 +34,7 @@ function isSafeInternalPath(p?: string): p is string {
 function AuthPage() {
   const { session, loading } = useAuth();
   const navigate = useNavigate();
-  const { redirect } = Route.useSearch();
+  const { redirect, mode } = Route.useSearch();
   const [busy, setBusy] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -89,7 +91,7 @@ function AuthPage() {
           <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
         </div>
 
-        <Tabs defaultValue="signin" className="w-full">
+        <Tabs defaultValue={mode ?? "signin"} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="signin">Entrar</TabsTrigger>
             <TabsTrigger value="signup">Criar conta</TabsTrigger>

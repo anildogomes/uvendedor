@@ -37,7 +37,7 @@ export function isCrmSchemaMissing(err: unknown): boolean {
 
 /** Texto exibido quando o módulo do CRM ainda não foi instalado no banco. */
 export const CRM_SCHEMA_MISSING_MESSAGE =
-  "Banco do CRM ainda não atualizado: faltam as migrations de supabase/migrations (20261206120000 a 20261206150000). Aplique-as no projeto Supabase (guia em supabase/CRM_DEPLOY.md) e clique em Atualizar.";
+  "Banco do CRM ainda não atualizado: faltam as migrations de supabase/migrations (20261206120000 a 20261206160000). Aplique-as no projeto Supabase (guia em supabase/CRM_DEPLOY.md) e clique em Atualizar.";
 
 /** Extrai a mensagem real do erro (PostgREST/Supabase ou Error comum). */
 export function crmErrorMessage(
@@ -576,6 +576,7 @@ export async function periodBounds(
   period: "dia" | "semana" | "mes",
   anchor?: string,
 ): Promise<PeriodBounds | null> {
+  if (!isValidCompanyId(companyId)) return null;
   const { data, error } = await supabase.rpc("crm_period_bounds", {
     p_company: companyId,
     p_period: period,
@@ -591,6 +592,23 @@ export async function periodBounds(
 
 function sanitizeSearch(term: string): string {
   return term.replace(/[,()*%]/g, " ").trim();
+}
+
+/**
+ * Identificador de empresa utilizável em uma consulta.
+ *
+ * Um id vazio (ou um id que não é uuid) nunca deve ser enviado ao banco:
+ * `company_id = eq.""` faz o Postgres responder
+ * `invalid input syntax for type uuid: ""`. Todas as leituras e escritas do
+ * CRM checam este helper antes de montar a consulta — assim a empresa
+ * continua sendo resolvida pela sessão (RLS no banco) e nunca por um valor
+ * adivinhado no front-end.
+ */
+export function isValidCompanyId(companyId: string | null | undefined): boolean {
+  if (typeof companyId !== "string") return false;
+  const value = companyId.trim();
+  if (!value) return false;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 
 /**
@@ -652,6 +670,7 @@ export type AppointmentPage = { rows: Appointment[]; count: number };
 
 export async function fetchAppointments(options: AppointmentQueryOptions): Promise<AppointmentPage> {
   const { filters, window, recordKinds, limit = 50, offset = 0, count = false, order = "asc", extra } = options;
+  if (!isValidCompanyId(filters.companyId)) return { rows: [], count: 0 };
   let query = supabase.from("crm_appointments").select("*", count ? { count: "exact" } : undefined);
   query = applyAppointmentFilters(query, filters, window);
   if (recordKinds?.length) query = query.in("record_kind", recordKinds);
@@ -683,6 +702,7 @@ export async function fetchCustomerInteractions(
 ): Promise<{ rows: CustomerInteraction[]; count: number }> {
   const { filters, window, limit = 50, offset = 0, count = false, order = "desc" } = options;
   const column = window?.dateColumn ?? "scheduled_at";
+  if (!isValidCompanyId(filters.companyId)) return { rows: [], count: 0 };
 
   let query = supabase
     .from("crm_customer_interactions")
@@ -729,6 +749,7 @@ export async function countAppointments(
   /** Conceitos esperados ("agendamento", "follow_up"). Vazio = todos. */
   recordKinds?: string[],
 ): Promise<number> {
+  if (!isValidCompanyId(filters.companyId)) return 0;
   let query = supabase.from("crm_appointments").select("id", { count: "exact", head: true });
   query = applyAppointmentFilters(query, filters, window);
   if (recordKinds?.length) query = query.in("record_kind", recordKinds);
@@ -744,6 +765,9 @@ export async function countAppointments(
 /* ---------- Consultas de apoio ---------- */
 
 export async function fetchCompany(companyId: string): Promise<CompanyInfo> {
+  if (!isValidCompanyId(companyId)) {
+    return { id: companyId, name: "Empresa", timezone: "America/Fortaleza" };
+  }
   const { data, error } = await supabase
     .from("companies")
     .select("id,name,timezone")
@@ -782,6 +806,7 @@ export async function fetchClassifications(categoria?: string): Promise<Classifi
 
 /** Vendedores da empresa (nome + perfil interno/externo). */
 export async function fetchSellers(companyId: string): Promise<Seller[]> {
+  if (!isValidCompanyId(companyId)) return [];
   const { data, error } = await supabase.rpc("crm_company_sellers", { p_company: companyId });
   if (error) {
     console.error("[CRM] Erro ao carregar vendedores:", error.message);
@@ -801,6 +826,7 @@ export type CustomerOption = {
 
 /** Busca clientes da empresa por nome, razão social, telefone ou CNPJ. */
 export async function searchCustomers(companyId: string, term: string, limit = 20): Promise<CustomerOption[]> {
+  if (!isValidCompanyId(companyId)) return [];
   const clean = sanitizeSearch(term);
   let query = supabase
     .from("customers")
@@ -832,6 +858,7 @@ export type ProspectQueryOptions = {
 
 export async function fetchProspects(options: ProspectQueryOptions): Promise<{ rows: Prospect[]; count: number }> {
   const { companyId, status, q, limit = 50, offset = 0, count = false } = options;
+  if (!isValidCompanyId(companyId)) return { rows: [], count: 0 };
   let query = supabase.from("crm_prospects").select("*", count ? { count: "exact" } : undefined).eq("company_id", companyId);
   if (status && status !== "todos") {
     if (status === "andamento") query = query.in("status", PROSPECT_IN_PROGRESS as any);
@@ -891,6 +918,7 @@ export type CrmNotification = {
 };
 
 export async function fetchNotifications(companyId: string, userId: string): Promise<CrmNotification[]> {
+  if (!isValidCompanyId(companyId)) return [];
   const { data, error } = await supabase
     .from("crm_notifications")
     .select("id,type,title,body,interaction_id,read_at,created_at")
@@ -916,6 +944,7 @@ export type CrmAlert = {
 
 /** Alertas calculados no banco (vencidos, próximos do horário e retornos de hoje). */
 export async function fetchAlerts(companyId: string): Promise<CrmAlert[]> {
+  if (!isValidCompanyId(companyId)) return [];
   const { data, error } = await supabase.rpc("crm_alerts", { p_company: companyId });
   if (error) {
     console.error("[CRM] Erro ao carregar alertas:", error.message);
@@ -1032,6 +1061,7 @@ export async function createAppointment(
   companyId: string,
   payload: CreateAppointmentPayload,
 ): Promise<CreateAppointmentResult> {
+  if (!isValidCompanyId(companyId)) throw new Error("Empresa não selecionada.");
   const { data, error } = await supabase.rpc("crm_create_appointment", {
     p_company: companyId,
     p_payload: payload as unknown as Json,
@@ -1155,6 +1185,7 @@ export async function countCustomerInteractions(
   extra?: (query: any) => any,
 ): Promise<number> {
   const column = window?.dateColumn ?? "scheduled_at";
+  if (!isValidCompanyId(filters.companyId)) return 0;
   let query = supabase.from("crm_customer_interactions").select("id", { count: "exact", head: true });
   query = query.eq("company_id", filters.companyId);
   if (filters.vendedor && filters.vendedor !== "todos") query = query.eq("seller_id", filters.vendedor);
@@ -1181,6 +1212,7 @@ export async function countCustomerInteractions(
 
 /** Contagem de prospecções (em andamento = statuses de acompanhamento). */
 export async function countProspects(companyId: string, status?: string): Promise<number> {
+  if (!isValidCompanyId(companyId)) return 0;
   let query = supabase.from("crm_prospects").select("id", { count: "exact", head: true }).eq("company_id", companyId);
   if (status === "andamento") query = query.in("status", PROSPECT_IN_PROGRESS as any);
   else if (status && status !== "todos") query = query.eq("status", status as any);
@@ -1244,6 +1276,7 @@ export async function fetchCrmIndicators(
   timeZone: string,
   scope?: Partial<CrmFilters>,
 ): Promise<CrmIndicators> {
+  if (!isValidCompanyId(companyId)) return EMPTY_INDICATORS;
   /* O escopo (vendedor, tipo de vendedor, canal, busca) vem da página, para
      que os cartões reflitam o mesmo recorte da agenda e do follow-up; a
      situação e o período são neutros porque cada cartão tem a sua janela
@@ -1387,6 +1420,7 @@ export type CreateProspectPayload = {
 
 /** Cadastra uma prospecção (cadastro único — nunca duplica cliente). */
 export async function createProspect(companyId: string, payload: CreateProspectPayload): Promise<string> {
+  if (!isValidCompanyId(companyId)) throw new Error("Empresa não selecionada.");
   const { data, error } = await supabase.rpc("crm_create_prospect", {
     p_company: companyId,
     p_payload: payload as unknown as Json,
@@ -1739,6 +1773,7 @@ export async function fetchProspectOverview(options: {
   count?: boolean;
 }): Promise<{ rows: ProspectOverview[]; count: number }> {
   const { filters, window, limit = 20, offset = 0, count = false } = options;
+  if (!isValidCompanyId(filters.companyId)) return { rows: [], count: 0 };
   let query = supabase
     .from("crm_prospect_overview")
     .select("*", count ? { count: "exact" } : undefined)
@@ -1789,6 +1824,7 @@ export async function fetchProspectOverviewById(
   companyId: string,
   prospectId: string,
 ): Promise<ProspectOverview | null> {
+  if (!isValidCompanyId(companyId)) return null;
   const { data, error } = await supabase
     .from("crm_prospect_overview")
     .select("*")
@@ -1850,6 +1886,7 @@ async function countOverview(
   window?: { start?: string | null; end?: string | null } | null,
   dateColumn?: string,
 ): Promise<number> {
+  if (!isValidCompanyId(filters.companyId)) return 0;
   let query = supabase.from("crm_prospect_overview").select("id", { count: "exact", head: true });
   query = query.eq("company_id", filters.companyId);
   if (filters.vendedor && filters.vendedor !== "todos") query = query.eq("owner_id", filters.vendedor);
@@ -2065,6 +2102,7 @@ export async function fetchCommercialTimeline(
     order = "desc",
   } = options;
 
+  if (!isValidCompanyId(companyId)) return { rows: [], count: 0 };
   let query = supabase
     .from("crm_commercial_timeline")
     .select("*", count ? { count: "exact" } : undefined)
@@ -2152,6 +2190,7 @@ export type CrmAlertCenterItem = {
 
 /** Lê a central de alertas da empresa (visibilidade validada no banco). */
 export async function fetchAlertCenter(companyId: string): Promise<CrmAlertCenterItem[]> {
+  if (!isValidCompanyId(companyId)) return [];
   const { data, error } = await supabase.rpc("crm_alerts_center", { p_company: companyId });
   if (error) {
     console.error("[CRM] Erro ao carregar a central de alertas:", error.message);
@@ -2169,6 +2208,7 @@ export async function markAlertViewed(
   notificationId: string,
   viewed = true,
 ): Promise<void> {
+  if (!isValidCompanyId(companyId)) throw new Error("Empresa não selecionada.");
   const { error } = await supabase.rpc("crm_set_alert_viewed", {
     p_company: companyId,
     p_notification: notificationId,
@@ -2186,6 +2226,7 @@ export async function markAlertViewed(
  * aguardando contato e sem acompanhamento recente).
  */
 export async function syncAlerts(companyId: string, minutes = 15): Promise<number> {
+  if (!isValidCompanyId(companyId)) throw new Error("Empresa não selecionada.");
   const { data, error } = await supabase.rpc("crm_sync_alerts", {
     p_company: companyId,
     p_minutes: minutes,
@@ -2421,6 +2462,7 @@ export async function fetchManagementDashboard(params: {
   end: string;
   filters?: Partial<GerencialFilters>;
 }): Promise<ManagementDashboard> {
+  if (!isValidCompanyId(params.companyId)) return EMPTY_MANAGEMENT_DASHBOARD;
   const filters = { ...EMPTY_GERENCIAL_FILTERS, ...(params.filters ?? {}) };
   const { data, error } = await supabase.rpc("crm_management_dashboard", {
     p_company: params.companyId,

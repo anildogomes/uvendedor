@@ -172,6 +172,11 @@ GRANT ALL ON public.crm_classifications TO service_role;
 --  R9  Interações realizadas e compromissos futuros permanecem
 --      separados pelo conceito (`record_kind`).
 -- ---------------------------------------------------------------
+-- A justificativa do reagendamento viaja no próprio registro (o banco
+-- não depende de configuração de sessão).
+ALTER TABLE public.service_interactions
+  ADD COLUMN IF NOT EXISTS reschedule_reason text;
+
 CREATE OR REPLACE FUNCTION public.service_interactions_business_rules()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
 DECLARE
@@ -248,7 +253,7 @@ BEGIN
     NEW.rescheduled_by := COALESCE(OLD.rescheduled_by, auth.uid());
 
     v_reason := COALESCE(
-      NULLIF(current_setting('crm.history_reason', true), ''),
+      NULLIF(btrim(COALESCE(NEW.reschedule_reason, '')), ''),
       'Data e hora do agendamento alteradas.'
     );
 
@@ -532,10 +537,9 @@ BEGIN
     RAISE EXCEPTION 'Informe a nova data e hora.' USING ERRCODE = '22023';
   END IF;
 
-  PERFORM set_config('crm.history_reason', COALESCE(NULLIF(btrim(COALESCE(p_reason, '')), ''), 'Reagendamento'), true);
-
   UPDATE public.service_interactions SET
     scheduled_at = p_scheduled_at,
+    reschedule_reason = COALESCE(NULLIF(btrim(COALESCE(p_reason, '')), ''), 'Reagendamento'),
     updated_at = now()
   WHERE id = p_interaction;
 
@@ -2320,78 +2324,11 @@ REVOKE ALL ON FUNCTION public.crm_update_prospect(uuid, jsonb) FROM PUBLIC, anon
 GRANT EXECUTE ON FUNCTION public.crm_update_prospect(uuid, jsonb) TO authenticated, service_role;
 
 -- 7.3 Auditoria das alterações de permissões (reaproveita `audit_log`).
-CREATE OR REPLACE FUNCTION public.crm_log_permission_change()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public AS $$
-DECLARE
-  v_company uuid;
-  v_user_id uuid;
-  v_user_name text;
-  v_permission text;
-  v_allowed boolean;
-  v_membership uuid;
-BEGIN
-  v_company := NULL;
-  v_permission := NULL;
-  v_allowed := NULL;
-  v_membership := NULL;
-
-  IF TG_OP = 'DELETE' THEN
-    v_membership := OLD.membership_id;
-    v_permission := OLD.permission_key;
-    v_allowed := OLD.allowed;
-  ELSE
-    v_membership := NEW.membership_id;
-    v_permission := NEW.permission_key;
-    v_allowed := NEW.allowed;
-  END IF;
-
-  SELECT m.company_id, m.user_id INTO v_company, v_user_id
-    FROM public.memberships m WHERE m.id = v_membership;
-
-  IF v_company IS NULL THEN
-    RETURN COALESCE(NEW, OLD);
-  END IF;
-
-  BEGIN
-    SELECT p.name::text INTO v_user_name FROM public.profiles p WHERE p.id = auth.uid();
-  EXCEPTION WHEN OTHERS THEN
-    v_user_name := NULL;
-  END IF;
-
-  INSERT INTO public.audit_log (
-    company_id, user_id, user_name, action, entity_type, entity_id, entity_name, metadata
-  ) VALUES (
-    v_company,
-    auth.uid(),
-    v_user_name,
-    CASE TG_OP
-      WHEN 'INSERT' THEN 'permission.create'
-      WHEN 'UPDATE' THEN 'permission.update'
-      ELSE 'permission.delete'
-    END,
-    'member_permissions',
-    COALESCE(NEW.id, OLD.id),
-    v_permission,
-    jsonb_build_object(
-      'membership_id', v_membership,
-      'permission_key', v_permission,
-      'allowed', v_allowed,
-      'allowed_anterior', CASE WHEN TG_OP = 'UPDATE' THEN OLD.allowed ELSE NULL END
-    )
-  );
-
-  RETURN COALESCE(NEW, OLD);
-END $$;
-REVOKE ALL ON FUNCTION public.crm_log_permission_change() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.crm_log_permission_change() TO authenticated, service_role;
-
-DROP TRIGGER IF EXISTS trg_crm_member_permissions_audit ON public.member_permissions;
-CREATE TRIGGER trg_crm_member_permissions_audit
-  AFTER INSERT OR UPDATE OR DELETE ON public.member_permissions
-  FOR EACH ROW EXECUTE FUNCTION public.crm_log_permission_change();
+--     A função `crm_log_permission_change()` e o gatilho
+--     `trg_crm_member_permissions_audit` têm fonte única em
+--     `20261206140001_crm_audit_permission_changes.sql` (aplicada logo
+--     depois desta migration) — não são redefinidos aqui para evitar
+--     duplicar o mecanismo de auditoria.
 
 -- ---------------------------------------------------------------
 -- 8. Permissões (§8) — conferência final das políticas da agenda
@@ -2414,6 +2351,86 @@ DO $$ BEGIN
       );
   END IF;
 END $$;
+
+-- ---------- 20261206140001_crm_audit_permission_changes.sql ----------
+CREATE OR REPLACE FUNCTION public.crm_log_permission_change()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public AS $$
+DECLARE
+  v_company uuid;
+  v_user_id uuid;
+  v_user_name text;
+  v_permission text;
+  v_allowed boolean;
+  v_membership uuid;
+  v_entity_id uuid;
+BEGIN
+  v_company := NULL;
+  v_permission := NULL;
+  v_allowed := NULL;
+  v_membership := NULL;
+  v_entity_id := NULL;
+
+  IF TG_OP = 'DELETE' THEN
+    v_membership := OLD.membership_id;
+    v_permission := OLD.permission_key;
+    v_allowed := OLD.allowed;
+    v_entity_id := OLD.id;
+  ELSE
+    v_membership := NEW.membership_id;
+    v_permission := NEW.permission_key;
+    v_allowed := NEW.allowed;
+    v_entity_id := NEW.id;
+  END IF;
+
+  SELECT m.company_id, m.user_id INTO v_company, v_user_id
+    FROM public.memberships m WHERE m.id = v_membership;
+
+  IF v_company IS NULL THEN
+    IF TG_OP = 'DELETE' THEN
+      RETURN OLD;
+    END IF;
+    RETURN NEW;
+  END IF;
+
+  SELECT p.name::text INTO v_user_name FROM public.profiles p WHERE p.id = auth.uid();
+
+  INSERT INTO public.audit_log (
+    company_id, user_id, user_name, action, entity_type, entity_id, entity_name, metadata
+  ) VALUES (
+    v_company,
+    auth.uid(),
+    v_user_name,
+    CASE TG_OP
+      WHEN 'INSERT' THEN 'permission.create'
+      WHEN 'UPDATE' THEN 'permission.update'
+      ELSE 'permission.delete'
+    END,
+    'member_permissions',
+    v_entity_id,
+    v_permission,
+    jsonb_build_object(
+      'membership_id', v_membership,
+      'permission_key', v_permission,
+      'allowed', v_allowed,
+      'allowed_anterior', CASE WHEN TG_OP = 'UPDATE' THEN OLD.allowed ELSE NULL END
+    )
+  );
+
+  IF TG_OP = 'DELETE' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.crm_log_permission_change() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.crm_log_permission_change() TO authenticated, service_role;
+
+DROP TRIGGER IF EXISTS trg_crm_member_permissions_audit ON public.member_permissions;
+CREATE TRIGGER trg_crm_member_permissions_audit
+  AFTER INSERT OR UPDATE OR DELETE ON public.member_permissions
+  FOR EACH ROW EXECUTE FUNCTION public.crm_log_permission_change();
 
 -- ---------- 20261206150000_crm_enum_tolerance.sql ----------
 -- =========================================================
@@ -2907,3 +2924,26 @@ SELECT
   public.crm_enum_label('aberto', 'service_status', 'aberto')     AS status_valido,
   public.crm_enum_label('whatsapp', 'service_channel', 'telefone') AS canal_valido,
   public.crm_enum_label('novo', 'crm_prospect_status', 'novo')     AS etapa_valida;
+
+-- ---------- 20261206160000_crm_companies_select_grants.sql ----------
+-- ETAPA 6 (correção) — Permissões de leitura em `public.companies`.
+--
+-- Diagnóstico: a tabela `public.companies` NÃO tem privilégio de SELECT no nível
+-- da tabela para `anon`/`authenticated` (apenas INSERT/UPDATE/DELETE/TRUNCATE).
+-- A leitura é concedida por COLUNA (`pg_attribute.attacl`). As colunas
+-- `timezone`, `tax_id` e `legal_name` nunca receberam o GRANT de coluna e,
+-- por isso, qualquer consulta que as leia (inclusive `select("*")`) falhava com
+-- "permission denied for table companies".
+--
+-- A correção é apenas de PRIVILÉGIO DE COLUNA: nenhuma linha passa a ser
+-- visível sem a política RLS "Public read active companies"
+-- (`access_blocked = false OR is_member_of(id) OR has_role(auth.uid(),'admin')`),
+-- que continua sendo o filtro real do acesso.
+--
+-- `timezone` (fuso da empresa) é lida tanto pelo CRM quanto pela vitrine
+-- pública — liberada para `anon` e `authenticated`.
+-- `tax_id` e `legal_name` (CNPJ/CPF e razão social) são dados fiscais da
+-- empresa — liberados apenas para `authenticated` (área logada).
+
+GRANT SELECT (timezone) ON public.companies TO anon;
+GRANT SELECT (timezone, tax_id, legal_name) ON public.companies TO authenticated;

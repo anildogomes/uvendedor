@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   CUSTOMIZE_STOREFRONT: "customize_storefront",
   CREATE_PRODUCTS: "create_products",
   MANAGE_CRM: "manage_crm",
+  MANAGE_ACCESS_REQUESTS: "manage_access_requests",
 } as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -26,6 +27,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   [PERMISSIONS.CUSTOMIZE_STOREFRONT]: "Acessar personalização da loja virtual",
   [PERMISSIONS.CREATE_PRODUCTS]: "Novo produto (cadastro manual e importar XLSX)",
   [PERMISSIONS.MANAGE_CRM]: "Gerenciar o CRM comercial (agenda de atendimentos)",
+  [PERMISSIONS.MANAGE_ACCESS_REQUESTS]: "Gerenciar solicitações de acesso de lojistas",
 };
 
 export function usePermission(key: PermissionKey): {

@@ -1,39 +1,50 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ShoppingCart, Trash2, Minus, Plus, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter } from "lucide-react";
+import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus } from "lucide-react";
 import { toast } from "sonner";
-import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { ProductCard } from "@/components/product-card";
 import { ImageLightbox } from "@/components/image-lightbox";
-import { storeCart, type CartLine } from "@/lib/cart-storage";
-import { submitStoreOrder } from "@/lib/store-order.functions";
+import { useStoreCart } from "@/hooks/use-store-cart";
+import { StoreCartButton } from "@/components/store-cart-button";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
+import { StorePriceAccessDialog } from "@/components/store-price-access-dialog";
 import { buildSearchOrFilter } from "@/lib/store-search-query";
 import { initialStoreFacetMode, storeFacetLabel } from "@/lib/store-facet-selection";
+import {
+  loadStoreCatalogMeta,
+  normalizeBrandName,
+  type StoreCategoryOption,
+  type StoreSection,
+} from "@/lib/store-catalog";
+import {
+  fetchMyStoreAccess,
+  fetchStoreProductPage,
+  fetchStoreProductsByIds,
+  readStorePriceVisibility,
+  STORE_PAGE_SIZE,
+  type StoreAccessStatus,
+} from "@/lib/store-catalog-page";
+import { isRestrictedStore, readStoreAccessMode } from "@/lib/store-access-mode";
+import { isPrivateStore, readStoreType } from "@/lib/store-type";
+import { storePriceAccessState, storePriceVisibility } from "@/lib/store-price-visibility";
+import { PRICE_VISIBILITY_PRIVATE } from "@/lib/store-price-visibility-mode";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter } from "@/components/ui/sheet";
-import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { StoreProduct } from "@/lib/store-pagination";
 import { cn } from "@/lib/utils";
 
 
 
-const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
-function normalizeBrandName(value: string): string {
-  return value
-    .trim()
-    .replace(/\s+/g, " ")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR");
-}
 
 export const Route = createFileRoute("/store/$slug")({
   loader: async ({ params, location }) => {
@@ -51,134 +62,101 @@ export const Route = createFileRoute("/store/$slug")({
       logo_url: string | null; whatsapp_number: string | null;
       primary_color: string | null; accent_color: string | null; store_display_name: string | null;
       show_prices: boolean | null;
-      store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null;
+      store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null; store_access_mode?: string | null; store_type?: string | null;
       og_image_url: string | null;
       og_title: string | null;
       og_description: string | null;
     } | null;
     if (!company) throw notFound();
 
-    const { data: sectionRows } = await supabase
-      .from("storefront_sections" as any)
-      .select("id, title, product_ids, position")
-      .eq("company_id", company.id)
-      .order("position");
-    const sections = ((sectionRows ?? []) as any[]) as { id: string; title: string; product_ids: string[]; position: number }[];
+    // Modo de acesso lido de forma TOLERANTE: se a migration
+    // `20261208130000_store_access_mode.sql` ainda nao foi aplicada no banco
+    // (a coluna `companies.store_access_mode` nao existe), a loja segue com
+    // acesso livre em vez de quebrar a pagina.
+    const access = await readStoreAccessMode(supabase, company.id);
+    company.store_access_mode = access.mode;
 
-    // Carrega apenas os produtos referenciados nas seções (catálogo pode ter centenas de milhares)
-    const ids = Array.from(new Set(sections.flatMap((s) => s.product_ids ?? [])));
-    const featured: StoreProduct[] = [];
-    for (let i = 0; i < ids.length; i += 200) {
-      const slice = ids.slice(i, i + 200);
-      const { data } = await supabase
-        .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false)
-        .in("id", slice);
-      if (data) featured.push(...(data as StoreProduct[]));
-    }
+    // Tipo da loja virtual (pública x privada), lido de forma tolerante:
+    // se a migration ainda nao foi aplicada, a loja segue pública.
+    const type = await readStoreType(supabase, company.id);
+    company.store_type = type.type;
 
-    // Carrega as marcas e as categorias (hierárquicas) cadastradas no CRM.
-    const { data: facets, error: facetsError } = await supabase.rpc("company_catalog_facets", { _company: company.id });
-    if (facetsError) console.error("[store] company_catalog_facets:", facetsError);
-    const facetData = facets as { brands?: string[]; categories?: string[] } | null;
-    const allBrands = (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
+    // Modo de visibilidade dos preços da loja (tolerante à migration
+    // ausente): 'publica' mostra o preço normalmente; 'privada' só o libera
+    // para quem tem acesso aprovado (a máscara é aplicada NO BANCO).
+    const priceVisibility = await readStorePriceVisibility(supabase, company.id);
+    const maskPrices = priceVisibility === PRICE_VISIBILITY_PRIVATE;
 
-    type CategoryFacetRow = { category_id: string; name: string; parent_id: string | null; path: string; position: number; product_count: number };
-    let categoryRows: CategoryFacetRow[] = [];
-    const { data: facetRows, error: categoriesError } = await supabase.rpc("store_category_facets", { _company: company.id });
-    if (categoriesError) console.error("[store] store_category_facets:", categoriesError);
-    categoryRows = (facetRows ?? []) as CategoryFacetRow[];
+    // Metadados da vitrine (seções, marcas, categorias, marcas ocultas).
+    // Nenhum preço é lido aqui.
+    const {
+      sections,
+      brands: allBrands,
+      categories: allCategories,
+      hiddenBrandKeys,
+    } = await loadStoreCatalogMeta(supabase, company.id);
 
-    // Fallback 1: lê a tabela de categorias direto (quando a função ainda não
-    // está aplicada no banco).
-    if (!categoryRows.length) {
-      const { data: directRows, error: directError } = await supabase
-        .from("product_categories" as any)
-        .select("id, name, parent_id, position")
-        .eq("company_id", company.id)
-        .eq("is_active", true)
-        .order("position");
-      if (directError) console.error("[store] product_categories:", directError);
-      categoryRows = ((directRows ?? []) as any[]).map((row) => ({
-        category_id: row.id,
-        name: row.name,
-        parent_id: row.parent_id ?? null,
-        path: row.name,
-        position: row.position ?? 0,
-        product_count: 0,
-      }));
-    }
+    // Produtos das seções/destaques: lidos pela RPC MASCARADA — o preço só
+    // chega ao navegador quando o visitante tem acesso aprovado.
+    const sectionIds = Array.from(new Set(sections.flatMap((s) => s.product_ids ?? [])));
+    const featured = (await fetchStoreProductsByIds(supabase, company.id, sectionIds, {
+      maskLegacyPrices: maskPrices,
+    })) as StoreProduct[];
 
-    // Fallback 2: usa a categoria que o próprio produto tem gravada.
-    const legacyCategories: string[] = [];
-    if (!categoryRows.length) {
-      const { data: legacyRows } = await supabase
-        .from("visible_products")
-        .select("category")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false)
-        .not("category", "is", null)
-        .limit(5000);
-      for (const row of legacyRows ?? []) {
-        const value = String((row as any).category ?? "").trim();
-        if (value) legacyCategories.push(value);
-      }
-    }
-    const legacyUnique = Array.from(new Set(legacyCategories)).sort((a, b) => a.localeCompare(b, "pt-BR"));
-
-    const allCategories = [
-      ...categoryRows.map((category) => ({
-        id: category.category_id,
-        label: category.path,
-        parentId: category.parent_id,
-      })),
-      ...legacyUnique.map((name) => ({ id: `legacy:${name}`, label: name, parentId: null as string | null })),
-    ];
-
-    // Carrega as marcas administradas no CRM e as logos associadas.
-    const { data: logoRows } = await supabase
-      .from("brand_logos")
-      .select("brand_name, hidden_from_store")
-      .eq("company_id", company.id)
-      .order("brand_name");
-    const hiddenBrandKeys: string[] = [];
-    (logoRows as any ?? []).forEach((l: any) => {
-      if (typeof l.brand_name !== "string") return;
-      const key = normalizeBrandName(l.brand_name.trim().replace(/\s+/g, " "));
-      if (!key) return;
-      if (l.hidden_from_store === true) {
-        hiddenBrandKeys.push(key);
-      }
+    // Catálogo geral da loja: TODOS os produtos publicados, lidos página a
+    // página (paginação incremental no navegador — o catálogo pode ter
+    // milhares de itens).
+    const catalogPage = await fetchStoreProductPage(supabase, company.id, {
+      limit: STORE_PAGE_SIZE,
+      onlyStock: shareStock !== "all" ? true : company.store_default_stock_filter === "available",
+      maskLegacyPrices: maskPrices,
     });
+    const catalogProducts = catalogPage.products as StoreProduct[];
+    const catalogTotal = catalogPage.total;
 
     // Busca por texto se vier por parâmetro de URL (link compartilhado)
     let shareResults: StoreProduct[] | null = null;
+    let shareTotal: number | null = null;
     if (shareQuery || shareBrand !== "__all") {
-      let req = supabase
-        .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false);
-      if (shareQuery) {
-        const tokens = shareQuery.split(/\s+/).filter(Boolean);
-        // Tokens sanitizados: impede que o visitante injete cláusulas no filtro do banco.
-        const orFilter = buildSearchOrFilter(tokens);
-        if (orFilter) req = req.or(orFilter);
-      }
-      if (shareBrand !== "__all") req = req.eq("brand", shareBrand);
-      if (shareStock === "available") req = req.gt("stock", 0);
-      const { data } = await req;
-      shareResults = (data as StoreProduct[]) ?? [];
+      const shareIsLegacyCategory = shareBrand.startsWith("legacy:");
+      const sharePage = await fetchStoreProductPage(supabase, company.id, {
+        search: shareQuery || null,
+        brand: shareBrand !== "__all" && !shareIsLegacyCategory ? shareBrand : null,
+        category: shareIsLegacyCategory ? shareBrand.slice("legacy:".length) : null,
+        limit: STORE_PAGE_SIZE,
+        onlyStock: shareStock !== "all" ? true : company.store_default_stock_filter === "available",
+        maskLegacyPrices: maskPrices,
+      });
+      shareResults = sharePage.products as StoreProduct[];
+      shareTotal = sharePage.total;
     }
 
-    return { company, featured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults };
+    return {
+      company,
+      featured,
+      sections,
+      allBrands,
+      allCategories,
+      hiddenBrandKeys,
+      catalogProducts,
+      catalogTotal,
+      shareQuery,
+      shareBrand,
+      shareStock,
+      shareResults,
+      shareTotal,
+      priceVisibility,
+    };
   },
-  validateSearch: (search: Record<string, unknown>) => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { q: string; brand: string; stock: string; produto?: string } => ({
     q: typeof search.q === "string" ? search.q : "",
     brand: typeof search.brand === "string" ? search.brand : "__all",
     stock: typeof search.stock === "string" ? search.stock : "all",
+    // Produto que originou o pedido de preço: permite voltar ao MESMO
+    // produto depois do login (retorno do OAuth / cadastro).
+    produto: typeof search.produto === "string" ? search.produto : undefined,
   }),
   head: ({ loaderData }) => {
     const ogImage = loaderData?.company.og_image_url || loaderData?.company.logo_url || undefined;
@@ -233,29 +211,100 @@ function StoreGate() {
 }
 
 function StorePage() {
+  const navigate = useNavigate();
   const search = Route.useSearch();
   const loaderData = Route.useLoaderData() as {
-    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null; og_image_url: string | null; og_title: string | null; og_description: string | null };
+    company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null; store_access_mode?: string | null; store_type?: string | null; og_image_url: string | null; og_title: string | null; og_description: string | null };
     featured: StoreProduct[];
-    sections: { id: string; title: string; product_ids: string[]; position: number }[];
+    sections: StoreSection[];
     allBrands: string[];
-    allCategories: Array<{ id: string; label: string; parentId: string | null }>;
+    allCategories: StoreCategoryOption[];
     hiddenBrandKeys: string[];
+    catalogProducts: StoreProduct[];
+    catalogTotal: number | null;
     shareQuery: string;
     shareBrand: string;
     shareStock: string;
     shareResults: StoreProduct[] | null;
+    shareTotal: number | null;
+    priceVisibility: string;
   };
-  const { company, featured: initialFeatured, sections, allBrands, allCategories, hiddenBrandKeys, shareQuery, shareBrand, shareStock, shareResults } = loaderData;
+  const {
+    company,
+    featured: initialFeatured,
+    sections: initialSections,
+    allBrands: initialBrands,
+    allCategories: initialCategories,
+    hiddenBrandKeys: initialHiddenBrandKeys,
+    catalogProducts: initialCatalogProducts,
+    catalogTotal: initialCatalogTotal,
+    shareQuery,
+    shareBrand,
+    shareStock,
+    shareResults,
+    shareTotal,
+    priceVisibility: initialPriceVisibility,
+  } = loaderData;
   const [filterField, setFilterField] = useState<"brand" | "category">(() => initialStoreFacetMode(shareBrand));
   const filterLabel = filterField === "category" ? "Categorias" : "Marcas";
-  const showStock = company.store_show_stock === true;
+  // Exibição do estoque na vitrine: o padrão é MOSTRAR (igual ao CRM).
+  // Só esconde se o gestor desligar explicitamente a opção em
+  // "Meu site > Personalizar loja". Quando a coluna ainda não existe no
+  // banco (migration não aplicada), o valor chega nulo e o estoque
+  // aparece mesmo assim.
+  const showStock = company.store_show_stock !== false;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
+  // Catálogo geral da loja (lista paginada de TODOS os produtos publicados).
+  const [catalogProducts, setCatalogProducts] = useState<StoreProduct[]>(initialCatalogProducts ?? []);
+  useEffect(() => setCatalogProducts(initialCatalogProducts ?? []), [initialCatalogProducts]);
+  // Total de itens do catálogo (vem do banco em `total_count`).
+  const [catalogTotal, setCatalogTotal] = useState<number | null>(initialCatalogTotal ?? null);
+  // Modo de acesso da loja virtual: "public" (acesso livre) ou "approval"
+  // (somente lojistas com vinculo aprovado). O SSR roda sem sessao, entao em
+  // loja restrita o catalogo chega vazio e e recarregado no navegador.
+  const restricted = isRestrictedStore(company.store_access_mode);
+  // Loja PRIVADA (tipo "private"): o catalogo, as marcas e as categorias
+  // continuam visiveis para todos; o que e bloqueado e o PRECO — no lugar
+  // do preco o card mostra o botao "Ver preço" e o visitante e convidado a
+  // entrar (ou criar conta). Apos o login, os precos aparecem.
+  const privateStore = isPrivateStore(company.store_type);
+  const [accessGranted, setAccessGranted] = useState<boolean | null>(
+    restricted ? null : true,
+  );
+  // Acesso liberado de uma loja privada (lojista cadastrado na plataforma
+  // ou equipe da distribuidora): e o que libera a exibicao do preco.
+  const [privateAccess, setPrivateAccess] = useState<boolean | null>(
+    privateStore ? null : true,
+  );
+  // O catalogo fica bloqueado apenas enquanto a loja for restrita
+  // (modo 'approval') e o visitante nao tiver o acesso aprovado.
+  const catalogBlocked = restricted && accessGranted !== true;
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [sections, setSections] = useState<StoreSection[]>(initialSections);
+  const [allBrands, setAllBrands] = useState<string[]>(initialBrands);
+  const [allCategories, setAllCategories] = useState<StoreCategoryOption[]>(initialCategories);
   const [query, setQuery] = useState(shareQuery);
   const [debounced, setDebounced] = useState(shareQuery);
   const [results, setResults] = useState<StoreProduct[] | null>(shareResults ?? null);
+  // Total de itens do filtro ativo (busca/marca/categoria).
+  const [resultsTotal, setResultsTotal] = useState<number | null>(shareTotal ?? null);
+  // Modo de visibilidade dos preços da loja: 'publica' | 'privada'.
+  const [priceVisibility, setPriceVisibility] = useState<string>(initialPriceVisibility);
+  // Status do pedido de acesso do visitante autenticado nesta loja:
+  // null (sem pedido) | 'pendente' | 'aprovado' | 'recusado' | 'bloqueado'.
+  const [myAccess, setMyAccess] = useState<StoreAccessStatus | null>(null);
+  // Modal "Acessar preços" (aberto ao clicar em "Ver preço").
+  const [priceAccessOpen, setPriceAccessOpen] = useState(false);
+  // Produto que originou a abertura do modal (o login retorna a ele).
+  const [priceAccessProduct, setPriceAccessProduct] = useState<StoreProduct | null>(null);
+  // Carregamento incremental ("Carregar mais").
+  const [loadingMore, setLoadingMore] = useState(false);
+  // Loja com PREÇOS privados (`visibilidade_precos = 'privada'`): o catálogo
+  // continua visível para todos, mas o preço só chega ao navegador de quem
+  // tem acesso aprovado (a máscara é aplicada no próprio banco).
+  const privatePrices = priceVisibility === PRICE_VISIBILITY_PRIVATE;
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
     shareStock === "available"
       ? "available"
@@ -265,23 +314,22 @@ function StorePage() {
   );
   const [brand, setBrand] = useState<string>(shareBrand || "__all");
   const [hidePrice, setHidePrice] = useState(false);
+  // Preço protegido: preenchido pelo BACKEND (RPC SECURITY DEFINER) e apenas
+  // quando existe sessão de lojista com vínculo aprovado na distribuidora.
+  // O navegador nunca recebe o preço de tabela de outro lojista.
+  const [protectedPrices, setProtectedPrices] = useState<Record<string, number>>({});
+  // Incrementado quando o acesso do lojista muda (ex.: aprovação na
+  // distribuidora) para recarregar os preços protegidos do BACKEND.
+  const [priceRefreshKey, setPriceRefreshKey] = useState(0);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
-
-  const applyOrder = (req: any) => {
-    switch (sortBy) {
-      case "sku_asc": return req.order("sku", { ascending: true });
-      case "sku_desc": return req.order("sku", { ascending: false });
-      case "name_asc": return req.order("name", { ascending: true });
-      case "name_desc": return req.order("name", { ascending: false });
-      case "brand_asc": return req.order("brand", { ascending: true, nullsFirst: false });
-      case "brand_desc": return req.order("brand", { ascending: false, nullsFirst: false });
-      case "price_asc": return req.order("price", { ascending: true });
-      case "price_desc": return req.order("price", { ascending: false });
-      default: return req.order("sku", { ascending: true });
-    }
-  };
+  // Convite para entrar/criar conta (loja privada) ao clicar em "Ver preço".
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+  // Pedido de permissão ao dono da loja (quando o preço ainda não foi
+  // liberado para a conta do visitante).
+  const [accessRequestOpen, setAccessRequestOpen] = useState(false);
+  const [accessRequesting, setAccessRequesting] = useState(false);
 
   const SORT_OPTIONS = [
     { value: "sku_asc", label: "Referência ↗" },
@@ -301,8 +349,150 @@ function StorePage() {
     initialFeatured.forEach((p) => { if (p.brand) seed.add(p.brand); });
     return Array.from(seed).sort((a, b) => a.localeCompare(b));
   });
-  const [categoryOptions, setCategoryOptions] = useState<{ id: string; label: string; parentId: string | null }[]>(allCategories);
-  const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set(hiddenBrandKeys ?? []));
+  const [categoryOptions, setCategoryOptions] = useState<StoreCategoryOption[]>(allCategories);
+  const [hiddenFromStore, setHiddenFromStore] = useState<Set<string>>(() => new Set(initialHiddenBrandKeys ?? []));
+
+  // Loja com acesso restrito: o SSR roda sem sessao e, por isso, o catalogo
+  // chega vazio. Quando o lojista tem o acesso liberado, o catalogo e
+  // recarregado no navegador (com o JWT do lojista) — a filtragem continua
+  // no banco (RPCs mascaradas).
+  // Na loja privada o recarregamento acontece depois do login, para que o
+  // preco (mascarado no SSR) volte a vir no catalogo.
+  // Na loja com PRECOS privados, o catalogo e recarregado quando o acesso
+  // do visitante e aprovado, para que o banco libere os precos.
+  useEffect(() => {
+    const catalogAllowed =
+      (restricted && accessGranted === true) ||
+      (!restricted && privateStore && privateAccess === true) ||
+      (!restricted && !privateStore && privatePrices);
+    if (!catalogAllowed) return;
+    let cancelled = false;
+    (async () => {
+      setCatalogLoading(true);
+      try {
+        const meta = await loadStoreCatalogMeta(supabase, company.id);
+        const sectionIds = Array.from(
+          new Set(meta.sections.flatMap((s) => s.product_ids ?? [])),
+        );
+        const sectionProducts = await fetchStoreProductsByIds(supabase, company.id, sectionIds, {
+          maskLegacyPrices: privatePrices,
+        });
+        const page = await fetchStoreProductPage(supabase, company.id, {
+          limit: STORE_PAGE_SIZE,
+          onlyStock: stockFilter === "available",
+          maskLegacyPrices: privatePrices,
+        });
+        if (cancelled) return;
+        setFeatured(sectionProducts as StoreProduct[]);
+        setCatalogProducts(page.products as StoreProduct[]);
+        setCatalogTotal(page.total);
+        setSections(meta.sections);
+        setAllBrands(meta.brands);
+        setAllCategories(meta.categories);
+        setHiddenFromStore(new Set(meta.hiddenBrandKeys));
+      } catch (e) {
+        console.error("[store] catálogo mascarado:", e);
+      } finally {
+        if (!cancelled) setCatalogLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [
+    restricted,
+    privateStore,
+    privatePrices,
+    accessGranted,
+    privateAccess,
+    myAccess,
+    stockFilter,
+    company.id,
+  ]);
+
+  // O card "Solicitar acesso" foi retirado da loja virtual: o estado de
+  // acesso continua sendo resolvido direto no banco (RPCs), sem card na tela.
+  //  - loja PRIVADA: basta ter conta na plataforma (cadastro de lojista) para
+  //    liberar os PREÇOS (o catálogo continua visível para todos);
+  //  - loja com acesso RESTRITO ('approval'): o acesso ao catálogo continua
+  //    exigindo o vínculo aprovado pela distribuidora;
+  //  - equipe da distribuidora: vê tudo.
+  useEffect(() => {
+    let cancelled = false;
+    // `b2b_store_private_access_granted` só existe depois da migration
+    // aplicada; o cliente gerado ainda não a conhece — por isso a chamada
+    // é feita sem o tipado estrito.
+    const rpcAny = supabase.rpc as unknown as (
+      fn: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: any; error: any }>;
+    const resolveAccess = async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (cancelled) return;
+        if (!sessionData?.session) {
+          setAccessGranted(restricted ? false : true);
+          setPrivateAccess(privateStore ? false : true);
+          setMyAccess(null);
+          return;
+        }
+
+        // Status do pedido de acesso na loja com preços privados
+        // ('pendente' | 'aprovado' | 'recusado' | 'bloqueado' | null).
+        const accessStatus = await fetchMyStoreAccess(supabase, company.id);
+        if (!cancelled) setMyAccess(accessStatus);
+        const { data: isMember } = await supabase.rpc("b2b_is_distributor_member", {
+          p_company_id: company.id,
+        });
+        if (isMember === true) {
+          setAccessGranted(true);
+          setPrivateAccess(true);
+          return;
+        }
+        if (privateStore) {
+          // Garante o cadastro de lojista (idempotente) e consulta o acesso
+          // ao PREÇO da loja privada.
+          const { error: profileError } = await supabase.rpc("b2b_ensure_customer_profile");
+          if (!profileError) {
+            const { data: granted } = await rpcAny("b2b_store_private_access_granted", {
+              p_company_id: company.id,
+            });
+            if (!cancelled && granted === true) {
+              setPrivateAccess(true);
+              setPriceRefreshKey((key) => key + 1);
+            }
+          }
+        }
+        if (restricted) {
+          const { data } = await supabase.rpc("b2b_customer_access_state", {
+            p_company_id: company.id,
+          });
+          const status = ((data ?? [])[0] as { status?: string } | undefined)?.status;
+          if (!cancelled) setAccessGranted(status === "approved");
+        } else {
+          setAccessGranted(true);
+        }
+      } catch {
+        // Falhou a consulta: mantém o estado seguro (nenhum preço liberado).
+      }
+    };
+    void resolveAccess();
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      void resolveAccess();
+    });
+    return () => {
+      cancelled = true;
+      sub.subscription.unsubscribe();
+    };
+  }, [company.id, privateStore, restricted]);
+
+  // Modo de visibilidade dos preços: lido no navegador para refletir
+  // qualquer mudança feita pelo gestor na personalização da loja.
+  useEffect(() => {
+    let cancelled = false;
+    void readStorePriceVisibility(supabase, company.id).then((mode) => {
+      if (!cancelled) setPriceVisibility(mode);
+    });
+    return () => { cancelled = true; };
+  }, [company.id]);
 
   // Opções exibidas na coluna lateral de filtros da loja virtual.
   const filterOptions = filterField === "category"
@@ -341,11 +531,70 @@ function StorePage() {
     if (!updates.size) return;
     const patch = (list: StoreProduct[] | null) => list?.map((product) => {
       const row = updates.get(product.id);
-      return row ? { ...product, ...row } as StoreProduct : product;
+      if (!row) return product;
+      // Na loja com PREÇOS privados o preço não vem do realtime: quem não
+      // tem acesso aprovado jamais recebe o valor (nem pela lista em tempo
+      // real). O preço liberado é sempre o que o banco devolve.
+      if (privatePrices) {
+        const { price: _masked, ...rest } = row as any;
+        return { ...product, ...rest } as StoreProduct;
+      }
+      return { ...product, ...row } as StoreProduct;
     }) ?? null;
     setFeatured((prev) => patch(prev) ?? prev);
     setResults((prev) => patch(prev));
   });
+
+  // Login/logout na loja: invalida os preços protegidos para que o lojista
+  // veja o preço assim que entrar (ou o perca assim que sair).
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      setPriceRefreshKey((key) => key + 1);
+    });
+    return () => { sub.subscription.unsubscribe(); };
+  }, []);
+
+  // Preço protegido: consulta o BACKEND (RPC b2b_store_prices). A RPC exige
+  // sessão autenticada com perfil de lojista e vínculo aprovado — um
+  // visitante, um lojista pending/rejected/blocked ou um membro de outra
+  // distribuidora recebem um erro e seguem sem preço protegido.
+  // Em loja privada, basta o cadastro de lojista (conta na plataforma).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (!sessionData?.session) return;
+
+        // Loja privada: garante o cadastro de lojista (idempotente) para que
+        // o preço protegido seja liberado logo após o login.
+        if (privateStore) {
+          const { error: profileError } = await supabase.rpc("b2b_ensure_customer_profile");
+          if (profileError) console.error("[store] b2b_ensure_customer_profile:", profileError);
+        }
+
+        const ids = Array.from(
+          new Set([...featured.map((p) => p.id), ...(results ?? []).map((p) => p.id)]),
+        );
+        if (!ids.length) return;
+
+        const { data, error } = await supabase.rpc("b2b_store_prices", {
+          p_company_id: company.id,
+          p_product_ids: ids,
+        });
+        if (cancelled || error || !data) return;
+
+        const next: Record<string, number> = {};
+        for (const row of data as any[]) {
+          if (row?.product_id && row?.price != null) next[row.product_id] = Number(row.price);
+        }
+        setProtectedPrices(next);
+      } catch {
+        // Sem preço protegido disponível (visitante ou vínculo não aprovado).
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [company.id, featured, results, priceRefreshKey, privateStore]);
 
   useEffect(() => {
     const channel = supabase
@@ -402,13 +651,28 @@ function StorePage() {
   const hasQuery = debounced.length > 0;
   const hasBrandFilter = brand !== "__all";
 
+  // Filtros ativos traduzidos para a RPC mascarada do banco.
+  const currentFilters = () => {
+    const isCategory = filterField === "category";
+    const legacyCategory = brand.startsWith("legacy:");
+    return {
+      search: hasQuery ? debounced : null,
+      brand: brand !== "__all" && !isCategory ? brand : null,
+      category: brand !== "__all" && isCategory && legacyCategory
+        ? brand.slice("legacy:".length)
+        : null,
+      categoryId: brand !== "__all" && isCategory && !legacyCategory ? brand : null,
+      order: sortBy,
+    };
+  };
+
   // EFEITO 1: Filtra as opções de MARCA conforme o termo digitado
   useEffect(() => {
     if (!company.id) return;
     let cancelled = false;
 
     if (!debounced) {
-      setBrandOptions(Array.from(new Set([...allBrands, ...(initialFeatured.map((p) => p.brand).filter((v): v is string => !!v))])).filter((name) => !hiddenFromStore.has(normalizeBrandName(name))).sort((a, b) => a.localeCompare(b)));
+      setBrandOptions(Array.from(new Set([...allBrands, ...(featured.map((p) => p.brand).filter((v): v is string => !!v))])).filter((name) => !hiddenFromStore.has(normalizeBrandName(name))).sort((a, b) => a.localeCompare(b)));
       setCategoryOptions(allCategories);
       return;
     }
@@ -421,10 +685,9 @@ function StorePage() {
 
     const tokens = debounced.split(/\s+/).filter(Boolean);
     let req = supabase
-      .from("visible_products")
+      .from("store_catalog_public")
       .select(filterField)
       .eq("company_id", company.id)
-      .eq("hidden" as any, false)
       .not(filterField, "is", null)
       .not(filterField, "eq", "");
 
@@ -433,107 +696,80 @@ function StorePage() {
 
     void req.then(({ data }) => {
       if (cancelled) return;
-      const brands = Array.from(new Set((data ?? []).map((r: any) => r[filterField]).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
+      const rows = (data ?? []) as unknown as Array<Record<string, string | null>>;
+      const brands = Array.from(new Set(rows.map((r) => r[filterField]).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
       setBrandOptions(brands);
     });
 
     return () => { cancelled = true; };
-  }, [debounced, company.id, filterField, hiddenFromStore]);
+  }, [debounced, company.id, filterField, hiddenFromStore, allBrands, allCategories, featured]);
 
-  // EFEITO 2: Busca por texto E aplica filtro de marca
+  // EFEITO 2: Busca por texto, filtro de marca/categoria e ordenação.
+  // Tudo acontece NO BANCO, pela RPC mascarada `obter_produtos_loja_pagina`:
+  // o preço só vem para quem tem acesso aprovado e a paginação acontece
+  // no servidor (nada de carregar o catálogo inteiro de uma vez).
   useEffect(() => {
-    if (!hasQuery) { setResults(null); return; }
-    let cancelled = false;
-    setLoading(true);
-    const tokens = debounced.split(/\s+/).filter(Boolean);
-    (async () => {
-      let req = supabase
-        .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false);
-      const orFilter = buildSearchOrFilter(tokens);
-      if (orFilter) req = req.or(orFilter);
-      if (stockFilter === "available") req = req.gt("stock", 0);
-      if (brand !== "__all") {
-        if (filterField === "category") {
-          if (brand.startsWith("legacy:")) {
-            req = req.eq("category", brand.slice("legacy:".length));
-          } else {
-            const { data: categoryProductIds, error: categoryIdsError } = await supabase.rpc("store_product_ids_by_category", {
-              _company: company.id,
-              _category: brand,
-            });
-            if (categoryIdsError) console.error("[store] store_product_ids_by_category:", categoryIdsError);
-            const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
-            if (!ids.length) {
-              if (!cancelled) {
-                setResults([]);
-                setLoading(false);
-              }
-              return;
-            }
-            req = req.in("id", ids);
-          }
-        } else {
-          req = req.eq("brand", brand);
-        }
-      }
-      applyOrder(req);
-      const { data } = await req;
-      if (cancelled) return;
-      const rows = (data as StoreProduct[]) ?? [];
-      setResults(rows);
-      setLoading(false);
-    })();
-    return () => { cancelled = true; };
-  }, [debounced, stockFilter, brand, company.id, hasQuery, productsTick, sortBy]);
-
-  // EFEITO 3: Busca por MARCA (so quando NAO ha busca por texto)
-  useEffect(() => {
-    if (brand === "__all") { setResults(null); return; }
-    if (hasQuery) return;
+    if (!hasQuery && !hasBrandFilter) {
+      setResults(null);
+      setResultsTotal(null);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
     (async () => {
-      let req = supabase
-        .from("visible_products")
-        .select("id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku")
-        .eq("company_id", company.id)
-        .eq("hidden" as any, false);
-      if (filterField !== "category") req = req.eq("brand", brand);
-      if (stockFilter === "available") req = req.gt("stock", 0);
-      if (filterField === "category") {
-        if (brand.startsWith("legacy:")) {
-          req = req.eq("category", brand.slice("legacy:".length));
-        } else {
-          const { data: categoryProductIds, error: categoryIdsError } = await supabase.rpc("store_product_ids_by_category", {
-            _company: company.id,
-            _category: brand,
-          });
-          if (categoryIdsError) console.error("[store] store_product_ids_by_category:", categoryIdsError);
-          const ids = (categoryProductIds ?? []).map((row: { product_id: string }) => row.product_id);
-          if (!ids.length) {
-            if (!cancelled) {
-              setResults([]);
-              setLoading(false);
-            }
-            return;
-          }
-          req = req.in("id", ids);
-        }
-      } else {
-        req = req.eq("brand", brand);
-      }
-      applyOrder(req);
-      const { data } = await req;
+      const page = await fetchStoreProductPage(supabase, company.id, {
+        ...currentFilters(),
+        limit: STORE_PAGE_SIZE,
+        onlyStock: stockFilter === "available",
+        maskLegacyPrices: privatePrices,
+      });
       if (cancelled) return;
-      const rows = (data as StoreProduct[]) ?? [];
-      setResults(rows);
+      setResults(page.products as StoreProduct[]);
+      setResultsTotal(page.total);
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [hasQuery, stockFilter, brand, company.id, productsTick, sortBy, filterField]);
+  }, [debounced, stockFilter, brand, company.id, hasQuery, hasBrandFilter, productsTick, sortBy, filterField, privatePrices]);
+
+  // Carrega mais resultados (paginação incremental da busca/filtro).
+  const loadMoreResults = async () => {
+    if (!results) return;
+    setLoadingMore(true);
+    try {
+      const page = await fetchStoreProductPage(supabase, company.id, {
+        ...currentFilters(),
+        offset: results.length,
+        limit: STORE_PAGE_SIZE,
+        onlyStock: stockFilter === "available",
+        maskLegacyPrices: privatePrices,
+      });
+      setResults((prev) => [...(prev ?? []), ...(page.products as StoreProduct[])]);
+      if (page.total != null) setResultsTotal(page.total);
+    } catch (e) {
+      console.error("[store] obter_produtos_loja_pagina:", e);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  // Carrega mais itens do catálogo geral (paginação incremental).
+  const loadMoreCatalog = async () => {
+    setLoadingMore(true);
+    try {
+      const page = await fetchStoreProductPage(supabase, company.id, {
+        offset: catalogProducts.length,
+        limit: STORE_PAGE_SIZE,
+        onlyStock: stockFilter === "available",
+        maskLegacyPrices: privatePrices,
+      });
+      setCatalogProducts((prev) => [...prev, ...(page.products as StoreProduct[])]);
+      if (page.total != null) setCatalogTotal(page.total);
+    } catch (e) {
+      console.error("[store] obter_produtos_loja_pagina:", e);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const matchesFilters = (p: StoreProduct) => {
     if (stockFilter === "available" && Number(p.stock ?? 0) <= 0) return false;
@@ -541,9 +777,212 @@ function StorePage() {
     return true;
   };
 
-  const effectiveShowPrice = showPrice && !hidePrice;
+  // Preço exibido do produto: o preço protegido (quando liberado) tem
+  // precedência; senão vale o preço público da loja (null = sob consulta).
+  // Na loja com PREÇOS privados, quem não tem acesso aprovado não tem
+  // preço nenhum — nem no card, nem no carrinho.
+  const priceFor = (p: StoreProduct): number | null => {
+    if (privatePrices && myAccess !== "aprovado") return null;
+    return protectedPrices[p.id] ?? (p.price == null ? null : Number(p.price));
+  };
 
-  const productById = useMemo(() => new Map(featured.map((p) => [p.id, p])), [featured]);
+  // A loja pública (`visibilidade_precos = 'publica'`) mostra o preço
+  // normalmente; na loja privada o preço só é liberado para quem tem
+  // acesso APROVADO (o banco já devolve o preço mascarado — NULL — para
+  // os demais, então nada de preço chega ao navegador sem autorização).
+  const showPriceFor = (p: StoreProduct): boolean => {
+    if (hidePrice) return false;
+    if (privatePrices) {
+      if (myAccess !== "aprovado") return false;
+      return p.price != null || protectedPrices[p.id] != null;
+    }
+    return storePriceVisibility({
+      showPrices: showPrice,
+      hiddenByVisitor: hidePrice,
+      protectedPrice: protectedPrices[p.id],
+      privateStore,
+      privateAccess: privateAccess === true,
+    }).showPrice;
+  };
+
+  // Estado do botão de preço da loja com preços privados:
+  // "Ver preço" (sem acesso) | "Aguardando aprovação" (pendente) |
+  // "Acesso não autorizado" (recusado/bloqueado) | null (preço visível).
+  const priceAccessStateFor = (p: StoreProduct) =>
+    hidePrice
+      ? null
+      : storePriceAccessState({
+          priceVisible: showPriceFor(p),
+          privatePrices,
+          access: myAccess,
+        });
+
+  // Preço bloqueado para este visitante: a distribuidora não publica preços
+  // (`show_prices = false`), a loja é privada e ele ainda não entrou na
+  // conta, ou ele ainda não tem o preço protegido.
+  // Nesse caso o card oferece o botão "Ver preço" (login ou cadastro).
+  const priceLockedFor = (p: StoreProduct): boolean =>
+    !privatePrices &&
+    storePriceVisibility({
+      showPrices: showPrice,
+      hiddenByVisitor: hidePrice,
+      protectedPrice: protectedPrices[p.id],
+      privateStore,
+      privateAccess: privateAccess === true,
+    }).priceLocked;
+
+  // Retorno do login (Google ou e-mail/senha): o modal volta a abrir no
+  // MESMO produto e a rolagem leva o visitante até ele.
+  const deepLinkHandledRef = useRef<string | null>(null);
+  useEffect(() => {
+    const target = search.produto;
+    if (!target || deepLinkHandledRef.current === target) return;
+    const product =
+      catalogProducts.find((p) => p.id === target) ??
+      featured.find((p) => p.id === target) ??
+      (results ?? []).find((p) => p.id === target);
+    if (!product) return;
+    deepLinkHandledRef.current = target;
+    setPriceAccessProduct(product);
+    setPriceAccessOpen(true);
+  }, [search.produto, catalogProducts, featured, results]);
+
+  // Rola a página até o produto que originou o acesso aos preços.
+  useEffect(() => {
+    const target = search.produto;
+    if (!target) return;
+    const anchor = document.querySelector(`[data-store-product="${target}"]`);
+    anchor?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [search.produto, catalogProducts, results]);
+
+  // Atualiza o status de acesso do visitante (usado após enviar o pedido).
+  const refreshMyStoreAccess = async () => {
+    const status = await fetchMyStoreAccess(supabase, company.id);
+    setMyAccess(status);
+  };
+
+  // "Ver preço": na loja com preços privados, abre o modal "Acessar preços"
+  // (conteúdo vem no próximo passo). Nas demais lojas, sem sessão → convite
+  // para ENTRAR ou CRIAR CONTA (com retorno à loja). Com sessão → o preço é
+  // buscado no BACKEND (RPC b2b_store_prices); o navegador nunca recebe o
+  // preço de outro lojista.
+  const revealPrice = async (p: StoreProduct) => {
+    if (privatePrices) {
+      setPriceAccessProduct(p);
+      setPriceAccessOpen(true);
+      return;
+    }
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData?.session) {
+        if (privateStore) {
+          // Loja privada: o visitante escolhe entre entrar e criar conta.
+          setLoginPromptOpen(true);
+          return;
+        }
+        toast.info("Entre para ver os preços", {
+          description: `Faça login (ou crie sua conta) para ver o preço de ${p.name}.`,
+        });
+        void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } });
+        return;
+      }
+      // Loja privada: garante o cadastro de lojista (idempotente) para o
+      // backend liberar o preço.
+      if (privateStore) {
+        const { error: profileError } = await supabase.rpc("b2b_ensure_customer_profile");
+        if (profileError) console.error("[store] b2b_ensure_customer_profile:", profileError);
+      }
+      const { data, error } = await supabase.rpc("b2b_store_prices", {
+        p_company_id: company.id,
+        p_product_ids: [p.id],
+      });
+      const row = (data ?? [])[0] as { price?: number | null } | undefined;
+      if (error || !row || row.price == null) {
+        // Membro da distribuidora não tem perfil de lojista: a RPC recusa o
+        // pedido — nesse caso o preço simplesmente não é publicado.
+        if (error?.message?.toLowerCase().includes("perfil de lojista")) {
+          toast.info("O preço não é publicado nesta loja virtual.", {
+            description: "Use o painel da distribuidora para ver os valores.",
+          });
+          return;
+        }
+        setPriceRefreshKey((key) => key + 1);
+        // O preço ainda não foi liberado: o visitante pode pedir a
+        // PERMISSÃO ao dono da loja (o pedido é analisado por ele).
+        setAccessRequestOpen(true);
+        return;
+      }
+      setProtectedPrices((prev) => ({ ...prev, [p.id]: Number(row.price) }));
+      toast.success("Preço liberado!");
+    } catch {
+      toast.error("Não foi possível consultar o preço agora.", {
+        description: "Tente novamente em instantes.",
+      });
+    }
+  };
+
+  // Pedir permissão ao dono da loja: o pedido é registrado no BACKEND
+  // (RPC b2b_request_distributor_access) e a liberação continua manual —
+  // o preço só volta a aparecer depois que o dono aprova o acesso.
+  const requestStoreAccess = async () => {
+    setAccessRequesting(true);
+    try {
+      // Garante o cadastro de lojista (idempotente) antes do pedido.
+      const { error: profileError } = await supabase.rpc("b2b_ensure_customer_profile");
+      if (profileError) console.error("[store] b2b_ensure_customer_profile:", profileError);
+      const { error: requestError } = await supabase.rpc("b2b_request_distributor_access", {
+        p_company_id: company.id,
+      });
+      if (requestError) {
+        toast.error(requestError.message);
+        return;
+      }
+      setAccessRequestOpen(false);
+      toast.success("Pedido enviado ao dono da loja", {
+        description: `${company.store_display_name || company.name} vai analisar o seu pedido. Assim que o acesso for liberado, o preço aparece aqui.`,
+      });
+    } catch {
+      toast.error("Não foi possível enviar o pedido agora.", {
+        description: "Tente novamente em instantes.",
+      });
+    } finally {
+      setAccessRequesting(false);
+    }
+  };
+
+  const productById = useMemo(() => {
+    const map = new Map<string, StoreProduct>();
+    // Os produtos em destaque (referenciados pelas seções) têm prioridade;
+    // o catálogo geral completa a vitrine quando as seções não trazem tudo.
+    for (const p of catalogProducts) map.set(p.id, p);
+    for (const p of featured) map.set(p.id, p);
+    return map;
+  }, [catalogProducts, featured]);
+
+  // Itens visíveis de cada seção da vitrine (após os filtros da loja).
+  const sectionEntries = sections
+    .map((sec) => ({
+      sec,
+      items: (sec.product_ids ?? [])
+        .map((id) => productById.get(id))
+        .filter((p): p is StoreProduct => !!p)
+        .filter(matchesFilters),
+    }))
+    .filter((entry) => entry.items.length > 0);
+
+  // Catálogo geral da loja: TODOS os produtos publicados, independentemente
+  // de a loja ser pública ou privada e de existirem ou não seções. É esta
+  // lista que garante que a vitrine nunca fique vazia.
+  const catalogItems = useMemo(
+    () => catalogProducts.filter(matchesFilters),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [catalogProducts, stockFilter, hiddenFromStore],
+  );
+
+  // ETAPA 5 — Carrinho persistente: para o lojista autenticado com vínculo
+  // aprovado, o carrinho vive no Supabase (um por distribuidora). Para o
+  // visitante, permanece o carrinho local já existente.
+  const cart = useStoreCart({ companyId: company.id, slug: company.slug });
 
   const displayName = company.store_display_name || company.name;
   const primary = company.primary_color || undefined;
@@ -557,31 +996,40 @@ function StorePage() {
   const renderCard = (p: StoreProduct, layout: "grid" | "list" = "grid") => (
     <ProductCard
       key={p.id}
-      product={p}
+      /* O preço exibido é o PROTEGIDO quando liberado (lojista com vínculo
+         aprovado); caso contrário, o preço público da loja — que vem NULL
+         (mascarado pelo banco) quando a distribuidora não publica preços. */
+      product={{ ...p, price: priceFor(p) }}
       mode="cart"
       layout={layout}
       showStock={showStock}
-      showPrice={effectiveShowPrice}
+      showPrice={showPriceFor(p)}
+      priceLocked={priceLockedFor(p)}
+      priceAccessState={priceAccessStateFor(p)}
+      onRevealPrice={() => void revealPrice(p)}
+      anchorId={p.id}
       onAdd={(qty) => {
-        storeCart.add(company.slug, {
-          product_id: p.id, name: p.name, sku: p.sku, price: Number(p.price), image_url: p.image_url, qty,
-        });
-        toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
+        void cart
+          .add(
+            { id: p.id, name: p.name, sku: p.sku, image_url: p.image_url, price: priceFor(p) },
+            qty,
+          )
+          .then((ok) => {
+            if (ok) toast.success(`${qty}x ${p.name} adicionado ao carrinho`);
+          });
       }}
       onNotify={async (qty, contact) => {
         if (!contact) return;
-        // Dedupe: mesma loja+produto+WhatsApp nos últimos 7 dias
-        const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-        const { data: existing } = await supabase
-          .from("product_demands")
-          .select("id, status")
-          .eq("company_id", company.id)
-          .eq("product_id", p.id)
-          .eq("requester_whatsapp", contact.whatsapp)
-          .gte("created_at", since)
-          .in("status", ["open", "in_progress"])
-          .limit(1);
-        if (existing && existing.length > 0) {
+        // Dedupe no BACKEND: mesma loja+produto+WhatsApp nos últimos 7 dias.
+        // O visitante não lê product_demands (só o RPC responde "já existe?").
+        const { data: hasRecent, error: dedupeError } = await supabase.rpc("b2b_has_recent_demand", {
+          p_company_id: company.id,
+          p_product_id: p.id,
+          p_contact: contact.whatsapp,
+          p_days: 7,
+        });
+        if (dedupeError) console.error("[store] b2b_has_recent_demand:", dedupeError);
+        if (hasRecent === true) {
           toast.info("Você já solicitou aviso para este produto recentemente. Vamos te avisar assim que chegar!");
           return;
         }
@@ -610,11 +1058,83 @@ function StorePage() {
             {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-12 w-12 shrink-0 rounded object-contain sm:h-16 sm:w-16" />}
             <h1 className="truncate text-lg font-bold sm:text-2xl">{displayName}</h1>
           </div>
-          <CartButton slug={company.slug} accent={accent} />
+          <StoreCartButton cart={cart} slug={company.slug} accent={accent} />
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-6xl px-2 pt-8 pb-16 sm:px-6">
+        {/* ETAPA 4 — painel de acesso do lojista: entrar/criar conta,
+            solicitar acesso e acompanhar a decisão da distribuidora. */}
+        {privateStore && !restricted && (
+          /* Loja privada: o catálogo continua visível; o que é bloqueado é o
+             PREÇO (botão "Ver preço" nos cards). */
+          <p className="mb-6 flex items-start gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground shadow-sm">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span>
+              <strong className="font-semibold text-foreground">Loja privada:</strong> o catálogo de{" "}
+              {displayName} fica visível para todos, mas os preços só aparecem para quem entra na
+              conta — clique em <strong>“Ver preço”</strong> para entrar, criar a sua conta ou pedir
+              permissão ao dono da loja.
+            </span>
+          </p>
+        )}
+        {privatePrices && (
+          /* Loja com preços privados: o catálogo continua visível; o que é
+             bloqueado é o PREÇO (botão "Ver preço" nos cards). */
+          <p className="mb-6 flex items-start gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground shadow-sm">
+            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
+            <span>
+              <strong className="font-semibold text-foreground">Preços sob acesso:</strong> o catálogo
+              de {displayName} fica visível para todos, mas os preços só aparecem para quem tem
+              acesso aprovado — clique em <strong>“Ver preço”</strong> para acessar.
+            </span>
+          </p>
+        )}
+        {catalogBlocked ? (
+          /* Loja com acesso apenas para lojistas autorizados (modo 'approval'):
+             o catálogo, as marcas, as categorias e os preços ficam bloqueados
+             até o visitante entrar na conta e ter o acesso aprovado pela
+             distribuidora. Em loja privada o catálogo NÃO é bloqueado: o que
+             fica bloqueado é o preço (botão "Ver preço"). */
+          <section
+            aria-label="Catálogo de acesso restrito"
+            className="rounded-xl border bg-card p-8 text-center shadow-sm"
+          >
+            <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-primary/10 text-primary">
+              <Lock className="h-6 w-6" aria-hidden />
+            </div>
+            <h2 className="mt-4 text-lg font-semibold">Catálogo de acesso restrito</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              {accessGranted === null
+                ? "Verificando seu acesso ao catálogo…"
+                : `Esta distribuidora libera o catálogo apenas para lojistas com vínculo aprovado. Entre na sua conta: assim que a distribuidora aprovar o seu acesso, os produtos e os preços aparecem aqui.`}
+            </p>
+            {accessGranted === false && (
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } })}
+                >
+                  Entrar
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void navigate({
+                      to: "/auth",
+                      search: { redirect: `/store/${company.slug}`, mode: "signup" },
+                    })
+                  }
+                >
+                  Criar conta
+                </Button>
+              </div>
+            )}
+          </section>
+        ) : (
         <div className="flex items-start gap-6">
           {/* Coluna lateral de filtros da loja virtual — mesmo layout/padrão do CRM */}
           <aside className="hidden w-[264px] shrink-0 lg:block">
@@ -743,7 +1263,11 @@ function StorePage() {
           </div>
 
           <div className="mt-10 w-full max-w-5xl">
-            {(hasQuery || hasBrandFilter) ? (
+            {catalogLoading ? (
+              <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Carregando o catálogo...
+              </p>
+            ) : (hasQuery || hasBrandFilter) ? (
               loading ? (
                 <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" /> Buscando...
@@ -751,7 +1275,7 @@ function StorePage() {
               ) : results && results.length > 0 ? (
                 <>
                   <p className="mb-3 text-xs text-muted-foreground">
-                    {results.length} {results.length === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {selectedFacetLabel}</button></span>}
+                    {resultsTotal ?? results.length} {(resultsTotal ?? results.length) === 1 ? "produto" : "produtos"}{hasBrandFilter && <span> — <button onClick={handleClearBrand} className="underline hover:text-foreground">{filterField === "category" ? "Categoria" : "Marca"}: {selectedFacetLabel}</button></span>}
                   </p>
                   {viewMode === "list" ? (
                     /* Padrão SaaS de lista: linhas separadas por filete (divide-y),
@@ -776,6 +1300,19 @@ function StorePage() {
                       {results.map((p) => renderCard(p))}
                     </div>
                   )}
+                  {resultsTotal != null && results.length < resultsTotal && (
+                    <div className="mt-6 flex justify-center">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={loadingMore}
+                        onClick={() => void loadMoreResults()}
+                      >
+                        {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                        Carregar mais
+                      </Button>
+                    </div>
+                  )}
                 </>
               ) : (
                 <p className="text-center text-sm text-muted-foreground">
@@ -784,20 +1321,15 @@ function StorePage() {
               )
                           ) : (
                 <div className="space-y-8 sm:space-y-10">
-                  {sections.length === 0 ? (
-                    <p className="text-center text-sm text-muted-foreground">Use a busca acima para encontrar produtos.</p>
-                  ) : viewMode === "list" ? (
+                  {/* Seções curadas da vitrine (quando existirem). O catálogo
+                      geral vem SEMPRE logo abaixo, com TODOS os produtos. */}
+                  {sectionEntries.length > 0 && (viewMode === "list" ? (
                     /* Na visualização "Lista" as seções também usam o padrão SaaS:
                        linhas separadas por filete, sem cards. */
-                    sections.map((sec) => {
-                      const items = (sec.product_ids ?? [])
-                        .map((id) => productById.get(id))
-                        .filter((p): p is StoreProduct => !!p)
-                        .filter(matchesFilters);
-                      if (items.length === 0) return null;
+                    sectionEntries.map(({ sec, items }) => {
                       return (
                         <section key={sec.id} aria-label={sec.title}>
-                          <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primaryColor ? { color: primaryColor } : undefined}>
+                          <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
                             {sec.title}
                           </h3>
                           <div className="flex flex-col divide-y divide-black/[0.07] sm:divide-border sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none">
@@ -814,12 +1346,7 @@ function StorePage() {
                       );
                     })
                   ) : (
-                    sections.map((sec) => {
-                      const items = (sec.product_ids ?? [])
-                        .map((id) => productById.get(id))
-                        .filter((p): p is StoreProduct => !!p)
-                        .filter(matchesFilters);
-                      if (items.length === 0) return null;
+                    sectionEntries.map(({ sec, items }) => {
                       return (
                         <ProductSection
                           key={sec.id}
@@ -830,6 +1357,68 @@ function StorePage() {
                         />
                       );
                     })
+                  ))}
+
+                  {/* Catálogo geral da loja: TODOS os produtos publicados,
+                      independentemente de a loja ser pública ou privada e de
+                      existirem ou não seções configuradas. */}
+                  {catalogItems.length === 0 ? (
+                    sectionEntries.length === 0 ? (
+                      <p className="text-center text-sm text-muted-foreground">
+                        Esta loja ainda não tem produtos publicados.
+                      </p>
+                    ) : null
+                  ) : viewMode === "list" ? (
+                    <section aria-label="Todos os produtos">
+                      <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
+                        Todos os produtos
+                      </h3>
+                      <div className="flex flex-col divide-y divide-black/[0.07] sm:divide-border sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none">
+                        {catalogItems.map((p) => (
+                          <div
+                            key={p.id}
+                            className="relative overflow-hidden py-0 pl-0 pr-0 transition sm:px-3 sm:py-2 sm:overflow-visible hover:bg-black/[0.02] sm:hover:bg-muted/50"
+                          >
+                            {renderCard(p, "list")}
+                          </div>
+                        ))}
+                      </div>
+                      {catalogTotal != null && catalogProducts.length < catalogTotal && (
+                        <div className="mt-6 flex justify-center">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={loadingMore}
+                            onClick={() => void loadMoreCatalog()}
+                          >
+                            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                            Carregar mais
+                          </Button>
+                        </div>
+                      )}
+                    </section>
+                  ) : (
+                    <section aria-label="Todos os produtos">
+                      <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
+                        Todos os produtos
+                      </h3>
+                      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 auto-rows-fr sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))]">
+                        {catalogItems.map((p) => renderCard(p))}
+                      </div>
+                      {catalogTotal != null && catalogProducts.length < catalogTotal && (
+                        <div className="mt-6 flex justify-center">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={loadingMore}
+                            onClick={() => void loadMoreCatalog()}
+                          >
+                            {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                            Carregar mais
+                          </Button>
+                        </div>
+                      )}
+                    </section>
                   )}
 
                 </div>
@@ -839,7 +1428,87 @@ function StorePage() {
             </div>
           </div>
         </div>
+        )}
       </main>
+
+      <Dialog open={loginPromptOpen} onOpenChange={setLoginPromptOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Loja privada: entre para ver os preços</DialogTitle>
+            <DialogDescription>
+              Os preços desta loja são liberados para quem tem conta na plataforma. Entre com a sua
+              conta ou crie uma conta de lojista — depois de entrar, os preços aparecem aqui. Se a
+              sua conta ainda não tiver acesso, você pode pedir a permissão ao dono da loja.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                setLoginPromptOpen(false);
+                void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } });
+              }}
+            >
+              Entrar
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setLoginPromptOpen(false);
+                void navigate({
+                  to: "/auth",
+                  search: { redirect: `/store/${company.slug}`, mode: "signup" },
+                });
+              }}
+            >
+              Criar conta
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={accessRequestOpen} onOpenChange={setAccessRequestOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Pedir permissão ao dono da loja</DialogTitle>
+            <DialogDescription>
+              O preço deste produto ainda não foi liberado para a sua conta. Envie um pedido ao
+              dono de {displayName}: assim que ele aprovar o seu acesso, o preço aparece aqui
+              (sem novo cadastro).
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={accessRequesting} onClick={() => void requestStoreAccess()}>
+              {accessRequesting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <UserPlus className="h-4 w-4" />
+              )}
+              Pedir permissão
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setAccessRequestOpen(false)}>
+              Fechar
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal "Acessar preços": na loja com PREÇOS privados o visitante
+          entra/cria conta, solicita o acesso pelo CNPJ ou acompanha o
+          status do pedido. Ao enviar o pedido, a página recarrega o
+          catálogo (o banco só libera o preço de quem tem acesso). */}
+      <StorePriceAccessDialog
+        open={priceAccessOpen}
+        onOpenChange={setPriceAccessOpen}
+        companyId={company.id}
+        companyName={displayName}
+        slug={company.slug}
+        productId={priceAccessProduct?.id ?? null}
+        productName={priceAccessProduct?.name ?? null}
+        accessStatus={myAccess}
+        onAccessChanged={refreshMyStoreAccess}
+      />
 
       <ImageLightbox
         open={!!lightboxProduct}
@@ -975,158 +1644,3 @@ function ProductSection({
   );
 }
 
-function CartButton({ slug, accent }: { slug: string; accent?: string }) {
-  const [lines, setLines] = useState<CartLine[]>(() => storeCart.get(slug));
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [company, setCompany] = useState("");
-  const [notes, setNotes] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [confirmation, setConfirmation] = useState<{ open: boolean; number?: number | string }>({ open: false });
-  const submit = useServerFn(submitStoreOrder);
-
-  useEffect(() => {
-    const refresh = () => setLines(storeCart.get(slug));
-    window.addEventListener("uv:cart-changed", refresh);
-    window.addEventListener("storage", refresh);
-    return () => {
-      window.removeEventListener("uv:cart-changed", refresh);
-      window.removeEventListener("storage", refresh);
-    };
-  }, [slug]);
-
-  const count = lines.reduce((s, l) => s + l.qty, 0);
-  const total = lines.reduce((s, l) => s + l.qty * Number(l.price), 0);
-
-  const handleSubmit = async () => {
-    if (!name.trim()) { toast.error("Informe seu nome"); return; }
-    if (lines.length === 0) { toast.error("Carrinho vazio"); return; }
-    setSubmitting(true);
-    try {
-      const res = await submit({
-        data: {
-          slug,
-          customer: { name: name.trim(), phone: phone.trim() || null, company: company.trim() || null, notes: notes.trim() || null },
-          items: lines.map((l) => ({ product_id: l.product_id, name: l.name, sku: l.sku ?? null, price: Number(l.price), qty: l.qty })),
-        },
-      });
-      toast.success(`Pedido #${res.number ?? ""} enviado!`);
-      storeCart.clear(slug);
-      setName(""); setPhone(""); setCompany(""); setNotes("");
-      setOpen(false);
-      setConfirmation({ open: true, number: res.number ?? undefined });
-    } catch (e: any) {
-      toast.error(e?.message ?? "Falha ao enviar pedido");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <>
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger asChild>
-        <button
-          className="relative inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium"
-          style={accent ? { backgroundColor: accent, color: "#fff" } : undefined}
-          aria-label="Abrir carrinho"
-        >
-          <ShoppingCart className="h-4 w-4" />
-          Carrinho
-          {count > 0 && (
-            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-foreground">
-              {count}
-            </span>
-          )}
-        </button>
-      </SheetTrigger>
-      <SheetContent className="flex w-full flex-col gap-4 sm:max-w-md">
-        <SheetHeader><SheetTitle>Seu carrinho</SheetTitle></SheetHeader>
-        <div className="flex-1 overflow-y-auto">
-          {lines.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Adicione produtos para começar.</p>
-          ) : (
-            <ul className="space-y-3">
-              {lines.map((l) => (
-                <li key={l.product_id} className="flex gap-3 rounded-lg border p-2">
-                  {l.image_url ? (
-                    <img src={l.image_url} alt={l.name} loading="lazy" decoding="async" className="h-14 w-14 rounded object-cover" />
-                  ) : (
-                    <div className="h-14 w-14 rounded bg-muted" />
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{l.name}</p>
-                    <p className="text-xs text-muted-foreground">{BRL(Number(l.price))}</p>
-                    <div className="mt-1 flex items-center gap-1">
-                      <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => storeCart.setQty(slug, l.product_id, l.qty - 1)}>
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span className="w-8 text-center text-sm">{l.qty}</span>
-                      <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => storeCart.setQty(slug, l.product_id, l.qty + 1)}>
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                      <Button size="icon" variant="ghost" className="ml-auto h-7 w-7 text-destructive" onClick={() => storeCart.remove(slug, l.product_id)}>
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                  <div className="text-right text-sm font-semibold">{BRL(l.qty * Number(l.price))}</div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {lines.length > 0 && (
-          <div className="space-y-3 border-t pt-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">Total</span>
-              <span className="text-lg font-semibold">{BRL(total)}</span>
-            </div>
-            <div className="space-y-2">
-              <div>
-                <Label htmlFor="cart-name">Nome *</Label>
-                <Input id="cart-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome" />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label htmlFor="cart-phone">Telefone</Label>
-                  <Input id="cart-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(00) 00000-0000" />
-                </div>
-                <div>
-                  <Label htmlFor="cart-company">Nome da empresa</Label>
-                  <Input id="cart-company" value={company} onChange={(e) => setCompany(e.target.value)} placeholder="opcional" />
-                </div>
-              </div>
-              <div>
-                <Label htmlFor="cart-notes">Observações</Label>
-                <Textarea id="cart-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="opcional" />
-              </div>
-            </div>
-            <SheetFooter>
-              <Button className="w-full" onClick={handleSubmit} disabled={submitting}>
-                {submitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                Concluir pedido
-              </Button>
-            </SheetFooter>
-          </div>
-        )}
-      </SheetContent>
-    </Sheet>
-    <AlertDialog open={confirmation.open} onOpenChange={(o) => setConfirmation((c) => ({ ...c, open: o }))}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Pedido recebido com sucesso! 🎉</AlertDialogTitle>
-          <AlertDialogDescription>
-            {confirmation.number ? `Seu pedido #${confirmation.number} foi registrado. ` : ""}
-            Um de nossos consultores entrará em contato em breve para confirmar os detalhes e finalizar sua compra.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogAction>Entendi</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    </>
-  );
-}

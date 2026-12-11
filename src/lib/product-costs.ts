@@ -5,7 +5,7 @@ type CostRpc = (fn: "product_costs", args: { _company: string; _ids: string[] })
 
 /**
  * Valor de compra dos produtos. A coluna não é legível diretamente: a consulta protegida
- * só devolve linhas para dono, gerente ou admin da plataforma. Sem acesso, o mapa volta vazio.
+ * só devolve linhas para o proprietário da empresa ou admin da plataforma. Sem acesso, o mapa volta vazio.
  */
 export async function fetchProductCosts(companyId: string, ids: string[]): Promise<Map<string, number | null>> {
   const costs = new Map<string, number | null>();

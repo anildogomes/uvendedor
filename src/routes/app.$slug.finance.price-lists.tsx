@@ -37,6 +37,10 @@ function PriceListsPage() {
 
   const load = async () => {
     if (!currentCompanyId) return;
+    if (!isOwner) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const { data, error } = await supabase
       .from("price_lists")
@@ -49,7 +53,7 @@ function PriceListsPage() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, [currentCompanyId]);
+  useEffect(() => { load(); }, [currentCompanyId, isOwner]);
 
   if (currentMembership && !isOwner) return <AccessDenied />;
 

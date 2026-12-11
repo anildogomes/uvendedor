@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { FilePlus2, FileText, Loader2 } from "lucide-react";
 import {
@@ -12,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { quoteDraft, type CartLine } from "@/lib/cart-storage";
+import { appendQuoteProduct } from "@/lib/quote-append.functions";
 
 interface Props {
   open: boolean;
@@ -30,6 +32,7 @@ interface DraftQuote {
 
 export function AddToQuoteDialog({ open, onOpenChange, companyId, slug, line }: Props) {
   const navigate = useNavigate();
+  const append = useServerFn(appendQuoteProduct);
   const [mode, setMode] = useState<"choose" | "existing">("choose");
   const [drafts, setDrafts] = useState<DraftQuote[]>([]);
   const [loading, setLoading] = useState(false);
@@ -65,28 +68,17 @@ export function AddToQuoteDialog({ open, onOpenChange, companyId, slug, line }: 
   };
 
   const handleAddToExisting = async (q: DraftQuote) => {
-    if (!companyId) return;
+    if (!companyId || !line.product_id) return;
     setAdding(q.id);
-    const subtotal = line.price * line.qty;
-    const { error } = await supabase.from("quote_items").insert({
-      quote_id: q.id,
-      product_id: line.product_id,
-      product_name: line.name,
-      product_sku: line.sku ?? null,
-      quantity: line.qty,
-      price: line.price,
-    });
-    if (error) {
+    try {
+      await append({ data: { quoteId: q.id, productId: line.product_id, quantity: line.qty } });
+      onOpenChange(false);
+      toast.success(`Adicionado ao orçamento #${q.number ?? "—"}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível adicionar ao orçamento.");
+    } finally {
       setAdding(null);
-      return toast.error(error.message);
     }
-    await supabase
-      .from("quotes")
-      .update({ total: Number(q.total ?? 0) + subtotal })
-      .eq("id", q.id);
-    setAdding(null);
-    onOpenChange(false);
-    toast.success(`Adicionado ao orçamento #${q.number ?? "—"}`);
   };
 
   return (

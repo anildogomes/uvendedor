@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Check,
   ChevronDown,
@@ -57,6 +58,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { ShortcutList, type ShortcutItem } from "@/components/section-shortcut-list";
+import { approveQuote } from "@/lib/quote-approval.functions";
 
 export const Route = createFileRoute("/app/$slug/orders/")({
   head: () => ({ meta: [{ title: "Pedidos — Uvendedor" }] }),
@@ -279,9 +281,11 @@ function SettingsStyleShortcuts({ slug, hidden, onOpenTab }: { slug: string; hid
 }
 
 function OrdersPage() {
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, currentMembership, isOwner } = useAuth();
   const { slug } = Route.useParams();
   const navigate = useNavigate();
+  const approve = useServerFn(approveQuote);
+  const canApprove = isOwner || currentMembership?.is_manager === true;
   const [rows, setRows] = useState<QuoteRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<TabKey>("open");
@@ -450,18 +454,20 @@ function OrdersPage() {
   };
 
   const handleApprove = async (r: QuoteRow) => {
-    setBusyId(r.id);
-    const { error } = await supabase
-      .from("quotes")
-      .update({ status: "CONVERTED" })
-      .eq("id", r.id);
-    setBusyId(null);
-    if (error) {
-      toast.error("Não foi possível aprovar.", { description: error.message });
+    if (!canApprove) {
+      toast.error("Somente proprietário ou gerente pode aprovar pedidos.");
       return;
     }
-    toast.success(`Pedido #${r.number ?? ""} aprovado e fechado.`);
-    load();
+    setBusyId(r.id);
+    try {
+      await approve({ data: { quoteId: r.id } });
+      toast.success(`Pedido #${r.number ?? ""} aprovado e fechado.`);
+      load();
+    } catch (error) {
+      toast.error("Não foi possível aprovar.", { description: error instanceof Error ? error.message : "Tente novamente." });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const handleDelete = async () => {
@@ -675,6 +681,7 @@ function OrdersPage() {
                   r={r}
                   isClosed={CLOSED_STATUSES.has(r.status ?? "")}
                   busy={busyId === r.id}
+                  canApprove={canApprove}
                   onOpen={() => setMobileDetail(r)}
                   onEdit={() => navigate({ to: "/app/$slug/orders/$orderId/edit", params: { slug, orderId: r.id } })}
                   onApprove={() => handleApprove(r)}
@@ -731,7 +738,7 @@ function OrdersPage() {
                       </button>
 
                       <div className="flex shrink-0 items-center gap-1">
-                        {!isClosed && (
+                        {!isClosed && canApprove && (
                           <Button
                             size="sm"
                             className="h-8 gap-1 rounded-full px-3 lg:h-10 lg:bg-[#30d158] lg:px-5 lg:shadow-[0_6px_16px_rgba(48,209,88,0.35)] lg:hover:bg-[#28b84c]"
@@ -762,7 +769,7 @@ function OrdersPage() {
                             <DropdownMenuItem onClick={() => handlePdf(r)}>
                               <FileText className="mr-2 h-4 w-4" /> Baixar PDF
                             </DropdownMenuItem>
-                            {!isClosed && (
+                            {!isClosed && canApprove && (
                               <DropdownMenuItem onClick={() => handleApprove(r)} disabled={busyId === r.id}>
                                 <Check className="mr-2 h-4 w-4" /> Aprovar e fechar
                               </DropdownMenuItem>
@@ -811,6 +818,7 @@ function OrdersPage() {
 
       <MobileDetailSheet
         row={mobileDetail}
+        canApprove={canApprove}
         onClose={() => setMobileDetail(null)}
         onEdit={(r) => {
           setMobileDetail(null);
@@ -1046,6 +1054,7 @@ interface MobileRowProps {
   r: QuoteRow;
   isClosed: boolean;
   busy: boolean;
+  canApprove: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onApprove: () => void;
@@ -1054,8 +1063,8 @@ interface MobileRowProps {
   onPdf: () => void;
 }
 
-function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileRowProps) {
-  const ACTIONS_W = 192; // 4 botões * 48
+function MobileOrderRow({ r, isClosed, busy, canApprove, onOpen, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileRowProps) {
+  const ACTIONS_W = canApprove ? 192 : 144;
   const [dx, setDx] = useState(0);
   const startX = useRef(0);
   const startY = useRef(0);
@@ -1124,15 +1133,17 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
         >
           <FileText className="h-4 w-4" />
         </button>
-        <button
-          type="button"
-          disabled={isClosed || busy}
-          onClick={() => { setDx(0); onApprove(); }}
-          className="grid w-12 place-items-center bg-primary text-primary-foreground disabled:opacity-40"
-          aria-label="Aprovar"
-        >
-          <Check className="h-5 w-5" />
-        </button>
+        {canApprove && (
+          <button
+            type="button"
+            disabled={isClosed || busy}
+            onClick={() => { setDx(0); onApprove(); }}
+            className="grid w-12 place-items-center bg-primary text-primary-foreground disabled:opacity-40"
+            aria-label="Aprovar"
+          >
+            <Check className="h-5 w-5" />
+          </button>
+        )}
         <button
           type="button"
           disabled={busy}
@@ -1175,6 +1186,7 @@ function MobileOrderRow({ r, isClosed, busy, onOpen, onEdit, onApprove, onDelete
 
 interface MobileSheetProps {
   row: QuoteRow | null;
+  canApprove: boolean;
   onClose: () => void;
   onEdit: (r: QuoteRow) => void;
   onApprove: (r: QuoteRow) => void;
@@ -1183,7 +1195,7 @@ interface MobileSheetProps {
   onPdf: (r: QuoteRow) => void;
 }
 
-function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileSheetProps) {
+function MobileDetailSheet({ row, canApprove, onClose, onEdit, onApprove, onDelete, onWhats, onPdf }: MobileSheetProps) {
   const isClosed = row ? CLOSED_STATUSES.has(row.status ?? "") : false;
   const items = row?.quote_items ?? [];
   return (
@@ -1283,11 +1295,12 @@ function MobileDetailSheet({ row, onClose, onEdit, onApprove, onDelete, onWhats,
               <Button variant="outline" onClick={() => onPdf(row)}>
                 <FileText className="mr-1 h-4 w-4" /> PDF
               </Button>
-              {!isClosed ? (
+              {!isClosed && canApprove && (
                 <Button onClick={() => onApprove(row)}>
                   <Check className="mr-1 h-4 w-4" /> Aprovar
                 </Button>
-              ) : (
+              )}
+              {isClosed && (
                 <Button variant="outline" className="text-destructive" onClick={() => onDelete(row)}>
                   <Trash2 className="mr-1 h-4 w-4" /> Excluir
                 </Button>

@@ -106,6 +106,13 @@ type NotificationRow = {
 type Relation<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row>; Relationships: [] };
 type View<Row> = { Row: Row; Relationships: [] };
 type Rpc<Args, Returns = Json> = { Args: Args; Returns: Returns };
+type CrmFunctionName =
+  | "crm_period_bounds" | "crm_company_sellers" | "crm_alerts" | "crm_create_appointment"
+  | "crm_register_contact" | "crm_update_appointment" | "crm_reschedule_appointment"
+  | "crm_cancel_appointment" | "crm_create_prospect" | "crm_update_prospect"
+  | "crm_convert_prospect" | "crm_link_origin" | "crm_link_prospect_customer"
+  | "crm_set_prospect_stage" | "crm_alerts_center" | "crm_set_alert_viewed"
+  | "crm_sync_alerts" | "crm_management_dashboard";
 type CompanyPayload = { p_company: string; p_payload: Json };
 type InteractionPayload = { p_interaction: string; p_payload: Json };
 
@@ -126,7 +133,7 @@ export type CrmDatabase = Omit<GeneratedDatabase, "public"> & {
       crm_commercial_timeline: View<TimelineRow>;
       crm_classifications: View<{ categoria: string; codigo: string; ordem: number; rotulo: string; valor: string }>;
     };
-    Functions: GeneratedDatabase["public"]["Functions"] & {
+    Functions: Omit<GeneratedDatabase["public"]["Functions"], CrmFunctionName> & {
       crm_period_bounds: Rpc<{ p_company: string; p_period: string; p_anchor?: string | undefined }, { start_at: string; end_at: string }[]>;
       crm_company_sellers: Rpc<{ p_company: string }>;
       crm_alerts: Rpc<{ p_company: string }>;

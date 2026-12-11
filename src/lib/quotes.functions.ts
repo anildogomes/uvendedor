@@ -58,8 +58,10 @@ export const createQuote = createServerFn({ method: "POST" })
       existingLines: [],
     });
     const discount = resolveQuoteDiscount({ requested: data.discount, subtotal: priced.subtotal, canApply: canApplyDiscounts });
-    if (priceList?.adjustment_type === "DECREASE" && Number(priceList.adjustment_percent) > 0 && (discount > 0 || priced.items.some((item) => item.discount_pct > 0))) {
-      throw new Error("Lista com redução não permite descontos adicionais.");
+    const isReduction = priceList?.adjustment_type === "DECREASE" && Number(priceList.adjustment_percent) > 0;
+    if (isReduction && discount > 0) throw new Error("Lista com redução não permite descontos adicionais.");
+    if ((!priceList || !priceList.is_default || isReduction) && priced.items.some((item) => item.discount_pct > 0)) {
+      throw new Error("Desconto por item está disponível apenas na lista padrão sem redução.");
     }
     const total = roundMoney(Math.max(0, priced.subtotal - discount));
 
@@ -67,7 +69,9 @@ export const createQuote = createServerFn({ method: "POST" })
       .select("min_installment_value,max_term_days,single_payment_max_days").eq("company_id", data.company_id).maybeSingle();
     if (rulesError) throw new Error("Não foi possível validar as condições de pagamento.");
     const paymentError = validatePayment(rules, { total, installments: data.installments, interval_days: data.interval_days });
-    if (paymentError) throw new Error(paymentError);
+    if (paymentError) {
+      throw new Error(membership.role === "OWNER" ? paymentError : "As condições de pagamento não atendem às regras definidas pelo proprietário.");
+    }
 
     const { data: numberRow, error: numberError } = await context.supabase.rpc("next_quote_number", { _company: data.company_id });
     if (numberError) throw new Error("Não foi possível gerar o número do orçamento.");

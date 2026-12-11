@@ -16,7 +16,7 @@ import { updateQuote } from "@/lib/quotes-update.functions";
 import { validatePayment } from "@/lib/payment-rules";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { sharedProductSearch } from "@/lib/product-search.functions";
-import { getQuoteEditDetails } from "@/lib/commercial-options.functions";
+import { getQuoteEditDetails, getQuoteProductPrices } from "@/lib/commercial-options.functions";
 import { cn } from "@/lib/utils";
 
 
@@ -37,6 +37,7 @@ function EditQuotePage() {
   const navigate = useNavigate();
   const update = useServerFn(updateQuote);
   const loadDetails = useServerFn(getQuoteEditDetails);
+  const loadProductPrices = useServerFn(getQuoteProductPrices);
 
   const [open, setOpen] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -59,6 +60,9 @@ function EditQuotePage() {
   const [searching, setSearching] = useState(false);
   const [selectedPriceList, setSelectedPriceList] = useState<PriceList | null>(null);
   const [canApplyDiscounts, setCanApplyDiscounts] = useState(false);
+  const [allowItemDiscount, setAllowItemDiscount] = useState(false);
+  const [allowOrderDiscount, setAllowOrderDiscount] = useState(false);
+  const [priceOverrides, setPriceOverrides] = useState<Record<string, number>>({});
 
   const [paymentRules, setPaymentRules] = useState<{
     min_installment_value: number;
@@ -80,6 +84,8 @@ function EditQuotePage() {
       setExpectedDelivery(data.expected_delivery ? String(data.expected_delivery).slice(0, 10) : "");
       setSelectedPriceList(result.selectedPriceList);
       setCanApplyDiscounts(result.canApplyDiscounts);
+      setAllowItemDiscount(result.allowItemDiscount);
+      setAllowOrderDiscount(result.allowOrderDiscount);
       setPaymentRules(result.paymentRules ? {
         min_installment_value: Number(result.paymentRules.min_installment_value) || 0,
         max_term_days: Number(result.paymentRules.max_term_days) || 0,
@@ -130,6 +136,25 @@ function EditQuotePage() {
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
+
+  const pricingProductKey = productResults.map((product) => product.id).sort().join("|");
+  useEffect(() => {
+    if (!currentCompanyId || productResults.length === 0) {
+      setPriceOverrides({});
+      return;
+    }
+    let cancelled = false;
+    void loadProductPrices({ data: {
+      companyId: currentCompanyId,
+      quoteId: orderId,
+      productIds: productResults.map((product) => product.id),
+    } }).then((result) => {
+      if (!cancelled) setPriceOverrides(result.prices);
+    }).catch(() => {
+      if (!cancelled) setPriceOverrides({});
+    });
+    return () => { cancelled = true; };
+  }, [currentCompanyId, orderId, pricingProductKey, loadProductPrices]);
 
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
@@ -195,10 +220,13 @@ function EditQuotePage() {
     const percent = Number(selectedPriceList.adjustment_percent) / 100;
     return selectedPriceList.adjustment_type === "DECREASE" ? 1 - percent : 1 + percent;
   }, [selectedPriceList]);
-  const priceFor = (base: number) => Math.round((Math.max(0, base * priceMultiplier) + Number.EPSILON) * 100) / 100;
+  const priceFor = (base: number, productId?: string) => {
+    const override = productId ? priceOverrides[productId] : undefined;
+    return override ?? Math.round((Math.max(0, base * priceMultiplier) + Number.EPSILON) * 100) / 100;
+  };
 
   const addProduct = (p: Product, qty = 1) => {
-    const basePrice = priceFor(Number(p.price));
+    const basePrice = priceFor(Number(p.price), p.id);
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
       if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
@@ -339,7 +367,7 @@ function EditQuotePage() {
                     {productResults.map((p) => (
                       <ProductCard
                         key={p.id}
-                        product={{ ...p, price: priceFor(Number(p.price)) }}
+                        product={{ ...p, price: priceFor(Number(p.price), p.id) }}
                         mode="quote"
                         notifyCompanyId={currentCompanyId ?? undefined}
                         onAdd={(qty) => addProduct(p, qty)}
@@ -401,7 +429,7 @@ function EditQuotePage() {
                             <div>
                               <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Desc. %</Label>
                               <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
-                                disabled={!canApplyDiscounts}
+                                disabled={!canApplyDiscounts || !allowItemDiscount}
                                 onValueChange={(v) => {
                                   const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
@@ -466,7 +494,7 @@ function EditQuotePage() {
                             </td>
                             <td className="px-2 py-2">
                               <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
-                                disabled={!canApplyDiscounts}
+                                disabled={!canApplyDiscounts || !allowItemDiscount}
                                 onValueChange={(v) => {
                                   const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
@@ -497,7 +525,7 @@ function EditQuotePage() {
                       <button
                         type="button"
                         onClick={() => changeDiscountType("percent")}
-                        disabled={!canApplyDiscounts}
+                        disabled={!canApplyDiscounts || !allowOrderDiscount}
                         className={cn(
                           "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                           discountType === "percent" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
@@ -508,7 +536,7 @@ function EditQuotePage() {
                       <button
                         type="button"
                         onClick={() => changeDiscountType("currency")}
-                        disabled={!canApplyDiscounts}
+                        disabled={!canApplyDiscounts || !allowOrderDiscount}
                         className={cn(
                           "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                           discountType === "currency" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
@@ -523,8 +551,8 @@ function EditQuotePage() {
                       emptyValue={0}
                       value={discountType === "percent" ? orderDiscountPercent : orderDiscount}
                       className="bg-background"
-                      disabled={!canApplyDiscounts}
-                      title={canApplyDiscounts ? "Desconto autorizado" : "Somente proprietário ou gerente pode alterar o desconto"}
+                      disabled={!canApplyDiscounts || !allowOrderDiscount}
+                      title={canApplyDiscounts && allowOrderDiscount ? "Desconto autorizado" : "Desconto não autorizado para este usuário ou lista"}
                       onValueChange={setOrderDiscount}
                     />
                     <p className="mt-1 text-xs text-muted-foreground">

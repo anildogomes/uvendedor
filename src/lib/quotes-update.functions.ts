@@ -70,8 +70,10 @@ export const updateQuote = createServerFn({ method: "POST" })
       canApply: canApplyDiscounts,
       previous: existingQuote.discount,
     });
-    if (priceList?.adjustment_type === "DECREASE" && Number(priceList.adjustment_percent) > 0 && (discount > 0 || priced.items.some((item) => item.discount_pct > 0))) {
-      throw new Error("Lista com redução não permite descontos adicionais.");
+    const isReduction = priceList?.adjustment_type === "DECREASE" && Number(priceList.adjustment_percent) > 0;
+    if (isReduction && discount > 0) throw new Error("Lista com redução não permite descontos adicionais.");
+    if ((!priceList || !priceList.is_default || isReduction) && priced.items.some((item) => item.discount_pct > 0)) {
+      throw new Error("Desconto por item está disponível apenas na lista padrão sem redução.");
     }
     const total = roundMoney(Math.max(0, priced.subtotal - discount));
 
@@ -79,7 +81,9 @@ export const updateQuote = createServerFn({ method: "POST" })
       .select("min_installment_value,max_term_days,single_payment_max_days").eq("company_id", existingQuote.company_id).maybeSingle();
     if (rulesError) throw new Error("Não foi possível validar as condições de pagamento.");
     const paymentError = validatePayment(rules, { total, installments: data.installments, interval_days: data.interval_days });
-    if (paymentError) throw new Error(paymentError);
+    if (paymentError) {
+      throw new Error(membership.role === "OWNER" ? paymentError : "As condições de pagamento não atendem às regras definidas pelo proprietário.");
+    }
 
     const { error: deleteError } = await supabaseAdmin.from("quote_items").delete().eq("quote_id", data.id);
     if (deleteError) throw new Error("Não foi possível atualizar os itens do orçamento.");

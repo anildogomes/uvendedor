@@ -48,11 +48,16 @@ export const getQuotePricing = createServerFn({ method: "POST" })
       paymentRules = rules;
     }
 
+    const isReduction = selectedPriceList?.adjustment_type === "DECREASE" && Number(selectedPriceList.adjustment_percent) > 0;
+    const isDefault = !selectedPriceList || selectedPriceList.is_default;
     return {
       canChoosePriceList: isOwner,
       canApplyDiscounts: isOwner || membership.is_manager,
-      priceLists: isOwner ? lists ?? [] : selectedPriceList ? [selectedPriceList] : [],
-      selectedPriceList,
+      priceLists: isOwner ? lists ?? [] : [],
+      selectedPriceList: isOwner ? selectedPriceList : null,
+      selectedPriceListId: selectedPriceList?.id ?? null,
+      allowItemDiscount: isDefault && !isReduction,
+      allowOrderDiscount: !isReduction,
       paymentRules,
     };
   });
@@ -120,6 +125,8 @@ export const getQuoteEditDetails = createServerFn({ method: "POST" })
       if (error) throw new Error("Não foi possível carregar as condições de pagamento.");
       paymentRules = rules;
     }
+    const isReduction = selectedPriceList?.adjustment_type === "DECREASE" && Number(selectedPriceList.adjustment_percent) > 0;
+    const isDefault = !selectedPriceList || selectedPriceList.is_default;
     return {
       quote: {
         id: quote.id,
@@ -132,8 +139,53 @@ export const getQuoteEditDetails = createServerFn({ method: "POST" })
         expected_delivery: quote.expected_delivery,
       },
       items,
-      selectedPriceList,
+      selectedPriceList: isOwner ? selectedPriceList : null,
+      selectedPriceListId: selectedPriceList?.id ?? null,
+      allowItemDiscount: isDefault && !isReduction,
+      allowOrderDiscount: !isReduction,
       paymentRules,
       canApplyDiscounts: isOwner || membership.is_manager,
     };
+  });
+
+export const getQuoteProductPrices = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => z.object({
+    companyId: z.string().uuid(),
+    customerId: z.string().uuid().nullable().optional(),
+    priceListId: z.string().uuid().nullable().optional(),
+    quoteId: z.string().uuid().nullable().optional(),
+    productIds: z.array(z.string().uuid()).min(1).max(200),
+  }).parse(value))
+  .handler(async ({ data, context }) => {
+    const { requireCompanyAccess } = await import("@/lib/commercial-access.server");
+    const { membership } = await requireCompanyAccess(context.supabase, context.userId, data.companyId);
+    const isOwner = membership.role === "OWNER";
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: quote } = data.quoteId
+      ? await supabaseAdmin.from("quotes").select("id,customer_id,price_list_id").eq("id", data.quoteId).eq("company_id", data.companyId).maybeSingle()
+      : { data: null };
+    if (data.quoteId && !quote) throw new Error("Orçamento não encontrado nesta empresa.");
+    const customerId = quote?.customer_id ?? data.customerId ?? null;
+    const [{ data: customer }, { data: lists, error: listsError }, { data: products, error: productsError }] = await Promise.all([
+      customerId
+        ? supabaseAdmin.from("customers").select("id,price_list_id").eq("id", customerId).eq("company_id", data.companyId).maybeSingle()
+        : Promise.resolve({ data: null }),
+      supabaseAdmin.from("price_lists").select("id,name,is_default,adjustment_type,adjustment_percent").eq("company_id", data.companyId),
+      supabaseAdmin.from("products").select("id,name,sku,price").eq("company_id", data.companyId).in("id", data.productIds),
+    ]);
+    if (listsError || productsError) throw new Error("Não foi possível calcular os preços autorizados.");
+    if (customerId && !customer) throw new Error("Cliente não encontrado nesta empresa.");
+    const selectedPriceList = resolveQuotePriceList(lists ?? [], {
+      requestedId: quote?.price_list_id ?? data.priceListId,
+      customerPriceListId: customer?.price_list_id,
+      canChoose: isOwner,
+    });
+    if (!isOwner && quote?.price_list_id && selectedPriceList?.id !== quote.price_list_id) {
+      throw new Error("Somente o proprietário pode usar a lista especial deste orçamento.");
+    }
+    const prices: Record<string, number> = {};
+    for (const product of products ?? []) prices[product.id] = adjustedQuoteUnitPrice(product.price, selectedPriceList);
+    if (Object.keys(prices).length !== new Set(data.productIds).size) throw new Error("Um dos produtos não foi encontrado nesta empresa.");
+    return { prices, priceListId: selectedPriceList?.id ?? null };
   });

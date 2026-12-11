@@ -203,7 +203,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         store_default_stock_filter: data.store_default_stock_filter === "available" ? "available" : "all",
         store_enabled: data.store_enabled !== false,
         store_maintenance_message: data.store_maintenance_message ?? "",
-        store_show_stock: data.store_show_stock !== false,
+        store_show_stock: data.store_show_stock === true,
         store_search_filter: data.store_search_filter === "category" ? "category" : "brand",
         store_access_mode: "public",
         store_type: "public",

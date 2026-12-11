@@ -248,6 +248,12 @@ export function ProductCard({
    * "denied" (Acesso não autorizado).
    */
   priceAccessState = null,
+  /**
+   * `true` quando o visitante ainda não pode comprar (loja privada /
+   * preços sob acesso): o campo de quantidade e o botão de adicionar
+   * ficam ocultos — só aparecem depois do login com acesso liberado.
+   */
+  purchaseLocked = false,
   onRevealPrice,
   /** Âncora do card na página (usada para voltar ao mesmo produto). */
   anchorId,
@@ -269,6 +275,8 @@ export function ProductCard({
   priceLocked?: boolean;
   /** Estado do controle de preço (loja com preços privados). */
   priceAccessState?: ProductPriceAccessState | null;
+  /** Oculta o campo de quantidade e o botão de adicionar. */
+  purchaseLocked?: boolean;
   /** Chamado ao clicar em "Ver preço" (exigir login / vínculo aprovado). */
   onRevealPrice?: () => void;
   /** Identificador do produto na página (âncora "data-store-product"). */
@@ -336,7 +344,7 @@ export function ProductCard({
             <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] sm:px-3 sm:text-xs" onClick={() => setNotifyOpen(true)}>
               <BellRing className="h-3.5 w-3.5" /> Avise-me
             </Button>
-          ) : (
+          ) : purchaseLocked ? null : (
             <>
               <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare />
               <Button
@@ -437,7 +445,7 @@ export function ProductCard({
                   >
                     <BellRing className="h-3.5 w-3.5" /> Avise-me
                   </Button>
-                ) : (
+                ) : purchaseLocked ? null : (
                   <>
                     <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} bare compact />
                     <button
@@ -607,7 +615,7 @@ export function ProductCard({
                 <Button size="sm" variant="outline" className="col-span-2 h-9 w-full min-w-0 gap-1 rounded-xl border-[#35B66A] px-2 text-[10px] font-semibold text-[#168A46] hover:bg-[#E8F8EE]" onClick={() => setNotifyOpen(true)}>
                   <BellRing className="h-3.5 w-3.5" /> Avise-me
                 </Button>
-              ) : (
+              ) : purchaseLocked ? null : (
                 <>
                   <div className="self-start">
                     <QtyStepper value={qty} onChange={setQty} max={product.stock ?? undefined} compact borderless />

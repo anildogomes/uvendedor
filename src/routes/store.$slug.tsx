@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus } from "lucide-react";
+import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
@@ -247,12 +247,7 @@ function StorePage() {
   } = loaderData;
   const [filterField, setFilterField] = useState<"brand" | "category">(() => initialStoreFacetMode(shareBrand));
   const filterLabel = filterField === "category" ? "Categorias" : "Marcas";
-  // Exibição do estoque na vitrine: o padrão é MOSTRAR (igual ao CRM).
-  // Só esconde se o gestor desligar explicitamente a opção em
-  // "Meu site > Personalizar loja". Quando a coluna ainda não existe no
-  // banco (migration não aplicada), o valor chega nulo e o estoque
-  // aparece mesmo assim.
-  const showStock = company.store_show_stock !== false;
+  const showStock = company.store_show_stock === true;
   const showPrice = company.show_prices !== false;
   const [featured, setFeatured] = useState<StoreProduct[]>(initialFeatured);
   useEffect(() => setFeatured(initialFeatured), [initialFeatured]);
@@ -295,6 +290,9 @@ function StorePage() {
   // Status do pedido de acesso do visitante autenticado nesta loja:
   // null (sem pedido) | 'pendente' | 'aprovado' | 'recusado' | 'bloqueado'.
   const [myAccess, setMyAccess] = useState<StoreAccessStatus | null>(null);
+  // O visitante está com a sessão iniciada (logado) na plataforma?
+  // `null` = ainda verificando; `false` = visitante anônimo.
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
   // Modal "Acessar preços" (aberto ao clicar em "Ver preço").
   const [priceAccessOpen, setPriceAccessOpen] = useState(false);
   // Produto que originou a abertura do modal (o login retorna a ele).
@@ -305,6 +303,12 @@ function StorePage() {
   // continua visível para todos, mas o preço só chega ao navegador de quem
   // tem acesso aprovado (a máscara é aplicada no próprio banco).
   const privatePrices = priceVisibility === PRICE_VISIBILITY_PRIVATE;
+  // Loja em MODO PRIVADO: enquanto o visitante não estiver logado com o
+  // acesso liberado, o card NÃO mostra o campo de quantidade nem o botão
+  // de adicionar (esses aparecem apenas depois do login/aprovação).
+  const purchaseLocked =
+    (privatePrices && myAccess !== "aprovado") ||
+    (privateStore && privateAccess !== true);
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
     shareStock === "available"
       ? "available"
@@ -428,6 +432,7 @@ function StorePage() {
       try {
         const { data: sessionData } = await supabase.auth.getSession();
         if (cancelled) return;
+        if (!cancelled) setSignedIn(Boolean(sessionData?.session));
         if (!sessionData?.session) {
           setAccessGranted(restricted ? false : true);
           setPrivateAccess(privateStore ? false : true);
@@ -1006,6 +1011,7 @@ function StorePage() {
       showPrice={showPriceFor(p)}
       priceLocked={priceLockedFor(p)}
       priceAccessState={priceAccessStateFor(p)}
+      purchaseLocked={purchaseLocked}
       onRevealPrice={() => void revealPrice(p)}
       anchorId={p.id}
       onAdd={(qty) => {
@@ -1058,7 +1064,29 @@ function StorePage() {
             {company.logo_url && <img src={company.logo_url} alt={displayName} className="h-12 w-12 shrink-0 rounded object-contain sm:h-16 sm:w-16" />}
             <h1 className="truncate text-lg font-bold sm:text-2xl">{displayName}</h1>
           </div>
-          <StoreCartButton cart={cart} slug={company.slug} accent={accent} />
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Loja em modo privado: enquanto o visitante não estiver
+                logado, o cabeçalho mostra o convite para entrar na conta
+                (ao lado do carrinho). */}
+            {(privatePrices || privateStore) && signedIn === false && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className={cn(
+                  "h-9 shrink-0 gap-1.5 rounded-full px-3 text-xs font-semibold transition",
+                  primary
+                    ? "border-white/40 bg-white/10 text-white hover:bg-white/20"
+                    : "bg-transparent",
+                )}
+                onClick={() => void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } })}
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Faça seu login
+              </Button>
+            )}
+            <StoreCartButton cart={cart} slug={company.slug} accent={accent} />
+          </div>
         </div>
       </header>
 
@@ -1075,18 +1103,6 @@ function StorePage() {
               {displayName} fica visível para todos, mas os preços só aparecem para quem entra na
               conta — clique em <strong>“Ver preço”</strong> para entrar, criar a sua conta ou pedir
               permissão ao dono da loja.
-            </span>
-          </p>
-        )}
-        {privatePrices && (
-          /* Loja com preços privados: o catálogo continua visível; o que é
-             bloqueado é o PREÇO (botão "Ver preço" nos cards). */
-          <p className="mb-6 flex items-start gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground shadow-sm">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <span>
-              <strong className="font-semibold text-foreground">Preços sob acesso:</strong> o catálogo
-              de {displayName} fica visível para todos, mas os preços só aparecem para quem tem
-              acesso aprovado — clique em <strong>“Ver preço”</strong> para acessar.
             </span>
           </p>
         )}
@@ -1321,8 +1337,8 @@ function StorePage() {
               )
                           ) : (
                 <div className="space-y-8 sm:space-y-10">
-                  {/* Seções curadas da vitrine (quando existirem). O catálogo
-                      geral vem SEMPRE logo abaixo, com TODOS os produtos. */}
+                  {/* Seções curadas da vitrine (quando existirem). Quando há
+                      seções, o catálogo geral NÃO é exibido abaixo delas. */}
                   {sectionEntries.length > 0 && (viewMode === "list" ? (
                     /* Na visualização "Lista" as seções também usam o padrão SaaS:
                        linhas separadas por filete, sem cards. */
@@ -1359,15 +1375,15 @@ function StorePage() {
                     })
                   ))}
 
-                  {/* Catálogo geral da loja: TODOS os produtos publicados,
-                      independentemente de a loja ser pública ou privada e de
-                      existirem ou não seções configuradas. */}
-                  {catalogItems.length === 0 ? (
-                    sectionEntries.length === 0 ? (
-                      <p className="text-center text-sm text-muted-foreground">
-                        Esta loja ainda não tem produtos publicados.
-                      </p>
-                    ) : null
+                  {/* Catálogo geral da loja (TODOS os produtos publicados).
+                      Só é exibido quando a loja NÃO tem seções curadas:
+                      com seções configuradas, a vitrine mostra apenas as
+                      seções, evitando sobrecarregar a página com a lista
+                      completa do catálogo. */}
+                  {sectionEntries.length === 0 && (catalogItems.length === 0 ? (
+                    <p className="text-center text-sm text-muted-foreground">
+                      Esta loja ainda não tem produtos publicados.
+                    </p>
                   ) : viewMode === "list" ? (
                     <section aria-label="Todos os produtos">
                       <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
@@ -1419,7 +1435,7 @@ function StorePage() {
                         </div>
                       )}
                     </section>
-                  )}
+                  ))}
 
                 </div>
               )}

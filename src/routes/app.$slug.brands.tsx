@@ -13,6 +13,7 @@ import {
   Store,
   Search,
   Package,
+  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -638,7 +639,16 @@ function BrandsPage() {
                 className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all duration-300 hover:-translate-y-1 hover:border-foreground/15 hover:shadow-[0_18px_45px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 {/* Status badge */}
-                <div className="absolute right-2 top-2 z-10">
+                <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
+                  {brand.logo?.hidden_from_store && (
+                    <div
+                      className="flex h-6 items-center gap-1 rounded-full bg-amber-500 px-2 text-[10px] font-semibold uppercase tracking-wide text-white shadow-sm"
+                      title="Marca oculta: os produtos dela não aparecem no CRM nem na loja virtual"
+                    >
+                      <EyeOff className="h-3 w-3" />
+                      Oculta
+                    </div>
+                  )}
                   {brand.logo ? (
                     <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm" title="Logo configurada">
                       <Check className="h-3.5 w-3.5" />

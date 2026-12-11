@@ -212,8 +212,30 @@ const pushArgs = upstream
 
 const result = spawnSync("git", pushArgs, { cwd: root, stdio: "inherit" });
 if (result.status !== 0) {
-  console.error("\n✖ push falhou (o commit local foi mantido).");
-  process.exit(result.status || 1);
+  // O remoto pode ter commits novos: tenta integrating via rebase e reenvia.
+  if (flags.has("no-rebase")) {
+    console.error("\n✖ push falhou (o commit local foi mantido).");
+    process.exit(result.status || 1);
+  }
+
+  console.log("\n→ push recusado: integrando as alterações do remoto (rebase)…");
+  const pull = spawnSync("git", ["pull", "--rebase", options.remote, branch || "HEAD"], {
+    cwd: root,
+    stdio: "inherit",
+  });
+
+  if (pull.status !== 0) {
+    console.error(
+      "\n✖ o rebase falhou. Resolva o conflito manualmente (git status) ou use --no-rebase.",
+    );
+    process.exit(pull.status || 1);
+  }
+
+  const retry = spawnSync("git", pushArgs, { cwd: root, stdio: "inherit" });
+  if (retry.status !== 0) {
+    console.error("\n✖ push falhou novamente (o commit local foi mantido).");
+    process.exit(retry.status || 1);
+  }
 }
 
 console.log(`\n✔ commit e push concluídos (${options.remote}/${branch}).`);

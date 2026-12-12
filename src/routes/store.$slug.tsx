@@ -39,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { StoreProduct } from "@/lib/store-pagination";
 import { cn } from "@/lib/utils";
 
@@ -1220,11 +1220,14 @@ function StorePage() {
                         <Filter className="h-5 w-5 stroke-[1.5]" />
                       </button>
                     </SheetTrigger>
-                    <SheetContent side="left" className="w-[86vw] max-w-sm overflow-y-auto">
-                      <SheetHeader>
+                    <SheetContent
+                      side="left"
+                      className="w-[min(24rem,calc(100vw-1rem))] max-w-[24rem] overflow-y-auto border-[#E2E8F0] bg-white p-3"
+                    >
+                      <SheetHeader className="sr-only">
                         <SheetTitle>Filtros</SheetTitle>
                       </SheetHeader>
-                      <div className="px-4 pb-6">
+                      <div className="space-y-3">
                         <StoreFilterPanel
                           mode={filterField}
                           onModeChange={(next) => {
@@ -1248,6 +1251,11 @@ function StorePage() {
                           onClose={() => setFiltersOpen(false)}
                         />
                       </div>
+                      <SheetClose asChild>
+                        <Button type="button" variant="outline" className="mt-3 w-full">
+                          Concluir
+                        </Button>
+                      </SheetClose>
                     </SheetContent>
                   </Sheet>
                 </div>

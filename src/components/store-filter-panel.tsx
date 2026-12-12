@@ -168,7 +168,7 @@ export function StoreFilterPanel({
           <div
             role="radiogroup"
             aria-label="Escolher entre marcas ou categorias"
-            className="grid grid-cols-2 gap-0.5 rounded-lg bg-[#F1F5F9] p-px"
+            className="grid grid-cols-2 rounded-lg border border-black/[0.08] bg-white p-0.5"
           >
             {(["brand", "category"] as const).map((option) => {
               const active = mode === option;
@@ -180,10 +180,10 @@ export function StoreFilterPanel({
                   aria-checked={active}
                   onClick={() => onModeChange(option)}
                   className={cn(
-                    "inline-flex h-7 min-w-0 items-center justify-center rounded-md px-1.5 text-[11px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
+                    "h-8 min-w-0 rounded-md px-3 text-[12px] font-semibold outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
                     active
-                      ? "bg-emerald-700 text-white shadow-[0_1px_3px_rgba(4,120,87,0.25)]"
-                      : "text-[#64748B] hover:bg-white/70 hover:text-emerald-700",
+                      ? "bg-emerald-700 text-white shadow-[0_2px_7px_rgba(4,120,87,0.20)]"
+                      : "bg-white text-[#334155] hover:bg-[#F3F4F6]",
                   )}
                 >
                   <span className="truncate">{option === "brand" ? "Marcas" : "Categorias"}</span>
@@ -193,7 +193,7 @@ export function StoreFilterPanel({
           </div>
 
           <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
-            <div className="max-h-[220px] min-h-0 overflow-y-auto overscroll-contain">
+            <div className="max-h-[200px] min-h-0 overflow-y-auto overscroll-contain">
               {options.length === 0 ? (
                 <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Nenhuma opção disponível.</p>
               ) : mode === "category" ? (
@@ -229,10 +229,10 @@ export function StoreFilterPanel({
                     type="button"
                     onClick={onClose}
                     aria-label="Fechar filtros"
-                    className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-white shadow-[0_1px_3px_rgba(4,120,87,0.25)] outline-none transition hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+                    className="inline-flex min-h-7 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#64748B] outline-none transition hover:bg-[#F1F5F9] hover:text-[#1E293B] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    Fechar
+                    FECHAR
                   </button>
                 ) : null}
               </div>

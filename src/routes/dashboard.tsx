@@ -1,7 +1,11 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { AlertTriangle, RotateCw } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
+import { possuiVinculoLojista } from "@/lib/distribuidor-lojistas";
+import { LojistaSemAcesso } from "@/components/lojista-sem-acesso";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Painel — Uvendedor" }] }),
@@ -10,6 +14,20 @@ export const Route = createFileRoute("/dashboard")({
 
 function DashboardDispatcher() {
   const { session, loading, memberships, currentCompanyId, profile, authError, refresh, signOut } = useAuth();
+  // O usuário é LOJISTA (vinculado a uma distribuidora) e não colaborador?
+  // Nesse caso o painel do CRM não se aplica — ele volta para a loja.
+  const [isLojista, setIsLojista] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    void possuiVinculoLojista(supabase).then((result) => {
+      if (!cancelled) setIsLojista(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
@@ -44,6 +62,10 @@ function DashboardDispatcher() {
   }
 
   if (memberships.length === 0) {
+    // Lojista da loja virtual: não é distribuidor/colaborador — o painel do
+    // CRM não se aplica a ele (antes ele caía no onboarding e criava uma
+    // empresa por engano).
+    if (isLojista === true) return <LojistaSemAcesso />;
     if (typeof window !== "undefined") {
       const pending = window.localStorage.getItem("uvendedor.pendingInviteToken");
       if (pending) {

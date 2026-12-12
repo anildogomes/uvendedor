@@ -1,0 +1,250 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { CheckCircle2, Ban, Loader2, RefreshCw, Search, Store, UserRound } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  decidirLojistaVinculo,
+  listarDistribuidorLojistas,
+  LOJISTA_STATUS_LABEL,
+  type DistribuidorLojistaRow,
+  type LojistaVinculoStatus,
+} from "@/lib/distribuidor-lojistas";
+import { cn } from "@/lib/utils";
+
+const STATUS_CLASS: Record<LojistaVinculoStatus, string> = {
+  pendente: "bg-amber-500/10 text-amber-700",
+  aprovado: "bg-emerald-700/10 text-emerald-700",
+  bloqueado: "bg-muted text-muted-foreground",
+};
+
+function fmtDateTime(value: string | null): string {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * Tabela "Lojistas / Solicitações de Acesso" do CRM da distribuidora.
+ *
+ * Lista os vínculos da tabela `distribuidor_lojistas` (multi-tenant: só os
+ * da distribuidora atual), permite filtrar por status e aprovar/bloquear em
+ * um clique. A decisão é gravada no BACKEND (RPC `loja_decidir_lojista`),
+ * que valida a permissão de quem está mirando.
+ */
+export function DistribuidorLojistasTable({ companyId }: { companyId: string }) {
+  const [rows, setRows] = useState<DistribuidorLojistaRow[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | LojistaVinculoStatus>("pendente");
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [unavailable, setUnavailable] = useState(false);
+  const [actingId, setActingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  const load = useCallback(async () => {
+    if (!companyId) return;
+    setLoading(true);
+    const result = await listarDistribuidorLojistas(supabase, {
+      distribuidorId: companyId,
+      status: statusFilter === "all" ? null : statusFilter,
+      busca: debouncedSearch || null,
+    });
+    setRows(result.rows);
+    setUnavailable(result.indisponivel);
+    setLoading(false);
+  }, [companyId, statusFilter, debouncedSearch]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const decide = async (row: DistribuidorLojistaRow, status: LojistaVinculoStatus) => {
+    setActingId(row.id);
+    const result = await decidirLojistaVinculo(supabase, { id: row.id, status });
+    setActingId(null);
+    if (!result.ok) {
+      toast.error(result.mensagem ?? "Não foi possível registrar a decisão.");
+      return;
+    }
+    toast.success(
+      status === "aprovado"
+        ? `Acesso aprovado para ${row.nome_loja || row.usuario_nome || "o lojista"}.`
+        : `Acesso bloqueado para ${row.nome_loja || row.usuario_nome || "o lojista"}.`,
+    );
+    await load();
+  };
+
+  const pendingCount = useMemo(() => rows.filter((row) => row.status === "pendente").length, [rows]);
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="space-y-1 text-sm font-medium">
+          Situação
+          <Select
+            value={statusFilter}
+            onValueChange={(value) => setStatusFilter(value as "all" | LojistaVinculoStatus)}
+          >
+            <SelectTrigger aria-label="Filtrar lojistas por situação">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="pendente">Aguardando aprovação</SelectItem>
+              <SelectItem value="aprovado">Aprovados</SelectItem>
+              <SelectItem value="bloqueado">Bloqueados</SelectItem>
+            </SelectContent>
+          </Select>
+        </label>
+
+        <label className="space-y-1 text-sm font-medium lg:col-span-2">
+          Buscar lojista
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Nome da loja, responsável, e-mail ou CNPJ"
+            />
+          </div>
+        </label>
+      </div>
+
+      {unavailable && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-800">
+          A lista de lojistas ainda não está disponível neste ambiente. A estrutura de dados
+          (migration) precisa ser aplicada no banco para a aba funcionar.
+        </p>
+      )}
+
+      <section className="rounded-xl border bg-card shadow-sm">
+        <div className="flex flex-col gap-2 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="font-semibold">Lojistas / Solicitações de acesso</h2>
+            <p className="text-xs text-muted-foreground">
+              {rows.length} {rows.length === 1 ? "lojista" : "lojistas"} ·{" "}
+              {pendingCount} {pendingCount === 1 ? "aguardando" : "aguardando"} aprovação
+            </p>
+          </div>
+          <Button type="button" size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+            Atualizar
+          </Button>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="p-6 text-center text-sm text-muted-foreground">
+            Nenhum lojista encontrado para estes filtros.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Loja</th>
+                  <th className="px-4 py-2.5 font-medium">Contato</th>
+                  <th className="px-4 py-2.5 font-medium">CNPJ</th>
+                  <th className="px-4 py-2.5 font-medium">Solicitado em</th>
+                  <th className="px-4 py-2.5 font-medium">Situação</th>
+                  <th className="px-4 py-2.5 text-right font-medium">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.id} className="border-t align-top transition-colors hover:bg-muted/30">
+                    <td className="px-4 py-2.5">
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <Store className="h-3.5 w-3.5 text-muted-foreground" />
+                        {row.nome_loja || "Loja sem nome"}
+                      </p>
+                      {row.usuario_nome && (
+                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <UserRound className="h-3 w-3" />
+                          {row.usuario_nome}
+                        </p>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs">
+                      <p>{row.usuario_email || "—"}</p>
+                      {row.telefone && <p className="text-muted-foreground">{row.telefone}</p>}
+                    </td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.cnpj || "—"}</td>
+                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
+                      {fmtDateTime(row.created_at)}
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={cn(
+                          "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
+                          STATUS_CLASS[row.status] ?? "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {LOJISTA_STATUS_LABEL[row.status] ?? row.status}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="flex flex-wrap justify-end gap-1.5">
+                        {row.status !== "aprovado" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={actingId === row.id}
+                            onClick={() => void decide(row, "aprovado")}
+                          >
+                            {actingId === row.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-4 w-4" />
+                            )}
+                            Aprovar
+                          </Button>
+                        ) : null}
+                        {row.status !== "bloqueado" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={actingId === row.id}
+                            onClick={() => void decide(row, "bloqueado")}
+                          >
+                            <Ban className="h-4 w-4" />
+                            Bloquear
+                          </Button>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

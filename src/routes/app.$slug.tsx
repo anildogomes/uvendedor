@@ -21,6 +21,8 @@ import { BirthdayBell } from "@/components/birthday-bell";
 import { Button } from "@/components/ui/button";
 import { CrmNavRow } from "@/components/crm-nav-row";
 import { AppTopbar } from "@/components/app-topbar";
+import { possuiVinculoLojista } from "@/lib/distribuidor-lojistas";
+import { LojistaSemAcesso } from "@/components/lojista-sem-acesso";
 
 export const Route = createFileRoute("/app/$slug")({
   component: AppLayout,
@@ -64,6 +66,20 @@ function AppLayout() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const [qrCodeOpen, setQrCodeOpen] = useState(false);
+  // O usuário é lojista da loja virtual (sem vínculo de equipe)? Define a
+  // guarda das rotas do CRM.
+  const [isLojista, setIsLojista] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    void possuiVinculoLojista(supabase).then((result) => {
+      if (!cancelled) setIsLojista(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   useEffect(() => {
     if (sidebarReady) {
@@ -84,7 +100,16 @@ function AppLayout() {
     if (isLoggingOut()) return null;
     return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
   }
-  if (memberships.length === 0) return <Navigate to="/onboarding" replace />;
+  if (memberships.length === 0) {
+    if (isLojista === null) {
+      return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
+    }
+    // Lojista da loja virtual sem vínculo de equipe: o CRM é exclusivo de
+    // distribuidores/colaboradores — ele volta para a loja (sem cair no
+    // onboarding, que criaria uma empresa por engano).
+    if (isLojista === true) return <LojistaSemAcesso />;
+    return <Navigate to="/onboarding" replace />;
+  }
   if (!membership) return <Navigate to="/select-company" replace />;
   if (membership.company_id !== currentCompanyId) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando empresa...</div>;

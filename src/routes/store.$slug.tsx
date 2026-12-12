@@ -39,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { StoreProduct } from "@/lib/store-pagination";
 import { cn } from "@/lib/utils";
 
@@ -1251,11 +1251,6 @@ function StorePage() {
                           onClose={() => setFiltersOpen(false)}
                         />
                       </div>
-                      <SheetClose asChild>
-                        <Button type="button" variant="outline" className="mt-3 w-full">
-                          Concluir
-                        </Button>
-                      </SheetClose>
                     </SheetContent>
                   </Sheet>
                 </div>

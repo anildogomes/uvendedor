@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Tag,
   Pencil,
@@ -7,6 +7,7 @@ import {
   Upload,
   X,
   ChevronRight,
+  ArrowLeft,
   ImageIcon,
   Loader2,
   Check,
@@ -14,6 +15,8 @@ import {
   Search,
   Package,
   EyeOff,
+  Eye,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -21,15 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { saveBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -39,6 +34,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/brands")({
   head: () => ({ meta: [
@@ -63,22 +59,21 @@ type BrandLogo = {
   hidden_from_store?: boolean | null;
 };
 
-type ProductBrandRow = {
-  brand: string | null;
-  stock: number | null;
-};
-
-type SupplierOption = {
-  id: string;
-  name: string;
-};
-
 type MergedBrand = {
   brandName: string;
   logo: BrandLogo | null;
   hasStock: boolean;
   productCount: number;
 };
+
+type BrandFilter = "todas" | "com-logo" | "sem-logo" | "ocultas";
+
+const FILTERS: { id: BrandFilter; label: string }[] = [
+  { id: "todas", label: "Todas" },
+  { id: "com-logo", label: "Com logo" },
+  { id: "sem-logo", label: "Sem logo" },
+  { id: "ocultas", label: "Ocultas" },
+];
 
 const MAX_SIZE = 5 * 1024 * 1024;
 
@@ -87,7 +82,7 @@ function normalizeBrandName(value: string): string {
     .trim()
     .replace(/\s+/g, " ")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .toLocaleLowerCase("pt-BR");
 }
 
@@ -114,18 +109,15 @@ function BrandsPage() {
   const loadRequestRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [brands, setBrands] = useState<MergedBrand[]>([]);
   const [allBrands, setAllBrands] = useState<MergedBrand[]>([]);
-  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [filter, setFilter] = useState<BrandFilter>("todas");
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingBrand, setEditingBrand] = useState<MergedBrand | null>(null);
   const [brandName, setBrandName] = useState("");
-  const [supplierId, setSupplierId] = useState("unlinked");
-  const [notes, setNotes] = useState("");
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [hiddenFromStore, setHiddenFromStore] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -135,9 +127,7 @@ function BrandsPage() {
   const loadBrands = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
     if (!currentCompanyId) {
-      setBrands([]);
       setAllBrands([]);
-      setSuppliers([]);
       setLoading(false);
       setLoadError(null);
       return;
@@ -146,18 +136,13 @@ function BrandsPage() {
     setLoading(true);
     setLoadError(null);
 
-    const [productsResult, logosResult, suppliersResult] = await Promise.all([
+    const [productsResult, logosResult] = await Promise.all([
       supabase.rpc("company_brand_stats", { _company: currentCompanyId }),
       supabase
         .from("brand_logos")
         .select("id, company_id, brand_name, logo_url, created_by, created_at, updated_at, hidden_from_store")
         .eq("company_id", currentCompanyId)
         .order("brand_name"),
-      supabase
-        .from("suppliers")
-        .select("id, name")
-        .eq("company_id", currentCompanyId)
-        .order("name"),
     ]);
 
     if (requestId !== loadRequestRef.current) return;
@@ -168,12 +153,8 @@ function BrandsPage() {
     if (logosResult.error) {
       console.error("[BrandsPage] Erro ao carregar logos:", logosResult.error);
     }
-    if (suppliersResult.error) {
-      console.error("[BrandsPage] Erro ao carregar fornecedores:", suppliersResult.error);
-    }
 
     if (productsResult.error && logosResult.error) {
-      setBrands([]);
       setAllBrands([]);
       setLoadError("Não foi possível carregar as marcas. Tente novamente.");
       setLoading(false);
@@ -221,24 +202,8 @@ function BrandsPage() {
       .sort((a, b) => a.brandName.localeCompare(b.brandName, "pt-BR"));
 
     setAllBrands(merged);
-    setBrands(merged);
-    setSuppliers((suppliersResult.data ?? []) as SupplierOption[]);
     setLoading(false);
   }, [currentCompanyId]);
-
-  // Filter brands when search changes
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setBrands(allBrands);
-      return;
-    }
-    const query = searchQuery.toLowerCase().trim();
-    setBrands(
-      allBrands.filter((brand) =>
-        brand.brandName.toLowerCase().includes(query)
-      )
-    );
-  }, [searchQuery, allBrands]);
 
   useEffect(() => {
     void loadBrands();
@@ -269,13 +234,44 @@ function BrandsPage() {
     };
   }, [currentCompanyId, loadBrands]);
 
+  const brandsWithLogo = useMemo(() => allBrands.filter((brand) => brand.logo).length, [allBrands]);
+  const brandsWithoutLogo = allBrands.length - brandsWithLogo;
+  const hiddenCount = useMemo(
+    () => allBrands.filter((brand) => brand.logo?.hidden_from_store).length,
+    [allBrands],
+  );
+
+  const visibleBrands = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase("pt-BR");
+    return allBrands.filter((brand) => {
+      if (query && !brand.brandName.toLocaleLowerCase("pt-BR").includes(query)) return false;
+      if (filter === "com-logo" && !brand.logo) return false;
+      if (filter === "sem-logo" && brand.logo) return false;
+      if (filter === "ocultas" && !brand.logo?.hidden_from_store) return false;
+      return true;
+    });
+  }, [allBrands, filter, searchQuery]);
+
+  const filterCount = (id: BrandFilter): number => {
+    if (id === "todas") return allBrands.length;
+    if (id === "com-logo") return brandsWithLogo;
+    if (id === "sem-logo") return brandsWithoutLogo;
+    return hiddenCount;
+  };
+
   const openEdit = (brand: MergedBrand) => {
     setEditingBrand(brand);
     setBrandName(brand.brandName);
     setLogoUrl(logoSource(brand.logo));
     setHiddenFromStore(brand.logo?.hidden_from_store ?? false);
-    setSupplierId("unlinked");
-    setNotes("");
+    setDialogOpen(true);
+  };
+
+  const openCreate = () => {
+    setEditingBrand(null);
+    setBrandName("");
+    setLogoUrl(null);
+    setHiddenFromStore(false);
     setDialogOpen(true);
   };
 
@@ -287,8 +283,6 @@ function BrandsPage() {
     setLogoUrl(null);
     setCropFile(null);
     setHiddenFromStore(false);
-    setSupplierId("unlinked");
-    setNotes("");
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -367,6 +361,10 @@ function BrandsPage() {
       toast.error("Empresa não carregada. Tente novamente.");
       return;
     }
+    if (!editingBrand && !logoUrl) {
+      toast.error("Selecione uma logo para criar a marca.");
+      return;
+    }
 
     setBusy(true);
     let uploadedPath: string | null = null;
@@ -427,7 +425,7 @@ function BrandsPage() {
         if (hiddenFromStore) {
           toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
         } else {
-          toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Logo adicionada com sucesso.");
+          toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Marca adicionada com sucesso.");
         }
       } else if (editingBrand?.logo?.id) {
         const { error } = await supabase
@@ -441,7 +439,7 @@ function BrandsPage() {
         } else {
           toast.success(`"${normalizedName}" e seus produtos voltarão a aparecer no CRM e na loja virtual, exceto produtos ocultados individualmente.`);
         }
-      } else if (!editingBrand?.logo?.id && hiddenFromStore) {
+      } else if (hiddenFromStore) {
         const { error: insertError } = await supabase.from("brand_logos").insert({
           company_id: currentCompanyId,
           brand_name: normalizedName,
@@ -494,259 +492,318 @@ function BrandsPage() {
     }
   };
 
-  const brandsWithLogo = allBrands.filter((b) => b.logo).length;
-  const brandsWithoutLogo = allBrands.length - brandsWithLogo;
-
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-      <nav aria-label="breadcrumb" className="mb-6 flex items-center gap-2 text-sm text-muted-foreground">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6">
+      {/* Breadcrumb */}
+      <nav aria-label="breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-muted-foreground">
+        <Link to="/app/$slug/produtos" params={{ slug }} className="transition-colors hover:text-foreground">
+          Produtos
+        </Link>
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         <Link to="/app/$slug/suppliers" params={{ slug }} className="transition-colors hover:text-foreground">
           Fornecedores
         </Link>
-        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
         <span className="font-medium text-foreground">Marcas</span>
       </nav>
 
-      <header className="mb-8 flex flex-col gap-5 border-b border-border/70 pb-7 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex min-w-0 items-start gap-4">
-          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-foreground text-background shadow-sm">
-            <Tag className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="mb-1 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Vitrine da loja
-            </p>
-            <h1 className="text-3xl font-semibold tracking-[-0.04em] text-foreground sm:text-4xl">Marcas</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Gerencie as marcas dos seus produtos e personalize a vitrine da sua loja virtual
+      {/* Header */}
+      <header className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 items-start gap-3">
+          <Link
+            to="/app/$slug/produtos"
+            params={{ slug }}
+            aria-label="Voltar para Produtos"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#0a84ff] text-white shadow-[0_6px_16px_rgba(10,132,255,0.4)] transition active:scale-95 active:bg-[#0071e3] xl:hidden"
+          >
+            <ArrowLeft className="h-6 w-6 stroke-[2.5]" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">Marcas</h1>
+            <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+              Gerencie as marcas dos seus produtos e personalize a vitrine da sua loja virtual.
             </p>
           </div>
         </div>
+        <Button onClick={openCreate} className="shrink-0 gap-2 self-start">
+          <Plus className="h-4 w-4" />
+          Nova marca
+        </Button>
       </header>
 
-      {/* Stats Cards */}
-      <div className="mb-6 grid grid-cols-3 gap-3">
-        <div className="rounded-xl border border-border/60 bg-card p-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-lg bg-primary/10 text-primary">
-              <Tag className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{allBrands.length}</p>
-              <p className="text-xs text-muted-foreground">Marcas</p>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-xl border border-border/60 bg-card p-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600">
-              <Check className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{brandsWithLogo}</p>
-              <p className="text-xs text-muted-foreground">Com logo</p>
-            </div>
-          </div>
-        </div>
-        <div className="rounded-xl border border-border/60 bg-card p-4">
-          <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-lg bg-amber-500/10 text-amber-600">
-              <ImageIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{brandsWithoutLogo}</p>
-              <p className="text-xs text-muted-foreground">Sem logo</p>
-            </div>
-          </div>
-        </div>
-      </div>
+      {/* Stats */}
+      <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Resumo das marcas">
+        <StatCard
+          icon={<Tag className="h-4 w-4" />}
+          tone="primary"
+          value={allBrands.length}
+          label="Marcas"
+          onClick={() => setFilter("todas")}
+          active={filter === "todas"}
+        />
+        <StatCard
+          icon={<Check className="h-4 w-4" />}
+          tone="emerald"
+          value={brandsWithLogo}
+          label="Com logo"
+          onClick={() => setFilter("com-logo")}
+          active={filter === "com-logo"}
+        />
+        <StatCard
+          icon={<ImageIcon className="h-4 w-4" />}
+          tone="amber"
+          value={brandsWithoutLogo}
+          label="Sem logo"
+          onClick={() => setFilter("sem-logo")}
+          active={filter === "sem-logo"}
+        />
+        <StatCard
+          icon={<EyeOff className="h-4 w-4" />}
+          tone="slate"
+          value={hiddenCount}
+          label="Ocultas"
+          onClick={() => setFilter("ocultas")}
+          active={filter === "ocultas"}
+        />
+      </section>
 
-      {/* Search */}
-      {allBrands.length > 0 && (
-        <div className="mb-6">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="Buscar marcas..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-11 rounded-xl pl-10"
-            />
-            {searchQuery && (
-              <button
-                onClick={() => setSearchQuery("")}
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 hover:bg-muted"
-              >
-                <X className="h-4 w-4 text-muted-foreground" />
-              </button>
-            )}
-          </div>
+      {/* Toolbar */}
+      <section className="mb-5 space-y-3">
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label="Buscar marcas"
+            placeholder="Buscar marcas..."
+            value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            className="h-11 pl-10 pr-10"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              aria-label="Limpar busca"
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition hover:bg-muted"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
-      )}
+
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrar marcas">
+          {FILTERS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={filter === item.id}
+              onClick={() => setFilter(item.id)}
+              className={cn(
+                "inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition",
+                filter === item.id
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border bg-card text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+              )}
+            >
+              {item.label}
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-[11px] tabular-nums",
+                  filter === item.id ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground",
+                )}
+              >
+                {filterCount(item.id)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </section>
 
       {loading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5" role="status" aria-label="Carregando marcas">
+        <div
+          className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-4"
+          role="status"
+          aria-label="Carregando marcas"
+        >
           {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="rounded-[20px] border border-border/60 bg-card p-3">
-              <div className="aspect-square animate-pulse rounded-[16px] bg-muted" />
+            <div key={index} className="rounded-xl border bg-card p-3">
+              <div className="aspect-[4/3] animate-pulse rounded-lg bg-muted" />
               <div className="mt-3 h-4 w-2/3 animate-pulse rounded-full bg-muted" />
               <div className="mt-2 h-3 w-1/2 animate-pulse rounded-full bg-muted" />
             </div>
           ))}
         </div>
       ) : loadError ? (
-        <div className="rounded-[28px] border border-destructive/20 bg-card px-6 py-16 text-center shadow-sm">
+        <div className="rounded-xl border border-destructive/20 bg-card px-6 py-16 text-center">
           <ImageIcon className="mx-auto mb-4 h-7 w-7 text-destructive" />
           <p className="font-semibold text-foreground">{loadError}</p>
           <Button className="mt-5" variant="outline" onClick={() => void loadBrands()}>
             Tentar novamente
           </Button>
         </div>
-      ) : brands.length === 0 ? (
-        <div className="rounded-[28px] border border-dashed border-border bg-card/60 px-6 py-20 text-center">
-          <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl bg-secondary">
-            <Tag className="h-6 w-6" />
+      ) : visibleBrands.length === 0 ? (
+        <div className="rounded-xl border border-dashed bg-card/60 px-6 py-16 text-center">
+          <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-xl bg-muted">
+            <Tag className="h-6 w-6 text-muted-foreground/50" />
           </div>
-          <p className="text-lg font-semibold">
-            {searchQuery ? "Nenhuma marca encontrada" : "Nenhuma marca encontrada"}
+          <p className="font-semibold text-foreground">
+            {searchQuery || filter !== "todas" ? "Nenhuma marca encontrada" : "Nenhuma marca cadastrada"}
           </p>
           <p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-muted-foreground">
             {searchQuery
-              ? `Não encontramos marcas correspondentes a "${searchQuery}"`
-              : allBrands.length === 0
-              ? "Cadastre produtos com o campo da marca preenchido para começar sua vitrine."
-              : "Limpe a busca para ver todas as marcas."}
+              ? `Não encontramos marcas correspondentes a "${searchQuery}".`
+              : filter !== "todas"
+              ? "Nenhuma marca neste filtro. Escolha outro filtro para ver todas."
+              : "Cadastre produtos com o campo da marca preenchido ou adicione uma nova marca para começar."}
           </p>
+          {!searchQuery && filter === "todas" && (
+            <Button className="mt-5 gap-2" onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Adicionar marca
+            </Button>
+          )}
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {brands.map((brand) => {
-            const imageUrl = logoSource(brand.logo);
-            const key = normalizeBrandName(brand.brandName);
-            return (
-              <article
-                key={key}
-                role="button"
-                tabIndex={0}
-                onClick={() => openEdit(brand)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    openEdit(brand);
-                  }
-                }}
-                className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-2xl border border-border/60 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.02)] transition-all duration-300 hover:-translate-y-1 hover:border-foreground/15 hover:shadow-[0_18px_45px_rgba(15,23,42,0.10)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              >
-                {/* Status badge */}
-                <div className="absolute right-2 top-2 z-10 flex items-center gap-1">
-                  {brand.logo?.hidden_from_store && (
-                    <div
-                      className="flex h-6 items-center gap-1 rounded-full bg-amber-500 px-2 text-[10px] font-semibold uppercase tracking-wide text-white shadow-sm"
-                      title="Marca oculta: os produtos dela não aparecem no CRM nem na loja virtual"
-                    >
-                      <EyeOff className="h-3 w-3" />
-                      Oculta
-                    </div>
-                  )}
-                  {brand.logo ? (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm" title="Logo configurada">
-                      <Check className="h-3.5 w-3.5" />
-                    </div>
-                  ) : (
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-400 text-white shadow-sm" title="Sem logo">
-                      <ImageIcon className="h-3.5 w-3.5" />
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex aspect-square items-center justify-center overflow-hidden bg-gradient-to-br from-secondary/50 to-muted/30 p-4">
-                  {brand.logo && imageUrl ? (
-                    <img
-                      src={imageUrl}
-                      alt={`Logo ${brand.brandName}`}
-                      className="max-h-20 max-w-full object-contain transition-transform duration-300 group-hover:scale-110"
-                      loading="lazy"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).style.display = "none";
-                      }}
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 text-center">
-                      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-muted/50">
-                        <Tag className="h-6 w-6 text-muted-foreground/40" />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-1 flex-col p-3">
-                  <h3 className="line-clamp-2 text-sm font-semibold leading-tight tracking-[-0.01em] text-foreground">
-                    {brand.brandName}
-                  </h3>
-                  <div className="mt-auto flex items-center gap-2 pt-2">
-                    <div className={`h-1.5 w-1.5 rounded-full ${brand.hasStock ? "bg-emerald-500" : "bg-muted-foreground/30"}`} />
-                    <span className="text-xs text-muted-foreground">
-                      {brand.hasStock ? "Em estoque" : "Sem estoque"}
-                      {brand.productCount > 0 && ` · ${brand.productCount} prod.`}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-center gap-1 border-t border-border/50 bg-muted/30 p-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={(event) => {
-                      event.stopPropagation();
+        <>
+          <p className="mb-3 text-sm text-muted-foreground">
+            {visibleBrands.length} {visibleBrands.length === 1 ? "marca" : "marcas"}
+            {searchQuery ? ` para "${searchQuery}"` : ""}
+          </p>
+          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {visibleBrands.map((brand) => {
+              const imageUrl = logoSource(brand.logo);
+              const key = normalizeBrandName(brand.brandName);
+              const isHidden = Boolean(brand.logo?.hidden_from_store);
+              return (
+                <article
+                  key={key}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => openEdit(brand)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
                       openEdit(brand);
-                    }}
-                    className="h-8 w-8 rounded-full p-0 text-muted-foreground hover:bg-background hover:text-foreground"
-                    title={brand.logo ? "Editar marca" : "Adicionar logo"}
-                    aria-label={brand.logo ? `Editar ${brand.brandName}` : `Adicionar logo de ${brand.brandName}`}
-                  >
-                    {brand.logo ? <Pencil className="h-4 w-4" /> : <Upload className="h-4 w-4" />}
-                  </Button>
-                  {brand.logo && (
+                    }
+                  }}
+                  aria-label={`Editar marca ${brand.brandName}`}
+                  className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-card transition hover:border-foreground/20 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                >
+                  <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted/40 p-4">
+                    {brand.logo && imageUrl ? (
+                      <img
+                        src={imageUrl}
+                        alt={`Logo ${brand.brandName}`}
+                        className="max-h-16 max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                        loading="lazy"
+                        onError={(event) => {
+                          (event.target as HTMLImageElement).style.display = "none";
+                        }}
+                      />
+                    ) : (
+                      <div className="grid h-12 w-12 place-items-center rounded-xl bg-background">
+                        <Tag className="h-5 w-5 text-muted-foreground/40" />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-1 flex-col gap-2 p-3">
+                    <div className="flex items-start gap-2">
+                      <h3 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-tight text-foreground">
+                        {brand.brandName}
+                      </h3>
+                      {isHidden && (
+                        <span
+                          title="Marca oculta: os produtos dela não aparecem no CRM nem na loja virtual"
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400"
+                        >
+                          <EyeOff className="h-3 w-3" />
+                          Oculta
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "h-1.5 w-1.5 rounded-full",
+                            brand.hasStock ? "bg-emerald-500" : "bg-muted-foreground/30",
+                          )}
+                        />
+                        {brand.hasStock ? "Em estoque" : "Sem estoque"}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Package className="h-3.5 w-3.5" />
+                        {brand.productCount} {brand.productCount === 1 ? "produto" : "produtos"}
+                      </span>
+                      {brand.logo ? (
+                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                          <Check className="h-3.5 w-3.5" />
+                          Logo ok
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1">
+                          <ImageIcon className="h-3.5 w-3.5" />
+                          Sem logo
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 border-t bg-muted/30 p-1.5">
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={(event) => {
                         event.stopPropagation();
-                        void handleDeleteLogo(brand);
+                        openEdit(brand);
                       }}
-                      className="h-8 w-8 rounded-full p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      title="Remover logo"
-                      aria-label={`Remover logo de ${brand.brandName}`}
-                      disabled={busy}
+                      className="h-8 flex-1 gap-1.5 text-xs"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {brand.logo ? <Pencil className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
+                      {brand.logo ? "Editar" : "Logo"}
                     </Button>
-                  )}
-                </div>
-              </article>
-            );
-          })}
-        </div>
+                    {brand.logo && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void handleDeleteLogo(brand);
+                        }}
+                        className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        title="Remover logo"
+                        aria-label={`Remover logo de ${brand.brandName}`}
+                        disabled={busy}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={(open) => (open ? setDialogOpen(true) : closeDialog())}>
-        <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto rounded-2xl p-0 sm:rounded-2xl">
-          <div className="border-b border-border/70 px-6 py-5">
+        <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto p-0">
+          <div className="border-b px-6 py-5">
             <DialogHeader>
-              <DialogTitle className="text-xl">
-                {editingBrand?.logo ? "Editar marca" : "Adicionar logo"}
-              </DialogTitle>
+              <DialogTitle>{editingBrand ? "Editar marca" : "Nova marca"}</DialogTitle>
               <DialogDescription>
                 Atualize a identidade da marca exibida na vitrine da sua loja virtual.
               </DialogDescription>
             </DialogHeader>
           </div>
 
-          <div className="grid gap-5 px-6 py-5 sm:grid-cols-[1fr_200px]">
+          <div className="grid gap-6 px-6 py-5 sm:grid-cols-[1fr_190px]">
             <div className="space-y-5">
-              <div>
-                <label htmlFor="brand-name" className="mb-2 block text-sm font-medium">
+              <div className="space-y-1.5">
+                <label htmlFor="brand-name" className="block text-sm font-medium">
                   Nome da marca
                 </label>
                 <Input
@@ -755,68 +812,49 @@ function BrandsPage() {
                   onChange={(event) => setBrandName(event.target.value)}
                   placeholder="Ex.: Nike"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Use o mesmo nome do campo "marca" cadastrado nos produtos.
+                </p>
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-medium">
-                  Fabricante ou fornecedor associado
-                </label>
-                <Select value={supplierId} onValueChange={setSupplierId}>
-                  <SelectTrigger className="h-11 rounded-xl">
-                    <SelectValue placeholder="Selecione um fornecedor" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="unlinked">Não associar</SelectItem>
-                    {suppliers.map((supplier) => (
-                      <SelectItem key={supplier.id} value={supplier.id}>
-                        {supplier.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div>
-                <label htmlFor="brand-notes" className="mb-2 block text-sm font-medium">
-                  Descrição ou observações
-                </label>
-                <Textarea
-                  id="brand-notes"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Adicione uma observação sobre esta marca"
-                  className="min-h-20 resize-none rounded-xl"
-                />
-              </div>
-
-              <div className="flex items-center justify-between rounded-xl border border-border/70 bg-secondary/20 p-4">
+              <div className="flex items-start justify-between gap-3 rounded-xl border bg-muted/30 p-4">
                 <div className="flex items-start gap-2.5">
-                  <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+                  {hiddenFromStore ? (
+                    <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+                  ) : (
+                    <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
+                  )}
                   <div>
                     <p className="text-sm font-medium">Ocultar marca e produtos</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       Oculta esta marca das pesquisas e todos os seus produtos no CRM e na loja virtual.
                     </p>
                   </div>
                 </div>
-                <Switch aria-label="Ocultar marca e produtos" checked={hiddenFromStore} onCheckedChange={(v) => setHiddenFromStore(v)} disabled={busy} />
+                <Switch
+                  aria-label="Ocultar marca e produtos"
+                  checked={hiddenFromStore}
+                  onCheckedChange={(value) => setHiddenFromStore(value)}
+                  disabled={busy}
+                />
+              </div>
+
+              <div className="flex items-start gap-2.5 rounded-xl bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
+                <Store className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                Após salvar, a imagem aparece imediatamente no card e é sincronizada com a loja virtual.
               </div>
             </div>
 
             <div className="flex flex-col items-center">
-              <label className="mb-2 w-full text-sm font-medium">Logo da marca</label>
+              <span className="mb-2 w-full text-sm font-medium">Logo da marca</span>
               <div className="relative w-full">
-                <div className="relative grid aspect-square place-items-center overflow-hidden rounded-2xl border-2 border-dashed border-border bg-secondary/30">
+                <div className="relative grid aspect-square place-items-center overflow-hidden rounded-xl border border-dashed bg-muted/30">
                   {logoUrl ? (
-                    <img
-                      src={logoUrl}
-                      alt="Preview"
-                      className="h-full w-full object-contain p-2"
-                    />
+                    <img src={logoUrl} alt="Preview" className="h-full w-full object-contain p-2" />
                   ) : (
-                    <div className="flex flex-col items-center gap-2 text-center p-4">
-                      <div className="grid h-12 w-12 place-items-center rounded-xl bg-muted">
-                        <ImageIcon className="h-6 w-6 text-muted-foreground/50" />
+                    <div className="flex flex-col items-center gap-2 p-4 text-center">
+                      <div className="grid h-10 w-10 place-items-center rounded-lg bg-background">
+                        <ImageIcon className="h-5 w-5 text-muted-foreground/50" />
                       </div>
                       <span className="text-xs text-muted-foreground">Sem logo</span>
                     </div>
@@ -827,6 +865,7 @@ function BrandsPage() {
                       onClick={() => setLogoUrl(null)}
                       className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-black/65 text-white transition hover:bg-black/80"
                       title="Remover imagem"
+                      aria-label="Remover imagem selecionada"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -842,12 +881,12 @@ function BrandsPage() {
                 <Button
                   type="button"
                   variant={logoUrl ? "outline" : "default"}
-                  className="mt-3 w-full rounded-xl"
+                  className="mt-3 w-full gap-2"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={busy}
                 >
-                  <Upload className="mr-2 h-4 w-4" />
-                  {logoUrl ? "Trocar" : "Selecionar"}
+                  <Upload className="h-4 w-4" />
+                  {logoUrl ? "Trocar imagem" : "Selecionar"}
                 </Button>
                 <p className="mt-2 text-center text-xs text-muted-foreground">
                   JPG, PNG ou WebP · máx. 5 MB
@@ -856,22 +895,23 @@ function BrandsPage() {
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-xl bg-secondary/60 mx-6 mb-5 p-4 text-sm text-muted-foreground">
-            <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
-            Após salvar, a imagem será exibida imediatamente no card e sincronizada com a loja virtual.
-          </div>
-
-          <DialogFooter className="border-t border-border/70 bg-background/70 px-6 py-4 sm:rounded-b-2xl">
+          <DialogFooter className="border-t bg-muted/20 px-6 py-4">
             <Button variant="ghost" onClick={closeDialog} disabled={busy}>
               Cancelar
             </Button>
-            <Button onClick={() => void handleSave()} disabled={busy || !brandName.trim()} className="min-w-28">
+            <Button
+              onClick={() => void handleSave()}
+              disabled={busy || !brandName.trim() || (!editingBrand && !logoUrl)}
+              className="min-w-32 gap-2"
+            >
               {busy ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Salvando
+                  <Loader2 className="h-4 w-4 animate-spin" /> Salvando
                 </>
               ) : (
-                "Salvar alterações"
+                <>
+                  <Check className="h-4 w-4" /> Salvar
+                </>
               )}
             </Button>
           </DialogFooter>
@@ -885,6 +925,47 @@ function BrandsPage() {
         onConfirm={(blob) => void handleCropConfirm(blob)}
       />
     </div>
+  );
+}
+
+function StatCard({
+  icon,
+  tone,
+  value,
+  label,
+  onClick,
+  active,
+}: {
+  icon: React.ReactNode;
+  tone: "primary" | "emerald" | "amber" | "slate";
+  value: number;
+  label: string;
+  onClick: () => void;
+  active: boolean;
+}) {
+  const tones = {
+    primary: "bg-primary/10 text-primary",
+    emerald: "bg-emerald-500/10 text-emerald-600",
+    amber: "bg-amber-500/10 text-amber-600",
+    slate: "bg-slate-500/10 text-slate-600",
+  } as const;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={cn(
+        "flex items-center gap-3 rounded-xl border bg-card p-3 text-left transition",
+        active ? "border-primary/40 bg-primary/5" : "hover:border-foreground/20 hover:bg-muted/40",
+      )}
+    >
+      <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg", tones[tone])}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block text-lg font-semibold leading-tight tabular-nums text-foreground">{value}</span>
+        <span className="block truncate text-xs text-muted-foreground">{label}</span>
+      </span>
+    </button>
   );
 }
 

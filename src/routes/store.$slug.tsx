@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus, LogIn } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,11 @@ import { useStoreCart } from "@/hooks/use-store-cart";
 import { StoreCartButton } from "@/components/store-cart-button";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
 import { StorePriceAccessDialog } from "@/components/store-price-access-dialog";
+import { StoreAuthDialog } from "@/components/store-auth-dialog";
+import {
+  fetchMyLojistaVinculo,
+  type LojistaVinculoStatus,
+} from "@/lib/distribuidor-lojistas";
 import { buildSearchOrFilter } from "@/lib/store-search-query";
 import { initialStoreFacetMode, storeFacetLabel } from "@/lib/store-facet-selection";
 import {
@@ -211,7 +216,6 @@ function StoreGate() {
 }
 
 function StorePage() {
-  const navigate = useNavigate();
   const search = Route.useSearch();
   const loaderData = Route.useLoaderData() as {
     company: { id: string; name: string; slug: string; logo_url: string | null; whatsapp_number: string | null; primary_color: string | null; accent_color: string | null; store_display_name: string | null; show_prices: boolean | null; store_default_stock_filter: "all" | "available" | null; store_enabled?: boolean | null; store_maintenance_message?: string | null; store_show_stock?: boolean | null; store_show_brand_showcase?: boolean | null; store_search_filter?: string | null; store_access_mode?: string | null; store_type?: string | null; og_image_url: string | null; og_title: string | null; og_description: string | null };
@@ -293,7 +297,8 @@ function StorePage() {
   // O visitante está com a sessão iniciada (logado) na plataforma?
   // `null` = ainda verificando; `false` = visitante anônimo.
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
-  // Modal "Acessar preços" (aberto ao clicar em "Ver preço").
+  // Modal "Acessar preços" (aberto ao clicar em "Ver preço" na loja com
+  // PREÇOS privados — fluxo legado por CNPJ).
   const [priceAccessOpen, setPriceAccessOpen] = useState(false);
   // Produto que originou a abertura do modal (o login retorna a ele).
   const [priceAccessProduct, setPriceAccessProduct] = useState<StoreProduct | null>(null);
@@ -302,13 +307,31 @@ function StorePage() {
   // Loja com PREÇOS privados (`visibilidade_precos = 'privada'`): o catálogo
   // continua visível para todos, mas o preço só chega ao navegador de quem
   // tem acesso aprovado (a máscara é aplicada no próprio banco).
+  // Modal de AUTENTICAÇÃO white-label da loja virtual: o lojista NUNCA é
+  // redirecionado para o /login institucional — o modal abre por cima da
+  // própria página da loja (produto/categoria preservados).
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [authDialogTab, setAuthDialogTab] = useState<"signin" | "signup">("signin");
+  // Produto que originou a abertura do modal (usado no texto do modal).
+  const [authDialogProduct, setAuthDialogProduct] = useState<StoreProduct | null>(null);
+  // Status do vínculo do lojista com a distribuidora (`distribuidor_lojistas`):
+  // null (sem vínculo) | 'pendente' | 'aprovado' | 'bloqueado'.
+  const [vinculoStatus, setVinculoStatus] = useState<LojistaVinculoStatus | null>(null);
   const privatePrices = priceVisibility === PRICE_VISIBILITY_PRIVATE;
+  // Vínculo do lojista com a distribuidora APROVADO — é o que libera o preço
+  // da loja privada (a máscara é aplicada no banco; aqui só espelhamos o
+  // estado para não exibir o campo de preço de quem não tem acesso).
+  const vinculoApproved = vinculoStatus === "aprovado";
+  // Situação de acesso exibida nos cards: na loja privada vale o vínculo
+  // com a distribuidora; nas demais, o pedido de acesso legado.
+  const effectiveAccess: StoreAccessStatus | null =
+    vinculoStatus ?? (privateStore ? null : myAccess);
   // Loja em MODO PRIVADO: enquanto o visitante não estiver logado com o
   // acesso liberado, o card NÃO mostra o campo de quantidade nem o botão
   // de adicionar (esses aparecem apenas depois do login/aprovação).
   const purchaseLocked =
-    (privatePrices && myAccess !== "aprovado") ||
-    (privateStore && privateAccess !== true);
+    (privatePrices && effectiveAccess !== "aprovado") ||
+    (privateStore && privateAccess !== true && !vinculoApproved);
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
     shareStock === "available"
       ? "available"
@@ -331,8 +354,6 @@ function StorePage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
-  // Convite para entrar/criar conta (loja privada) ao clicar em "Ver preço".
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   // Pedido de permissão ao dono da loja (quando o preço ainda não foi
   // liberado para a conta do visitante).
   const [accessRequestOpen, setAccessRequestOpen] = useState(false);
@@ -370,7 +391,7 @@ function StorePage() {
   useEffect(() => {
     const catalogAllowed =
       (restricted && accessGranted === true) ||
-      (!restricted && privateStore && privateAccess === true) ||
+      (!restricted && privateStore && (privateAccess === true || vinculoApproved)) ||
       (!restricted && !privateStore && privatePrices);
     if (!catalogAllowed) return;
     let cancelled = false;
@@ -410,6 +431,7 @@ function StorePage() {
     privatePrices,
     accessGranted,
     privateAccess,
+    vinculoApproved,
     myAccess,
     stockFilter,
     company.id,
@@ -440,6 +462,7 @@ function StorePage() {
           setAccessGranted(restricted ? false : true);
           setPrivateAccess(privateStore ? false : true);
           setMyAccess(null);
+          setVinculoStatus(null);
           return;
         }
 
@@ -447,6 +470,12 @@ function StorePage() {
         // ('pendente' | 'aprovado' | 'recusado' | 'bloqueado' | null).
         const accessStatus = await fetchMyStoreAccess(supabase, company.id);
         if (!cancelled) setMyAccess(accessStatus);
+
+        // Vínculo do lojista com a distribuidora (`distribuidor_lojistas`):
+        // é o que libera o preço da LOJA PRIVADA. Tolerante: se a RPC ainda
+        // não existe no banco, o estado fica neutro (sem liberar preço).
+        const vinculo = await fetchMyLojistaVinculo(supabase, company.id);
+        if (!cancelled) setVinculoStatus(vinculo);
         const { data: isMember } = await supabase.rpc("b2b_is_distributor_member", {
           p_company_id: company.id,
         });
@@ -540,10 +569,11 @@ function StorePage() {
     const patch = (list: StoreProduct[] | null) => list?.map((product) => {
       const row = updates.get(product.id);
       if (!row) return product;
-      // Na loja com PREÇOS privados o preço não vem do realtime: quem não
-      // tem acesso aprovado jamais recebe o valor (nem pela lista em tempo
-      // real). O preço liberado é sempre o que o banco devolve.
-      if (privatePrices) {
+      // Na loja com PREÇOS privados (ou na loja PRIVADA) o preço não vem do
+      // realtime: quem não tem acesso aprovado jamais recebe o valor (nem
+      // pela lista em tempo real). O preço liberado é sempre o que o banco
+      // devolve (catálogo mascarado / RPC de preços protegidos).
+      if (privatePrices || privateStore) {
         const { price: _masked, ...rest } = row as any;
         return { ...product, ...rest } as StoreProduct;
       }
@@ -790,7 +820,7 @@ function StorePage() {
   // Na loja com PREÇOS privados, quem não tem acesso aprovado não tem
   // preço nenhum — nem no card, nem no carrinho.
   const priceFor = (p: StoreProduct): number | null => {
-    if (privatePrices && myAccess !== "aprovado") return null;
+    if (privatePrices && effectiveAccess !== "aprovado") return null;
     return protectedPrices[p.id] ?? (p.price == null ? null : Number(p.price));
   };
 
@@ -801,7 +831,12 @@ function StorePage() {
   const showPriceFor = (p: StoreProduct): boolean => {
     if (hidePrice) return false;
     if (privatePrices) {
-      if (myAccess !== "aprovado") return false;
+      if (effectiveAccess !== "aprovado") return false;
+      return p.price != null || protectedPrices[p.id] != null;
+    }
+    if (privateStore) {
+      // Loja privada: o preço só é exibido se o BANCO o entregou (vínculo
+      // aprovado) — nunca há preço "de tabela" no navegador.
       return p.price != null || protectedPrices[p.id] != null;
     }
     return storePriceVisibility({
@@ -809,7 +844,7 @@ function StorePage() {
       hiddenByVisitor: hidePrice,
       protectedPrice: protectedPrices[p.id],
       privateStore,
-      privateAccess: privateAccess === true,
+      privateAccess: privateAccess === true || vinculoApproved,
     }).showPrice;
   };
 
@@ -822,7 +857,7 @@ function StorePage() {
       : storePriceAccessState({
           priceVisible: showPriceFor(p),
           privatePrices,
-          access: myAccess,
+          access: effectiveAccess,
         });
 
   // Preço bloqueado para este visitante: a distribuidora não publica preços
@@ -836,7 +871,7 @@ function StorePage() {
       hiddenByVisitor: hidePrice,
       protectedPrice: protectedPrices[p.id],
       privateStore,
-      privateAccess: privateAccess === true,
+      privateAccess: privateAccess === true || vinculoApproved,
     }).priceLocked;
 
   // Retorno do login (Google ou e-mail/senha): o modal volta a abrir no
@@ -851,9 +886,17 @@ function StorePage() {
       (results ?? []).find((p) => p.id === target);
     if (!product) return;
     deepLinkHandledRef.current = target;
+    if (privateStore) {
+      // Loja privada: o modal white-label abre por cima da página (o
+      // visitante continua no produto compartilhado).
+      setAuthDialogProduct(product);
+      setAuthDialogTab("signin");
+      setAuthDialogOpen(true);
+      return;
+    }
     setPriceAccessProduct(product);
     setPriceAccessOpen(true);
-  }, [search.produto, catalogProducts, featured, results]);
+  }, [search.produto, catalogProducts, featured, results, privateStore]);
 
   // Rola a página até o produto que originou o acesso aos preços.
   useEffect(() => {
@@ -869,12 +912,38 @@ function StorePage() {
     setMyAccess(status);
   };
 
+  // Abre o modal de autenticação white-label da loja (nunca navega para
+  // o /login institucional: o lojista permanece na página da loja).
+  const openAuthDialog = (tab: "signin" | "signup" = "signin") => {
+    setAuthDialogTab(tab);
+    setAuthDialogOpen(true);
+  };
+
+  // Pós-login aprovado: fecha o modal e REIDRATA os preços da vitrine atual,
+  // sem tirar o lojista da página (nem da categoria/produto).
+  const rehydratePrices = async () => {
+    const [accessStatus, vinculo] = await Promise.all([
+      fetchMyStoreAccess(supabase, company.id),
+      fetchMyLojistaVinculo(supabase, company.id),
+    ]);
+    setMyAccess(accessStatus);
+    setVinculoStatus(vinculo);
+    setPriceRefreshKey((key) => key + 1);
+  };
+
   // "Ver preço": na loja com preços privados, abre o modal "Acessar preços"
   // (conteúdo vem no próximo passo). Nas demais lojas, sem sessão → convite
   // para ENTRAR ou CRIAR CONTA (com retorno à loja). Com sessão → o preço é
   // buscado no BACKEND (RPC b2b_store_prices); o navegador nunca recebe o
   // preço de outro lojista.
   const revealPrice = async (p: StoreProduct) => {
+    if (privateStore) {
+      // Loja PRIVADA: o modal white-label de autenticação abre por cima da
+      // própria página — nunca há redirecionamento para o /login.
+      setAuthDialogProduct(p);
+      openAuthDialog("signin");
+      return;
+    }
     if (privatePrices) {
       setPriceAccessProduct(p);
       setPriceAccessOpen(true);
@@ -883,15 +952,10 @@ function StorePage() {
     try {
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData?.session) {
-        if (privateStore) {
-          // Loja privada: o visitante escolhe entre entrar e criar conta.
-          setLoginPromptOpen(true);
-          return;
-        }
-        toast.info("Entre para ver os preços", {
-          description: `Faça login (ou crie sua conta) para ver o preço de ${p.name}.`,
-        });
-        void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } });
+        // Loja virtual: o visitante NUNCA é redirecionado para o /login
+        // institucional — o modal de autenticação white-label abre por cima
+        // da própria página (produto/categoria preservados).
+        openAuthDialog("signin");
         return;
       }
       // Loja privada: garante o cadastro de lojista (idempotente) para o
@@ -1082,7 +1146,10 @@ function StorePage() {
                     ? "border-white/40 bg-white/10 text-white hover:bg-white/20"
                     : "bg-transparent",
                 )}
-                onClick={() => void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } })}
+                onClick={() => {
+                  setAuthDialogProduct(null);
+                  openAuthDialog("signin");
+                }}
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Faça seu login
@@ -1103,9 +1170,9 @@ function StorePage() {
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
             <span>
               <strong className="font-semibold text-foreground">Loja privada:</strong> o catálogo de{" "}
-              {displayName} fica visível para todos, mas os preços só aparecem para quem entra na
-              conta — clique em <strong>“Ver preço”</strong> para entrar, criar a sua conta ou pedir
-              permissão ao dono da loja.
+              {displayName} fica visível para todos, mas os preços só aparecem para quem tem o
+              acesso aprovado pela distribuidora — clique em <strong>“Ver preço”</strong> para entrar
+              na sua conta ou solicitar o acesso.
             </span>
           </p>
         )}
@@ -1133,7 +1200,10 @@ function StorePage() {
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } })}
+                  onClick={() => {
+                    setAuthDialogProduct(null);
+                    openAuthDialog("signin");
+                  }}
                 >
                   Entrar
                 </Button>
@@ -1141,12 +1211,10 @@ function StorePage() {
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() =>
-                    void navigate({
-                      to: "/auth",
-                      search: { redirect: `/store/${company.slug}`, mode: "signup" },
-                    })
-                  }
+                  onClick={() => {
+                    setAuthDialogProduct(null);
+                    openAuthDialog("signup");
+                  }}
                 >
                   Criar conta
                 </Button>
@@ -1454,42 +1522,21 @@ function StorePage() {
         )}
       </main>
 
-      <Dialog open={loginPromptOpen} onOpenChange={setLoginPromptOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Loja privada: entre para ver os preços</DialogTitle>
-            <DialogDescription>
-              Os preços desta loja são liberados para quem tem conta na plataforma. Entre com a sua
-              conta ou crie uma conta de lojista — depois de entrar, os preços aparecem aqui. Se a
-              sua conta ainda não tiver acesso, você pode pedir a permissão ao dono da loja.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              onClick={() => {
-                setLoginPromptOpen(false);
-                void navigate({ to: "/auth", search: { redirect: `/store/${company.slug}` } });
-              }}
-            >
-              Entrar
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setLoginPromptOpen(false);
-                void navigate({
-                  to: "/auth",
-                  search: { redirect: `/store/${company.slug}`, mode: "signup" },
-                });
-              }}
-            >
-              Criar conta
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Modal de AUTENTICAÇÃO white-label da loja virtual: abre POR CIMA da
+          página da loja (nunca redireciona para o /login institucional) e
+          mostra apenas a identidade da distribuidora (logo, nome e cor). */}
+      <StoreAuthDialog
+        open={authDialogOpen}
+        onOpenChange={setAuthDialogOpen}
+        companyId={company.id}
+        companyName={displayName}
+        slug={company.slug}
+        logoUrl={company.logo_url}
+        primaryColor={primary}
+        initialTab={authDialogTab}
+        productName={authDialogProduct?.name ?? null}
+        onApproved={rehydratePrices}
+      />
 
       <Dialog open={accessRequestOpen} onOpenChange={setAccessRequestOpen}>
         <DialogContent>

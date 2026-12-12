@@ -47,8 +47,8 @@ function ContactsPage() {
       ? [
           {
             to: "/app/$slug/solicitacoes",
-            label: "Solicitações de acesso",
-            desc: "Analise os pedidos de acesso dos lojistas à sua loja.",
+            label: "Lojistas / Solicitações de acesso",
+            desc: "Analise os lojistas vinculados e aprove os pedidos de acesso à sua loja.",
             icon: ClipboardList,
             badge: false,
           },

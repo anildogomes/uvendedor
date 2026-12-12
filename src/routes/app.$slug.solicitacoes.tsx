@@ -37,6 +37,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DistribuidorLojistasTable } from "@/components/distribuidor-lojistas-table";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/app/$slug/solicitacoes")({
@@ -167,6 +169,10 @@ function AccessRequestsPage() {
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
 
+  // Aba ativa: "lojistas" (vínculos da distribuidora) ou "pedidos"
+  // (fila legada de solicitações de acesso).
+  const [tab, setTab] = useState<"lojistas" | "pedidos">("lojistas");
+
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 350);
     return () => clearTimeout(timer);
@@ -201,10 +207,11 @@ function AccessRequestsPage() {
 
   useEffect(() => {
     if (!currentCompanyId) return;
+    if (tab !== "pedidos") return;
     if (!isOwner && !permReady) return;
     if (!isOwner && !canManage) return;
     void load();
-  }, [currentCompanyId, isOwner, canManage, permReady, load]);
+  }, [currentCompanyId, isOwner, canManage, permReady, load, tab]);
 
   const openHistory = useCallback(async (row: AccessRequestRow) => {
     setHistoryFor(row);
@@ -277,6 +284,21 @@ function AccessRequestsPage() {
         </Link>
       </Button>
 
+      <Tabs value={tab} onValueChange={(value) => setTab(value as "lojistas" | "pedidos")}>
+        <TabsList className="grid w-full grid-cols-2 sm:w-auto sm:inline-flex">
+          <TabsTrigger value="lojistas">Lojistas / Solicitações de Acesso</TabsTrigger>
+          <TabsTrigger value="pedidos">Pedidos de acesso</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="lojistas" className="mt-4">
+          {currentCompanyId ? (
+            <DistribuidorLojistasTable companyId={currentCompanyId} />
+          ) : (
+            <p className="text-sm text-muted-foreground">Carregando a empresa…</p>
+          )}
+        </TabsContent>
+
+        <TabsContent value="pedidos" className="mt-4 space-y-6">
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
@@ -490,6 +512,9 @@ function AccessRequestsPage() {
           </div>
         </div>
       )}
+
+        </TabsContent>
+      </Tabs>
 
       {/* Diálogo de decisão — a justificativa é obrigatória em reject/block/reactivate. */}
       <Dialog open={!!dialog} onOpenChange={(open) => { if (!open) setDialog(null); }}>

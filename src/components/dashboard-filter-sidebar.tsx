@@ -88,18 +88,6 @@ export function DashboardFilterSidebar({
         </header>
 
         <div id="dashboard-sidebar-conditions">
-          <ConditionRow id="dashboard-view-mode" label="Visualização">
-            <SegmentedControl
-              ariaLabel="Visualização"
-              value={viewMode}
-              onChange={onViewModeChange}
-              options={[
-                { value: "grid", label: "Grade", icon: <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> },
-                { value: "list", label: "Lista", icon: <List className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> },
-              ]}
-            />
-          </ConditionRow>
-
           <ConditionRow id="dashboard-price-list" label="Lista de preços">
             <Select value={priceList ?? "__none"} onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}>
               <SelectTrigger id="dashboard-price-list" className={filterTriggerClass}>
@@ -114,6 +102,18 @@ export function DashboardFilterSidebar({
                 ))}
               </SelectContent>
             </Select>
+          </ConditionRow>
+
+          <ConditionRow id="dashboard-view-mode" label="Visualização">
+            <SegmentedControl
+              ariaLabel="Visualização"
+              value={viewMode}
+              onChange={onViewModeChange}
+              options={[
+                { value: "grid", label: "Grade", icon: <LayoutGrid className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> },
+                { value: "list", label: "Lista", icon: <List className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" /> },
+              ]}
+            />
           </ConditionRow>
 
           <ConditionRow id="dashboard-availability" label="Estoque">

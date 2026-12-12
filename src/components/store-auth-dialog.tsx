@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +22,8 @@ import {
   solicitarLojistaVinculo,
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
+import { submitStoreAccessRequest } from "@/lib/store-access-request";
+import { translateAuthError, useStoreSignup } from "@/hooks/use-store-signup";
 
 export type StoreAuthDialogProps = {
   open: boolean;
@@ -65,7 +67,6 @@ export function StoreAuthDialog({
   onOpenChange,
   companyId,
   companyName,
-  slug,
   logoUrl,
   primaryColor,
   initialTab = "signin",
@@ -77,6 +78,7 @@ export function StoreAuthDialog({
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const signup = useStoreSignup();
   const [vinculo, setVinculo] = useState<LojistaVinculoStatus | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "erro" | "ok" | "info"; texto: string } | null>(null);
   const [form, setForm] = useState({
@@ -129,8 +131,6 @@ export function StoreAuthDialog({
     };
   }, [open, signedIn, companyId]);
 
-  const returnTarget = useMemo(() => `/store/${slug}`, [slug]);
-
   const handleApproved = async () => {
     onOpenChange(false);
     await onApproved?.();
@@ -148,10 +148,7 @@ export function StoreAuthDialog({
     if (error) {
       setFeedback({
         tipo: "erro",
-        texto:
-          error.message.toLowerCase().includes("invalid")
-            ? "E-mail ou senha incorretos. Confira os dados e tente novamente."
-            : error.message,
+        texto: translateAuthError(error.message),
       });
       return;
     }
@@ -202,20 +199,17 @@ export function StoreAuthDialog({
       // 1) Garante a conta de usuário (idempotente).
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData?.session) {
-        const { data, error } = await supabase.auth.signUp({
+        const result = await signup({
           email: form.email.trim(),
           password: form.senha,
-          options: {
-            data: { name: form.responsavel.trim() },
-            emailRedirectTo: `${window.location.origin}${returnTarget}`,
-          },
+          name: form.responsavel.trim(),
         });
-        if (error) {
+        if (!result.ok) {
           setSubmitting(false);
-          setFeedback({ tipo: "erro", texto: error.message });
+          setFeedback({ tipo: "erro", texto: result.mensagem });
           return;
         }
-        if (!data.session) {
+        if (!result.session) {
           setSubmitting(false);
           setFeedback({
             tipo: "ok",
@@ -235,6 +229,30 @@ export function StoreAuthDialog({
       });
       setSubmitting(false);
       if (!outcome.ok) {
+        // A estrutura de vínculos ainda não está disponível neste banco:
+        // usa a fila de pedidos de acesso por CNPJ (já aplicada).
+        if (outcome.indisponivel) {
+          const fallback = await submitStoreAccessRequest(supabase, {
+            companyId,
+            cnpj: form.cnpj,
+            razaoSocial: form.loja.trim(),
+            nomeContato: form.responsavel.trim(),
+            email: form.email.trim(),
+            telefone: form.telefone.trim(),
+          });
+          if (!fallback.ok) {
+            setFeedback({ tipo: "erro", texto: fallback.mensagem });
+            return;
+          }
+          setVinculo("pendente");
+          setFeedback({
+            tipo: "ok",
+            texto:
+              "Pedido de acesso enviado! A distribuidora vai analisar o seu cadastro e, assim que aprovar, os preços aparecem nesta mesma página.",
+          });
+          toast.success("Pedido de acesso enviado");
+          return;
+        }
         setFeedback({ tipo: "erro", texto: outcome.mensagem });
         return;
       }

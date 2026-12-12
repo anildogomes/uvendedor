@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import {
-  Save, Upload, X, Trash2, Loader2, AlertTriangle,
-  User, Building2, Shield, Users,
+  AlertTriangle, Building2, Camera, ChevronRight, Image as ImageIcon, Loader2,
+  MessageCircle, Save, Shield, Trash2, Upload, User, Users, X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,6 +69,33 @@ function fileToResizedDataUrl(file: File): Promise<string> {
 type EntityType = "PF" | "PJ";
 type Section = "perfil" | "empresa" | "usuarios" | "seguranca";
 
+type CompanyForm = {
+  name: string;
+  slug: string;
+  whatsapp_number: string;
+  logo_url: string;
+  entity_type: EntityType;
+  tax_id: string;
+  legal_name: string;
+};
+
+const EMPTY_COMPANY: CompanyForm = {
+  name: "",
+  slug: "",
+  whatsapp_number: "",
+  logo_url: "",
+  entity_type: "PF",
+  tax_id: "",
+  legal_name: "",
+};
+
+const SECTION_META: { id: Section; label: string; icon: typeof User; hint: string }[] = [
+  { id: "perfil", label: "Perfil", icon: User, hint: "Seus dados e sua foto" },
+  { id: "empresa", label: "Empresa", icon: Building2, hint: "Dados fiscais e loja" },
+  { id: "usuarios", label: "Usuários", icon: Users, hint: "Equipe e permissões" },
+  { id: "seguranca", label: "Segurança", icon: Shield, hint: "Zona de perigo" },
+];
+
 function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
   const navigate = useNavigate();
@@ -87,15 +114,9 @@ function SettingsPage() {
     user?.identities?.some((i) => i.provider === "google") === true;
 
   const [ownerName, setOwnerName] = useState("");
-  const [form, setForm] = useState({
-    name: "",
-    slug: "",
-    whatsapp_number: "",
-    logo_url: "",
-    entity_type: "PF" as EntityType,
-    tax_id: "",
-    legal_name: "",
-  });
+  const [baselineOwnerName, setBaselineOwnerName] = useState("");
+  const [form, setForm] = useState<CompanyForm>(EMPTY_COMPANY);
+  const [baseline, setBaseline] = useState<CompanyForm>(EMPTY_COMPANY);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -109,7 +130,7 @@ function SettingsPage() {
         if (error) throw new Error("Não foi possível carregar os dados da empresa.");
         if (data) {
           const et = (data.entity_type as EntityType | null) ?? "PF";
-          setForm({
+          const next: CompanyForm = {
             name: data.name ?? "",
             slug: data.slug ?? "",
             whatsapp_number: data.whatsapp_number ?? "",
@@ -117,7 +138,9 @@ function SettingsPage() {
             entity_type: et,
             tax_id: legal.tax_id ? (et === "PF" ? maskCPF(legal.tax_id) : maskCNPJ(legal.tax_id)) : "",
             legal_name: legal.legal_name ?? "",
-          });
+          };
+          setForm(next);
+          setBaseline(next);
         }
         setLoading(false);
       }).catch(() => { if (!cancelled) toast.error("Não foi possível carregar os dados da empresa."); })
@@ -127,12 +150,20 @@ function SettingsPage() {
 
   useEffect(() => {
     setOwnerName(profile?.name ?? "");
+    setBaselineOwnerName(profile?.name ?? "");
   }, [profile?.name]);
 
-  const update = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+  const update = (k: keyof CompanyForm) => (e: ChangeEvent<HTMLInputElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  const onPickLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const profileDirty = ownerName.trim() !== baselineOwnerName.trim();
+  const companyDirty = useMemo(
+    () => (Object.keys(form) as (keyof CompanyForm)[]).some((k) => form[k] !== baseline[k]),
+    [form, baseline],
+  );
+  const dirty = profileDirty || companyDirty;
+
+  const onPickLogo = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
@@ -152,7 +183,7 @@ function SettingsPage() {
     }
   };
 
-  const onPickAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onPickAvatar = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !profile) return;
@@ -171,157 +202,213 @@ function SettingsPage() {
     }
   };
 
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!currentCompanyId || !profile) return;
+  const saveProfile = async () => {
+    if (!profile) return false;
+    if (!ownerName.trim()) { toast.error("Informe o nome do proprietário"); return false; }
+    const { error } = await supabase.from("profiles").update({ name: ownerName.trim() }).eq("id", profile.id);
+    if (error) { toast.error("Não foi possível salvar as alterações."); return false; }
+    setBaselineOwnerName(ownerName.trim());
+    return true;
+  };
+
+  const saveCompany = async () => {
+    if (!currentCompanyId) return false;
     const digits = onlyDigits(form.tax_id);
     if (digits && (form.entity_type === "PF" ? digits.length !== 11 : digits.length !== 14)) {
-      return toast.error(form.entity_type === "PF" ? "CPF inválido" : "CNPJ inválido");
+      toast.error(form.entity_type === "PF" ? "CPF inválido" : "CNPJ inválido");
+      return false;
     }
     if (form.entity_type === "PJ" && !form.legal_name.trim()) {
-      return toast.error("Informe a razão social");
+      toast.error("Informe a razão social");
+      return false;
     }
-    if (!ownerName.trim()) return toast.error("Informe o nome do proprietário");
+    if (!form.name.trim()) { toast.error("Informe o nome fantasia"); return false; }
+    const { error } = await supabase.from("companies").update({
+      name: form.name,
+      slug: form.slug,
+      whatsapp_number: form.whatsapp_number || null,
+      logo_url: form.logo_url || null,
+      entity_type: form.entity_type,
+      tax_id: digits || null,
+      legal_name: form.entity_type === "PJ" ? form.legal_name.trim() : null,
+    }).eq("id", currentCompanyId);
+    if (error) { toast.error("Não foi possível salvar as alterações."); return false; }
+    setBaseline({ ...form });
+    return true;
+  };
 
+  const handleSave = async () => {
     setBusy(true);
-    const [{ error: pErr }, { error: cErr }] = await Promise.all([
-      supabase.from("profiles").update({ name: ownerName.trim() }).eq("id", profile.id),
-      supabase.from("companies").update({
-        name: form.name,
-        slug: form.slug,
-        whatsapp_number: form.whatsapp_number || null,
-        logo_url: form.logo_url || null,
-        entity_type: form.entity_type,
-        tax_id: digits || null,
-        legal_name: form.entity_type === "PJ" ? form.legal_name.trim() : null,
-      }).eq("id", currentCompanyId),
-    ]);
-    setBusy(false);
-    if (pErr || cErr) return toast.error("Não foi possível salvar as alterações.");
-    toast.success("Alterações salvas");
-    await refresh();
-    if (form.slug && form.slug !== slug) {
-      navigate({ to: "/app/$slug/settings", params: { slug: form.slug }, replace: true });
+    let ok = true;
+    try {
+      if (profileDirty) ok = (await saveProfile()) && ok;
+      if (companyDirty) ok = (await saveCompany()) && ok;
+      if (!ok) return;
+      toast.success("Alterações salvas");
+      await refresh();
+      if (form.slug && form.slug !== slug) {
+        navigate({ to: "/app/$slug/settings", params: { slug: form.slug }, replace: true });
+      }
+    } finally {
+      setBusy(false);
     }
+  };
+
+  const handleDiscard = () => {
+    setOwnerName(baselineOwnerName);
+    setForm({ ...baseline });
+    toast.info("Alterações descartadas");
   };
 
   if (!isOwner) {
     return <div className="px-6 py-10 text-muted-foreground">Apenas o proprietário pode acessar as configurações.</div>;
   }
-  if (loading) return <div className="px-6 py-10 text-muted-foreground">Carregando...</div>;
-
-  const sideItems: { id: Section; label: string; icon: typeof User }[] = [
-    { id: "perfil", label: "Perfil", icon: User },
-    { id: "empresa", label: "Empresa", icon: Building2 },
-    { id: "usuarios", label: "Usuários", icon: Users },
-    { id: "seguranca", label: "Zona de Perigo", icon: Shield },
-  ];
+  if (loading) {
+    return (
+      <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+        <div className="h-7 w-48 animate-pulse rounded bg-muted" />
+        <div className="mt-6 h-24 animate-pulse rounded-lg bg-muted" />
+        <div className="mt-4 h-64 animate-pulse rounded-lg bg-muted" />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] gap-0">
-      {/* Sidebar */}
-      <aside className="w-56 shrink-0 border-r border-border bg-background px-2 py-6">
-        <nav className="flex flex-col gap-1">
-          {sideItems.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              onClick={() => setSection(id)}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
-                section === id
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              {label}
-            </button>
-          ))}
-        </nav>
-      </aside>
+    <div className="mx-auto w-full max-w-3xl px-4 pb-32 pt-6 sm:px-6">
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold">Configurações</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Ajuste seu perfil, os dados da empresa e o acesso da equipe.
+        </p>
+      </header>
 
-      {/* Content */}
-      <main className="flex-1 overflow-auto px-6 py-6">
-        <div className="mx-auto max-w-2xl">
-          {section === "usuarios" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-semibold">Usuários</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Gerencie membros, funções, permissões e convites da equipe.</p>
-              </div>
-              <Link
-                to="/app/$slug/team"
-                params={{ slug }}
-                className="flex items-center gap-3 rounded-xl border border-border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
+      {/* Navegação por seções */}
+      <nav aria-label="Seções das configurações" className="mb-6">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {SECTION_META.map(({ id, label, icon: Icon, hint }) => {
+            const active = section === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setSection(id)}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex min-w-max items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition",
+                  active
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
               >
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <p className="font-medium">Ir para Usuários</p>
-                  <p className="text-xs text-muted-foreground">Membros, cargos, lista de permissões e convites pendentes.</p>
-                </div>
-              </Link>
-            </div>
-          )}
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="leading-tight">
+                  <span className="block">{label}</span>
+                  <span className="hidden text-[11px] font-normal opacity-80 sm:block">{hint}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
 
-          {section === "perfil" && (
-            <form onSubmit={save} className="space-y-6">
-              <div>
-                <h2 className="text-xl font-semibold">Perfil</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Dados do proprietário da conta.</p>
-              </div>
+      {section === "perfil" && (
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <div className="border-b px-4 py-3">
+            <h2 className="text-base font-semibold">Perfil do proprietário</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">Como você aparece para a equipe e nos pedidos.</p>
+          </div>
 
-              {!isGoogleUser && (
-                <div className="space-y-1.5">
-                  <Label>Foto de perfil</Label>
-                  <div className="flex items-center gap-4">
-                    <div className="grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted/30">
-                      {profile?.avatar_url ? (
-                        <img src={profile.avatar_url} alt="Avatar" className="h-full w-full object-cover" />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">Sem foto</span>
-                      )}
-                    </div>
-                    <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={onPickAvatar} />
-                    <Button type="button" variant="outline" onClick={() => avatarRef.current?.click()} disabled={avatarBusy} className="gap-2">
-                      <Upload className="h-4 w-4" /> {avatarBusy ? "Enviando..." : profile?.avatar_url ? "Trocar foto" : "Adicionar foto"}
+          <div className="divide-y">
+            {!isGoogleUser && (
+              <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center">
+                <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-full border bg-muted/40">
+                  {profile?.avatar_url ? (
+                    <img src={profile.avatar_url} alt="Foto de perfil" className="h-full w-full object-cover" />
+                  ) : (
+                    <Camera className="h-7 w-7 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">Foto de perfil</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">PNG ou JPG. A imagem é redimensionada automaticamente.</p>
+                  <input ref={avatarRef} type="file" accept="image/*" className="hidden" onChange={onPickAvatar} />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => avatarRef.current?.click()} disabled={avatarBusy} className="gap-2">
+                      {avatarBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {avatarBusy ? "Enviando..." : profile?.avatar_url ? "Trocar foto" : "Adicionar foto"}
                     </Button>
+                    {profile?.avatar_url && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="gap-2 text-muted-foreground"
+                        onClick={async () => {
+                          if (!profile) return;
+                          setAvatarBusy(true);
+                          const { error } = await supabase.from("profiles").update({ avatar_url: null }).eq("id", profile.id);
+                          setAvatarBusy(false);
+                          if (error) toast.error("Não foi possível remover a foto");
+                          else { await refresh(); toast.success("Foto removida"); }
+                        }}
+                      >
+                        <X className="h-4 w-4" /> Remover
+                      </Button>
+                    )}
                   </div>
                 </div>
+              </div>
+            )}
+
+            <div className="px-4 py-4">
+              <Label htmlFor="ownerName" className="text-sm font-medium">Nome completo</Label>
+              <Input
+                id="ownerName"
+                className="mt-2"
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="Seu nome completo"
+              />
+              {isGoogleUser ? (
+                <p className="mt-1.5 text-xs text-muted-foreground">Substitui o nome vindo da conta Google.</p>
+              ) : (
+                <p className="mt-1.5 text-xs text-muted-foreground">Usado em pedidos, etiquetas e mensagens da equipe.</p>
               )}
+            </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="ownerName">Nome completo</Label>
-                <Input id="ownerName" value={ownerName} onChange={(e) => setOwnerName(e.target.value)} required />
-                {isGoogleUser && <p className="text-xs text-muted-foreground">Substitui o nome vindo da conta Google.</p>}
+            <div className="flex items-center justify-between gap-4 px-4 py-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">E-mail</p>
+                <p className="mt-0.5 truncate text-xs text-muted-foreground">{profile?.email ?? "—"}</p>
               </div>
+              <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                Gerenciado pelo login
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
 
-              <div className="flex justify-end border-t pt-4">
-                <Button type="submit" disabled={busy} className="gap-2">
-                  <Save className="h-4 w-4" /> {busy ? "Salvando..." : "Salvar"}
-                </Button>
-              </div>
-            </form>
-          )}
+      {section === "empresa" && (
+        <section className="space-y-4">
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <div className="border-b px-4 py-3">
+              <h2 className="text-base font-semibold">Dados fiscais</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">Emitidos nas notas e nos documentos do negócio.</p>
+            </div>
 
-          {section === "empresa" && (
-            <form onSubmit={save} className="space-y-6">
-              <div>
-                <h2 className="text-xl font-semibold">Empresa</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Dados fiscais e identificação do negócio.</p>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Tipo de pessoa</Label>
-                <div className="grid grid-cols-2 gap-2">
+            <div className="divide-y">
+              <div className="px-4 py-4">
+                <Label className="text-sm font-medium">Tipo de pessoa</Label>
+                <div className="mt-2 grid grid-cols-2 gap-2">
                   {(["PF", "PJ"] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, entity_type: t, tax_id: "" }))}
+                      aria-pressed={form.entity_type === t}
                       className={cn(
-                        "h-10 rounded-md border text-sm font-medium transition",
+                        "h-10 rounded-lg border text-sm font-medium transition",
                         form.entity_type === t
                           ? "border-primary bg-primary/10 text-primary"
                           : "border-border bg-background text-muted-foreground hover:bg-accent",
@@ -333,10 +420,12 @@ function SettingsPage() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>{form.entity_type === "PF" ? "CPF" : "CNPJ"}</Label>
+              <div className="px-4 py-4">
+                <Label htmlFor="taxId" className="text-sm font-medium">{form.entity_type === "PF" ? "CPF" : "CNPJ"}</Label>
                 <Input
+                  id="taxId"
                   inputMode="numeric"
+                  className="mt-2"
                   value={form.tax_id}
                   onChange={(e) =>
                     setForm((f) => ({
@@ -349,82 +438,163 @@ function SettingsPage() {
               </div>
 
               {form.entity_type === "PJ" && (
-                <div className="space-y-1.5">
-                  <Label htmlFor="legalName">Razão social</Label>
-                  <Input id="legalName" value={form.legal_name} onChange={update("legal_name")} required />
+                <div className="px-4 py-4">
+                  <Label htmlFor="legalName" className="text-sm font-medium">Razão social</Label>
+                  <Input
+                    id="legalName"
+                    className="mt-2"
+                    value={form.legal_name}
+                    onChange={update("legal_name")}
+                    placeholder="Razão social da empresa"
+                  />
                 </div>
               )}
+            </div>
+          </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="name">Nome fantasia</Label>
-                <Input id="name" value={form.name} onChange={update("name")} required />
-                <p className="text-xs text-muted-foreground">Aparece como nome do negócio no menu lateral.</p>
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <div className="border-b px-4 py-3">
+              <h2 className="text-base font-semibold">Loja</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">Como sua empresa aparece no sistema e para os clientes.</p>
+            </div>
+
+            <div className="divide-y">
+              <div className="px-4 py-4">
+                <Label htmlFor="name" className="text-sm font-medium">Nome fantasia</Label>
+                <Input
+                  id="name"
+                  className="mt-2"
+                  value={form.name}
+                  onChange={update("name")}
+                  placeholder="Nome exibido aos clientes"
+                />
+                <p className="mt-1.5 text-xs text-muted-foreground">Aparece como nome do negócio no menu lateral.</p>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>URL da loja</Label>
-                <div className="flex overflow-hidden rounded-md border border-input">
+              <div className="px-4 py-4">
+                <Label htmlFor="slug" className="text-sm font-medium">URL da loja</Label>
+                <div className="mt-2 flex overflow-hidden rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background">
                   <span className="flex items-center bg-muted px-3 text-sm text-muted-foreground">/store/</span>
                   <input
+                    id="slug"
                     value={form.slug}
                     onChange={(e) => setForm((f) => ({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "") }))}
-                    className="flex-1 bg-background px-3 py-2 text-sm outline-none"
+                    className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none"
                     placeholder="minha-loja"
                   />
                 </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  Slug atual: <span className="font-mono">/{slug}</span>
+                </p>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="whatsapp">WhatsApp da loja</Label>
-                <Input id="whatsapp" value={form.whatsapp_number} onChange={update("whatsapp_number")} placeholder="(11) 99999-9999" />
-                <p className="text-xs text-muted-foreground">Usado nos pedidos e na loja pública.</p>
+              <div className="px-4 py-4">
+                <Label htmlFor="whatsapp" className="text-sm font-medium">WhatsApp da loja</Label>
+                <div className="relative mt-2">
+                  <MessageCircle className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="whatsapp"
+                    className="pl-9"
+                    value={form.whatsapp_number}
+                    onChange={update("whatsapp_number")}
+                    placeholder="(11) 99999-9999"
+                  />
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">Usado nos pedidos e na loja pública.</p>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Logo</Label>
-                <div className="flex items-center gap-4">
-                  <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl border border-dashed border-input bg-muted/30">
-                    {form.logo_url ? (
-                      <img src={form.logo_url} alt="Logo" className="h-full w-full object-contain" />
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Sem logo</span>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onPickLogo} />
-                    <Button type="button" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-2">
-                      <Upload className="h-4 w-4" /> {uploading ? "Processando..." : form.logo_url ? "Trocar" : "Enviar do dispositivo"}
+              <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center">
+                <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed bg-muted/30">
+                  {form.logo_url ? (
+                    <img src={form.logo_url} alt="Logo da empresa" className="h-full w-full object-contain p-1" />
+                  ) : (
+                    <ImageIcon className="h-6 w-6 text-muted-foreground" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">Logo da empresa</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">PNG ou JPG. A imagem é redimensionada automaticamente.</p>
+                  <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onPickLogo} />
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading} className="gap-2">
+                      {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                      {uploading ? "Processando..." : form.logo_url ? "Trocar logo" : "Enviar logo"}
                     </Button>
                     {form.logo_url && (
-                      <Button type="button" variant="ghost" onClick={() => setForm((f) => ({ ...f, logo_url: "" }))} className="gap-2 text-destructive">
+                      <Button type="button" variant="ghost" size="sm" className="gap-2 text-muted-foreground" onClick={() => setForm((f) => ({ ...f, logo_url: "" }))}>
                         <X className="h-4 w-4" /> Remover
                       </Button>
                     )}
                   </div>
                 </div>
-                <p className="text-xs text-muted-foreground">PNG ou JPG. A imagem é redimensionada automaticamente.</p>
               </div>
+            </div>
+          </div>
+        </section>
+      )}
 
-              <div className="flex items-center justify-between border-t pt-4">
-                <p className="text-xs text-muted-foreground">Slug atual: <span className="font-mono">/{slug}</span></p>
-                <Button type="submit" disabled={busy} className="gap-2">
-                  <Save className="h-4 w-4" /> {busy ? "Salvando..." : "Salvar"}
-                </Button>
+      {section === "usuarios" && (
+        <section className="overflow-hidden rounded-lg border bg-card">
+          <div className="border-b px-4 py-3">
+            <h2 className="text-base font-semibold">Usuários e equipe</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">Membros, cargos, permissões e convites da empresa.</p>
+          </div>
+          <div className="p-4">
+            <Link
+              to="/app/$slug/team"
+              params={{ slug }}
+              className="flex items-center gap-3 rounded-lg border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
+            >
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Users className="h-5 w-5" />
               </div>
-            </form>
-          )}
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">Ir para Usuários</p>
+                <p className="text-xs text-muted-foreground">Membros, cargos, lista de permissões e convites pendentes.</p>
+              </div>
+              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+            </Link>
+          </div>
+        </section>
+      )}
 
-          {section === "seguranca" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-semibold">Zona de Perigo</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Ações irreversíveis.</p>
-              </div>
+      {section === "seguranca" && (
+        <section className="space-y-4">
+          <div className="overflow-hidden rounded-lg border bg-card">
+            <div className="border-b px-4 py-3">
+              <h2 className="text-base font-semibold">Zona de perigo</h2>
+              <p className="mt-0.5 text-sm text-muted-foreground">Ações irreversíveis que afetam toda a conta.</p>
+            </div>
+            <div className="p-4">
               <DangerZone />
             </div>
-          )}
+          </div>
+        </section>
+      )}
+
+      {/* Barra de ação fixa */}
+      <div
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 py-3 backdrop-blur transition-transform duration-200",
+          "pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:left-auto md:right-0 md:w-full md:max-w-3xl md:border-l",
+          dirty ? "translate-y-0" : "translate-y-full",
+        )}
+      >
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <p className="min-w-0 truncate text-sm text-muted-foreground">
+            {dirty ? "Você tem alterações não salvas." : ""}
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <Button type="button" variant="ghost" onClick={handleDiscard} disabled={busy || !dirty}>
+              Descartar
+            </Button>
+            <Button type="button" onClick={handleSave} disabled={busy || !dirty} className="gap-2">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {busy ? "Salvando..." : "Salvar alterações"}
+            </Button>
+          </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 }
@@ -449,13 +619,15 @@ function DangerZone() {
   }
 
   return (
-    <section className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5">
+    <section className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 h-5 w-5 text-destructive" />
-        <div className="flex-1">
-          <h2 className="text-base font-semibold text-destructive">Excluir conta permanentemente</h2>
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+        <div className="min-w-0 flex-1">
+          <h3 className="font-semibold text-destructive">Excluir conta permanentemente</h3>
           <p className="mt-1 text-sm text-muted-foreground">Esta ação é <strong>irreversível</strong>. Todos os dados serão apagados.</p>
-          <Button variant="destructive" className="mt-3 gap-2" onClick={() => setOpen(true)}><Trash2 className="h-4 w-4" /> Excluir minha conta</Button>
+          <Button variant="destructive" size="sm" className="mt-3 gap-2" onClick={() => setOpen(true)}>
+            <Trash2 className="h-4 w-4" /> Excluir minha conta
+          </Button>
         </div>
       </div>
 

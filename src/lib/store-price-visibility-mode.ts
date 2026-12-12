@@ -37,10 +37,6 @@ export const PRICE_VISIBILITY_DESCRIPTION: Record<PriceVisibilityMode, string> =
     "Os preços ficam ocultos: o visitante precisa solicitar acesso e ser aprovado por você.",
 };
 
-/** Aviso exibido quando a loja é privada. */
-export const PRICE_VISIBILITY_PRIVATE_WARNING =
-  "Os clientes precisarão solicitar acesso. Você poderá aprovar ou recusar em Cadastro > Solicitações de acesso.";
-
 /** Normaliza o valor vindo do banco (ou do estado local) para um modo válido. */
 export function normalizePriceVisibilityMode(value: unknown): PriceVisibilityMode {
   const raw = String(value ?? "").trim().toLowerCase();

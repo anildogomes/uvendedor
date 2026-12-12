@@ -189,8 +189,8 @@ function StoreAccessRequestsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4 md:space-y-6 md:p-6">
       <Button asChild variant="ghost" size="sm" className="gap-2">
-        <Link to="/app/$slug/contacts" params={{ slug }}>
-          <ArrowLeft className="h-4 w-4" /> Cadastros
+        <Link to="/app/$slug/storefront" params={{ slug }}>
+          <ArrowLeft className="h-4 w-4" /> Personalizar loja
         </Link>
       </Button>
 

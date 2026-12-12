@@ -3,7 +3,6 @@ import {
   normalizePriceVisibilityMode,
   priceVisibilityDescription,
   priceVisibilityLabel,
-  PRICE_VISIBILITY_PRIVATE_WARNING,
 } from "@/lib/store-price-visibility-mode";
 
 describe("store-price-visibility-mode", () => {
@@ -21,9 +20,5 @@ describe("store-price-visibility-mode", () => {
     expect(priceVisibilityLabel("privada")).toBe("Loja privada");
     expect(priceVisibilityDescription("publica")).toMatch(/visitante/i);
     expect(priceVisibilityDescription("privada")).toMatch(/solicitar acesso/i);
-  });
-
-  it("mantém o aviso de loja privada", () => {
-    expect(PRICE_VISIBILITY_PRIVATE_WARNING).toContain("Solicitações de acesso");
   });
 });

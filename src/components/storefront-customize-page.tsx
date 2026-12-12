@@ -10,9 +10,13 @@ import {
   ExternalLink,
   Store,
   ChevronRight,
+  ClipboardList,
   Crop,
   Eye,
-  Info,
+  Power,
+  Save,
+  Share2,
+  LayoutGrid,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,7 +24,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
 import { SectionManager } from "@/components/section-manager";
+import { DistribuidorLojistasTable } from "@/components/distribuidor-lojistas-table";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,7 +48,6 @@ import {
   PRICE_VISIBILITY_DESCRIPTION,
   PRICE_VISIBILITY_LABEL,
   PRICE_VISIBILITY_MODES,
-  PRICE_VISIBILITY_PRIVATE_WARNING,
   readPriceVisibilityMode,
   savePriceVisibilityMode,
   type PriceVisibilityMode,
@@ -124,6 +130,65 @@ function WhatsAppCardPreview({
   );
 }
 
+/**
+ * Cartão de configuração: título, descrição e conteúdo — base visual
+ * compartilhada por todas as seções da tela.
+ */
+function SectionCard({
+  icon: Icon,
+  title,
+  description,
+  children,
+  action,
+}: {
+  icon: typeof Store;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <section className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <div className="flex items-start gap-3 border-b bg-muted/30 px-5 py-4">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <Icon className="h-4.5 w-4.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold leading-tight">{title}</h2>
+          {description && (
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+          )}
+        </div>
+        {action}
+      </div>
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+/** Linha de configuração com título, descrição e controle à direita. */
+function SettingRow({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <p className="text-sm font-medium">{title}</p>
+        {description && (
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+        )}
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}
+
 export function StorefrontCustomizePage({ slug }: { slug: string }) {
   const { isOwner, currentCompanyId, loading: authLoading } = useAuth();
   const { allowed: canCustomize, loading: permLoading } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);
@@ -165,6 +230,9 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   const [saving, setSaving] = useState(false);
   const [uploadingOgImage, setUploadingOgImage] = useState(false);
   const fileOgRef = useRef<HTMLInputElement>(null);
+  // Rascunho inicial: usado para avisar sobre alterações não salvas e para
+  // permitir descartar as mudanças.
+  const [snapshot, setSnapshot] = useState<string | null>(null);
 
   // Crop dialog state
   const [cropOpen, setCropOpen] = useState(false);
@@ -321,6 +389,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         }
       }
 
+      setSnapshot(JSON.stringify(form));
       toast.success("Configurações salvas!", {
         description: visibilityChanged
           ? `Visibilidade dos preços: ${PRICE_VISIBILITY_LABEL[form.visibilidade_precos]}.`
@@ -337,6 +406,26 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
     if (!form) return;
     setForm((f) => f ? { ...f, og_title: "", og_description: "", og_image_url: null } : f);
     toast.info("Configurações restauradas para o padrão.");
+  };
+
+  // Após o carregamento inicial, guarda o estado salvo para detectar
+  // alterações pendentes e permitir descartá-las.
+  useEffect(() => {
+    if (!loading && form && snapshot === null) {
+      setSnapshot(JSON.stringify(form));
+    }
+  }, [loading, form, snapshot]);
+
+  const dirty = !!form && !!snapshot && JSON.stringify(form) !== snapshot;
+
+  const discardChanges = () => {
+    if (!snapshot) return;
+    try {
+      setForm(JSON.parse(snapshot) as CompanyForm);
+      toast.info("Alterações descartadas.");
+    } catch {
+      toast.error("Não foi possível descartar as alterações.");
+    }
   };
 
   if (authLoading || permLoading || loading) {
@@ -359,34 +448,70 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   const primaryColor = form.primary_color || "#EE4D2D";
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
-      {/* Header */}
-      <div className="mb-8">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div
-              className="flex h-12 w-12 items-center justify-center rounded-2xl text-white shadow-sm"
-              style={{ backgroundColor: primaryColor }}
-            >
-              <Store className="h-6 w-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight">Loja Virtual</h1>
-              <p className="text-sm text-muted-foreground">Personalize como sua loja aparece ao compartilhar.</p>
-            </div>
-          </div>
+    <div className="mx-auto w-full max-w-4xl px-4 pb-28 pt-5 sm:px-6">
+      {/* Cabeçalho enxuto */}
+      <div className="mb-4 flex items-center gap-3">
+        <div
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"
+          style={{ backgroundColor: primaryColor }}
+        >
+          <Store className="h-5 w-5" />
         </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-lg font-bold tracking-tight">{storeName}</h1>
+            <Badge variant={form.store_enabled ? "default" : "secondary"} className="gap-1">
+              <Power className="h-3 w-3" />
+              {form.store_enabled ? "Loja ativa" : "Loja desativada"}
+            </Badge>
+          </div>
+          <p className="truncate text-xs text-muted-foreground">
+            Personalizar loja · uvendedor.com/{slug}
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="hidden shrink-0 gap-1.5 sm:inline-flex">
+          <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer">
+            <ExternalLink className="h-4 w-4" /> Ver loja
+          </a>
+        </Button>
       </div>
 
-      <div className="space-y-6">
+      {/* Navegação por abas: uma tela curta e focada por vez */}
+      <Tabs defaultValue="loja" className="w-full">
+        <TabsList className="mb-5 grid h-auto w-full grid-cols-2 gap-1 bg-muted/60 p-1 sm:grid-cols-3">
+          <TabsTrigger value="loja" className="gap-1.5 py-2">
+            <Store className="h-4 w-4" /> Loja
+          </TabsTrigger>
+          <TabsTrigger value="precos" className="gap-1.5 py-2">
+            <Eye className="h-4 w-4" /> Preços
+          </TabsTrigger>
+          {canDecideAccess && companyDbId && (
+            <TabsTrigger value="lojistas" className="gap-1.5 py-2">
+              <ClipboardList className="h-4 w-4" /> Lojistas
+            </TabsTrigger>
+          )}
+          {allowed && (
+            <TabsTrigger value="compartilhamento" className="gap-1.5 py-2">
+              <Share2 className="h-4 w-4" /> Compartilhar
+            </TabsTrigger>
+          )}
+          {allowed && companyDbId && (
+            <TabsTrigger value="vitrine" className="gap-1.5 py-2">
+              <LayoutGrid className="h-4 w-4" /> Vitrine
+            </TabsTrigger>
+          )}
+        </TabsList>
+
+        <div className="space-y-5">
+        {/* ===== ABA: LOJA ===== */}
+        <TabsContent value="loja" className="mt-0 space-y-5">
         {/* SEÇÃO: IDENTIDADE */}
         {allowed && (
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <Store className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Identidade da loja</h2>
-          </div>
-
+        <SectionCard
+          icon={Store}
+          title="Identidade da loja"
+          description="Como sua loja se apresenta para o cliente: nome, contato e cores."
+        >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="store-name">Nome da loja</Label>
@@ -446,25 +571,24 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               </div>
             </div>
           </div>
-        </section>
+        </SectionCard>
         )}
 
         {/* SEÇÃO: FUNCIONAMENTO DA LOJA */}
         {allowed && (
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <Store className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Funcionamento da loja</h2>
-          </div>
+        <SectionCard
+          icon={Power}
+          title="Funcionamento da loja"
+          description="Ative a vitrine e controle o que o visitante vê no catálogo."
+        >
           <div className="divide-y divide-border/60">
-            <div className="py-3">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <Label htmlFor="store-enabled">Loja virtual ativa</Label>
-                  <p className="text-xs text-muted-foreground">Desativada, os visitantes veem uma mensagem de manutenção.</p>
-                </div>
+            <div className="py-3.5">
+              <SettingRow
+                title="Loja virtual ativa"
+                description="Desativada, os visitantes veem uma mensagem de manutenção."
+              >
                 <Switch id="store-enabled" checked={form.store_enabled} onCheckedChange={(v) => setForm({ ...form, store_enabled: v })} />
-              </div>
+              </SettingRow>
               {!form.store_enabled && (
                 <div className="mt-3 space-y-1.5">
                   <Label htmlFor="maint-msg">Mensagem de manutenção</Label>
@@ -479,57 +603,25 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                 </div>
               )}
             </div>
-            <div className="flex items-center justify-between gap-4 py-3">
-              <div>
-                <Label htmlFor="show-prices">Mostrar preços na loja virtual</Label>
-                <p className="text-xs text-muted-foreground">
-                  Desativado, todos os produtos passam a exibir o botão <strong>“Ver preço”</strong>.
-                  O valor só é liberado para lojistas com conta na sua distribuidora e acesso
-                  aprovado — visitantes e lojistas sem aprovação veem “sob consulta”.
-                </p>
-              </div>
-              <Switch id="show-prices" checked={form.show_prices} onCheckedChange={(v) => setForm({ ...form, show_prices: v })} />
-            </div>
-            <div className="flex items-center justify-between gap-4 py-3">
-              <div>
-                <Label htmlFor="show-stock">Mostrar quantidade em estoque</Label>
-                <p className="text-xs text-muted-foreground">Exibe "N un." ou "Esgotado" nos produtos.</p>
-              </div>
+            <SettingRow
+              title="Mostrar quantidade em estoque"
+              description='Exibe "N un." ou "Esgotado" nos produtos.'
+            >
               <Switch id="show-stock" checked={form.store_show_stock} onCheckedChange={(v) => setForm({ ...form, store_show_stock: v })} />
-            </div>
-            <div className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <Label>Seletor da busca</Label>
-                <p className="text-xs text-muted-foreground">Filtro exibido ao lado da barra de pesquisa.</p>
-              </div>
-              <div className="flex rounded-lg border border-border bg-muted p-0.5">
-                {(["brand", "category"] as const).map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => setForm({ ...form, store_search_filter: opt })}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${form.store_search_filter === opt ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
-                  >
-                    {opt === "brand" ? "Marcas" : "Categorias"}
-                  </button>
-                ))}
-              </div>
-            </div>
+            </SettingRow>
           </div>
-        </section>
+        </SectionCard>
         )}
+        </TabsContent>
 
-        {/* SEÇÃO: VISIBILIDADE DOS PREÇOS */}
+        {/* ===== ABA: PREÇOS ===== */}
+        <TabsContent value="precos" className="mt-0 space-y-5">
         {canViewPage && (
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <div className="mb-1 flex items-center gap-2">
-            <Eye className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Visibilidade dos preços</h2>
-          </div>
-          <p className="mb-4 text-xs text-muted-foreground">
-            Escolha quem pode ver os preços dos produtos na sua loja virtual.
-          </p>
-
+        <SectionCard
+          icon={Eye}
+          title="Visibilidade dos preços"
+          description="Escolha quem pode ver os preços dos produtos na sua loja virtual."
+        >
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Visibilidade dos preços">
             {PRICE_VISIBILITY_MODES.map((mode) => {
               const selected = form.visibilidade_precos === mode;
@@ -541,10 +633,10 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                   aria-checked={selected}
                   disabled={!canDecideAccess}
                   onClick={() => setForm({ ...form, visibilidade_precos: mode })}
-                  className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                  className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
                     selected
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/40"
+                      ? "border-primary bg-primary/5 ring-1 ring-primary/30"
+                      : "border-border hover:border-primary/40 hover:bg-muted/40"
                   }`}
                 >
                   <span
@@ -556,7 +648,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{PRICE_VISIBILITY_LABEL[mode]}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                    <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">
                       {PRICE_VISIBILITY_DESCRIPTION[mode]}
                     </span>
                   </span>
@@ -564,13 +656,6 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               );
             })}
           </div>
-
-          {form.visibilidade_precos === "privada" && (
-            <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>{PRICE_VISIBILITY_PRIVATE_WARNING}</span>
-            </div>
-          )}
 
           {!priceVisibilityAvailable && (
             <p className="mt-3 text-xs text-muted-foreground">
@@ -584,24 +669,46 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               Somente o gestor da empresa pode alterar a visibilidade dos preços.
             </p>
           )}
-        </section>
+        </SectionCard>
         )}
+        </TabsContent>
 
-        {/* SEÇÃO: PERSONALIZAÇÃO DE COMPARTILHAMENTO */}
-        {allowed && (
-        <section className="rounded-2xl border border-border/60 bg-background p-5">
-          <div className="mb-4 flex items-center gap-2">
-            <Globe className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Personalização do compartilhamento</h2>
+        {/* ===== ABA: LOJISTAS ===== */}
+        <TabsContent value="lojistas" className="mt-0 space-y-5">
+        {canDecideAccess && companyDbId && (
+        <SectionCard
+          icon={ClipboardList}
+          title="Lojistas / Solicitações de acesso"
+          description="Lojistas que solicitaram acesso à sua loja virtual. A aprovação libera os preços para aquele lojista — apenas nesta distribuidora."
+          action={
+            <Button asChild variant="ghost" size="sm" className="hidden shrink-0 gap-1.5 sm:inline-flex">
+              <Link to="/app/$slug/solicitacoes" params={{ slug }}>
+                Histórico <ChevronRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          }
+        >
+          <DistribuidorLojistasTable companyId={companyDbId} />
+          <div className="mt-4 flex justify-end sm:hidden">
+            <Button asChild variant="outline" size="sm" className="gap-1.5">
+              <Link to="/app/$slug/solicitacoes" params={{ slug }}>
+                <ClipboardList className="h-3.5 w-3.5" /> Ver pedidos de acesso e histórico
+              </Link>
+            </Button>
           </div>
-          <p className="mb-6 text-xs text-muted-foreground">
-            Configure como sua loja será exibida quando o link for compartilhado no WhatsApp,
-            Facebook, Telegram e outras plataformas.
-          </p>
+        </SectionCard>
+        )}
+        </TabsContent>
 
-          <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
-            {/* Form */}
-            <div className="space-y-5">
+        {/* ===== ABA: COMPARTILHAMENTO ===== */}
+        <TabsContent value="compartilhamento" className="mt-0 grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
+        {allowed && (
+        <SectionCard
+          icon={Share2}
+          title="Compartilhamento"
+          description="Como sua loja aparece quando o link é compartilhado no WhatsApp, Facebook, Telegram e outras plataformas."
+        >
+          <div className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="og-title">Título de compartilhamento</Label>
                 <Input
@@ -703,42 +810,82 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
               >
                 <RefreshCw className="h-3.5 w-3.5" /> Restaurar configuração padrão
               </Button>
-            </div>
+          </div>
+        </SectionCard>
+        )}
 
-            {/* Preview */}
-            <div className="space-y-2">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Pré-visualização</p>
-              <p className="text-xs text-muted-foreground">
-                Assim sua loja aparecerá quando o link for compartilhado. Cada plataforma pode exibir de forma ligeiramente diferente.
+        {/* PRÉ-VISUALIZAÇÃO (coluna 2 da aba Compartilhar) */}
+        <div className="space-y-4">
+          <div className="rounded-2xl border bg-card p-5 shadow-sm">
+            <div className="mb-3 flex items-center gap-2">
+              <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary">
+                <Globe className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold leading-tight">Pré-visualização</h2>
+                <p className="text-xs text-muted-foreground">Como aparece ao compartilhar</p>
+              </div>
+            </div>
+            <WhatsAppCardPreview
+              ogTitle={previewTitle}
+              ogDescription={previewDesc}
+              ogImage={previewImage}
+              storeName={storeName}
+              slug={slug}
+              primary={form.primary_color}
+            />
+            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+              Cada plataforma pode exibir de forma ligeiramente diferente.
+            </p>
+          </div>
+        </div>
+        </TabsContent>
+
+        {/* ===== ABA: VITRINE ===== */}
+        <TabsContent value="vitrine" className="mt-0">
+        {allowed && companyDbId && (
+          <SectionCard
+            icon={LayoutGrid}
+            title="Seções da vitrine"
+            description="Organize os blocos que aparecem na página inicial da loja."
+          >
+            <SectionManager companyId={companyDbId} slug={slug} />
+          </SectionCard>
+        )}
+        </TabsContent>
+        </div>
+        </Tabs>
+
+        {/* BARRA FIXA DE SALVAMENTO */}
+        {allowed && (
+          <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+            <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+              <p className="min-w-0 truncate text-xs text-muted-foreground">
+                {dirty ? "Alterações não salvas" : "Tudo salvo"}
               </p>
-              <WhatsAppCardPreview
-                ogTitle={previewTitle}
-                ogDescription={previewDesc}
-                ogImage={previewImage}
-                storeName={storeName}
-                slug={slug}
-                primary={form.primary_color}
-              />
+              <div className="flex shrink-0 items-center gap-2">
+                <Button asChild variant="ghost" size="sm" className="hidden gap-1.5 sm:inline-flex">
+                  <a href={`/store/${slug}`} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4" /> Ver loja
+                  </a>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={discardChanges}
+                  disabled={!dirty || saving}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className="h-4 w-4" /> Descartar
+                </Button>
+                <Button size="sm" onClick={onSave} disabled={saving} className="gap-1.5">
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Salvar
+                </Button>
+              </div>
             </div>
           </div>
-        </section>
         )}
-
-        {/* SEÇÃO: SEÇÕES DA VITRINE */}
-        {allowed && companyDbId && (
-          <section className="rounded-2xl border border-border/60 bg-background p-5">
-            <SectionManager companyId={companyDbId} slug={slug} />
-          </section>
-        )}
-      </div>
-
-      {allowed && (
-      <div className="mt-6 flex justify-end">
-        <Button onClick={onSave} disabled={saving} className="gap-1.5">
-          {saving && <Loader2 className="h-4 w-4 animate-spin" />} Salvar alterações
-        </Button>
-      </div>
-      )}
 
       {/* Crop dialog */}
       <ImageCropDialog

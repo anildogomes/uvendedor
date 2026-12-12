@@ -326,6 +326,9 @@ function StorePage() {
   // distribuidora) para recarregar os preços protegidos do BACKEND.
   const [priceRefreshKey, setPriceRefreshKey] = useState(0);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  // Estado da folha lateral de filtros (somente mobile): permite fechar o
+  // painel pelo botão "Fechar" do rodapé do card de marcas/categorias.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [lightboxProduct, setLightboxProduct] = useState<StoreProduct | null>(null);
   const [sortBy, setSortBy] = useState<string>("sku_asc");
   // Convite para entrar/criar conta (loja privada) ao clicar em "Ver preço".
@@ -1206,7 +1209,7 @@ function StorePage() {
                 />
                 {/* Botão de filtro da loja virtual — apenas no mobile (dentro do searchbar) */}
                 <div className="order-2 shrink-0 lg:hidden">
-                  <Sheet>
+                  <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
                     <SheetTrigger asChild>
                       <button
                         type="button"
@@ -1242,6 +1245,7 @@ function StorePage() {
                           viewMode={viewMode}
                           onViewModeChange={setViewMode}
                           onReset={resetFilters}
+                          onClose={() => setFiltersOpen(false)}
                         />
                       </div>
                     </SheetContent>

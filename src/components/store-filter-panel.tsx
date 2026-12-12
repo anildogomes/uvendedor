@@ -1,4 +1,4 @@
-import { LayoutGrid, List, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { LayoutGrid, List, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -38,6 +38,12 @@ export interface StoreFilterPanelProps {
   viewMode: "grid" | "list";
   onViewModeChange: (value: "grid" | "list") => void;
   onReset: () => void;
+  /**
+   * Quando informado, exibe o botão "FECHAR" no rodapé do card de
+   * marcas/categorias (usado no painel em modo mobile, que fica dentro
+   * de uma folha lateral e precisa de uma ação explícita para fechar).
+   */
+  onClose?: () => void;
 }
 
 export function StoreFilterPanel({
@@ -53,6 +59,7 @@ export function StoreFilterPanel({
   viewMode,
   onViewModeChange,
   onReset,
+  onClose,
 }: StoreFilterPanelProps) {
   const rootOptions = options.filter((option) => !option.parentId);
   const childrenByParent = new Map<string, StoreFacetOption[]>();
@@ -207,15 +214,28 @@ export function StoreFilterPanel({
               <span className="text-[11px] font-semibold text-emerald-700">
                 {selected ? "1 selecionada" : "0 selecionadas"}
               </span>
-              <button
-                type="button"
-                onClick={() => selected && onSelect(selected)}
-                disabled={!selected}
-                className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-700 outline-none transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Limpar seleção
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => selected && onSelect(selected)}
+                  disabled={!selected}
+                  className="inline-flex min-h-7 items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold text-emerald-700 outline-none transition hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Limpar seleção
+                </button>
+                {onClose ? (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Fechar filtros"
+                    className="inline-flex min-h-7 items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.04em] text-white shadow-[0_1px_3px_rgba(4,120,87,0.25)] outline-none transition hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    Fechar
+                  </button>
+                ) : null}
+              </div>
             </footer>
           </div>
         </div>

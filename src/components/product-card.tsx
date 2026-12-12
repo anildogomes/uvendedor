@@ -453,7 +453,7 @@ export function ProductCard({
                       onClick={() => onAdd?.(qty)}
                       aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? formatPrice(product.price) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? formatPrice(product.price) : ""}`.trim()}
                       title={showPrice ? `Adicionar ${formatPrice(product.price)}` : "Adicionar"}
-                      className="relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-lg bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-2 text-[11px] font-bold uppercase tracking-[0.05em] text-white transition active:scale-[0.98]"
+                      className="relative flex h-8 min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden rounded-lg bg-[#12B76A] px-2 text-[11px] font-bold uppercase tracking-[0.05em] text-white transition hover:bg-[#0FA968] active:scale-[0.98]"
                     >
                       <ShoppingCart className="relative h-3.5 w-3.5 shrink-0" />
                       <span className="relative truncate tabular-nums tracking-[-0.01em]">
@@ -622,12 +622,11 @@ export function ProductCard({
                   </div>
                   <Button
                     size="sm"
-                    className="relative h-8 min-w-0 gap-1 overflow-hidden rounded-xl bg-gradient-to-r from-[#12B76A] via-[#20C77A] to-[#0FA968] px-1 text-[9px] font-bold tabular-nums text-white shadow-[0_6px_16px_rgba(18,183,106,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(18,183,106,0.32)] active:translate-y-0 active:scale-[0.98] sm:px-2 sm:text-[10px]"
+                    className="relative h-8 min-w-0 gap-1 overflow-hidden rounded-xl bg-[#12B76A] px-1 text-[9px] font-bold tabular-nums text-white shadow-[0_4px_12px_rgba(18,183,106,0.22)] transition hover:bg-[#0FA968] hover:shadow-[0_6px_16px_rgba(18,183,106,0.28)] active:scale-[0.98] sm:px-2 sm:text-[10px]"
                     onClick={() => onAdd?.(qty)}
                     title={showPrice ? `Adicionar ${formatPrice(product.price)}` : "Adicionar"}
                     aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? formatPrice(product.price) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? formatPrice(product.price) : ""}`.trim()}
                   >
-                    <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(110deg,transparent_20%,rgba(255,255,255,0.22)_45%,transparent_70%)] transition-transform duration-500 hover:translate-x-full" />
                     <ShoppingCart className="relative h-3 w-3 shrink-0" />
                     <span className="relative truncate leading-none">
                       {showPrice ? formatPrice(product.price) : "Adicionar"}

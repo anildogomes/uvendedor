@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import {
   Globe,
   ImageIcon,
@@ -9,8 +9,8 @@ import {
   Upload,
   ExternalLink,
   Store,
-  ChevronRight,
   ClipboardList,
+  History,
   Crop,
   Eye,
   Power,
@@ -25,6 +25,7 @@ import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
 import { SectionManager } from "@/components/section-manager";
 import { DistribuidorLojistasTable } from "@/components/distribuidor-lojistas-table";
+import { AccessRequestsLegacyTable } from "@/components/access-requests-legacy-table";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -189,7 +190,7 @@ function SettingRow({
   );
 }
 
-export function StorefrontCustomizePage({ slug }: { slug: string }) {
+export function StorefrontCustomizePage({ slug, initialTab }: { slug: string; initialTab?: string }) {
   const { isOwner, currentCompanyId, loading: authLoading } = useAuth();
   const { allowed: canCustomize, loading: permLoading } = usePermission(PERMISSIONS.CUSTOMIZE_STOREFRONT);
   const { allowed: canManageAccess } = usePermission(PERMISSIONS.MANAGE_ACCESS_REQUESTS);
@@ -206,6 +207,12 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
   // Acessar a página inteira exige `customize_storefront`; quem tem apenas
   // `manage_access_requests` entra somente para decidir o modo de acesso.
   const canViewPage = allowed || canDecideAccess;
+
+  // Aba inicial: vem do hash da URL (ex.: /storefront#lojistas) para que
+  // links antigos de "solicitações" caiam direto na aba de lojistas.
+  const location = useLocation();
+  const hashTab = location.hash.replace(/^#/, "");
+  const [tab, setTab] = useState(hashTab || initialTab || "loja");
 
   const [form, setForm] = useState<CompanyForm | null>(null);
   const [companyDbId, setCompanyDbId] = useState<string>("");
@@ -477,7 +484,7 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
       </div>
 
       {/* Navegação por abas: uma tela curta e focada por vez */}
-      <Tabs defaultValue="loja" className="w-full">
+      <Tabs value={tab} onValueChange={setTab} className="w-full">
         <TabsList className="mb-5 grid h-auto w-full grid-cols-2 gap-1 bg-muted/60 p-1 sm:grid-cols-3">
           <TabsTrigger value="loja" className="gap-1.5 py-2">
             <Store className="h-4 w-4" /> Loja
@@ -676,27 +683,23 @@ export function StorefrontCustomizePage({ slug }: { slug: string }) {
         {/* ===== ABA: LOJISTAS ===== */}
         <TabsContent value="lojistas" className="mt-0 space-y-5">
         {canDecideAccess && companyDbId && (
+        <>
         <SectionCard
           icon={ClipboardList}
           title="Lojistas / Solicitações de acesso"
           description="Lojistas que solicitaram acesso à sua loja virtual. A aprovação libera os preços para aquele lojista — apenas nesta distribuidora."
-          action={
-            <Button asChild variant="ghost" size="sm" className="hidden shrink-0 gap-1.5 sm:inline-flex">
-              <Link to="/app/$slug/solicitacoes" params={{ slug }}>
-                Histórico <ChevronRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          }
         >
           <DistribuidorLojistasTable companyId={companyDbId} />
-          <div className="mt-4 flex justify-end sm:hidden">
-            <Button asChild variant="outline" size="sm" className="gap-1.5">
-              <Link to="/app/$slug/solicitacoes" params={{ slug }}>
-                <ClipboardList className="h-3.5 w-3.5" /> Ver pedidos de acesso e histórico
-              </Link>
-            </Button>
-          </div>
         </SectionCard>
+
+        <SectionCard
+          icon={History}
+          title="Pedidos de acesso e histórico"
+          description="Fila legada de pedidos de acesso, com histórico de decisões e justificativa das aprovações, recusas e bloqueios."
+        >
+          <AccessRequestsLegacyTable companyId={companyDbId} />
+        </SectionCard>
+        </>
         )}
         </TabsContent>
 

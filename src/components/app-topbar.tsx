@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bell, CalendarPlus, Check, ClipboardList, Copy, Download, ExternalLink, FileText, LayoutGrid, LifeBuoy, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LifeBuoy, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Sparkles, Store, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
-import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { performLogout } from "@/lib/logout";
 import { isCustomerFormOpen, requestOpenNewCustomer, subscribeCustomerFormState } from "@/lib/customer-form-bridge";
 import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
@@ -55,11 +54,6 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { memberships, profile, user } = useAuth();
   const { items: notifications, unread, markAllRead } = useNotifications();
-  // Acesso à fila de lojistas/solicitações da distribuidora: dono ou
-  // membro com a permissão explícita `manage_access_requests`.
-  const { allowed: canManageAccessRequests } = usePermission(
-    PERMISSIONS.MANAGE_ACCESS_REQUESTS,
-  );
   const [qrOpen, setQrOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
@@ -145,13 +139,6 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           <Settings className="h-4 w-4" /> Personalizar loja
         </Link>
       </DropdownMenuItem>
-      {canManageAccessRequests && (
-        <DropdownMenuItem asChild>
-          <Link to="/app/$slug/solicitacoes" params={{ slug }} className="flex items-center gap-2">
-            <ClipboardList className="h-4 w-4" /> Lojistas / Solicitações
-          </Link>
-        </DropdownMenuItem>
-      )}
     </DropdownMenuContent>
   );
 

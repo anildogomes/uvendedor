@@ -152,7 +152,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
     // 3) Vínculo com a distribuidora (`distribuidor_lojistas`) — é a fonte
     //    da aba "Lojistas / Solicitações de acesso" do CRM.
     if (userId) {
-      const { data: vinculo, error: vinculoError } = await supabaseAdmin
+      const { data: vinculo, error: vinculoError } = await (supabaseAdmin as any)
         .from("distribuidor_lojistas")
         .select("id,status")
         .eq("distribuidor_id", data.companyId)
@@ -162,7 +162,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
       if (vinculoError && !isMissingRelation(vinculoError)) {
         console.error("[store] distribuidor_lojistas select:", vinculoError.message);
       } else if (!vinculo) {
-        const { error: insertError } = await supabaseAdmin.from("distribuidor_lojistas").insert({
+        const { error: insertError } = await (supabaseAdmin as any).from("distribuidor_lojistas").insert({
           distribuidor_id: data.companyId,
           usuario_id: userId,
           nome_loja: razaoSocial,
@@ -174,7 +174,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
           console.error("[store] distribuidor_lojistas insert:", insertError.message);
         }
       } else if (vinculo.status === "pendente") {
-        await supabaseAdmin
+        await (supabaseAdmin as any)
           .from("distribuidor_lojistas")
           .update({ nome_loja: razaoSocial, cnpj, telefone })
           .eq("id", vinculo.id);
@@ -182,7 +182,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
     }
 
     // 4) Fila de pedidos por CNPJ (`acessos_loja`).
-    const { data: pedido, error: pedidoError } = await supabaseAdmin
+    const { data: pedido, error: pedidoError } = await (supabaseAdmin as any)
       .from("acessos_loja")
       .select("id,status")
       .eq("empresa_id", data.companyId)
@@ -192,7 +192,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
     if (pedidoError && !isMissingRelation(pedidoError)) {
       console.error("[store] acessos_loja select:", pedidoError.message);
     } else if (!pedido) {
-      const { error: insertError } = await supabaseAdmin.from("acessos_loja").insert({
+      const { error: insertError } = await (supabaseAdmin as any).from("acessos_loja").insert({
         empresa_id: data.companyId,
         user_id: userId,
         cnpj,
@@ -208,7 +208,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
     } else if (pedido.status === "pendente") {
       // `user_id` só é reescrito quando temos o id do usuário: caso
       // contrário mantemos o vínculo já existente.
-      await supabaseAdmin
+      await (supabaseAdmin as any)
         .from("acessos_loja")
         .update({
           ...(userId ? { user_id: userId } : {}),
@@ -222,7 +222,7 @@ export const submitStoreAccessRequest = createServerFn({ method: "POST" })
 
     // 5) Vínculo usuário ↔ CNPJ (base da liberação de preço por CNPJ).
     if (userId) {
-      const { error: linkError } = await supabaseAdmin
+      const { error: linkError } = await (supabaseAdmin as any)
         .from("acessos_loja_cnpj_links")
         .upsert(
           { empresa_id: data.companyId, cnpj, user_id: userId },

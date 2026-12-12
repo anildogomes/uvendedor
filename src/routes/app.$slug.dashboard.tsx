@@ -14,6 +14,7 @@ import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogFo
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { generateCatalogPdf, type CatalogFormat } from "@/lib/catalog-pdf";
+import { applyPriceListAdjustment, applySortToList } from "@/lib/dashboard-sort";
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -121,21 +122,6 @@ type Product = {
   category_names?: string | null;
   image_thumbnail_url?: string | null;
 };
-
-function applySortToList(list: Product[], sortBy: string): Product[] {
-  const sorted = [...list];
-  switch (sortBy) {
-    case "sku_asc": return sorted.sort((a, b) => (a.sku || "").localeCompare(b.sku || ""));
-    case "sku_desc": return sorted.sort((a, b) => (b.sku || "").localeCompare(a.sku || ""));
-    case "name_asc": return sorted.sort((a, b) => a.name.localeCompare(b.name));
-    case "name_desc": return sorted.sort((a, b) => b.name.localeCompare(a.name));
-    case "brand_asc": return sorted.sort((a, b) => (a.brand || "").localeCompare(b.brand || ""));
-    case "brand_desc": return sorted.sort((a, b) => (b.brand || "").localeCompare(a.brand || ""));
-    case "price_asc": return sorted.sort((a, b) => Number(a.price) - Number(b.price));
-    case "price_desc": return sorted.sort((a, b) => Number(b.price) - Number(a.price));
-    default: return sorted;
-  }
-}
 
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
@@ -639,12 +625,7 @@ function SearchPage() {
       : results.filter((product) => (categoryAssignments.data ?? []).some((assignment) => assignment.product_id === product.id && selectedCategoryIds.includes(assignment.category_id)));
     if (filteredResults.length === 0) return [];
     const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
-    const multiplier = selectedList
-      ? selectedList.adjustment_type === "DECREASE"
-        ? 1 - selectedList.adjustment_percent / 100
-        : 1 + selectedList.adjustment_percent / 100
-      : 1;
-    const adjusted = multiplier === 1 ? filteredResults : filteredResults.map((p) => ({ ...p, price: Number(p.price) * multiplier }));
+    const adjusted = applyPriceListAdjustment(filteredResults, selectedList);
     return applySortToList(adjusted, sortBy);
   })();
 
@@ -800,12 +781,13 @@ function SearchPage() {
             </span>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <ShareButton
-                products={results ?? []}
+                products={sortedProducts ?? []}
                 companyId={currentCompanyId}
                 hidePrice={hidePrice}
                 priceListId={priceList}
                 priceListOptions={priceListOptions}
                 slug={slug}
+                viewMode={viewMode}
               />
               <button
                 type="button"
@@ -1180,13 +1162,14 @@ function ResultsSkeleton() {
   );
 }
 
-function ShareButton({ products, companyId, hidePrice, priceListId, priceListOptions, slug }: {
+function ShareButton({ products, companyId, hidePrice, priceListId, priceListOptions, slug, viewMode }: {
   products: Product[];
   companyId: string | null;
   hidePrice: boolean;
   priceListId: string | null;
   priceListOptions: { id: string; name: string; adjustment_type: string; adjustment_percent: number }[];
   slug: string;
+  viewMode: "grid" | "list";
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -1203,8 +1186,19 @@ function ShareButton({ products, companyId, hidePrice, priceListId, priceListOpt
         if (data) company = { name: data.name, logoUrl: data.logo_url };
       }
       const selectedPriceList = priceListId ? priceListOptions.find((pl) => pl.id === priceListId) ?? null : null;
-      const format: CatalogFormat = hidePrice ? "grid-no-price" : "grid";
-      await generateCatalogPdf(products, format, { company, hidePrices: hidePrice, priceList: selectedPriceList });
+      /* O catálogo impresso segue a tela: mesma lista filtrada e na mesma
+         ordem escolhida (Referência/Descrição/Marca/Preço) e, quando o
+         usuário está no modo "Lista", a impressão usa o formato em lista
+         (Ref/Produto/Marca/Qtd/Preço). Os preços já chegam ajustados pela
+         lista de preços selecionada (é o que a grade exibe), por isso o
+         PDF não aplica o percentual uma segunda vez. */
+      const format: CatalogFormat = hidePrice ? "grid-no-price" : viewMode === "list" ? "list" : "grid";
+      await generateCatalogPdf(products, format, {
+        company,
+        hidePrices: hidePrice,
+        priceList: selectedPriceList,
+        pricesAlreadyAdjusted: true,
+      });
     } catch (e) {
       toast.error("Falha ao gerar catálogo");
     } finally {

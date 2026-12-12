@@ -22,15 +22,17 @@ type PriceList = {
 
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
+/**
+ * Aplica o percentual da lista de preços sobre o preço base.
+ * Regra única do app: `DECREASE` subtui o percentual; qualquer outro
+ * tipo (`INCREASE`) soma.
+ * Exposta para permitir reuso e testes unitários.
+ */
+export function applyPriceAdjustment(basePrice: number, priceList: PriceList | null): number {
   if (!priceList || !priceList.adjustment_percent) return basePrice;
-  const pct = Math.abs(Number(priceList.adjustment_percent));
-  const adjType = (priceList.adjustment_type || "").toUpperCase();
-  const isIncrease = adjType === "INCREASE" || adjType === "INCREMENT";
-  if (isIncrease) {
-    return basePrice * (1 + pct / 100);
-  }
-  return basePrice * (1 - pct / 100);
+  const percent = Math.abs(Number(priceList.adjustment_percent));
+  const isDecrease = (priceList.adjustment_type || "").toUpperCase() === "DECREASE";
+  return isDecrease ? basePrice * (1 - percent / 100) : basePrice * (1 + percent / 100);
 }
 
 export async function generateCatalogPdf(
@@ -41,6 +43,13 @@ export async function generateCatalogPdf(
     company?: { name?: string | null; logoUrl?: string | null };
     hidePrices?: boolean;
     priceList?: PriceList | null;
+    /**
+     * `true` quando os preços recebidos JÁ estão ajustados pela lista de
+     * preços (é o caso do catálogo gerado a partir da tela do dashboard,
+     * que aplica o mesmo ajuste exibido na grade). Evita aplicar o
+     * percentual duas vezes e mantém a impressão idêntica à tela.
+     */
+    pricesAlreadyAdjusted?: boolean;
   } = {},
 ) {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -56,11 +65,14 @@ export async function generateCatalogPdf(
   const priceList = opts.priceList ?? null;
 
   // Apply price adjustments
+  const pricesAlreadyAdjusted = opts.pricesAlreadyAdjusted ?? false;
   const adjustedProducts = products.map((p) => ({
     ...p,
     price: hidePrices
       ? null
-      : applyPriceAdjustment(Number(p.price), priceList),
+      : pricesAlreadyAdjusted
+        ? Number(p.price)
+        : applyPriceAdjustment(Number(p.price), priceList),
   }));
 
   // Pre-load product images (skip for list format — text only)

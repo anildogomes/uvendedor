@@ -829,9 +829,24 @@ iframe[src*="lovable.dev/badge"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+@media (min-width: 768px) {
+  .ios9-page .dashboard-results-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (min-width: 1024px) {
   .ios9-page .dashboard-results-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* PC (>= 1280px): 5 produtos por linha, igual ao padrão da vitrine
+   (loja). O card mantém a largura máxima da loja (268px) para ficar
+   visualmente idêntico ao card da shoppe. */
+@media (min-width: 1280px) {
+  .ios9-page .dashboard-results-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 

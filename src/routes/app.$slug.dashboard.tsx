@@ -667,7 +667,7 @@ function SearchPage() {
 
   return (
 <div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
-      <div className="mx-auto grid w-full max-w-[1440px] grid-cols-1 items-start gap-4 xl:grid-cols-[264px_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1680px] grid-cols-1 items-start gap-4 xl:grid-cols-[264px_minmax(0,1fr)]">
         {/* Barra de Busca Principal */}
         <div className="contents">
         <aside
@@ -899,7 +899,15 @@ function SearchPage() {
                 : "dashboard-results-grid grid gap-2.5 sm:gap-3",
             )}>
               {sortedProducts.map((p) => (
-                <div key={p.id} className="relative group min-w-0">
+                <div
+                  key={p.id}
+                  className={cn(
+                    "relative group min-w-0",
+                    /* Na grade o card é limitado à mesma largura do card da
+                       vitrine (268px), para ficar idêntico ao da shoppe. */
+                    viewMode === "grid" && "mx-auto w-full max-w-[268px]",
+                  )}
+                >
                   {selectMode && (
                     <button
                       type="button"

@@ -13,16 +13,13 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "commit:auto": "node scripts/auto-commit-push.mjs",
-    "git:merge-commit": "git add -A && git commit -m \"merge: integra as correcoes de seguranca do origin/main\"",
-    "git:push": "git push origin main",
     "crm:install": "node scripts/build-crm-install.mjs",
     "store:install": "node scripts/build-store-access-install.mjs",
     "lint:crm": "eslint src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\"",
     "lint:images": "eslint src/components/image-uploaders-panel.tsx src/lib/image-uploader-stats.ts src/lib/image-uploaders-query.ts src/lib/product-image.functions.ts",
     "lint:portal": "eslint src/components/portal src/lib/b2b-portal.ts src/routes/portal.tsx src/routes/portal.index.tsx src/routes/portal.distribuidoras.tsx src/routes/portal.carrinhos.tsx src/routes/portal.pedidos.tsx src/routes/portal.cadastro.tsx",
     "format:portal": "prettier --write src/components/portal src/lib/b2b-portal.ts src/routes/portal.tsx src/routes/portal.index.tsx src/routes/portal.distribuidoras.tsx src/routes/portal.carrinhos.tsx src/routes/portal.pedidos.tsx src/routes/portal.cadastro.tsx",
-    "lint:crm:rules": "eslint --rule \"prettier/prettier: off\" src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\"",
-    "lint:changed": "eslint --rule \"prettier/prettier: off\" src/routes/app.$slug.orders.index.tsx src/lib/quotes-update.functions.ts src/integrations/supabase/types.ts"
+    "lint:crm:rules": "eslint --rule \"prettier/prettier: off\" src/lib/crm-commercial.ts \"src/routes/app.$slug.atendimentos.tsx\""
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

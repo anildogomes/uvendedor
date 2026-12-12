@@ -118,7 +118,7 @@ function LabelsPage() {
 
   useEffect(() => {
     if (!currentCompanyId) return;
-    Promise.resolve(supabase.from("companies").select("*").eq("id", currentCompanyId).maybeSingle())
+    Promise.resolve(supabase.from("companies").select("logo_url").eq("id", currentCompanyId).maybeSingle())
       .then(({ data }) => {
         const row = (data ?? {}) as Record<string, unknown>;
         const url = row.logo_url ?? row.logo ?? row.brand_logo_url;

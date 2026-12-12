@@ -12,7 +12,7 @@ import { deleteMyAccount } from "@/lib/account.functions";
 import { exportEntityCsv } from "@/lib/backup-export.functions";
 import {
   listCatalogSnapshots,
-  getSnapshotDownloadUrl,
+  downloadCatalogSnapshot,
   deleteCatalogSnapshot,
   createCatalogSnapshot,
 } from "@/lib/catalog-snapshot.functions";
@@ -33,6 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getThumbnailStats, listPendingThumbnails, saveProductThumbnail } from "@/lib/product-thumbnails.functions";
 import { ThumbnailManager } from "@/components/thumbnail-manager";
+import { getCompanyLegalDetails } from "@/lib/commercial-options.functions";
 
 async function buildThumbBase64(url: string): Promise<string> {
   const res = await fetch(url);
@@ -170,7 +171,14 @@ export function LegacyThumbnailManager({ companyId, companyName }: { companyId: 
 
 
 export const Route = createFileRoute("/app/$slug/settings")({
-  head: () => ({ meta: [{ title: "Configurações — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Configurações — Uvendedor" },
+    { name: "description", content: "Gerencie os dados da empresa, configurações e backups no Uvendedor." },
+    { property: "og:title", content: "Configurações — Uvendedor" },
+    { property: "og:description", content: "Dados da empresa e backups protegidos no Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: SettingsPage,
 });
 
@@ -217,6 +225,7 @@ function SettingsPage() {
   const { slug } = useParams({ from: "/app/$slug/settings" });
   const navigate = useNavigate();
   const { currentCompanyId, isOwner, profile, user, refresh } = useAuth();
+  const legalDetails = useServerFn(getCompanyLegalDetails);
   const [section, setSection] = useState<Section>("perfil");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -242,13 +251,14 @@ function SettingsPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!currentCompanyId) return;
-    supabase
-      .from("companies")
-      .select("name, slug, whatsapp_number, logo_url, entity_type, tax_id, legal_name")
-      .eq("id", currentCompanyId)
-      .maybeSingle()
-      .then(({ data }) => {
+    if (!currentCompanyId || !isOwner) return;
+    let cancelled = false;
+    Promise.all([
+      supabase.from("companies").select("name, slug, whatsapp_number, logo_url, entity_type").eq("id", currentCompanyId).maybeSingle(),
+      legalDetails({ data: { companyId: currentCompanyId } }),
+    ]).then(([{ data, error }, legal]) => {
+        if (cancelled) return;
+        if (error) throw new Error("Não foi possível carregar os dados da empresa.");
         if (data) {
           const et = (data.entity_type as EntityType | null) ?? "PF";
           setForm({
@@ -257,13 +267,15 @@ function SettingsPage() {
             whatsapp_number: data.whatsapp_number ?? "",
             logo_url: data.logo_url ?? "",
             entity_type: et,
-            tax_id: data.tax_id ? (et === "PF" ? maskCPF(data.tax_id) : maskCNPJ(data.tax_id)) : "",
-            legal_name: data.legal_name ?? "",
+            tax_id: legal.tax_id ? (et === "PF" ? maskCPF(legal.tax_id) : maskCNPJ(legal.tax_id)) : "",
+            legal_name: legal.legal_name ?? "",
           });
         }
         setLoading(false);
-      });
-  }, [currentCompanyId]);
+      }).catch(() => { if (!cancelled) toast.error("Não foi possível carregar os dados da empresa."); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [currentCompanyId, isOwner, legalDetails]);
 
   useEffect(() => {
     setOwnerName(profile?.name ?? "");
@@ -337,7 +349,7 @@ function SettingsPage() {
       }).eq("id", currentCompanyId),
     ]);
     setBusy(false);
-    if (pErr || cErr) return toast.error((pErr ?? cErr)!.message);
+    if (pErr || cErr) return toast.error("Não foi possível salvar as alterações.");
     toast.success("Alterações salvas");
     await refresh();
     if (form.slug && form.slug !== slug) {
@@ -673,7 +685,7 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
   const [creating, setCreating] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<SnapshotRow | null>(null);
   const list = useServerFn(listCatalogSnapshots);
-  const link = useServerFn(getSnapshotDownloadUrl);
+  const downloadBackup = useServerFn(downloadCatalogSnapshot);
   const remove = useServerFn(deleteCatalogSnapshot);
   const create = useServerFn(createCatalogSnapshot);
 
@@ -693,8 +705,13 @@ function CatalogSnapshots({ companyId }: { companyId: string | null }) {
     if (!companyId) return;
     setBusyId(id);
     try {
-      const res = await link({ data: { company_id: companyId, snapshot_id: id } });
-      window.location.href = res.url;
+      const res = await downloadBackup({ data: { company_id: companyId, snapshot_id: id } });
+      const url = URL.createObjectURL(new Blob([res.content], { type: "application/json" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = res.filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
     } catch (err) { toast.error(err instanceof Error ? err.message : "Falha ao gerar link."); }
     finally { setBusyId(null); }
   }

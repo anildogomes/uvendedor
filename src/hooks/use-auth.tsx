@@ -20,6 +20,7 @@ export interface Membership {
   user_id: string;
   company_id: string;
   role: MembershipRole;
+  is_manager: boolean;
   status: MembershipStatus;
   company: { id: string; name: string; slug: string; access_blocked?: boolean } | null;
 }
@@ -88,7 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         .maybeSingle(),
       supabase
         .from("memberships")
-        .select("id, user_id, company_id, role, status, company:companies(id, name, slug, access_blocked)")
+        .select("id, user_id, company_id, role, is_manager, status, company:companies(id, name, slug, access_blocked)")
         .eq("user_id", userId)
         .eq("status", "ACTIVE"),
     ]);

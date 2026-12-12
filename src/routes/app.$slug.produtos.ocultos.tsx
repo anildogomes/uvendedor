@@ -6,9 +6,17 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AccessDenied } from "@/components/access-denied";
 
 export const Route = createFileRoute("/app/$slug/produtos/ocultos")({
-  head: () => ({ meta: [{ title: "Produtos Ocultos — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Produtos ocultos — Uvendedor" },
+    { name: "description", content: "Gestão protegida dos produtos ocultos no catálogo Uvendedor." },
+    { property: "og:title", content: "Produtos ocultos — Uvendedor" },
+    { property: "og:description", content: "Gestão protegida dos produtos ocultos no catálogo Uvendedor." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: OcultosPage,
 });
 
@@ -27,20 +35,21 @@ const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" 
 
 function OcultosPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/ocultos" });
-  const { currentCompanyId, isOwner } = useAuth();
+  const { currentCompanyId, currentMembership, isOwner } = useAuth();
+  const canManage = isOwner || currentMembership?.is_manager === true;
   const [items, setItems] = useState<HiddenProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = async () => {
-    if (!currentCompanyId) return;
+    if (!currentCompanyId || !canManage) return;
     setLoading(true);
     const { data, error } = await supabase
       .from("products")
       .select("id, name, sku, brand, category, price, stock, image_url")
       .eq("company_id", currentCompanyId)
-      .eq("hidden" as any, true)
+      .eq("hidden", true)
       .order("name");
     if (error) toast.error(error.message);
     setItems((data as HiddenProduct[]) ?? []);
@@ -50,22 +59,18 @@ function OcultosPage() {
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentCompanyId]);
+  }, [currentCompanyId, canManage]);
 
   const unhide = async (id: string) => {
-    if (!currentCompanyId) return;
+    if (!currentCompanyId || !canManage) return;
     const item = items.find((p) => p.id === id);
     setBusy(id);
     const { error } = await supabase
       .from("products")
-      .update({ hidden: false } as any)
+      .update({ hidden: false })
       .eq("id", id)
       .eq("company_id", currentCompanyId);
     if (error) { setBusy(null); return toast.error(error.message); }
-    if (item?.sku) {
-      await (supabase.from("hidden_skus" as any) as any)
-        .delete().eq("company_id", currentCompanyId).eq("sku", item.sku);
-    }
     setBusy(null);
     toast.success("Produto restaurado nas buscas.");
     setItems((prev) => prev.filter((p) => p.id !== id));
@@ -80,6 +85,8 @@ function OcultosPage() {
         .some((v) => String(v).toLowerCase().includes(term)),
     );
   }, [items, q]);
+
+  if (!canManage) return <AccessDenied />;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8">
@@ -172,7 +179,7 @@ function OcultosPage() {
                 size="sm"
                 variant="outline"
                 onClick={() => unhide(p.id)}
-                disabled={busy === p.id || (!isOwner && false)}
+                disabled={busy === p.id || !canManage}
               >
                 <Eye className="mr-2 h-4 w-4" />
                 {busy === p.id ? "Restaurando…" : "Mostrar novamente"}

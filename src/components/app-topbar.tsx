@@ -60,7 +60,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const [customerFormOpen, setCustomerFormOpenState] = useState(isCustomerFormOpen);
 
-  useEffect(() => subscribeCustomerFormState(setCustomerFormOpenState), []);
+  useEffect(() => subscribeCustomerFormState(() => setCustomerFormOpenState(isCustomerFormOpen())), []);
 
   // Só um botão do grupo do cabeçalho fica com indicativo por vez: o Dashboard
   // acende "Buscar"; as seções de Vendas, Produtos e Financeiro acendem

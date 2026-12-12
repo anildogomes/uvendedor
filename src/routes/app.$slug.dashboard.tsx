@@ -483,9 +483,12 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [currentCompanyId]);
 
-  // load price list options
+  // Somente o proprietário pode ler os parâmetros das listas de preços.
   useEffect(() => {
-    if (!currentCompanyId) return;
+    if (!currentCompanyId || !isOwner) {
+      setPriceListOptions([]);
+      return;
+    }
     let cancelled = false;
     supabase
       .from("price_lists")
@@ -498,7 +501,7 @@ function SearchPage() {
         setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name, adjustment_type: d.adjustment_type, adjustment_percent: Number(d.adjustment_percent) })));
       });
     return () => { cancelled = true; };
-  }, [currentCompanyId]);
+  }, [currentCompanyId, isOwner]);
 
   // load customers
   useEffect(() => {

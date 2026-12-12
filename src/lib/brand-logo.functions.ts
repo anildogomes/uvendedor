@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { safeDatabaseMessage } from "@/lib/quote-security";
 
 const BUCKET = "brand-logos";
 
@@ -69,7 +70,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
         .eq("company_id", input.companyId)
         .maybeSingle();
 
-      if (lookupError) throw new Error(lookupError.message);
+      if (lookupError) throw new Error("Não foi possível verificar a logo.");
       if (!existing) throw new Error("A logo que está sendo atualizada não foi encontrada.");
       existingUrl = existing.logo_url;
     } else {
@@ -80,7 +81,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
         .eq("brand_name", input.brandName)
         .maybeSingle();
 
-      if (lookupError) throw new Error(lookupError.message);
+      if (lookupError) throw new Error("Não foi possível verificar a logo.");
       existingId = existing?.id ?? null;
       existingUrl = existing?.logo_url ?? null;
     }
@@ -110,7 +111,7 @@ export const saveBrandLogo = createServerFn({ method: "POST" })
       .from("brand_logos")
       .upsert(upsertData, { onConflict: "id" });
 
-    if (upsertError) throw new Error(upsertError.message);
+    if (upsertError) throw new Error(safeDatabaseMessage(upsertError, "Não foi possível salvar a logo."));
 
     if (existingUrl && existingUrl !== publicUrl) {
       const oldPath = extractStoragePath(existingUrl);

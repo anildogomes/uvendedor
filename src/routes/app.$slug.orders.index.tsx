@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Check,
   ChevronDown,
@@ -23,6 +24,7 @@ import { generateOrderPdf } from "@/lib/order-pdf";
 import { OrderPdfPreview } from "@/components/order-pdf-preview";
 import { computeDueDates } from "@/lib/due-dates";
 import { B2B_STATUS_META, b2bNextStatus, b2bStatusLabel } from "@/lib/b2b-orders";
+import { approveQuote } from "@/lib/quote-approval.functions";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -361,7 +363,9 @@ function SettingsStyleShortcuts({
 }
 
 function OrdersPage() {
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, currentMembership, isOwner } = useAuth();
+  const approve = useServerFn(approveQuote);
+  const canApprove = isOwner || currentMembership?.is_manager === true;
   const { slug } = Route.useParams();
   const navigate = useNavigate();
   const [rows, setRows] = useState<QuoteRow[]>([]);
@@ -547,15 +551,22 @@ function OrdersPage() {
       await handleSetStatus(r, b2bNextStatus(r.status) ?? "");
       return;
     }
-    setBusyId(r.id);
-    const { error } = await supabase.from("quotes").update({ status: "CONVERTED" }).eq("id", r.id);
-    setBusyId(null);
-    if (error) {
-      toast.error("Não foi possível aprovar.", { description: error.message });
+    if (!canApprove) {
+      toast.error("Somente proprietário ou gerente pode aprovar pedidos.");
       return;
     }
-    toast.success(`Pedido #${r.number ?? ""} aprovado e fechado.`);
-    load();
+    setBusyId(r.id);
+    try {
+      await approve({ data: { quoteId: r.id } });
+      toast.success(`Pedido #${r.number ?? ""} aprovado e fechado.`);
+      load();
+    } catch (error) {
+      toast.error("Não foi possível aprovar.", {
+        description: error instanceof Error ? error.message : "Tente novamente.",
+      });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   // Fluxo de status do pedido B2B: apenas a distribuidora do próprio pedido
@@ -841,6 +852,7 @@ function OrdersPage() {
                       r={r}
                       isClosed={CLOSED_STATUSES.has(r.status ?? "")}
                       busy={busyId === r.id}
+                      canApprove={canApprove}
                       onOpen={() => setMobileDetail(r)}
                       onEdit={() =>
                         navigate({
@@ -932,7 +944,8 @@ function OrdersPage() {
                                     {b2bStatusLabel(nextB2b)}
                                   </Button>
                                 )
-                              : !isClosed && (
+                              : !isClosed &&
+                                canApprove && (
                                   <Button
                                     size="sm"
                                     className="h-8 gap-1 rounded-full px-3 lg:h-10 lg:bg-[#30d158] lg:px-5 lg:shadow-[0_6px_16px_rgba(48,209,88,0.35)] lg:hover:bg-[#28b84c]"
@@ -998,7 +1011,7 @@ function OrdersPage() {
                                     <DropdownMenuItem onClick={() => handlePdf(r)}>
                                       <FileText className="mr-2 h-4 w-4" /> Baixar PDF
                                     </DropdownMenuItem>
-                                    {!isClosed && (
+                                    {!isClosed && canApprove && (
                                       <DropdownMenuItem
                                         onClick={() => handleApprove(r)}
                                         disabled={busyId === r.id}
@@ -1054,6 +1067,7 @@ function OrdersPage() {
 
         <MobileDetailSheet
           row={mobileDetail}
+          canApprove={canApprove}
           onClose={() => setMobileDetail(null)}
           onEdit={(r) => {
             setMobileDetail(null);
@@ -1416,6 +1430,7 @@ interface MobileRowProps {
   r: QuoteRow;
   isClosed: boolean;
   busy: boolean;
+  canApprove: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onApprove: () => void;
@@ -1428,6 +1443,7 @@ function MobileOrderRow({
   r,
   isClosed,
   busy,
+  canApprove,
   onOpen,
   onEdit,
   onApprove,
@@ -1435,7 +1451,7 @@ function MobileOrderRow({
   onWhats,
   onPdf,
 }: MobileRowProps) {
-  const ACTIONS_W = 192; // 4 botões * 48
+  const ACTIONS_W = canApprove ? 192 : 144; // botões de ação * 48
   const [dx, setDx] = useState(0);
   const startX = useRef(0);
   const startY = useRef(0);
@@ -1513,18 +1529,20 @@ function MobileOrderRow({
         >
           <FileText className="h-4 w-4" />
         </button>
-        <button
-          type="button"
-          disabled={isClosed || busy}
-          onClick={() => {
-            setDx(0);
-            onApprove();
-          }}
-          className="grid w-12 place-items-center bg-primary text-primary-foreground disabled:opacity-40"
-          aria-label="Aprovar"
-        >
-          <Check className="h-5 w-5" />
-        </button>
+        {(canApprove || (r.origin ?? "CRM") === "B2B") && (
+          <button
+            type="button"
+            disabled={isClosed || busy}
+            onClick={() => {
+              setDx(0);
+              onApprove();
+            }}
+            className="grid w-12 place-items-center bg-primary text-primary-foreground disabled:opacity-40"
+            aria-label="Aprovar"
+          >
+            <Check className="h-5 w-5" />
+          </button>
+        )}
         <button
           type="button"
           disabled={busy || (r.origin ?? "CRM") === "B2B"}
@@ -1575,6 +1593,7 @@ function MobileOrderRow({
 
 interface MobileSheetProps {
   row: QuoteRow | null;
+  canApprove: boolean;
   onClose: () => void;
   onEdit: (r: QuoteRow) => void;
   onApprove: (r: QuoteRow) => void;
@@ -1586,6 +1605,7 @@ interface MobileSheetProps {
 
 function MobileDetailSheet({
   row,
+  canApprove,
   onClose,
   onEdit,
   onApprove,
@@ -1735,9 +1755,11 @@ function MobileDetailSheet({
                     <FileText className="mr-1 h-4 w-4" /> PDF
                   </Button>
                   {!isClosed ? (
-                    <Button onClick={() => onApprove(row)}>
-                      <Check className="mr-1 h-4 w-4" /> Aprovar
-                    </Button>
+                    canApprove ? (
+                      <Button onClick={() => onApprove(row)}>
+                        <Check className="mr-1 h-4 w-4" /> Aprovar
+                      </Button>
+                    ) : null
                   ) : (
                     <Button
                       variant="outline"

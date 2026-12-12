@@ -17,7 +17,14 @@ interface InviteData {
 }
 
 export const Route = createFileRoute("/invite")({
-  head: () => ({ meta: [{ title: "Aceitar convite — Uvendedor" }] }),
+  head: () => ({ meta: [
+    { title: "Aceitar convite — Uvendedor" },
+    { name: "description", content: "Aceite um convite para a equipe Uvendedor com seu e-mail confirmado." },
+    { property: "og:title", content: "Aceitar convite — Uvendedor" },
+    { property: "og:description", content: "Entre na equipe Uvendedor com seu e-mail confirmado." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   validateSearch: (s: Record<string, unknown>) => ({ token: typeof s.token === "string" ? s.token : "" }),
   component: InvitePage,
 });
@@ -89,6 +96,11 @@ function InvitePage() {
     }
 
     const userEmail = fresh.user.email ?? "";
+    if (!fresh.user.email_confirmed_at) {
+      toast.error("Confirme seu e-mail antes de aceitar o convite.");
+      setBusy(false);
+      return;
+    }
     const inviteEmail = invite.email ?? "";
     if (userEmail.toLowerCase() !== inviteEmail.toLowerCase()) {
       toast.error(`Este convite é para ${invite.email}. Entre com essa conta para aceitar.`);
@@ -110,7 +122,8 @@ function InvitePage() {
     const { data, error: rErr } = await rpc("accept_invite", { _token: safeToken });
     if (rErr) {
       const msg = rErr.message || "Falha ao aceitar convite.";
-      if (msg.includes("invite_email_mismatch")) toast.error("E-mail do convite não confere com a sua conta.");
+      if (msg.includes("invite_email_not_confirmed")) toast.error("Confirme seu e-mail antes de aceitar o convite.");
+      else if (msg.includes("invite_email_mismatch")) toast.error("E-mail do convite não confere com a sua conta.");
       else if (msg.includes("invite_expired")) toast.error("Convite expirado.");
       else if (msg.includes("invite_not_pending")) toast.error("Convite já utilizado ou revogado.");
       else if (msg.includes("invite_not_found")) toast.error("Convite não encontrado.");

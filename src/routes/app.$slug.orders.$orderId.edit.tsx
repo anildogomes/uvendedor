@@ -16,6 +16,7 @@ import { updateQuote } from "@/lib/quotes-update.functions";
 import { validatePayment } from "@/lib/payment-rules";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { sharedProductSearch } from "@/lib/product-search.functions";
+import { getQuoteEditDetails, getQuoteProductPrices } from "@/lib/commercial-options.functions";
 import { cn } from "@/lib/utils";
 
 
@@ -27,6 +28,7 @@ export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
 const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
+interface PriceList { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number | string }
 interface CartItem { product_id: string | null; product_name: string; product_sku: string | null; quantity: number; price: number; basePrice: number; discountPct: number }
 
 function EditQuotePage() {
@@ -34,6 +36,8 @@ function EditQuotePage() {
   const { currentCompanyId } = useAuth();
   const navigate = useNavigate();
   const update = useServerFn(updateQuote);
+  const loadDetails = useServerFn(getQuoteEditDetails);
+  const loadProductPrices = useServerFn(getQuoteProductPrices);
 
   const [open, setOpen] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -54,7 +58,11 @@ function EditQuotePage() {
   const [productResults, setProductResults] = useState<Product[]>([]);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [searching, setSearching] = useState(false);
-
+  const [selectedPriceList, setSelectedPriceList] = useState<PriceList | null>(null);
+  const [canApplyDiscounts, setCanApplyDiscounts] = useState(false);
+  const [allowItemDiscount, setAllowItemDiscount] = useState(false);
+  const [allowOrderDiscount, setAllowOrderDiscount] = useState(false);
+  const [priceOverrides, setPriceOverrides] = useState<Record<string, number>>({});
 
   const [paymentRules, setPaymentRules] = useState<{
     min_installment_value: number;
@@ -63,62 +71,43 @@ function EditQuotePage() {
   } | null>(null);
 
   useEffect(() => {
-    if (!currentCompanyId) return;
-    supabase
-      .from("payment_rules")
-      .select("min_installment_value, max_term_days, single_payment_max_days")
-      .eq("company_id", currentCompanyId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (data) setPaymentRules({
-          min_installment_value: Number(data.min_installment_value) || 0,
-          max_term_days: Number(data.max_term_days) || 0,
-          single_payment_max_days: Number(data.single_payment_max_days) || 0,
-        });
-      });
-  }, [currentCompanyId]);
-
-
-  useEffect(() => {
     let mounted = true;
-    (async () => {
-      const { data, error } = await supabase
-        .from("quotes")
-        .select("id, number, customer_name, discount, installments, interval_days, notes, expected_delivery, status, quote_items(product_id, product_name, product_sku, quantity, price)")
-        .eq("id", orderId)
-        .maybeSingle();
+    void loadDetails({ data: { quoteId: orderId } }).then((result) => {
       if (!mounted) return;
-      if (error || !data) {
-        toast.error(error?.message ?? "Orçamento não encontrado.");
-        navigate({ to: "/app/$slug/orders", params: { slug } });
-        return;
-      }
-      if (data.status === "CONVERTED") {
-        toast.error("Pedido aprovado não pode ser editado.");
-        navigate({ to: "/app/$slug/orders", params: { slug } });
-        return;
-      }
+      const data = result.quote;
       setQuoteNumber(data.number);
       setCustomerName(data.customer_name ?? "");
       setDiscount(Number(data.discount) || 0);
       setInstallments(Number(data.installments) || 1);
       setIntervalDays(Number(data.interval_days) || 30);
-      
       setNotes(data.notes ?? "");
       setExpectedDelivery(data.expected_delivery ? String(data.expected_delivery).slice(0, 10) : "");
-      setCart(((data.quote_items as CartItem[]) ?? []).map((i) => ({
-        product_id: i.product_id,
-        product_name: i.product_name,
-        product_sku: i.product_sku ?? null,
-        quantity: Number(i.quantity),
-        price: Number(i.price),
-        basePrice: Number(i.price),
-        discountPct: 0,
+      setSelectedPriceList(result.selectedPriceList);
+      setCanApplyDiscounts(result.canApplyDiscounts);
+      setAllowItemDiscount(result.allowItemDiscount);
+      setAllowOrderDiscount(result.allowOrderDiscount);
+      setPaymentRules(result.paymentRules ? {
+        min_installment_value: Number(result.paymentRules.min_installment_value) || 0,
+        max_term_days: Number(result.paymentRules.max_term_days) || 0,
+        single_payment_max_days: Number(result.paymentRules.single_payment_max_days) || 0,
+      } : null);
+      setCart(result.items.map((item) => ({
+        product_id: item.product_id,
+        product_name: item.product_name,
+        product_sku: item.product_sku,
+        quantity: item.quantity,
+        price: item.price,
+        basePrice: item.base_price,
+        discountPct: item.discount_pct,
       })));
       setLoading(false);
-    })();
+    }).catch((error: unknown) => {
+      if (!mounted) return;
+      toast.error(error instanceof Error ? error.message : "Orçamento não encontrado.");
+      navigate({ to: "/app/$slug/orders", params: { slug } });
+    });
     return () => { mounted = false; };
-  }, [orderId, navigate, slug]);
+  }, [orderId, navigate, slug, loadDetails]);
 
   const productsTick = useProductsRealtime(currentCompanyId);
 
@@ -147,6 +136,25 @@ function EditQuotePage() {
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
+
+  const pricingProductKey = productResults.map((product) => product.id).sort().join("|");
+  useEffect(() => {
+    if (!currentCompanyId || productResults.length === 0) {
+      setPriceOverrides({});
+      return;
+    }
+    let cancelled = false;
+    void loadProductPrices({ data: {
+      companyId: currentCompanyId,
+      quoteId: orderId,
+      productIds: productResults.map((product) => product.id),
+    } }).then((result) => {
+      if (!cancelled) setPriceOverrides(result.prices);
+    }).catch(() => {
+      if (!cancelled) setPriceOverrides({});
+    });
+    return () => { cancelled = true; };
+  }, [currentCompanyId, orderId, pricingProductKey, loadProductPrices]);
 
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);
@@ -207,11 +215,22 @@ function EditQuotePage() {
       : Math.min(safe, subtotal));
   };
 
+  const priceMultiplier = useMemo(() => {
+    if (!selectedPriceList) return 1;
+    const percent = Number(selectedPriceList.adjustment_percent) / 100;
+    return selectedPriceList.adjustment_type === "DECREASE" ? 1 - percent : 1 + percent;
+  }, [selectedPriceList]);
+  const priceFor = (base: number, productId?: string) => {
+    const override = productId ? priceOverrides[productId] : undefined;
+    return override ?? Math.round((Math.max(0, base * priceMultiplier) + Number.EPSILON) * 100) / 100;
+  };
+
   const addProduct = (p: Product, qty = 1) => {
+    const basePrice = priceFor(Number(p.price), p.id);
     setCart((prev) => {
       const found = prev.find((i) => i.product_id === p.id);
       if (found) return prev.map((i) => i.product_id === p.id ? { ...i, quantity: i.quantity + qty } : i);
-      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: Number(p.price), basePrice: Number(p.price), discountPct: 0 }];
+      return [...prev, { product_id: p.id, product_name: p.name, product_sku: p.sku, quantity: qty, price: basePrice, basePrice, discountPct: 0 }];
     });
     toast.success(`${p.name} adicionado`);
   };
@@ -234,7 +253,14 @@ function EditQuotePage() {
           
           notes: notes.trim() || null,
           expected_delivery: expectedDelivery || null,
-          items: cart,
+          items: cart.map((item) => ({
+            product_id: item.product_id,
+            product_name: item.product_name,
+            product_sku: item.product_sku,
+            quantity: item.quantity,
+            price: item.price,
+            discount_pct: item.discountPct,
+          })),
         },
       });
       toast.success("Orçamento atualizado.");
@@ -341,7 +367,7 @@ function EditQuotePage() {
                     {productResults.map((p) => (
                       <ProductCard
                         key={p.id}
-                        product={p}
+                        product={{ ...p, price: priceFor(Number(p.price), p.id) }}
                         mode="quote"
                         notifyCompanyId={currentCompanyId ?? undefined}
                         onAdd={(qty) => addProduct(p, qty)}
@@ -403,6 +429,7 @@ function EditQuotePage() {
                             <div>
                               <Label className="mb-1 block text-[10px] uppercase tracking-wide text-muted-foreground">Desc. %</Label>
                               <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
+                                disabled={!canApplyDiscounts || !allowItemDiscount}
                                 onValueChange={(v) => {
                                   const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
@@ -467,6 +494,7 @@ function EditQuotePage() {
                             </td>
                             <td className="px-2 py-2">
                               <NumberInput min={0} max={100} emptyValue={0} value={i.discountPct}
+                                disabled={!canApplyDiscounts || !allowItemDiscount}
                                 onValueChange={(v) => {
                                   const pct = Math.min(100, Math.max(0, v));
                                   setCart((prev) => prev.map((x, k) => k === idx ? { ...x, discountPct: pct, price: +(x.basePrice * (1 - pct / 100)).toFixed(2) } : x));
@@ -497,6 +525,7 @@ function EditQuotePage() {
                       <button
                         type="button"
                         onClick={() => changeDiscountType("percent")}
+                        disabled={!canApplyDiscounts || !allowOrderDiscount}
                         className={cn(
                           "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                           discountType === "percent" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
@@ -507,6 +536,7 @@ function EditQuotePage() {
                       <button
                         type="button"
                         onClick={() => changeDiscountType("currency")}
+                        disabled={!canApplyDiscounts || !allowOrderDiscount}
                         className={cn(
                           "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
                           discountType === "currency" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
@@ -521,6 +551,8 @@ function EditQuotePage() {
                       emptyValue={0}
                       value={discountType === "percent" ? orderDiscountPercent : orderDiscount}
                       className="bg-background"
+                      disabled={!canApplyDiscounts || !allowOrderDiscount}
+                      title={canApplyDiscounts && allowOrderDiscount ? "Desconto autorizado" : "Desconto não autorizado para este usuário ou lista"}
                       onValueChange={setOrderDiscount}
                     />
                     <p className="mt-1 text-xs text-muted-foreground">

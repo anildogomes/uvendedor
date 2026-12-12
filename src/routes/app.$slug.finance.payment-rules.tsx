@@ -33,6 +33,10 @@ function PaymentRulesPage() {
 
   useEffect(() => {
     if (!currentCompanyId) return;
+    if (!isOwner) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     supabase
       .from("payment_rules")
@@ -49,7 +53,7 @@ function PaymentRulesPage() {
         }
         setLoading(false);
       });
-  }, [currentCompanyId]);
+  }, [currentCompanyId, isOwner]);
 
   if (currentMembership && !isOwner) {
     return <AccessDenied />;

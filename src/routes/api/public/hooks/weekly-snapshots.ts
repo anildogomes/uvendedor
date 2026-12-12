@@ -13,8 +13,7 @@ export const Route = createFileRoute("/api/public/hooks/weekly-snapshots")({
     handlers: {
       POST: async ({ request }) => {
         const apiKey = request.headers.get("x-cron-secret");
-        const expected = process.env.CRON_SECRET;
-        if (!apiKey || !expected || apiKey !== expected) {
+        if (!apiKey || !/^[a-f0-9]{64}$/.test(apiKey)) {
           return new Response(JSON.stringify({ error: "unauthorized" }), {
             status: 401,
             headers: { "Content-Type": "application/json" },
@@ -22,6 +21,8 @@ export const Route = createFileRoute("/api/public/hooks/weekly-snapshots")({
         }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: authorized, error: authError } = await supabaseAdmin.rpc("verify_catalog_snapshot_cron", { _task: "weekly", _secret: apiKey });
+        if (authError || authorized !== true) return Response.json({ error: "unauthorized" }, { status: 401 });
 
         // Lista todas as empresas que têm ao menos um produto.
         const { data: companies, error: cErr } = await supabaseAdmin

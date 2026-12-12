@@ -14,6 +14,60 @@ export type Database = {
   }
   public: {
     Tables: {
+      acessos_loja: {
+        Row: {
+          analisado_em: string | null
+          analisado_por: string | null
+          cnpj: string
+          criado_em: string
+          email: string
+          empresa_id: string
+          id: string
+          nome_contato: string
+          razao_social: string | null
+          status: string
+          telefone: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          analisado_em?: string | null
+          analisado_por?: string | null
+          cnpj: string
+          criado_em?: string
+          email: string
+          empresa_id: string
+          id?: string
+          nome_contato: string
+          razao_social?: string | null
+          status?: string
+          telefone?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          analisado_em?: string | null
+          analisado_por?: string | null
+          cnpj?: string
+          criado_em?: string
+          email?: string
+          empresa_id?: string
+          id?: string
+          nome_contato?: string
+          razao_social?: string | null
+          status?: string
+          telefone?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acessos_loja_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
@@ -401,6 +455,7 @@ export type Database = {
           tax_id: string | null
           timezone: string
           updated_at: string
+          visibilidade_precos: string
           whatsapp_number: string | null
         }
         ComputedFields: never
@@ -434,6 +489,7 @@ export type Database = {
           tax_id?: string | null
           timezone?: string
           updated_at?: string
+          visibilidade_precos?: string
           whatsapp_number?: string | null
         }
         Update: {
@@ -466,9 +522,112 @@ export type Database = {
           tax_id?: string | null
           timezone?: string
           updated_at?: string
+          visibilidade_precos?: string
           whatsapp_number?: string | null
         }
         Relationships: []
+      }
+      company_usage_daily: {
+        Row: {
+          browser_egress_bytes_estimated: number
+          browser_ingress_bytes_estimated: number
+          browser_requests: number
+          collected_at: string
+          collection_error: string | null
+          collection_status: string
+          company_id: string
+          created_at: string
+          customers_count: number
+          database_bytes_estimated: number
+          egress_bytes_estimated: number | null
+          id: string
+          image_egress_bytes_estimated: number
+          image_views: number
+          metric_date: string
+          orders_count: number
+          products_count: number
+          quotes_count: number
+          requests_count: number | null
+          server_egress_bytes: number
+          server_ingress_bytes: number
+          server_requests: number
+          storage_by_bucket: NonNullable<Json>
+          storage_bytes: number
+          storage_files_count: number
+          traffic_consolidated_at: string | null
+          updated_at: string
+          users_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          browser_egress_bytes_estimated?: number
+          browser_ingress_bytes_estimated?: number
+          browser_requests?: number
+          collected_at?: string
+          collection_error?: string | null
+          collection_status?: string
+          company_id: string
+          created_at?: string
+          customers_count?: number
+          database_bytes_estimated?: number
+          egress_bytes_estimated?: number | null
+          id?: string
+          image_egress_bytes_estimated?: number
+          image_views?: number
+          metric_date: string
+          orders_count?: number
+          products_count?: number
+          quotes_count?: number
+          requests_count?: number | null
+          server_egress_bytes?: number
+          server_ingress_bytes?: number
+          server_requests?: number
+          storage_by_bucket?: NonNullable<Json>
+          storage_bytes?: number
+          storage_files_count?: number
+          traffic_consolidated_at?: string | null
+          updated_at?: string
+          users_count?: number
+        }
+        Update: {
+          browser_egress_bytes_estimated?: number
+          browser_ingress_bytes_estimated?: number
+          browser_requests?: number
+          collected_at?: string
+          collection_error?: string | null
+          collection_status?: string
+          company_id?: string
+          created_at?: string
+          customers_count?: number
+          database_bytes_estimated?: number
+          egress_bytes_estimated?: number | null
+          id?: string
+          image_egress_bytes_estimated?: number
+          image_views?: number
+          metric_date?: string
+          orders_count?: number
+          products_count?: number
+          quotes_count?: number
+          requests_count?: number | null
+          server_egress_bytes?: number
+          server_ingress_bytes?: number
+          server_requests?: number
+          storage_by_bucket?: NonNullable<Json>
+          storage_bytes?: number
+          storage_files_count?: number
+          traffic_consolidated_at?: string | null
+          updated_at?: string
+          users_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_usage_daily_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       crm_notifications: {
         Row: {
@@ -489,7 +648,7 @@ export type Database = {
           severity: string
           title: string
           type: string
-          user_id: string
+          user_id: string | null
           viewed_at: string | null
         }
         ComputedFields: never
@@ -511,7 +670,7 @@ export type Database = {
           severity?: string
           title: string
           type: string
-          user_id: string
+          user_id?: string | null
           viewed_at?: string | null
         }
         Update: {
@@ -532,7 +691,7 @@ export type Database = {
           severity?: string
           title?: string
           type?: string
-          user_id?: string
+          user_id?: string | null
           viewed_at?: string | null
         }
         Relationships: [
@@ -541,6 +700,41 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_notifications_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_notifications_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_notifications_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "crm_notifications_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_notifications_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
             referencedColumns: ["id"]
           },
           {
@@ -594,6 +788,20 @@ export type Database = {
           to_status?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "crm_prospect_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_prospect_history_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "crm_prospect_history_prospect_id_fkey"
             columns: ["prospect_id"]
@@ -747,108 +955,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "crm_seller_profiles_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      company_usage_daily: {
-        Row: {
-          browser_egress_bytes_estimated: number
-          browser_ingress_bytes_estimated: number
-          browser_requests: number
-          collected_at: string
-          collection_error: string | null
-          collection_status: string
-          company_id: string
-          created_at: string
-          customers_count: number
-          database_bytes_estimated: number
-          egress_bytes_estimated: number | null
-          id: string
-          image_egress_bytes_estimated: number
-          image_views: number
-          metric_date: string
-          orders_count: number
-          products_count: number
-          quotes_count: number
-          requests_count: number | null
-          server_egress_bytes: number
-          server_ingress_bytes: number
-          server_requests: number
-          storage_by_bucket: NonNullable<Json>
-          storage_bytes: number
-          storage_files_count: number
-          traffic_consolidated_at: string | null
-          updated_at: string
-          users_count: number
-        }
-        ComputedFields: never
-        Insert: {
-          browser_egress_bytes_estimated?: number
-          browser_ingress_bytes_estimated?: number
-          browser_requests?: number
-          collected_at?: string
-          collection_error?: string | null
-          collection_status?: string
-          company_id: string
-          created_at?: string
-          customers_count?: number
-          database_bytes_estimated?: number
-          egress_bytes_estimated?: number | null
-          id?: string
-          image_egress_bytes_estimated?: number
-          image_views?: number
-          metric_date: string
-          orders_count?: number
-          products_count?: number
-          quotes_count?: number
-          requests_count?: number | null
-          server_egress_bytes?: number
-          server_ingress_bytes?: number
-          server_requests?: number
-          storage_by_bucket?: NonNullable<Json>
-          storage_bytes?: number
-          storage_files_count?: number
-          traffic_consolidated_at?: string | null
-          updated_at?: string
-          users_count?: number
-        }
-        Update: {
-          browser_egress_bytes_estimated?: number
-          browser_ingress_bytes_estimated?: number
-          browser_requests?: number
-          collected_at?: string
-          collection_error?: string | null
-          collection_status?: string
-          company_id?: string
-          created_at?: string
-          customers_count?: number
-          database_bytes_estimated?: number
-          egress_bytes_estimated?: number | null
-          id?: string
-          image_egress_bytes_estimated?: number
-          image_views?: number
-          metric_date?: string
-          orders_count?: number
-          products_count?: number
-          quotes_count?: number
-          requests_count?: number | null
-          server_egress_bytes?: number
-          server_ingress_bytes?: number
-          server_requests?: number
-          storage_by_bucket?: NonNullable<Json>
-          storage_bytes?: number
-          storage_files_count?: number
-          traffic_consolidated_at?: string | null
-          updated_at?: string
-          users_count?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "company_usage_daily_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
@@ -2528,7 +2634,7 @@ export type Database = {
         Insert: {
           action: string
           actor_id?: string | null
-          company_id?: string
+          company_id: string
           created_at?: string
           from_scheduled_at?: string | null
           from_status?: string | null
@@ -2566,6 +2672,34 @@ export type Database = {
           to_status?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "service_interaction_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interaction_history_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interaction_history_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interaction_history_interaction_id_fkey"
+            columns: ["interaction_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
           {
             foreignKeyName: "service_interaction_history_interaction_id_fkey"
             columns: ["interaction_id"]
@@ -2638,7 +2772,7 @@ export type Database = {
           prospect_id?: string | null
           prospect_name?: string | null
           prospect_phone?: string | null
-          record_kind?: string
+          record_kind: string
           reschedule_reason?: string | null
           rescheduled_at?: string | null
           rescheduled_by?: string | null
@@ -2699,6 +2833,27 @@ export type Database = {
             foreignKeyName: "service_interactions_appointment_id_fkey"
             columns: ["appointment_id"]
             isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
             referencedRelation: "service_interactions"
             referencedColumns: ["id"]
           },
@@ -2720,8 +2875,50 @@ export type Database = {
             foreignKeyName: "service_interactions_follow_up_of_fkey"
             columns: ["follow_up_of"]
             isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
             referencedRelation: "service_interactions"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
           },
           {
             foreignKeyName: "service_interactions_next_appointment_id_fkey"
@@ -2734,7 +2931,35 @@ export type Database = {
             foreignKeyName: "service_interactions_previous_appointment_id_fkey"
             columns: ["previous_appointment_id"]
             isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
             referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
             referencedColumns: ["id"]
           },
           {
@@ -2743,6 +2968,27 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "crm_prospects"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
           },
           {
             foreignKeyName: "service_interactions_source_contact_id_fkey"
@@ -3180,15 +3426,15 @@ export type Database = {
           appointment_id: string | null
           assigned_to: string | null
           cancel_reason: string | null
-          channel: Database["public"]["Enums"]["service_channel"]
+          channel: Database["public"]["Enums"]["service_channel"] | null
           check_in_at: string | null
           check_out_at: string | null
-          company_id: string
-          company_timezone: string
-          company_today: string
+          company_id: string | null
+          company_timezone: string | null
+          company_today: string | null
           completed_at: string | null
           completed_local: string | null
-          created_at: string
+          created_at: string | null
           created_by: string | null
           customer_city: string | null
           customer_document: string | null
@@ -3197,14 +3443,14 @@ export type Database = {
           customer_phone: string | null
           description: string | null
           follow_up_of: string | null
-          id: string
+          id: string | null
           last_contact_at: string | null
           next_appointment_id: string | null
           objective: string | null
           origin_completed_at: string | null
           origin_kind: string | null
           origin_scheduled_at: string | null
-          origin_status: string | null
+          origin_status: Database["public"]["Enums"]["service_status"] | null
           origin_subject: string | null
           previous_appointment_id: string | null
           prospect_company_name: string | null
@@ -3212,8 +3458,10 @@ export type Database = {
           prospect_id: string | null
           prospect_name: string | null
           prospect_phone: string | null
-          prospect_status: Database["public"]["Enums"]["crm_prospect_status"] | null
-          record_kind: string
+          prospect_status:
+            | Database["public"]["Enums"]["crm_prospect_status"]
+            | null
+          record_kind: string | null
           rescheduled_at: string | null
           rescheduled_by: string | null
           result: Database["public"]["Enums"]["service_result"] | null
@@ -3223,100 +3471,186 @@ export type Database = {
           seller_name: string | null
           seller_type: string | null
           source_contact_id: string | null
-          status: Database["public"]["Enums"]["service_status"]
-          status_derived: string
+          status: Database["public"]["Enums"]["service_status"] | null
+          status_derived: string | null
           subject: string | null
-          type: Database["public"]["Enums"]["service_type"]
-          updated_at: string
+          type: Database["public"]["Enums"]["service_type"] | null
+          updated_at: string | null
           visit_address: string | null
           visit_location: string | null
           visit_notes: string | null
         }
         ComputedFields: never
-        Relationships: []
-      }
-      crm_classifications: {
-        Row: {
-          categoria: string
-          codigo: string
-          ordem: number
-          rotulo: string
-          valor: string
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      crm_commercial_timeline: {
-        Row: {
-          actor_id: string | null
-          channel: string | null
-          company_id: string
-          created_at: string
-          customer_id: string | null
-          customer_name: string | null
-          description: string | null
-          event_at: string
-          event_id: string
-          event_kind: string
-          interaction_id: string | null
-          next_action: string | null
-          notes: string | null
-          origin: string | null
-          prospect_id: string | null
-          prospect_name: string | null
-          resolved_customer_id: string | null
-          result: string | null
-          result_notes: string | null
-          seller_id: string | null
-          seller_name: string | null
-          seller_type: string | null
-          status_derived: string | null
-          subject: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      crm_customer_interactions: {
-        Row: {
-          appointment_id: string | null
-          channel: Database["public"]["Enums"]["service_channel"]
-          company_id: string
-          company_timezone: string
-          company_today: string
-          completed_at: string | null
-          completed_local: string | null
-          created_at: string
-          created_by: string | null
-          customer_city: string | null
-          customer_document: string | null
-          customer_id: string | null
-          customer_name: string | null
-          customer_phone: string | null
-          description: string | null
-          id: string
-          interaction_type: Database["public"]["Enums"]["service_type"]
-          last_contact_at: string | null
-          next_action: string | null
-          next_appointment_id: string | null
-          previous_appointment_id: string | null
-          prospect_company_name: string | null
-          prospect_contact_name: string | null
-          prospect_id: string | null
-          prospect_status: Database["public"]["Enums"]["crm_prospect_status"] | null
-          record_kind: string
-          result: Database["public"]["Enums"]["service_result"] | null
-          result_notes: string | null
-          scheduled_at: string | null
-          seller_id: string | null
-          seller_name: string | null
-          seller_type: string | null
-          source_contact_id: string | null
-          status: Database["public"]["Enums"]["service_status"]
-          subject: string | null
-          updated_at: string
-        }
-        ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_follow_up_of_fkey"
+            columns: ["follow_up_of"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       crm_categorized_products: {
         Row: {
@@ -3372,15 +3706,241 @@ export type Database = {
           },
         ]
       }
+      crm_classifications: {
+        Row: {
+          categoria: string | null
+          codigo: string | null
+          ordem: number | null
+          rotulo: string | null
+          valor: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      crm_commercial_timeline: {
+        Row: {
+          actor_id: string | null
+          channel: string | null
+          company_id: string | null
+          created_at: string | null
+          customer_id: string | null
+          customer_name: string | null
+          description: string | null
+          event_at: string | null
+          event_id: string | null
+          event_kind: string | null
+          interaction_id: string | null
+          next_action: string | null
+          notes: string | null
+          origin: string | null
+          prospect_id: string | null
+          prospect_name: string | null
+          resolved_customer_id: string | null
+          result: string | null
+          result_notes: string | null
+          seller_id: string | null
+          seller_name: string | null
+          seller_type: string | null
+          status_derived: string | null
+          subject: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      crm_customer_interactions: {
+        Row: {
+          appointment_id: string | null
+          channel: Database["public"]["Enums"]["service_channel"] | null
+          company_id: string | null
+          company_timezone: string | null
+          company_today: string | null
+          completed_at: string | null
+          completed_local: string | null
+          created_at: string | null
+          created_by: string | null
+          customer_city: string | null
+          customer_document: string | null
+          customer_id: string | null
+          customer_name: string | null
+          customer_phone: string | null
+          description: string | null
+          id: string | null
+          interaction_type: Database["public"]["Enums"]["service_type"] | null
+          last_contact_at: string | null
+          next_action: string | null
+          next_appointment_id: string | null
+          previous_appointment_id: string | null
+          prospect_company_name: string | null
+          prospect_contact_name: string | null
+          prospect_id: string | null
+          prospect_status:
+            | Database["public"]["Enums"]["crm_prospect_status"]
+            | null
+          record_kind: string | null
+          result: Database["public"]["Enums"]["service_result"] | null
+          result_notes: string | null
+          scheduled_at: string | null
+          seller_id: string | null
+          seller_name: string | null
+          seller_type: string | null
+          source_contact_id: string | null
+          status: Database["public"]["Enums"]["service_status"] | null
+          subject: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_next_appointment_id_fkey"
+            columns: ["next_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_previous_appointment_id_fkey"
+            columns: ["previous_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_prospect_id_fkey"
+            columns: ["prospect_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_customer_interactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_prospect_overview"
+            referencedColumns: ["next_contact_id"]
+          },
+          {
+            foreignKeyName: "service_interactions_source_contact_id_fkey"
+            columns: ["source_contact_id"]
+            isOneToOne: false
+            referencedRelation: "service_interactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       crm_prospect_overview: {
         Row: {
           address: string | null
           city: string | null
-          company_id: string
-          company_name: string
+          company_id: string | null
+          company_name: string | null
           contact_name: string | null
           converted_at: string | null
-          created_at: string
+          created_at: string | null
           created_by: string | null
           customer_city: string | null
           customer_document: string | null
@@ -3391,7 +3951,7 @@ export type Database = {
           email: string | null
           first_contact_at: string | null
           follow_up_status: string | null
-          id: string
+          id: string | null
           last_contact_at: string | null
           last_contact_channel: string | null
           last_contact_result: string | null
@@ -3413,12 +3973,27 @@ export type Database = {
           seller_type: string | null
           seller_type_resolved: string | null
           state: string | null
-          status: Database["public"]["Enums"]["crm_prospect_status"]
-          updated_at: string
+          status: Database["public"]["Enums"]["crm_prospect_status"] | null
+          updated_at: string | null
           whatsapp: string | null
         }
         ComputedFields: never
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "crm_prospects_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "crm_prospects_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       store_catalog_public: {
         Row: {
@@ -4027,6 +4602,7 @@ export type Database = {
         Returns: Json
       }
       consolidate_company_traffic: { Args: { _date?: string }; Returns: Json }
+      convert_quote: { Args: { _quote: string }; Returns: undefined }
       count_audit_log: { Args: Record<PropertyKey, never>; Returns: number }
       create_company_with_owner: {
         Args: {
@@ -4048,7 +4624,7 @@ export type Database = {
           delay_minutes: number
           id: string
           interaction_id: string
-          record_kind: string | null
+          record_kind: string
           scheduled_at: string
           title: string
           type: string
@@ -4058,24 +4634,29 @@ export type Database = {
       crm_alerts_center: {
         Args: { p_company: string }
         Returns: {
-          action_kind: string | null
-          action_label: string | null
-          body: string | null
-          client_name: string | null
+          action_kind: string
+          action_label: string
+          body: string
+          client_name: string
           created_at: string
           id: string
-          interaction_id: string | null
-          prospect_id: string | null
-          scheduled_at: string | null
-          seller_name: string | null
-          seller_type: string | null
+          interaction_id: string
+          prospect_id: string
+          scheduled_at: string
+          seller_name: string
+          seller_type: string
           severity: string
-          status_derived: string | null
+          status_derived: string
           title: string
           type: string
-          viewed_at: string | null
+          viewed_at: string
         }[]
       }
+      crm_can_edit_interaction: {
+        Args: { p_assigned: string; p_company: string; p_created: string }
+        Returns: boolean
+      }
+      crm_can_manage_company: { Args: { _company: string }; Returns: boolean }
       crm_cancel_appointment: {
         Args: { p_interaction: string; p_reason: string }
         Returns: undefined
@@ -4083,20 +4664,16 @@ export type Database = {
       crm_company_sellers: {
         Args: { p_company: string }
         Returns: {
-          email: string | null
+          email: string
           is_manager: boolean
           name: string
           role: Database["public"]["Enums"]["membership_role"]
-          seller_type: string | null
+          seller_type: string
           user_id: string
         }[]
       }
       crm_convert_prospect: {
         Args: { p_payload: Json; p_prospect: string }
-        Returns: string
-      }
-      crm_link_prospect_customer: {
-        Args: { p_customer: string; p_prospect: string }
         Returns: string
       }
       crm_create_appointment: {
@@ -4107,30 +4684,55 @@ export type Database = {
         Args: { p_company: string; p_payload: Json }
         Returns: string
       }
+      crm_enum_label: {
+        Args: { p_default?: string; p_type_name: string; p_value: string }
+        Returns: string
+      }
+      crm_insert_interaction: {
+        Args: {
+          p_assigned: string
+          p_channel: Database["public"]["Enums"]["service_channel"]
+          p_company: string
+          p_customer: string
+          p_description: string
+          p_follow_up_of: string
+          p_objective: string
+          p_prospect_id?: string
+          p_prospect_name: string
+          p_prospect_phone: string
+          p_record_kind?: string
+          p_result: Database["public"]["Enums"]["service_result"]
+          p_result_notes?: string
+          p_scheduled_at: string
+          p_seller_type: string
+          p_status: Database["public"]["Enums"]["service_status"]
+          p_subject: string
+          p_type: Database["public"]["Enums"]["service_type"]
+          p_visit_address: string
+          p_visit_location: string
+        }
+        Returns: string
+      }
       crm_link_origin: {
         Args: { p_interaction: string; p_origin: string }
         Returns: undefined
       }
-      crm_management_dashboard: {
-        Args: {
-          p_channel?: string | null
-          p_company: string
-          p_end: string
-          p_seller?: string | null
-          p_seller_type?: string | null
-          p_stage?: string | null
-          p_start: string
-          p_status?: string | null
-        }
-        Returns: Json
-      }
-      crm_set_alert_viewed: {
-        Args: { p_company: string; p_notification: string; p_viewed?: boolean }
+      crm_link_prospect_customer: {
+        Args: { p_customer: string; p_prospect: string }
         Returns: string
       }
-      crm_sync_alerts: {
-        Args: { p_company: string; p_minutes?: number }
-        Returns: number
+      crm_management_dashboard: {
+        Args: {
+          p_channel?: string
+          p_company: string
+          p_end: string
+          p_seller?: string
+          p_seller_type?: string
+          p_stage?: string
+          p_start: string
+          p_status?: string
+        }
+        Returns: Json
       }
       crm_period_bounds: {
         Args: { p_anchor?: string; p_company: string; p_period: string }
@@ -4150,11 +4752,15 @@ export type Database = {
         Returns: Json
       }
       crm_reschedule_appointment: {
-        Args: { p_interaction: string; p_reason: string; p_scheduled_at: string }
+        Args: {
+          p_interaction: string
+          p_reason: string
+          p_scheduled_at: string
+        }
         Returns: undefined
       }
-      crm_set_seller_profile: {
-        Args: { p_company: string; p_seller_type: string }
+      crm_set_alert_viewed: {
+        Args: { p_company: string; p_notification: string; p_viewed?: boolean }
         Returns: string
       }
       crm_set_prospect_stage: {
@@ -4165,6 +4771,14 @@ export type Database = {
           p_stage: string
         }
         Returns: string
+      }
+      crm_set_seller_profile: {
+        Args: { p_company: string; p_seller_type: string }
+        Returns: string
+      }
+      crm_sync_alerts: {
+        Args: { p_company: string; p_minutes?: number }
+        Returns: number
       }
       crm_update_appointment: {
         Args: { p_interaction: string; p_payload: Json }
@@ -4325,6 +4939,10 @@ export type Database = {
       usage_traffic_daily_job: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      verify_catalog_snapshot_cron: {
+        Args: { _secret: string; _task: string }
+        Returns: boolean
       }
     }
     Enums: {
@@ -4540,6 +5158,7 @@ export const Constants = {
         "aguardando_retorno",
         "concluido",
         "cancelado",
+        "reagendado",
       ],
       service_type: [
         "venda",
@@ -4547,6 +5166,8 @@ export const Constants = {
         "suporte",
         "prospeccao",
         "atendimento",
+        "pos_venda",
+        "retorno",
       ],
       user_role: ["admin", "owner", "seller"],
     },

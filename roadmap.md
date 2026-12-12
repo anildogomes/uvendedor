@@ -1,7 +1,10 @@
 - [x] Ajustar loja virtual: Categorias como padrão, nome legível no campo de busca e apenas seções personalizadas abaixo da busca; dez testes aprovados e loja IB AUTOPARTS verificada no computador e celular, incluindo Miniaturas com 98 produtos.
 - [x] Disponibilizar categorias e subcategorias cadastradas no CRM nos filtros da loja virtual, incluindo a IB AUTOPARTS; leitura pública liberada para lojas ativas.
 - [x] Restore the latest failed build: removed the invalid literal newline escape in the CRM header props; automatic build OK, all 189 app source files parsed without syntax errors, and preview returned HTTP 200 without runtime errors.
-- [ ] Corrigir exclusivamente os sete alertas de segurança selecionados em 03/12 — migrações canceladas antes da execução; pendente autorização/configuração para alterações de acesso e segredo dos backups.
+- [x] Aplicar as sete correções seguras dos alertas selecionados em 07/12: produtos ocultos, mensagens de banco, backups, convites e dados fiscais.
+- [x] Corrigir os dez alertas selecionados em 11/12: aprovação, descontos/preços, tabelas e regras de pagamento, atribuição de tabelas, custos de gerentes e proteção de acessos_loja; oito testes aprovados, tipagem e compilação OK, verificação básica do banco sem problemas.
+- [ ] Verificar criação, edição e aprovação de orçamento com conta real — sessão autenticada indisponível no Supabase externo.
+- [ ] Validar download de backup e convite confirmado com conta real — sessão autenticada indisponível no Supabase externo.
 - [x] Corrigir compatibilidade do envio/recorte de imagens em computadores; seis testes aprovados e recorte real conferido sem Blob.arrayBuffer, com aviso visível para arquivo inválido.
 - [ ] Conferir envio e salvamento de foto com usuário real no computador afetado — sessão autenticada indisponível no Supabase externo e dispositivo não acessível.
 - [x] Categorias e subcategorias com múltiplas associações, alerta de duplicidade, seleção individual/em lote e gestão em CRM → Produtos; cinco testes passaram e salvamento concorrente protegido no banco.
@@ -32,7 +35,7 @@
 - [x] Remover imagens das sugestões do Dashboard e permitir escolher buscas com duas, três ou mais palavras; dez testes passaram e conferência isolada em computador/celular validou clique, teclado e nenhum download de imagem nas sugestões.
 - [x] Mover Loja Virtual do menu lateral para “Personalizar loja” no ícone de loja do cabeçalho, preservando Ver loja, Copiar link, QR Code e as permissões existentes.
 - [x] Corrigir somente os alertas selecionados de limpeza de auditoria e listagem de logos: rotina antiga removida do Supabase, duas regras públicas substituídas por leitura do proprietário da empresa, testes de isolamento executados na migração.
-- [ ] Corrigir o alerta selecionado de acesso financeiro — depende de autorização para restringir custos e pedidos fechados, pois isso afeta cadastro, importação e trabalho da equipe em Pedidos.
+- [x] Restringir custos e lucros do relatório financeiro ao proprietário/admin, conforme seleção expressa do alerta em 11/12; gerentes não recebem mais custos pela função protegida.
 
 - [x] Otimizar consultas responsáveis pela lentidão: totais e filtros agregados no banco, índice de notificações validado (1,5 ms), 14 testes aprovados; entrada, loja real e busca verificadas sem erro.
 - [ ] Medir a navegação entre páginas do CRM com conta real — sessão autenticada indisponível no Supabase externo.

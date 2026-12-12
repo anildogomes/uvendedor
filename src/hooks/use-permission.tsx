@@ -66,18 +66,36 @@ export function usePermission(key: PermissionKey): {
     let mounted = true;
     setLoading(true);
     setReady(false);
-    supabase
-      .from("member_permissions")
-      .select("allowed")
-      .eq("membership_id", currentMembership.id)
-      .eq("permission_key", key)
-      .maybeSingle()
-      .then(({ data }) => {
+    const load = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("member_permissions")
+          .select("allowed")
+          .eq("membership_id", currentMembership.id)
+          .eq("permission_key", key)
+          .maybeSingle();
         if (!mounted) return;
+        if (error) {
+          // Falha ao consultar a permissão: nega o acesso (fail-closed) e libera a UI,
+          // evitando que a tela fique em estado de carregamento permanente.
+          console.error("[usePermission] Falha ao carregar a permissão:", error.message);
+          setAllowed(false);
+          setReady(true);
+          setLoading(false);
+          return;
+        }
         setAllowed(Boolean(data?.allowed));
         setReady(true);
         setLoading(false);
-      });
+      } catch (error) {
+        if (!mounted) return;
+        console.error("[usePermission] Erro inesperado ao carregar a permissão:", error);
+        setAllowed(false);
+        setReady(true);
+        setLoading(false);
+      }
+    };
+    void load();
     return () => {
       mounted = false;
     };

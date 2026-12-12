@@ -32,7 +32,7 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
 
-  const all = categories.data ?? [];
+  const all = useMemo(() => categories.data ?? [], [categories.data]);
   const lines = useMemo(() => all.filter((item) => item.parent_id === null), [all]);
   const childrenByParent = useMemo(() => {
     const map = new Map<string, typeof all>();

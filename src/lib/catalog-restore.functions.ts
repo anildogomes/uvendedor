@@ -141,7 +141,6 @@ export const restoreCatalogSnapshot = createServerFn({ method: "POST" })
     {
       const PAGE = 1000;
       let from = 0;
-      // eslint-disable-next-line no-constant-condition
       while (true) {
         const { data: rows, error: rErr } = await supabaseAdmin
           .from("products")

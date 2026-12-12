@@ -38,7 +38,6 @@ export const createCatalogSnapshot = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const products: Record<string, unknown>[] = [];
     let from = 0;
-    // eslint-disable-next-line no-constant-condition
     while (true) {
       const { data: rows, error } = await supabaseAdmin
         .from("products")

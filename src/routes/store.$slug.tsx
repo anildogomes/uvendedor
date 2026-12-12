@@ -1,5 +1,5 @@
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -657,7 +657,7 @@ function StorePage() {
   const hasBrandFilter = brand !== "__all";
 
   // Filtros ativos traduzidos para a RPC mascarada do banco.
-  const currentFilters = () => {
+  const currentFilters = useCallback(() => {
     const isCategory = filterField === "category";
     const legacyCategory = brand.startsWith("legacy:");
     return {
@@ -669,7 +669,7 @@ function StorePage() {
       categoryId: brand !== "__all" && isCategory && !legacyCategory ? brand : null,
       order: sortBy,
     };
-  };
+  }, [hasQuery, debounced, brand, filterField, sortBy]);
 
   // EFEITO 1: Filtra as opções de MARCA conforme o termo digitado
   useEffect(() => {
@@ -734,7 +734,7 @@ function StorePage() {
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [debounced, stockFilter, brand, company.id, hasQuery, hasBrandFilter, productsTick, sortBy, filterField, privatePrices]);
+  }, [debounced, stockFilter, brand, company.id, hasQuery, hasBrandFilter, productsTick, sortBy, filterField, privatePrices, currentFilters]);
 
   // Carrega mais resultados (paginação incremental da busca/filtro).
   const loadMoreResults = async () => {

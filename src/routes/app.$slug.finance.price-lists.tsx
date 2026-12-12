@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Tag, ArrowLeft, ChevronRight, Plus, Trash2, TrendingUp, TrendingDown, Save, Pencil, X } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -35,7 +35,7 @@ function PriceListsPage() {
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!currentCompanyId) return;
     if (!isOwner) {
       setLoading(false);
@@ -51,9 +51,9 @@ function PriceListsPage() {
     if (error) toast.error(error.message);
     else setLists((data ?? []) as PriceList[]);
     setLoading(false);
-  };
+  }, [currentCompanyId, isOwner]);
 
-  useEffect(() => { load(); }, [currentCompanyId, isOwner]);
+  useEffect(() => { void load(); }, [load]);
 
   if (currentMembership && !isOwner) return <AccessDenied />;
 

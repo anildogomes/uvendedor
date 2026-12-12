@@ -329,9 +329,11 @@ function AgendamentosPage() {
     const vendedor = onlyMine ? (user?.id ?? "todos") : filters.vendedor;
     /* A empresa vem SEMPRE do contexto de autenticação — nunca de um estado
        que possa estar desatualizado (o id vazio faria o banco responder
-       `invalid input syntax for type uuid: ""`). */
-    return { ...filters, vendedor, companyId };
-  }, [filters, onlyMine, user?.id, companyId]);
+       `invalid input syntax for type uuid: ""`).
+       A busca textual usa o valor com DEBOUNCE: digitar dispara uma
+       consulta por tecla ao banco sem necessidade. */
+    return { ...filters, q: debouncedSearch, vendedor, companyId };
+  }, [filters, onlyMine, user?.id, companyId, debouncedSearch]);
 
   const resultOptions = useMemo(() => {
     const fromDb = classifications
@@ -510,7 +512,6 @@ function AgendamentosPage() {
     page,
     tab,
     timeZone,
-    debouncedSearch,
     agendaView,
     agendaAnchor,
     reportLoadError,

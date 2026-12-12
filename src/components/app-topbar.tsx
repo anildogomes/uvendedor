@@ -107,7 +107,10 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         return;
       }
       throw new Error("share indisponível");
-    } catch {
+    } catch (error) {
+      // O usuário pode cancelar o compartilhamento nativo: nesse caso não
+      // devemos "corrigir" copiando o link para a área de transferência.
+      if (error instanceof DOMException && error.name === "AbortError") return;
       try {
         await navigator.clipboard.writeText(storeUrl);
         toast.success("Link da loja copiado!");
@@ -261,7 +264,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
               <DropdownMenuItem className="flex items-center gap-2"><LayoutGrid className="h-4 w-4 text-muted-foreground" /><span className="truncate">{company?.name ?? "Empresa"}</span><span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</span></DropdownMenuItem>
               {memberships.length > 1 && <>
                 <DropdownMenuLabel className="text-xs text-muted-foreground">Trocar empresa</DropdownMenuLabel>
-                {memberships.filter((item) => item.company?.slug !== slug).map((item) => <DropdownMenuItem key={item.id} onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug: item.company!.slug } })} className="flex items-center gap-2"><LayoutGrid className="h-4 w-4 text-muted-foreground" /><span className="truncate">{item.company!.name}</span></DropdownMenuItem>)}
+                {memberships.filter((item) => item.company && item.company.slug !== slug).map((item) => <DropdownMenuItem key={item.id} onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug: item.company!.slug } })} className="flex items-center gap-2"><LayoutGrid className="h-4 w-4 text-muted-foreground" /><span className="truncate">{item.company!.name}</span></DropdownMenuItem>)}
               </>}
               <DropdownMenuItem onClick={() => navigate({ to: "/select-company" })}><Users className="mr-2 h-4 w-4" /> Adicionar contas</DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -314,7 +317,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         <DialogContent className="max-w-md rounded-2xl p-0">
           <DialogHeader className="border-b px-5 py-4"><DialogTitle className="flex items-center gap-2"><Bell className="h-5 w-5 text-primary" />Notificações{unread > 0 && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">{unread > 99 ? "99+" : unread} novas</span>}</DialogTitle></DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto">
-            {notifications.length === 0 ? <div className="px-6 py-10 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" /><p className="text-sm font-medium">Tudo em dia</p><p className="mt-1 text-xs text-muted-foreground">Não há pedidos da loja virtual ou aniversariantes para mostrar.</p></div> : <div className="divide-y">{notifications.map((notification) => <button key={notification.id} type="button" onClick={() => { setNotificationsOpen(false); navigate({ to: notification.to as "/app/$slug/quotes", params: { slug } }); }} className="flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-muted/60"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><NotificationIcon kind={notification.kind} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{notification.title}</span>{notification.description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{notification.description}</span>}</span></button>)}</div>}
+            {notifications.length === 0 ? <div className="px-6 py-10 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" /><p className="text-sm font-medium">Tudo em dia</p><p className="mt-1 text-xs text-muted-foreground">Não há pedidos da loja virtual ou aniversariantes para mostrar.</p></div> : <div className="divide-y">{notifications.map((notification) => <button key={notification.id} type="button" onClick={() => { setNotificationsOpen(false); navigate({ to: notification.to, params: { slug } }); }} className="flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-muted/60"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><NotificationIcon kind={notification.kind} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{notification.title}</span>{notification.description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{notification.description}</span>}</span></button>)}</div>}
           </div>
         </DialogContent>
       </Dialog>

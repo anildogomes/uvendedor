@@ -58,7 +58,6 @@ export const Route = createFileRoute("/api/public/hooks/weekly-snapshots")({
             // Coleta todos os produtos da empresa.
             const products: Array<Record<string, unknown>> = [];
             let from = 0;
-            // eslint-disable-next-line no-constant-condition
             while (true) {
               const { data: rows, error: pErr } = await supabaseAdmin
                 .from("products")

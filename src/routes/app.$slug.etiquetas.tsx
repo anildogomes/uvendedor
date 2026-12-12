@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, ChevronLeft, Clipboard, History, ImagePlus, Package, Plus, Printer, Save, Search, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -99,6 +99,17 @@ function LabelsPage() {
   const [printing, setPrinting] = useState(false);
   const [loadingCustomers, setLoadingCustomers] = useState(false);
 
+  // Garante que o campo de logotipo exista na lista de campos exibidos.
+  const ensureLogoItem = useCallback((list: LayoutItem[]): LayoutItem[] => {
+    if (list.some((item) => item.key === "company_logo")) return list;
+    return [{ key: "company_logo", visible: true, fontSize: 12, bold: false, align: "center" }, ...list];
+  }, []);
+
+  // Aplica um modelo salvo (tamanho + campos) na tela.
+  const applyTemplate = useCallback((template: LabelTemplate) => {
+    setTemplateId(template.id); setSize({ label: template.name, widthMm: template.widthMm, heightMm: template.heightMm }); setCustomSize(false); setItems(ensureLogoItem(template.items));
+  }, [ensureLogoItem]);
+
   useEffect(() => {
     setJobs(readJobs());
     try {
@@ -106,7 +117,7 @@ function LabelsPage() {
       setTemplates(saved);
       if (saved[0]) applyTemplate(saved[0]);
     } catch { /* ignore invalid local data */ }
-  }, []);
+  }, [applyTemplate]);
 
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -126,16 +137,7 @@ function LabelsPage() {
         setItems((current) => ensureLogoItem(current));
       })
       .catch(() => undefined);
-  }, [currentCompanyId]);
-
-  function ensureLogoItem(list: LayoutItem[]): LayoutItem[] {
-    if (list.some((item) => item.key === "company_logo")) return list;
-    return [{ key: "company_logo", visible: true, fontSize: 12, bold: false, align: "center" }, ...list];
-  }
-
-  function applyTemplate(template: LabelTemplate) {
-    setTemplateId(template.id); setSize({ label: template.name, widthMm: template.widthMm, heightMm: template.heightMm }); setCustomSize(false); setItems(ensureLogoItem(template.items));
-  }
+  }, [currentCompanyId, ensureLogoItem]);
 
   const filteredCustomers = useMemo(() => {
     const term = customerQuery.trim().toLocaleLowerCase();

@@ -16,7 +16,6 @@ async function fetchAll(
 
   const rows: Row[] = [];
   let from = 0;
-  // eslint-disable-next-line no-constant-condition
   while (true) {
     const { data, error } = await supabase
       .from(table)

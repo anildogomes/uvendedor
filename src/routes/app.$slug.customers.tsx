@@ -143,7 +143,13 @@ function CustomersPage() {
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .order("name")
-      .then(({ data }) => { if (data) setPriceLists(data as any); });
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[customers] falha ao carregar as listas de preços:", error.message);
+          return;
+        }
+        if (data) setPriceLists(data as any);
+      });
     /* Fuso e vendedores alimentam o histórico comercial do cliente (ETAPA 5 — §9). */
     void fetchCompany(currentCompanyId).then((company) => setTimeZone(company.timezone));
     void fetchSellers(currentCompanyId).then((rows) => setSellers(rows));
@@ -163,6 +169,8 @@ function CustomersPage() {
     fileName: string;
   }>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Sequência das buscas: evita que respostas obsoletas sobrescrevam a lista.
+  const searchSeqRef = useRef(0);
 
   const debounced = useDebounced(search, 350);
 
@@ -183,6 +191,8 @@ function CustomersPage() {
     }
     setLoading(true);
     setSearched(true);
+    searchSeqRef.current += 1;
+    const seq = searchSeqRef.current;
     const like = `%${q.replace(/[%_]/g, (m) => `\\${m}`)}%`;
     const fields = ["name", "trade_name", "email", "phone", "document", "address", "neighborhood", "city", "state", "seller_name", "contact_person", "notes"];
     const orExpr = fields.map((f) => `${f}.ilike.${like}`).join(",");
@@ -193,6 +203,9 @@ function CustomersPage() {
       .or(orExpr)
       .order("name")
       .range(0, 199);
+    // Respostas de buscas anteriores podem chegar depois: ignoramos as
+    // obsoletas para não sobrescrever os resultados do termo atual.
+    if (seq !== searchSeqRef.current) return;
     if (error) toast.error(error.message);
     else setItems((data ?? []) as Customer[]);
     setLoading(false);
@@ -220,7 +233,6 @@ function CustomersPage() {
       consumeOpenNewCustomerRequest();
       openCreate();
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Mantém o indicador verde do botão "Criar" do cabeçalho enquanto o formulário está aberto.

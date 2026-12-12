@@ -81,7 +81,19 @@ function InvitePage() {
   const accept = async () => {
     if (!invite || !user) return;
     setBusy(true);
+    try {
+      await acceptInvite();
+    } catch (error) {
+      console.error("[invite] falha ao aceitar o convite:", error);
+      toast.error("Ocorreu um erro ao aceitar o convite. Verifique sua conexão e tente novamente.");
+    } finally {
+      setBusy(false);
+    }
+  };
 
+  const acceptInvite = async () => {
+    const currentInvite = invite;
+    if (!currentInvite) return;
     // Revalida sessão e e-mail
     const { data: fresh, error: uErr } = await supabase.auth.getUser();
     if (uErr || !fresh?.user) {
@@ -90,7 +102,6 @@ function InvitePage() {
       }
       await supabase.auth.signOut();
       toast.error("Sua sessão expirou. Entre novamente para aceitar o convite.");
-      setBusy(false);
       navigate({ to: "/auth", replace: true });
       return;
     }
@@ -98,13 +109,11 @@ function InvitePage() {
     const userEmail = fresh.user.email ?? "";
     if (!fresh.user.email_confirmed_at) {
       toast.error("Confirme seu e-mail antes de aceitar o convite.");
-      setBusy(false);
       return;
     }
-    const inviteEmail = invite.email ?? "";
+    const inviteEmail = currentInvite.email ?? "";
     if (userEmail.toLowerCase() !== inviteEmail.toLowerCase()) {
-      toast.error(`Este convite é para ${invite.email}. Entre com essa conta para aceitar.`);
-      setBusy(false);
+      toast.error(`Este convite é para ${currentInvite.email}. Entre com essa conta para aceitar.`);
       return;
     }
 
@@ -112,7 +121,6 @@ function InvitePage() {
     const safeToken = typeof token === "string" && token.length > 0 ? token : null;
     if (!safeToken) {
       toast.error("Token inválido.");
-      setBusy(false);
       return;
     }
 
@@ -128,7 +136,6 @@ function InvitePage() {
       else if (msg.includes("invite_not_pending")) toast.error("Convite já utilizado ou revogado.");
       else if (msg.includes("invite_not_found")) toast.error("Convite não encontrado.");
       else toast.error(msg);
-      setBusy(false);
       return;
     }
 
@@ -139,7 +146,7 @@ function InvitePage() {
     toast.success("Convite aceito!");
 
     // Só navega para slug se ele realmente pertence à empresa do convite (previne redirect abusivo)
-    const targetSlug = (data as RpcResult)?.slug ?? invite.company?.slug;
+    const targetSlug = (data as RpcResult)?.slug ?? currentInvite.company?.slug;
     if (targetSlug && typeof targetSlug === "string") {
       navigate({ to: "/app/$slug/dashboard", params: { slug: targetSlug }, replace: true });
     } else {

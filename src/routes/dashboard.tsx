@@ -54,7 +54,18 @@ function DashboardDispatcher() {
   }
 
   if (memberships.length === 1) {
-    return <Navigate to="/app/$slug/dashboard" params={{ slug: memberships[0].company!.slug }} replace />;
+    const only = memberships[0].company;
+    if (!only) {
+      return (
+        <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+          <h1 className="text-xl font-semibold">Empresa indisponível</h1>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Não foi possível carregar os dados da sua empresa. Entre novamente para tentar novamente.
+          </p>
+        </div>
+      );
+    }
+    return <Navigate to="/app/$slug/dashboard" params={{ slug: only.slug }} replace />;
   }
 
   // multiple memberships

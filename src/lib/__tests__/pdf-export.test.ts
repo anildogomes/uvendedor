@@ -2,22 +2,17 @@
 // Garante:
 //  - cabeçalho unificado inclui logo + nome de fantasia da empresa
 //  - campo "Status" nunca aparece em nenhum PDF exportado
-// Rodar: bun src/lib/__tests__/pdf-export.test.ts
-
+//  - os vencimentos das parcelas aparecem no PDF e na UI (desktop e mobile)
+import { describe, expect, it } from "vitest";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { buildOrderPdf, type OrderPdfRow } from "../order-pdf";
 import { generateCatalogPdf, type CatalogProduct } from "../catalog-pdf";
+import { computeDueDates, formatDueDate } from "../due-dates";
 
 // 1x1 PNG transparente
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
-
-function fail(name: string, detail?: string): never {
-  console.error(`  FAIL ${name}${detail ? " — " + detail : ""}`);
-  process.exit(1);
-}
-function ok(name: string) {
-  console.log(`  ok  ${name}`);
-}
 
 // Extrai todos os textos visíveis do PDF inspecionando as streams do jsPDF.
 // (Helvetica é WinAnsi puro, então conseguimos ler diretamente.)
@@ -64,101 +59,85 @@ const ORDER: OrderPdfRow = {
   ],
 };
 
-async function run() {
-  // ─── PDF de pedido ───
-  const orderDoc = await buildOrderPdf(ORDER, { company: COMPANY, logoDataUrl: TINY_PNG });
-  const orderText = extractText(orderDoc);
+describe("PDF de pedido e orçamento", () => {
+  it("inclui o nome de fantasia da empresa e o logo no cabeçalho", async () => {
+    const doc = await buildOrderPdf(ORDER, { company: COMPANY, logoDataUrl: TINY_PNG });
+    const text = extractText(doc);
 
-  if (!orderText.includes(COMPANY.name)) {
-    fail("pedido: cabeçalho contém nome de fantasia", orderText.slice(0, 200));
-  }
-  ok("pedido: cabeçalho contém nome de fantasia");
-
-  if (imageCount(orderDoc) < 1) fail("pedido: cabeçalho inclui logo");
-  ok("pedido: cabeçalho inclui logo");
-
-  if (/\bStatus\b/i.test(orderText)) {
-    fail("pedido: NÃO contém campo Status", orderText);
-  }
-  ok("pedido: NÃO contém campo Status");
-
-  // ─── PDF de orçamento sem logo (apenas nome) ───
-  const quoteDoc = await buildOrderPdf({ ...ORDER, status: "SENT" }, {
-    company: COMPANY,
-    logoDataUrl: null,
+    expect(text).toContain(COMPANY.name);
+    expect(imageCount(doc)).toBeGreaterThanOrEqual(1);
   });
-  const quoteText = extractText(quoteDoc);
-  if (!quoteText.includes(COMPANY.name)) fail("orçamento: nome de fantasia presente sem logo");
-  if (/\bStatus\b/i.test(quoteText)) fail("orçamento: sem campo Status");
-  ok("orçamento: nome presente, sem Status, sem logo");
 
-  // ─── PDF de catálogo ───
-  const products: CatalogProduct[] = [
-    { id: "1", name: "Produto X", price: 99.9, sku: "X1" },
-    { id: "2", name: "Produto Y", price: 199.9, sku: "Y1" },
-  ];
-  // logoUrl null evita fetch em ambiente de teste; mas precisamos validar que
-  // o nome aparece. Para validar logo, simulamos passando uma url falsa não
-  // utilizada — usamos apenas o nome aqui.
-  const catalogDoc = await generateCatalogPdf(products, "list", { company: COMPANY });
-  const catalogText = extractText(
-    catalogDoc as unknown as { output: (k: "arraybuffer") => ArrayBuffer },
-  );
-  if (!catalogText.includes(COMPANY.name)) {
-    fail("catálogo: cabeçalho contém nome de fantasia", catalogText.slice(0, 200));
-  }
-  ok("catálogo: cabeçalho contém nome de fantasia");
-  if (/\bStatus\b/i.test(catalogText)) fail("catálogo: NÃO contém campo Status");
-  ok("catálogo: NÃO contém campo Status");
+  it("nunca exibe o campo Status", async () => {
+    const doc = await buildOrderPdf(ORDER, { company: COMPANY, logoDataUrl: TINY_PNG });
+    expect(/\bStatus\b/i.test(extractText(doc))).toBe(false);
+  });
 
-  // ─── Vencimentos das parcelas no PDF ───
-  const { computeDueDates, formatDueDate } = await import("../due-dates");
-  const parcelado = {
-    ...ORDER,
-    installments: 3,
-    interval_days: 30,
-    created_at: "2025-01-10T12:00:00Z",
-  };
-  const parceladoDoc = await buildOrderPdf(parcelado, { company: COMPANY, logoDataUrl: TINY_PNG });
-  const parceladoText = extractText(parceladoDoc);
-  if (!/Vencimentos/.test(parceladoText)) fail("pedido parcelado: rótulo Vencimentos presente");
-  const dates = computeDueDates(parcelado).map(formatDueDate);
-  for (const d of dates) {
-    if (!parceladoText.includes(d)) fail(`pedido parcelado: PDF contém data ${d}`, parceladoText);
-  }
-  ok(`pedido parcelado: PDF lista todas as ${dates.length} datas de vencimento`);
+  it("mantém o nome da empresa sem logo (orçamento)", async () => {
+    const doc = await buildOrderPdf({ ...ORDER, status: "SENT" }, {
+      company: COMPANY,
+      logoDataUrl: null,
+    });
+    const text = extractText(doc);
+    expect(text).toContain(COMPANY.name);
+    expect(/\bStatus\b/i.test(text)).toBe(false);
+  });
 
-  const avistaDoc = await buildOrderPdf(
-    { ...ORDER, installments: 1, interval_days: 30 },
-    { company: COMPANY, logoDataUrl: TINY_PNG },
-  );
-  const avistaText = extractText(avistaDoc);
-  if (!/Vencimento:/.test(avistaText)) fail("pedido à vista: rótulo Vencimento singular");
-  ok("pedido à vista: PDF mostra um único vencimento");
+  it("lista todas as datas de vencimento das parcelas", async () => {
+    const parcelado: OrderPdfRow = {
+      ...ORDER,
+      installments: 3,
+      interval_days: 30,
+      created_at: "2025-01-10T12:00:00Z",
+    };
+    const doc = await buildOrderPdf(parcelado, { company: COMPANY, logoDataUrl: TINY_PNG });
+    const text = extractText(doc);
 
-  // ─── Datas de vencimento aparecem na UI (desktop e mobile sheet) ───
-  const fs = await import("node:fs/promises");
-  const path = await import("node:path");
-  const src = await fs.readFile(path.resolve("src/routes/app.$slug.orders.tsx"), "utf8");
-  const usages = (src.match(/computeDueDates\s*\(/g) ?? []).length;
-  if (usages < 2) {
-    fail(
-      "UI: computeDueDates é renderizado no expandido desktop E no sheet mobile",
-      `encontradas ${usages} chamadas`,
+    expect(text).toMatch(/Vencimentos/);
+    const dates = computeDueDates(parcelado).map(formatDueDate);
+    expect(dates.length).toBe(3);
+    for (const date of dates) {
+      expect(text).toContain(date);
+    }
+  });
+
+  it("mostra um único vencimento à vista", async () => {
+    const doc = await buildOrderPdf(
+      { ...ORDER, installments: 1, interval_days: 30 },
+      { company: COMPANY, logoDataUrl: TINY_PNG },
     );
-  }
-  ok(`UI: computeDueDates renderizado em ${usages} lugares (desktop + mobile)`);
+    expect(extractText(doc)).toMatch(/Vencimento:/);
+  });
+});
 
-  // Bloco "Vencimentos" deve existir em ambas as listas <ul> do arquivo
-  const venc = (src.match(/Vencimentos?\b/g) ?? []).length;
-  if (venc < 2) fail("UI: rótulo Vencimento(s) presente em desktop e mobile", `encontradas ${venc}`);
-  ok("UI: rótulo Vencimento(s) presente em desktop e mobile");
+describe("PDF de catálogo", () => {
+  it("inclui o nome de fantasia da empresa e não expõe Status", async () => {
+    const products: CatalogProduct[] = [
+      { id: "1", name: "Produto X", price: 99.9, sku: "X1" },
+      { id: "2", name: "Produto Y", price: 199.9, sku: "Y1" },
+    ];
+    // logoUrl null evita fetch em ambiente de teste; validamos apenas o nome.
+    const doc = await generateCatalogPdf(products, "list", { company: COMPANY });
+    const text = extractText(
+      doc as unknown as { output: (k: "arraybuffer") => ArrayBuffer },
+    );
 
-  console.log("\n✅ PDFs com cabeçalho unificado, sem Status, com vencimentos.");
-}
+    expect(text).toContain(COMPANY.name);
+    expect(/\bStatus\b/i.test(text)).toBe(false);
+  });
+});
 
+describe("Vencimentos na UI de pedidos", () => {
+  it("renderiza os vencimentos no expandido desktop e no sheet mobile", async () => {
+    const src = await readFile(
+      path.resolve("src/routes/app.$slug.orders.index.tsx"),
+      "utf8",
+    );
 
-run().catch((e) => {
-  console.error(e);
-  process.exit(1);
+    const usages = (src.match(/computeDueDates\s*\(/g) ?? []).length;
+    expect(usages).toBeGreaterThanOrEqual(2);
+
+    const labels = (src.match(/Vencimentos?\b/g) ?? []).length;
+    expect(labels).toBeGreaterThanOrEqual(2);
+  });
 });

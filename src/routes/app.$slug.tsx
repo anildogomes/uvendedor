@@ -90,7 +90,17 @@ function AppLayout() {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando empresa...</div>;
   }
 
-  const company = membership.company!;
+  const company = membership.company;
+  if (!company) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-xl font-semibold">Empresa indisponível</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          Não foi possível carregar os dados desta empresa. Verifique sua conexão ou entre novamente.
+        </p>
+      </div>
+    );
+  }
   if (company.access_blocked && profile?.role !== "admin") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
@@ -341,7 +351,7 @@ function AppLayout() {
                 {memberships.length > 1 && (
                   <>
                     <DropdownMenuLabel className="text-xs text-muted-foreground">Trocar empresa</DropdownMenuLabel>
-                    {memberships.filter((m) => m.company?.slug !== slug).map((m) => (
+                    {memberships.filter((m) => m.company && m.company.slug !== slug).map((m) => (
                       <DropdownMenuItem
                         key={m.id}
                         onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug: m.company!.slug } })}
@@ -350,8 +360,7 @@ function AppLayout() {
                         <LayoutGrid className="h-4 w-4 text-muted-foreground" />
                         <span className="truncate">{m.company!.name}</span>
                       </DropdownMenuItem>
-                    ))}
-                  </>
+                    ))}                  </>
                 )}
                 <DropdownMenuItem onClick={() => navigate({ to: "/select-company" })}>
                   <Users className="mr-2 h-4 w-4" /> Adicionar contas
@@ -409,7 +418,6 @@ function AppLayout() {
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
             <div className="rounded-2xl border border-border bg-white p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 id="qrcode-download"
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=${encodeURIComponent(storeUrl)}&format=png&bgcolor=ffffff&color=000000`}

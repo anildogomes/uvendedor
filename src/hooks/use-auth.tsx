@@ -48,8 +48,22 @@ function clearCurrentCompany() {
   if (typeof window !== "undefined") window.localStorage.removeItem(CURRENT_COMPANY_KEY);
 }
 
+function errorMessage(error: unknown): string {
+  if (!error) return "";
+  if (error instanceof Error) return error.message;
+  // O cliente do Supabase devolve `PostgrestError` (um objeto simples, não
+  // uma `Error`): sem ler o campo `message`, a detecção de falha
+  // temporária não encontrava o padrão e o usuário recebia a mensagem
+  // errada ("Atualize a página") em vez da de indisponibilidade temporária.
+  if (typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return String(error);
+}
+
 function isTemporarySupabaseError(error: unknown) {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   return /503|service unavailable|temporar|failed to fetch|network|timeout|ECONNRESET|ECONNREFUSED/i.test(message);
 }
 
@@ -167,33 +181,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     });
 
-    void supabase.auth.getSession().then(async ({ data, error }) => {
-      if (!mountedRef.current || initializedRef.current) return;
-      initializedRef.current = true;
+    const restoreSession = async () => {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (!mountedRef.current || initializedRef.current) return;
+        initializedRef.current = true;
 
-      if (error) {
-        console.error("[AuthProvider] Erro ao recuperar sessão:", error);
-        resetAuthState();
-        setAuthError("Não foi possível recuperar sua sessão. Entre novamente.");
+        if (error) {
+          console.error("[AuthProvider] Erro ao recuperar sessão:", error);
+          resetAuthState();
+          setAuthError("Não foi possível recuperar sua sessão. Entre novamente.");
+          setLoading(false);
+          return;
+        }
+
+        setSession(data.session);
+        if (!data.session?.user) {
+          resetAuthState();
+          setLoading(false);
+          return;
+        }
+
+        const userId = data.session.user.id;
+        const generation = ++authGenerationRef.current;
+        await loadAll(userId, generation);
+
+        if (!mountedRef.current || generation !== authGenerationRef.current) return;
+        loadedUserIdRef.current = userId;
         setLoading(false);
-        return;
-      }
-
-      setSession(data.session);
-      if (!data.session?.user) {
+      } catch (restoreError) {
+        console.error("[AuthProvider] Falha inesperada ao recuperar a sessão:", restoreError);
+        if (!mountedRef.current) return;
+        initializedRef.current = true;
         resetAuthState();
+        setAuthError(isTemporarySupabaseError(restoreError)
+          ? "O serviço de autenticação está temporariamente indisponível. Aguarde alguns segundos e tente novamente."
+          : "Não foi possível recuperar sua sessão. Entre novamente.");
         setLoading(false);
-        return;
       }
+    };
 
-      const userId = data.session.user.id;
-      const generation = ++authGenerationRef.current;
-      await loadAll(userId, generation);
-
-      if (!mountedRef.current || generation !== authGenerationRef.current) return;
-      loadedUserIdRef.current = userId;
-      setLoading(false);
-    });
+    void restoreSession();
 
     return () => {
       mountedRef.current = false;
@@ -207,9 +235,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     resetAuthState();
     setLoading(false);
 
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      console.error("[AuthProvider] Erro ao encerrar sessão:", error);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error("[AuthProvider] Erro ao encerrar sessão:", error);
+        setAuthError("Não foi possível encerrar a sessão. Tente novamente.");
+      }
+    } catch (signOutError) {
+      console.error("[AuthProvider] Erro inesperado ao encerrar sessão:", signOutError);
       setAuthError("Não foi possível encerrar a sessão. Tente novamente.");
     }
   }, [resetAuthState]);

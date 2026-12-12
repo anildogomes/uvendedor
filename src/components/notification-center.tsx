@@ -68,6 +68,12 @@ export function useNotifications() {
         .not("birth_date", "is", null),
     ]);
 
+    // Falha silenciosa: sem checar o erro, uma falha de rede/RLS deixava o
+    // painel de avisos vazio sem qualquer diagnóstico no console.
+    if (ordersRes.error) console.error("[notifications] audit_log:", ordersRes.error.message);
+    if (customersRes.error) console.error("[notifications] customers:", customersRes.error.message);
+    if (contactsRes.error) console.error("[notifications] customer_contacts:", contactsRes.error.message);
+
     for (const row of (ordersRes.data ?? []) as Array<Record<string, any>>) {
       const meta = (row.metadata ?? {}) as Record<string, any>;
       out.push({

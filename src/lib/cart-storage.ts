@@ -49,7 +49,10 @@ function write(key: string, lines: CartLine[]) {
   try {
     window.localStorage.setItem(key, JSON.stringify(lines));
     window.dispatchEvent(new CustomEvent("uv:cart-changed", { detail: { key } }));
-  } catch {}
+  } catch (error) {
+    // Ex.: cota do `localStorage` esgotada ou navegação privada.
+    console.warn("[cart-storage] Não foi possível gravar o rascunho local:", error);
+  }
 }
 
 function addLine(key: string, line: CartLine) {
@@ -77,7 +80,10 @@ function writeStore(key: string, lines: StoreCartLine[]) {
   try {
     window.localStorage.setItem(key, JSON.stringify(lines));
     window.dispatchEvent(new CustomEvent("uv:cart-changed", { detail: { key } }));
-  } catch {}
+  } catch (error) {
+    // Ex.: cota do `localStorage` esgotada ou navegação privada.
+    console.warn("[cart-storage] Não foi possível gravar o carrinho local:", error);
+  }
 }
 
 function addStoreLine(key: string, line: StoreCartLine) {

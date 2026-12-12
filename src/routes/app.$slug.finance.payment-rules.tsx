@@ -43,7 +43,13 @@ function PaymentRulesPage() {
       .select("min_installment_value, max_term_days, single_payment_max_days")
       .eq("company_id", currentCompanyId)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[finance] falha ao carregar as regras de pagamento:", error.message);
+          toast.error("Não foi possível carregar as regras de pagamento.");
+          setLoading(false);
+          return;
+        }
         if (data) {
           setForm({
             min_installment_value: String(data.min_installment_value ?? ""),

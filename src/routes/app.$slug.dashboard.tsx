@@ -69,8 +69,7 @@ async function getBrands(companyId: string, term = ""): Promise<string[]> {
   const existingRequest = brandRequests.get(key);
   if (existingRequest) return existingRequest;
 
-  let request: Promise<string[]>;
-  request = Promise.resolve().then(async () => {
+  const request = Promise.resolve().then(async () => {
     const { data, error } = await supabase.rpc("company_search_brands", {
       _company: companyId,
       _term: term.trim().replace(/[,()]/g, " "),
@@ -233,7 +232,9 @@ function SearchPage() {
     return (localStorage.getItem("uv:dashboard:viewMode") as "grid" | "list") || "grid";
   });
   useEffect(() => {
-    try { localStorage.setItem("uv:dashboard:viewMode", storedViewMode); } catch {}
+    // O modo de visualização é apenas preferência local: se o navegador bloquear
+    // o `localStorage` (modo privado, cota cheia), a escolha atual continua válida.
+    try { localStorage.setItem("uv:dashboard:viewMode", storedViewMode); } catch { /* preferência não persistida */ }
   }, [storedViewMode]);
   const isMobile = useIsMobile();
   // A visualização escolhida pelo usuário é sempre respeitada, inclusive
@@ -451,14 +452,14 @@ function SearchPage() {
         setSearchFilter(restoreDashboardSearchFilter(p));
         if (p.priceList) setPriceList(p.priceList);
       }
-    } catch {}
+    } catch { /* filtros locais indisponíveis: manter o padrão */ }
   }, []);
 
   // persist filters
   useEffect(() => {
     try {
       localStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify({ searchMode: searchFilter.mode, brand, priceList }));
-    } catch {}
+    } catch { /* filtros locais indisponíveis */ }
   }, [searchFilter.mode, brand, priceList]);
 
   // debounce
@@ -496,7 +497,11 @@ function SearchPage() {
       .eq("company_id", currentCompanyId)
       .order("is_default", { ascending: false })
       .order("name")
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[dashboard] falha ao carregar as listas de preços:", error.message);
+          return;
+        }
         if (cancelled || !data) return;
         setPriceListOptions(data.map((d) => ({ id: d.id, name: d.name, adjustment_type: d.adjustment_type, adjustment_percent: Number(d.adjustment_percent) })));
       });
@@ -513,7 +518,11 @@ function SearchPage() {
       .eq("company_id", currentCompanyId)
       .order("name")
       .limit(1000)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[dashboard] falha ao carregar os clientes:", error.message);
+          return;
+        }
         if (cancelled || !data) return;
         setCustomers(data.map((d) => ({ id: d.id, name: d.name, phone: d.phone })));
       });

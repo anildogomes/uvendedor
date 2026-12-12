@@ -195,7 +195,7 @@ export function ProductDetailDialog({
     if (error) {
       toast.error("Erro ao adicionar produto à seção.");
     } else {
-      toast.success(`Produto adicionado à \"${section.title}\".`);
+      toast.success(`Produto adicionado à "${section.title}".`);
       setStoreSections((prev) =>
         prev.map((s) => s.id === section.id ? { ...s, product_ids: newIds } : s)
       );
@@ -219,7 +219,7 @@ export function ProductDetailDialog({
     if (error) {
       toast.error("Erro ao remover produto da seção.");
     } else {
-      toast.success(`Produto removido de \"${section.title}\".`);
+      toast.success(`Produto removido de "${section.title}".`);
       setStoreSections((prev) =>
         prev.map((s) => s.id === section.id ? { ...s, product_ids: newIds } : s)
       );
@@ -248,7 +248,7 @@ export function ProductDetailDialog({
     if (error) {
       toast.error("Erro ao criar seção: " + error.message);
     } else {
-      toast.success(`Seção \"${newSectionName.trim()}\" criada e produto adicionado.`);
+      toast.success(`Seção "${newSectionName.trim()}" criada e produto adicionado.`);
       setStoreSections((prev) => [...prev, data as StorefrontSection]);
       setNewSectionName("");
     }

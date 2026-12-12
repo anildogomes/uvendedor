@@ -195,7 +195,9 @@ function DemandsPage() {
   };
 
   useEffect(() => {
-    load();
+    void load();
+    // `load` é recriado a cada render e depende apenas de `currentCompanyId`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentCompanyId]);
 
   const updateMany = async (ids: string[], patch: Partial<Demand>) => {
@@ -335,7 +337,8 @@ function DemandsPage() {
   const toggleSel = (k: string) =>
     setSelected((prev) => {
       const next = new Set(prev);
-      next.has(k) ? next.delete(k) : next.add(k);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
       return next;
     });
   const selectAll = () => setSelected(new Set(filtered.map(groupKey)));

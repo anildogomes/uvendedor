@@ -27,7 +27,7 @@ export function ProductCategoryDialog({ companyId, productIds, onClose, onSaved 
   const [targets, setTargets] = useState<Record<string, string[]>>({});
   const [creatingInLine, setCreatingInLine] = useState<string | null>(null);
 
-  const allCategories = categories.data ?? [];
+  const allCategories = useMemo(() => categories.data ?? [], [categories.data]);
   const lines = useMemo(
     () => allCategories
       .filter((item) => item.parent_id === null)

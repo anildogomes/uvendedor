@@ -51,26 +51,44 @@ function AuthPage() {
   const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setBusy(false);
-    if (error) toast.error(error.message);
-    else toast.success("Bem-vindo de volta!");
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success("Bem-vindo de volta!");
+    } catch (error) {
+      console.error("[auth] falha ao entrar com e-mail e senha:", error);
+      toast.error("Não foi possível entrar. Verifique sua conexão e tente novamente.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const signUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name },
-        emailRedirectTo: `${window.location.origin}${isSafeInternalPath(redirect) ? redirect : "/dashboard"}`,
-      },
-    });
-    setBusy(false);
-    if (error) toast.error(error.message);
-    else toast.success("Conta criada! Verifique seu e-mail se a confirmação estiver ativada.");
+    try {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { name },
+          emailRedirectTo: `${window.location.origin}${isSafeInternalPath(redirect) ? redirect : "/dashboard"}`,
+        },
+      });
+      if (error) {
+        toast.error(error.message);
+        return;
+      }
+      toast.success("Conta criada! Verifique seu e-mail se a confirmação estiver ativada.");
+    } catch (error) {
+      console.error("[auth] falha ao criar conta:", error);
+      toast.error("Não foi possível criar a conta. Verifique sua conexão e tente novamente.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   const signInGoogle = async () => {

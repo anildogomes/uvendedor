@@ -54,7 +54,14 @@ type MergedBrand = {
   brandName: string;
   /** Todas as grafias usadas nos produtos (diferenças de caixa/espaços). */
   variants: string[];
+  /** Linha principal (a que tem imagem, ou a mais recente). */
   logo: BrandLogo | null;
+  /**
+   * Todas as linhas de `brand_logos` desta marca. A restrição de unicidade do
+   * banco é por `brand_name` (sensível a caixa), então podem existir linhas
+   * duplicadas que diferem apenas em caixa/espaços.
+   */
+  logoRows: BrandLogo[];
   hasStock: boolean;
   productCount: number;
 };
@@ -175,21 +182,27 @@ function BrandsPage() {
       if ((product.in_stock ?? 0) > 0) stockByKey.set(key, true);
     }
 
-    const logoByBrand = new Map<string, BrandLogo>();
+    const logoRowsByBrand = new Map<string, BrandLogo[]>();
     for (const logo of logos) {
       if (typeof logo.brand_name !== "string") continue;
       const key = normalizeBrandName(logo.brand_name);
       if (!key) continue;
-      const current = logoByBrand.get(key);
-      if (!current || (current.updated_at ?? "") < (logo.updated_at ?? "")) {
-        logoByBrand.set(key, logo);
-      }
+      const rows = logoRowsByBrand.get(key) ?? [];
+      rows.push(logo);
+      logoRowsByBrand.set(key, rows);
     }
 
-    const allKeys = new Set([...variantsByKey.keys(), ...logoByBrand.keys()]);
+    const allKeys = new Set([...variantsByKey.keys(), ...logoRowsByBrand.keys()]);
     const merged = Array.from(allKeys)
       .map((key) => {
-        const logo = logoByBrand.get(key) ?? null;
+        // A linha principal é a que possui imagem; em empate, a mais recente.
+        const logoRows = (logoRowsByBrand.get(key) ?? []).slice().sort((a, b) => {
+          const aHasImage = a.logo_url ? 1 : 0;
+          const bHasImage = b.logo_url ? 1 : 0;
+          if (aHasImage !== bHasImage) return bHasImage - aHasImage;
+          return (b.updated_at ?? b.created_at ?? "").localeCompare(a.updated_at ?? a.created_at ?? "");
+        });
+        const logo = logoRows[0] ?? null;
         const variants = (variantsByKey.get(key) ?? [])
           .slice()
           .sort((a, b) => b.total - a.total)
@@ -199,6 +212,7 @@ function BrandsPage() {
           brandName: bestName,
           variants: variants.length > 0 ? variants : [bestName],
           logo,
+          logoRows,
           hasStock: stockByKey.get(key) ?? false,
           productCount: countByKey.get(key) ?? 0,
         };
@@ -238,7 +252,10 @@ function BrandsPage() {
     };
   }, [currentCompanyId, loadBrands]);
 
-  const brandsWithLogo = useMemo(() => allBrands.filter((brand) => brand.logo).length, [allBrands]);
+  const brandsWithLogo = useMemo(
+    () => allBrands.filter((brand) => Boolean(brand.logo?.logo_url)).length,
+    [allBrands],
+  );
   const brandsWithoutLogo = allBrands.length - brandsWithLogo;
   const hiddenCount = useMemo(
     () => allBrands.filter((brand) => brand.logo?.hidden_from_store).length,
@@ -249,8 +266,8 @@ function BrandsPage() {
     const query = searchQuery.trim().toLocaleLowerCase("pt-BR");
     return allBrands.filter((brand) => {
       if (query && !brand.brandName.toLocaleLowerCase("pt-BR").includes(query)) return false;
-      if (filter === "com-logo" && !brand.logo) return false;
-      if (filter === "sem-logo" && brand.logo) return false;
+      if (filter === "com-logo" && !brand.logo?.logo_url) return false;
+      if (filter === "sem-logo" && brand.logo?.logo_url) return false;
       if (filter === "ocultas" && !brand.logo?.hidden_from_store) return false;
       return true;
     });
@@ -271,13 +288,15 @@ function BrandsPage() {
     }
     setBusyKey(brand.brandName);
     try {
-      if (brand.logo) {
-        const { error } = await supabase
-          .from("brand_logos")
-          .update({ hidden_from_store: hidden })
-          .eq("id", brand.logo.id)
-          .eq("company_id", currentCompanyId);
-        if (error) throw error;
+      if (brand.logoRows.length > 0) {
+        for (const row of brand.logoRows) {
+          const { error } = await supabase
+            .from("brand_logos")
+            .update({ hidden_from_store: hidden })
+            .eq("id", row.id)
+            .eq("company_id", currentCompanyId);
+          if (error) throw error;
+        }
       } else {
         const { error } = await supabase.from("brand_logos").insert({
           company_id: currentCompanyId,
@@ -331,11 +350,11 @@ function BrandsPage() {
 
     setBusyKey(brand.brandName);
     try {
-      if (brand.logo) {
+      for (const row of brand.logoRows) {
         const { error } = await supabase
           .from("brand_logos")
           .update({ brand_name: target })
-          .eq("id", brand.logo.id)
+          .eq("id", row.id)
           .eq("company_id", currentCompanyId);
         if (error) throw error;
       }
@@ -370,17 +389,21 @@ function BrandsPage() {
   };
 
   const handleRemoveLogo = async (brand: MergedBrand) => {
-    if (!brand.logo || !currentCompanyId || !isOwner) return;
+    if (!currentCompanyId || !isOwner) return;
+    const rowsWithImage = brand.logoRows.filter((row) => Boolean(row.logo_url));
+    if (rowsWithImage.length === 0) return;
     if (!window.confirm(`Remover a logo da marca "${brand.brandName}"?`)) return;
 
     setBusyKey(brand.brandName);
     try {
-      await deleteBrandLogo({
-        data: {
-          logoId: brand.logo.id,
-          logoUrl: brand.logo.logo_url ?? undefined,
-        },
-      });
+      for (const row of rowsWithImage) {
+        await deleteBrandLogo({
+          data: {
+            logoId: row.id,
+            logoUrl: row.logo_url ?? undefined,
+          },
+        });
+      }
       toast.success("Logo removida.");
       await loadBrands();
     } catch (error) {
@@ -461,7 +484,23 @@ function BrandsPage() {
     try {
       const contentType = blob.type || "image/jpeg";
       const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-      const fileId = brand.logo?.id ?? crypto.randomUUID();
+
+      // Consolida linhas duplicadas da mesma marca (diferentes apenas em caixa)
+      // antes de gravar, preservando a visibilidade definida pelo usuário.
+      const targetRow = brand.logoRows.find((row) => Boolean(row.logo_url)) ?? brand.logoRows[0] ?? null;
+      const hiddenFromStore = brand.logoRows.some((row) => Boolean(row.hidden_from_store));
+      for (const row of brand.logoRows) {
+        if (targetRow && row.id === targetRow.id) continue;
+        try {
+          await deleteBrandLogo({
+            data: { logoId: row.id, logoUrl: row.logo_url ?? undefined },
+          });
+        } catch (duplicateError) {
+          console.error("[BrandsPage] Erro ao remover linha duplicada:", duplicateError);
+        }
+      }
+
+      const fileId = targetRow?.id ?? crypto.randomUUID();
       uploadedPath = `${currentCompanyId}/${fileId}-${Date.now()}.${extension}`;
 
       const { error: uploadError } = await supabase.storage
@@ -477,10 +516,10 @@ function BrandsPage() {
         data: {
           companyId: currentCompanyId,
           brandName: brand.brandName,
-          existingLogoId: brand.logo?.id,
+          existingLogoId: targetRow?.id,
           logoPath: uploadedPath,
-          previousLogoUrl: brand.logo?.logo_url ?? undefined,
-          hiddenFromStore: brand.logo?.hidden_from_store ?? false,
+          previousLogoUrl: targetRow?.logo_url ?? undefined,
+          hiddenFromStore,
         },
       });
 
@@ -754,6 +793,7 @@ function BrandRow({
 
   const dirty = name.trim().replace(/\s+/g, " ") !== brand.brandName;
   const imageUrl = logoSource(brand.logo);
+  const hasLogo = Boolean(brand.logo?.logo_url);
   const isHidden = Boolean(brand.logo?.hidden_from_store);
 
   const commitName = () => {
@@ -770,11 +810,11 @@ function BrandRow({
           type="button"
           onClick={onPickLogo}
           disabled={busy || !canEdit}
-          title={brand.logo ? "Trocar logo" : "Enviar logo"}
-          aria-label={brand.logo ? `Trocar logo de ${brand.brandName}` : `Enviar logo de ${brand.brandName}`}
+          title={hasLogo ? "Trocar logo" : "Enviar logo"}
+          aria-label={hasLogo ? `Trocar logo de ${brand.brandName}` : `Enviar logo de ${brand.brandName}`}
           className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed bg-muted/40 transition hover:border-primary/50 disabled:opacity-60"
         >
-          {brand.logo && imageUrl ? (
+          {hasLogo && imageUrl ? (
             <img
               src={imageUrl}
               alt={`Logo ${brand.brandName}`}
@@ -847,7 +887,7 @@ function BrandRow({
               <Package className="h-3.5 w-3.5" />
               {brand.productCount} {brand.productCount === 1 ? "produto" : "produtos"}
             </span>
-            {brand.logo ? (
+            {hasLogo ? (
               <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
                 <Check className="h-3.5 w-3.5" />
                 Logo ok
@@ -886,7 +926,7 @@ function BrandRow({
             className="h-9 gap-1.5 text-xs"
           >
             {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-            {brand.logo ? "Trocar logo" : "Enviar logo"}
+            {hasLogo ? "Trocar logo" : "Enviar logo"}
           </Button>
 
           {dirty && editingName && (
@@ -901,7 +941,7 @@ function BrandRow({
             </Button>
           )}
 
-          {brand.logo && (
+          {hasLogo && (
             <Button
               size="sm"
               variant="ghost"

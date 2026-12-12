@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { AccessDenied } from "@/components/access-denied";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Activity, Mail, Send, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck, Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
@@ -69,33 +69,44 @@ function TeamPage() {
   const [permMember, setPermMember] = useState<MemberRow | null>(null);
   const companyId = currentMembership?.company_id;
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!companyId) return;
     setListLoading(true);
-    const [{ data: ms }, { data: invs }] = await Promise.all([
-      supabase
-        .from("memberships")
-        .select("id, user_id, role, status, is_manager, job_title")
-        .eq("company_id", companyId),
-      supabase
-        .from("invites")
-        .select("id, email, role, is_manager, job_title, token, status, created_at, expires_at")
-        .eq("company_id", companyId)
-        .order("created_at", { ascending: false }),
-    ]);
-    const rows = (ms as Omit<MemberRow, "profile">[]) ?? [];
-    const ids = rows.map((r) => r.user_id);
-    let profileMap = new Map<string, { name: string; email: string }>();
-    if (ids.length) {
-      const { data: profs } = await supabase.from("profiles").select("id, name, email").in("id", ids);
-      profileMap = new Map((profs ?? []).map((p) => [p.id, { name: p.name, email: p.email }]));
+    try {
+      const [{ data: ms, error: membersError }, { data: invs, error: invitesError }] = await Promise.all([
+        supabase
+          .from("memberships")
+          .select("id, user_id, role, status, is_manager, job_title")
+          .eq("company_id", companyId),
+        supabase
+          .from("invites")
+          .select("id, email, role, is_manager, job_title, token, status, created_at, expires_at")
+          .eq("company_id", companyId)
+          .order("created_at", { ascending: false }),
+      ]);
+      // Sem tratamento, o erro do Supabase era descartado e a tela ficava
+      // vazia sem qualquer aviso (falha silenciosa).
+      if (membersError) throw membersError;
+      if (invitesError) throw invitesError;
+      const rows = (ms as Omit<MemberRow, "profile">[]) ?? [];
+      const ids = rows.map((r) => r.user_id);
+      let profileMap = new Map<string, { name: string; email: string }>();
+      if (ids.length) {
+        const { data: profs, error: profilesError } = await supabase.from("profiles").select("id, name, email").in("id", ids);
+        if (profilesError) throw profilesError;
+        profileMap = new Map((profs ?? []).map((p) => [p.id, { name: p.name, email: p.email }]));
+      }
+      setMembers(rows.map((r) => ({ ...r, profile: profileMap.get(r.user_id) ?? null })));
+      setInvites((invs as InviteRow[]) ?? []);
+    } catch (error) {
+      console.error("[team] falha ao carregar membros e convites:", error);
+      toast.error("Não foi possível carregar os usuários desta empresa.");
+    } finally {
+      setListLoading(false);
     }
-    setMembers(rows.map((r) => ({ ...r, profile: profileMap.get(r.user_id) ?? null })));
-    setInvites((invs as InviteRow[]) ?? []);
-    setListLoading(false);
-  };
+  }, [companyId]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [companyId]);
+  useEffect(() => { void load(); }, [load]);
 
   if (loading) return <div className="text-muted-foreground">Carregando...</div>;
   if (!isOwner) return <AccessDenied description="Apenas o gestor pode gerenciar usuários e convites." />;
@@ -330,17 +341,36 @@ function PermissionsDialog({ member, onClose }: { member: MemberRow | null; onCl
 
   useEffect(() => {
     if (!member) return;
+    let cancelled = false;
     setLoading(true);
-    supabase
-      .from("member_permissions")
-      .select("permission_key, allowed")
-      .eq("membership_id", member.id)
-      .then(({ data }) => {
+    const loadPerms = async () => {
+      try {
+        const { data, error } = await supabase
+          .from("member_permissions")
+          .select("permission_key, allowed")
+          .eq("membership_id", member.id);
+        if (cancelled) return;
+        if (error) {
+          // Falha silenciosa: sem tratamento, o dialog ficava em
+          // "Carregando..." para sempre.
+          console.error("[team] falha ao carregar permissões:", error.message);
+          toast.error("Não foi possível carregar as permissões.");
+          setLoading(false);
+          return;
+        }
         const map: Record<string, boolean> = {};
         (data ?? []).forEach((r) => { map[r.permission_key] = r.allowed; });
         setPerms(map);
         setLoading(false);
-      });
+      } catch (error) {
+        if (cancelled) return;
+        console.error("[team] erro inesperado ao carregar permissões:", error);
+        toast.error("Não foi possível carregar as permissões.");
+        setLoading(false);
+      }
+    };
+    void loadPerms();
+    return () => { cancelled = true; };
   }, [member]);
 
   const toggle = async (key: string, value: boolean) => {

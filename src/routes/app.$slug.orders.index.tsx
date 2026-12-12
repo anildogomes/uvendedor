@@ -394,7 +394,11 @@ function OrdersPage() {
       .select("name, logo_url")
       .eq("id", currentCompanyId)
       .maybeSingle()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[orders] falha ao carregar os dados da empresa:", error.message);
+          return;
+        }
         if (data) setCompanyInfo({ name: data.name, logoUrl: data.logo_url });
       });
   }, [currentCompanyId]);
@@ -416,7 +420,15 @@ function OrdersPage() {
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(500)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) {
+          // Sem este tratamento a lista era zerada silenciosamente a cada
+          // erro de rede/RLS, parecendo que os pedidos-sumiram.
+          console.error("[orders] falha ao carregar os pedidos:", error.message);
+          setLoading(false);
+          toast.error("Não foi possível carregar os pedidos.");
+          return;
+        }
         setRows((data as unknown as QuoteRow[]) ?? []);
         setLoading(false);
       });

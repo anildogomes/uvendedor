@@ -18,13 +18,20 @@ const slugify = (v: string) =>
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 async function uniqueSlug(base: string) {
-  let candidate = base || `loja-${Math.random().toString(36).slice(2, 6)}`;
-  for (let i = 0; i < 5; i++) {
-    const { data } = await supabase.from("companies").select("id").eq("slug", candidate).maybeSingle();
+  const root = base || `loja-${Math.random().toString(36).slice(2, 6)}`;
+  let candidate = root;
+  for (let i = 0; i < 6; i++) {
+    const { data, error } = await supabase.from("companies").select("id").eq("slug", candidate).maybeSingle();
+    if (error) {
+      // Não dá para afirmar que o slug está livre: nesse caso preferimos um
+      // sufixo aleatório a arriscar colisão de slug.
+      console.error("[onboarding] falha ao verificar slug disponível:", error.message);
+      return `${root}-${Math.random().toString(36).slice(2, 7)}`;
+    }
     if (!data) return candidate;
-    candidate = `${base}-${Math.random().toString(36).slice(2, 5)}`;
+    candidate = `${root}-${Math.random().toString(36).slice(2, 7)}`;
   }
-  return `${base}-${Date.now().toString(36)}`;
+  return `${root}-${Date.now().toString(36)}`;
 }
 
 const onlyDigits = (v: string) => v.replace(/\D/g, "");
@@ -35,7 +42,7 @@ const maskCNPJ = (v: string) => onlyDigits(v).slice(0, 14)
   .replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
 
 function OnboardingPage() {
-  const { session, loading, user, refresh, switchCompany } = useAuth();
+  const { session, loading, user, refresh } = useAuth();
   const navigate = useNavigate();
   const [entityType, setEntityType] = useState<"PF" | "PJ">("PF");
   const [ownerName, setOwnerName] = useState("");
@@ -73,8 +80,9 @@ function OnboardingPage() {
       const comp = Array.isArray(rows) ? rows[0] : null;
       if (error || !comp) throw new Error(error?.message ?? "Erro ao criar empresa");
 
-      switchCompany(comp.id);
       await refresh();
+      // O refresh já seleciona a empresa recém-criada (única vínculo ativo)
+      // e persiste a escolha no localStorage.
       toast.success("Tudo pronto! Bem-vindo.");
       navigate({ to: "/app/$slug/dashboard", params: { slug: comp.slug }, replace: true });
     } catch (err) {

@@ -195,7 +195,13 @@ function ManualForm({
       .select("id, brand, equivalent_sku")
       .eq("company_id", product.company_id)
       .eq("original_sku", product.sku)
-      .then(({ data }) => setConversions((data as Conversion[]) ?? []));
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[produtos/cadastrar] falha ao carregar as conversões:", error.message);
+          return;
+        }
+        setConversions((data as Conversion[]) ?? []);
+      });
   }, [product]);
 
   const upd = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>

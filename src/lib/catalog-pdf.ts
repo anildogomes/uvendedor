@@ -188,7 +188,7 @@ export async function generateCatalogPdf(
       const imgH = cellH * 0.6;
       const img = p.image_url ? imageCache.get(p.image_url) : null;
       if (img) {
-        try { doc.addImage(img, "JPEG", x + 2, y + 2, cellW - 4, imgH - 4); } catch {}
+        try { doc.addImage(img, "JPEG", x + 2, y + 2, cellW - 4, imgH - 4); } catch { /* imagem inválida: mantém o placeholder */ }
       } else {
         doc.setFillColor(245, 245, 245);
         doc.rect(x + 2, y + 2, cellW - 4, imgH - 4, "F");

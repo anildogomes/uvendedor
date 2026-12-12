@@ -137,9 +137,11 @@ function EditQuotePage() {
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
 
-  const pricingProductKey = productResults.map((product) => product.id).sort().join("|");
+  // Ids dos produtos buscados (identidade estável): evita refazer a consulta
+  // de preços quando apenas a lista de resultados muda de forma equivalente.
+  const pricingProductIds = useMemo(() => productResults.map((product) => product.id), [productResults]);
   useEffect(() => {
-    if (!currentCompanyId || productResults.length === 0) {
+    if (!currentCompanyId || pricingProductIds.length === 0) {
       setPriceOverrides({});
       return;
     }
@@ -147,14 +149,14 @@ function EditQuotePage() {
     void loadProductPrices({ data: {
       companyId: currentCompanyId,
       quoteId: orderId,
-      productIds: productResults.map((product) => product.id),
+      productIds: pricingProductIds,
     } }).then((result) => {
       if (!cancelled) setPriceOverrides(result.prices);
     }).catch(() => {
       if (!cancelled) setPriceOverrides({});
     });
     return () => { cancelled = true; };
-  }, [currentCompanyId, orderId, pricingProductKey, loadProductPrices]);
+  }, [currentCompanyId, orderId, pricingProductIds, loadProductPrices]);
 
 
   const subtotal = useMemo(() => cart.reduce((s, i) => s + i.quantity * i.price, 0), [cart]);

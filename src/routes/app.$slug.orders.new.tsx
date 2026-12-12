@@ -79,6 +79,10 @@ function NewQuotePage() {
   // Etapa 2
   const [productQuery, setProductQuery] = useState("");
   const [productResults, setProductResults] = useState<Product[]>([]);
+  // Sequências de requisição: garantem que apenas a resposta mais recente
+  // (a do último termo digitado) atualize a lista, evitando condições de corrida.
+  const customerSearchSeq = useRef(0);
+  const productSearchSeq = useRef(0);
   const [searching, setSearching] = useState(false);
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -103,7 +107,12 @@ function NewQuotePage() {
 
   useEffect(() => {
     if (!currentCompanyId) return;
-    supabase.rpc("next_quote_number", { _company: currentCompanyId }).then(({ data }) => {
+    supabase.rpc("next_quote_number", { _company: currentCompanyId }).then(({ data, error }) => {
+      if (error) {
+        console.error("[orders/new] falha ao gerar o número do orçamento:", error.message);
+        toast.error("Não foi possível obter o número do orçamento.");
+        return;
+      }
       if (data != null) setNextNumber(Number(data));
     });
     const draft = quoteDraft.get(currentCompanyId);
@@ -129,6 +138,8 @@ function NewQuotePage() {
     if (q.length < 2) { setCustomerResults([]); return; }
     const safe = q.replace(/[,()]/g, " ");
     const t = setTimeout(() => {
+      customerSearchSeq.current += 1;
+      const seq = customerSearchSeq.current;
       supabase
         .from("customers")
         .select("id, name, document, phone, trade_name, address, neighborhood, city, seller_name, price_list_id")
@@ -146,7 +157,17 @@ function NewQuotePage() {
         )
         .order("name")
         .limit(20)
-        .then(({ data }) => setCustomerResults((data as Customer[]) ?? []));
+        .then(({ data, error }) => {
+          // Só a última requisição (por ordem de digitação) pode atualizar a
+          // lista: respostas desatrasadas sobrescreviam resultados novos.
+          if (seq !== customerSearchSeq.current) return;
+          if (error) {
+            console.error("[orders/new] falha ao buscar clientes:", error.message);
+            setCustomerResults([]);
+            return;
+          }
+          setCustomerResults((data as Customer[]) ?? []);
+        });
     }, 250);
     return () => clearTimeout(t);
   }, [customerQuery, currentCompanyId]);
@@ -186,11 +207,15 @@ function NewQuotePage() {
     if (q.length < 2) { setProductResults([]); setSearching(false); return; }
     setSearching(true);
     const t = setTimeout(async () => {
-      const results = await sharedProductSearch(currentCompanyId, q, {
-        hideHidden: true,
-        stockFilter: showOutOfStock ? "all" : "available",
-      });
-      setProductResults(results.map((p) => ({
+      productSearchSeq.current += 1;
+      const seq = productSearchSeq.current;
+      try {
+        const results = await sharedProductSearch(currentCompanyId, q, {
+          hideHidden: true,
+          stockFilter: showOutOfStock ? "all" : "available",
+        });
+        if (seq !== productSearchSeq.current) return;
+        setProductResults(results.map((p) => ({
         id: p.id,
         name: p.name,
         sku: p.sku,
@@ -200,16 +225,29 @@ function NewQuotePage() {
         stock: p.stock,
         image_url: p.image_url,
       })));
-      setSearching(false);
+      } catch (error) {
+        console.error("[orders/new] falha ao buscar produtos:", error);
+        if (seq === productSearchSeq.current) {
+          setProductResults([]);
+          toast.error("Não foi possível buscar os produtos.");
+        }
+      } finally {
+        if (seq === productSearchSeq.current) setSearching(false);
+      }
     }, 250);
     return () => clearTimeout(t);
   }, [productQuery, currentCompanyId, showOutOfStock, productsTick]);
 
-  const pricingProductIds = useMemo(() => Array.from(new Set([
+  // Chave estável dos produtos precificados (mesmo conjunto => mesma chave),
+  // usada tanto no corpo do efeito quanto nas dependências.
+  const pricingProductKey = useMemo(() => Array.from(new Set([
     ...productResults.map((product) => product.id),
     ...cart.map((item) => item.product_id).filter((id): id is string => Boolean(id)),
-  ])), [productResults, cart]);
-  const pricingProductKey = pricingProductIds.slice().sort().join("|");
+  ])).sort().join("|"), [productResults, cart]);
+  const pricingProductIds = useMemo(
+    () => (pricingProductKey ? pricingProductKey.split("|") : []),
+    [pricingProductKey],
+  );
 
   useEffect(() => {
     if (!currentCompanyId || pricingProductIds.length === 0) {
@@ -228,7 +266,7 @@ function NewQuotePage() {
       if (!cancelled) setPriceOverrides({});
     });
     return () => { cancelled = true; };
-  }, [currentCompanyId, customer?.id, priceListId, pricingProductKey, loadProductPrices]);
+  }, [currentCompanyId, customer?.id, priceListId, pricingProductKey, pricingProductIds, loadProductPrices]);
 
 
   const itemNet = (i: CartItem) => i.quantity * i.price * (1 - (i.discount_pct || 0) / 100);

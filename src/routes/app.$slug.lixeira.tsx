@@ -72,7 +72,13 @@ function TrashPage() {
       .not("deleted_at", "is", null)
       .order("deleted_at", { ascending: false })
       .limit(500)
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (error) {
+          console.error("[lixeira] falha ao carregar os itens excluídos:", error.message);
+          setLoading(false);
+          toast.error("Não foi possível carregar a lixeira.");
+          return;
+        }
         setRows((data as unknown as TrashRow[]) ?? []);
         setLoading(false);
       });

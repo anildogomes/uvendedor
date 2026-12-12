@@ -5,6 +5,7 @@ import { CheckCircle2, Rocket, TrendingUp, BarChart3, Package, Users } from "luc
 import { supabase } from "@/integrations/supabase/client";
 import { consumeOAuthRedirectTarget, signInWithGoogle } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/use-auth";
+import { translateAuthError, useStoreSignup } from "@/hooks/use-store-signup";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -137,6 +138,7 @@ function LandingPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const signup = useStoreSignup();
 
   useEffect(() => {
     if (!loading && session) {
@@ -151,7 +153,7 @@ function LandingPage() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        toast.error(error.message);
+        toast.error(translateAuthError(error.message));
         return;
       }
       toast.success("Bem-vindo de volta!");
@@ -167,19 +169,16 @@ function LandingPage() {
     e.preventDefault();
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          data: { name },
-          emailRedirectTo: `${window.location.origin}/dashboard`,
-        },
-      });
-      if (error) {
-        toast.error(error.message);
+      const result = await signup({ email, password, name });
+      if (!result.ok) {
+        toast.error(result.mensagem);
         return;
       }
-      toast.success("Conta criada! Verifique seu e-mail se a confirmação estiver ativada.");
+      toast.success(
+        result.session
+          ? "Conta criada! Bem-vindo ao painel."
+          : "Conta criada! Verifique seu e-mail se a confirmação estiver ativada.",
+      );
     } catch (error) {
       console.error("[landing] falha ao criar conta:", error);
       toast.error("Não foi possível criar a conta. Verifique sua conexão e tente novamente.");

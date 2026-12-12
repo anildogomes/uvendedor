@@ -16,6 +16,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { formatCnpj, submitStoreAccessRequest } from "@/lib/store-access-request";
+import { translateAuthError, useStoreSignup } from "@/hooks/use-store-signup";
 
 export type StorePriceAccessDialogProps = {
   open: boolean;
@@ -69,6 +70,7 @@ export function StorePriceAccessDialog({
   const [status, setStatus] = useState<StoreAccessStatus | null>(accessStatus ?? null);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const signup = useStoreSignup();
   const [feedback, setFeedback] = useState<{ tipo: "erro" | "ok"; texto: string } | null>(null);
   const [form, setForm] = useState({
     cnpj: "",
@@ -138,7 +140,7 @@ export function StorePriceAccessDialog({
     });
     setAuthBusy(false);
     if (error) {
-      toast.error("Não foi possível entrar.", { description: error.message });
+      toast.error("Não foi possível entrar.", { description: translateAuthError(error.message) });
       return;
     }
     toast.success("Bem-vindo de volta!");
@@ -148,20 +150,13 @@ export function StorePriceAccessDialog({
   const doSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthBusy(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: { name: name.trim() },
-        emailRedirectTo: `${window.location.origin}${returnTarget}`,
-      },
-    });
+    const result = await signup({ email, password, name });
     setAuthBusy(false);
-    if (error) {
-      toast.error("Não foi possível criar a conta.", { description: error.message });
+    if (!result.ok) {
+      toast.error("Não foi possível criar a conta.", { description: result.mensagem });
       return;
     }
-    if (data.session) {
+    if (result.session) {
       toast.success("Conta criada!");
       await refresh();
       return;

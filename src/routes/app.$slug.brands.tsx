@@ -2,7 +2,6 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Tag,
-  Pencil,
   Trash2,
   Upload,
   X,
@@ -11,12 +10,12 @@ import {
   ImageIcon,
   Loader2,
   Check,
-  Store,
   Search,
   Package,
   EyeOff,
   Eye,
   Plus,
+  Pencil,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -25,14 +24,6 @@ import { saveBrandLogo, deleteBrandLogo } from "@/lib/brand-logo.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { cn } from "@/lib/utils";
 
@@ -61,6 +52,8 @@ type BrandLogo = {
 
 type MergedBrand = {
   brandName: string;
+  /** Todas as grafias usadas nos produtos (diferenças de caixa/espaços). */
+  variants: string[];
   logo: BrandLogo | null;
   hasStock: boolean;
   productCount: number;
@@ -105,7 +98,7 @@ function logoSource(logo: BrandLogo | null): string | null {
 
 function BrandsPage() {
   const { slug } = Route.useParams();
-  const { currentCompanyId } = useAuth();
+  const { currentCompanyId, isOwner } = useAuth();
   const loadRequestRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -115,14 +108,12 @@ function BrandsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<BrandFilter>("todas");
 
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [editingBrand, setEditingBrand] = useState<MergedBrand | null>(null);
-  const [brandName, setBrandName] = useState("");
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [hiddenFromStore, setHiddenFromStore] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
+  const [cropTarget, setCropTarget] = useState<{ kind: "row"; key: string } | null>(null);
 
   const loadBrands = useCallback(async () => {
     const requestId = ++loadRequestRef.current;
@@ -161,20 +152,27 @@ function BrandsPage() {
       return;
     }
 
-    const productBrands = (productsResult.data ?? []) as unknown as { brand: string; total: number; in_stock: number }[];
+    const productBrands = (productsResult.data ?? []) as unknown as {
+      brand: string;
+      total: number;
+      in_stock: number;
+    }[];
     const logos = (logosResult.data ?? []) as BrandLogo[];
-    const productNames = new Map<string, string>();
-    const stockByBrand = new Map<string, boolean>();
-    const countByBrand = new Map<string, number>();
+
+    const variantsByKey = new Map<string, { name: string; total: number; inStock: boolean }[]>();
+    const countByKey = new Map<string, number>();
+    const stockByKey = new Map<string, boolean>();
 
     for (const product of productBrands) {
       if (typeof product.brand !== "string") continue;
       const displayName = product.brand.trim().replace(/\s+/g, " ");
       const key = normalizeBrandName(displayName);
       if (!key) continue;
-      if (!productNames.has(key)) productNames.set(key, displayName);
-      if (product.in_stock > 0) stockByBrand.set(key, true);
-      countByBrand.set(key, (countByBrand.get(key) ?? 0) + product.total);
+      const list = variantsByKey.get(key) ?? [];
+      list.push({ name: displayName, total: product.total ?? 0, inStock: (product.in_stock ?? 0) > 0 });
+      variantsByKey.set(key, list);
+      countByKey.set(key, (countByKey.get(key) ?? 0) + (product.total ?? 0));
+      if ((product.in_stock ?? 0) > 0) stockByKey.set(key, true);
     }
 
     const logoByBrand = new Map<string, BrandLogo>();
@@ -188,15 +186,21 @@ function BrandsPage() {
       }
     }
 
-    const allKeys = new Set([...productNames.keys(), ...logoByBrand.keys()]);
+    const allKeys = new Set([...variantsByKey.keys(), ...logoByBrand.keys()]);
     const merged = Array.from(allKeys)
       .map((key) => {
         const logo = logoByBrand.get(key) ?? null;
+        const variants = (variantsByKey.get(key) ?? [])
+          .slice()
+          .sort((a, b) => b.total - a.total)
+          .map((item) => item.name);
+        const bestName = variants[0] ?? logo?.brand_name.trim() ?? key;
         return {
-          brandName: productNames.get(key) ?? logo?.brand_name.trim() ?? key,
+          brandName: bestName,
+          variants: variants.length > 0 ? variants : [bestName],
           logo,
-          hasStock: stockByBrand.get(key) ?? false,
-          productCount: countByBrand.get(key) ?? 0,
+          hasStock: stockByKey.get(key) ?? false,
+          productCount: countByKey.get(key) ?? 0,
         };
       })
       .sort((a, b) => a.brandName.localeCompare(b.brandName, "pt-BR"));
@@ -259,30 +263,174 @@ function BrandsPage() {
     return hiddenCount;
   };
 
-  const openEdit = (brand: MergedBrand) => {
-    setEditingBrand(brand);
-    setBrandName(brand.brandName);
-    setLogoUrl(logoSource(brand.logo));
-    setHiddenFromStore(brand.logo?.hidden_from_store ?? false);
-    setDialogOpen(true);
+  /** Oculta/mostra a marca (e seus produtos) direto na linha. */
+  const handleToggleHidden = async (brand: MergedBrand, hidden: boolean) => {
+    if (!currentCompanyId || !isOwner) {
+      toast.error("Apenas o dono da empresa pode alterar a visibilidade das marcas.");
+      return;
+    }
+    setBusyKey(brand.brandName);
+    try {
+      if (brand.logo) {
+        const { error } = await supabase
+          .from("brand_logos")
+          .update({ hidden_from_store: hidden })
+          .eq("id", brand.logo.id)
+          .eq("company_id", currentCompanyId);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("brand_logos").insert({
+          company_id: currentCompanyId,
+          brand_name: brand.brandName,
+          logo_url: null,
+          hidden_from_store: hidden,
+        });
+        if (error) throw error;
+      }
+      toast.success(
+        hidden
+          ? `"${brand.brandName}" e seus produtos foram ocultados no CRM e na loja virtual.`
+          : `"${brand.brandName}" voltou a aparecer no CRM e na loja virtual.`,
+      );
+      await loadBrands();
+    } catch (error) {
+      console.error("[BrandsPage] Erro ao alterar visibilidade:", error);
+      toast.error(error instanceof Error ? error.message : "Não foi possível alterar a visibilidade.");
+    } finally {
+      setBusyKey(null);
+    }
   };
 
-  const openCreate = () => {
-    setEditingBrand(null);
-    setBrandName("");
-    setLogoUrl(null);
-    setHiddenFromStore(false);
-    setDialogOpen(true);
+  /** Renomeia a marca atualizando também a marca dos produtos do catálogo. */
+  const handleRename = async (brand: MergedBrand, rawName: string) => {
+    const target = rawName.trim().replace(/\s+/g, " ");
+    if (!currentCompanyId) return;
+    if (!isOwner) {
+      toast.error("Apenas o dono da empresa pode renomear marcas.");
+      return;
+    }
+    if (!target || target === brand.brandName) return;
+
+    const conflict = allBrands.some(
+      (item) =>
+        item !== brand && normalizeBrandName(item.brandName) === normalizeBrandName(target),
+    );
+    if (conflict) {
+      toast.error("Já existe uma marca com esse nome.");
+      return;
+    }
+
+    const productCount = brand.productCount;
+    const confirmed = window.confirm(
+      `Renomear "${brand.brandName}" para "${target}"?\n\n` +
+        (productCount > 0
+          ? `A marca de ${productCount} produto(s) do catálogo será atualizada.`
+          : "Nenhum produto será alterado."),
+    );
+    if (!confirmed) return;
+
+    setBusyKey(brand.brandName);
+    try {
+      if (brand.logo) {
+        const { error } = await supabase
+          .from("brand_logos")
+          .update({ brand_name: target })
+          .eq("id", brand.logo.id)
+          .eq("company_id", currentCompanyId);
+        if (error) throw error;
+      }
+
+      for (const variant of brand.variants) {
+        const { error: productError } = await supabase
+          .from("products")
+          .update({ brand: target })
+          .eq("company_id", currentCompanyId)
+          .eq("brand", variant);
+        if (productError) throw productError;
+
+        const { error: conversionError } = await supabase
+          .from("product_conversions")
+          .update({ brand: target })
+          .eq("company_id", currentCompanyId)
+          .eq("brand", variant);
+        if (conversionError) {
+          console.error("[BrandsPage] Erro ao renomear conversões:", conversionError);
+        }
+      }
+
+      toast.success(`Marca renomeada para "${target}".`);
+      await loadBrands();
+    } catch (error) {
+      console.error("[BrandsPage] Erro ao renomear marca:", error);
+      toast.error(error instanceof Error ? error.message : "Não foi possível renomear a marca.");
+      await loadBrands();
+    } finally {
+      setBusyKey(null);
+    }
   };
 
-  const closeDialog = () => {
-    if (busy) return;
-    setDialogOpen(false);
-    setEditingBrand(null);
-    setBrandName("");
-    setLogoUrl(null);
-    setCropFile(null);
-    setHiddenFromStore(false);
+  const handleRemoveLogo = async (brand: MergedBrand) => {
+    if (!brand.logo || !currentCompanyId || !isOwner) return;
+    if (!window.confirm(`Remover a logo da marca "${brand.brandName}"?`)) return;
+
+    setBusyKey(brand.brandName);
+    try {
+      await deleteBrandLogo({
+        data: {
+          logoId: brand.logo.id,
+          logoUrl: brand.logo.logo_url ?? undefined,
+        },
+      });
+      toast.success("Logo removida.");
+      await loadBrands();
+    } catch (error) {
+      console.error("[BrandsPage] Erro ao remover logo:", error);
+      toast.error(error instanceof Error ? error.message : "Não foi possível remover a logo.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  /** Cria uma marca nova (sem produtos e sem logo) já visível na lista. */
+  const handleCreate = async (name: string) => {
+    const target = name.trim().replace(/\s+/g, " ");
+    if (!currentCompanyId) return;
+    if (!isOwner) {
+      toast.error("Apenas o dono da empresa pode criar marcas.");
+      return;
+    }
+    if (!target) {
+      toast.error("Informe o nome da marca.");
+      return;
+    }
+    if (allBrands.some((item) => normalizeBrandName(item.brandName) === normalizeBrandName(target))) {
+      toast.error("Já existe uma marca com esse nome.");
+      return;
+    }
+
+    setBusyKey("__create__");
+    try {
+      const { error } = await supabase.from("brand_logos").insert({
+        company_id: currentCompanyId,
+        brand_name: target,
+        logo_url: null,
+        hidden_from_store: false,
+      });
+      if (error) throw error;
+      toast.success(`Marca "${target}" criada. Você já pode enviar a logo na linha.`);
+      setCreating(false);
+      await loadBrands();
+    } catch (error) {
+      console.error("[BrandsPage] Erro ao criar marca:", error);
+      toast.error(error instanceof Error ? error.message : "Não foi possível criar a marca.");
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const openFilePicker = (target: { kind: "row"; key: string }) => {
+    setCropTarget(target);
+    fileInputRef.current?.click();
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -303,192 +451,54 @@ function BrandsPage() {
 
   const handleCropConfirm = async (blob: Blob | null) => {
     setCropOpen(false);
-    if (!blob) return;
-    try {
-      setLogoUrl(await blobToDataUrl(blob));
-    } catch (error) {
-      console.error("[BrandsPage] Erro ao gerar preview:", error);
-      toast.error("Não foi possível gerar a pré-visualização da imagem.");
-    }
-  };
+    if (!blob || !cropTarget || !currentCompanyId) return;
 
-  const applyOptimisticLogo = (name: string, preview: string) => {
-    const normalizedName = name.trim().replace(/\s+/g, " ");
-    if (!normalizedName || !currentCompanyId) return;
+    const brand = allBrands.find((item) => item.brandName === cropTarget.key);
+    if (!brand) return;
 
-    const now = new Date().toISOString();
-    const optimisticLogo: BrandLogo = {
-      id: editingBrand?.logo?.id ?? crypto.randomUUID(),
-      company_id: currentCompanyId,
-      brand_name: normalizedName,
-      logo_url: preview,
-      created_by: editingBrand?.logo?.created_by ?? null,
-      created_at: editingBrand?.logo?.created_at ?? now,
-      updated_at: now,
-      hidden_from_store: hiddenFromStore,
-    };
-
-    setAllBrands((current) => {
-      const found = current.some(
-        (item) => normalizeBrandName(item.brandName) === normalizeBrandName(normalizedName),
-      );
-      const next = found
-        ? current.map((item) =>
-            normalizeBrandName(item.brandName) === normalizeBrandName(normalizedName)
-              ? { ...item, brandName: normalizedName, logo: optimisticLogo }
-              : item,
-          )
-        : [
-            ...current,
-            {
-              brandName: normalizedName,
-              logo: optimisticLogo,
-              hasStock: editingBrand?.hasStock ?? false,
-              productCount: editingBrand?.productCount ?? 0,
-            },
-          ];
-      return next.sort((a, b) => a.brandName.localeCompare(b.brandName, "pt-BR"));
-    });
-  };
-
-  const handleSave = async () => {
-    const normalizedName = brandName.trim().replace(/\s+/g, " ");
-    if (!normalizedName) {
-      toast.error("Informe o nome da marca.");
-      return;
-    }
-    if (!currentCompanyId) {
-      toast.error("Empresa não carregada. Tente novamente.");
-      return;
-    }
-    if (!editingBrand && !logoUrl) {
-      toast.error("Selecione uma logo para criar a marca.");
-      return;
-    }
-
-    setBusy(true);
+    setBusyKey(brand.brandName);
     let uploadedPath: string | null = null;
-
     try {
-      if (logoUrl && !logoUrl.startsWith("data:")) {
-        if (editingBrand?.logo?.id) {
-          const { error } = await supabase
-            .from("brand_logos")
-            .update({ hidden_from_store: hiddenFromStore })
-            .eq("id", editingBrand.logo.id)
-            .eq("company_id", currentCompanyId);
-          if (error) throw error;
-        } else {
-          const { error: insertError } = await supabase.from("brand_logos").insert({
-            company_id: currentCompanyId,
-            brand_name: normalizedName,
-            logo_url: null,
-            hidden_from_store: hiddenFromStore,
-          });
-          if (insertError) throw insertError;
-        }
-        if (hiddenFromStore) {
-          toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
-        } else {
-          toast.success(`"${normalizedName}" e seus produtos voltarão a aparecer no CRM e na loja virtual, exceto produtos ocultados individualmente.`);
-        }
-        closeDialog();
-        await loadBrands();
-        return;
-      }
+      const contentType = blob.type || "image/jpeg";
+      const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
+      const fileId = brand.logo?.id ?? crypto.randomUUID();
+      uploadedPath = `${currentCompanyId}/${fileId}-${Date.now()}.${extension}`;
 
-      if (logoUrl) {
-        applyOptimisticLogo(normalizedName, logoUrl);
-        const contentType = dataUrlContentType(logoUrl);
-        const extension = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-        const file = dataUrlToBlob(logoUrl);
-        const fileId = editingBrand?.logo?.id ?? crypto.randomUUID();
-        uploadedPath = `${currentCompanyId}/${fileId}-${Date.now()}.${extension}`;
-        const { error: uploadError } = await supabase.storage
-          .from("brand-logos")
-          .upload(uploadedPath, file, {
-            contentType,
-            cacheControl: "31536000",
-            upsert: false,
-          });
-        if (uploadError) throw new Error(`Não foi possível enviar a imagem: ${uploadError.message}`);
-        await saveBrandLogo({
-          data: {
-            companyId: currentCompanyId,
-            brandName: normalizedName,
-            existingLogoId: editingBrand?.logo?.id,
-            logoPath: uploadedPath,
-            previousLogoUrl: editingBrand?.logo?.logo_url ?? undefined,
-            hiddenFromStore: hiddenFromStore,
-          },
+      const { error: uploadError } = await supabase.storage
+        .from("brand-logos")
+        .upload(uploadedPath, blob, {
+          contentType,
+          cacheControl: "31536000",
+          upsert: false,
         });
-        if (hiddenFromStore) {
-          toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
-        } else {
-          toast.success(editingBrand?.logo ? "Marca atualizada com sucesso." : "Marca adicionada com sucesso.");
-        }
-      } else if (editingBrand?.logo?.id) {
-        const { error } = await supabase
-          .from("brand_logos")
-          .update({ hidden_from_store: hiddenFromStore })
-          .eq("id", editingBrand.logo.id)
-          .eq("company_id", currentCompanyId);
-        if (error) throw error;
-        if (hiddenFromStore) {
-          toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
-        } else {
-          toast.success(`"${normalizedName}" e seus produtos voltarão a aparecer no CRM e na loja virtual, exceto produtos ocultados individualmente.`);
-        }
-      } else if (hiddenFromStore) {
-        const { error: insertError } = await supabase.from("brand_logos").insert({
-          company_id: currentCompanyId,
-          brand_name: normalizedName,
-          logo_url: null,
-          hidden_from_store: hiddenFromStore,
-        });
-        if (insertError) throw insertError;
-        toast.success(`"${normalizedName}" e seus produtos ocultados no CRM e na loja virtual.`);
-      } else {
-        toast.success("Marca atualizada com sucesso.");
-      }
+      if (uploadError) throw new Error(`Não foi possível enviar a imagem: ${uploadError.message}`);
 
-      closeDialog();
+      await saveBrandLogo({
+        data: {
+          companyId: currentCompanyId,
+          brandName: brand.brandName,
+          existingLogoId: brand.logo?.id,
+          logoPath: uploadedPath,
+          previousLogoUrl: brand.logo?.logo_url ?? undefined,
+          hiddenFromStore: brand.logo?.hidden_from_store ?? false,
+        },
+      });
+
+      toast.success("Logo atualizada.");
       await loadBrands();
     } catch (error) {
       console.error("[BrandsPage] Erro ao salvar logo:", error);
       if (uploadedPath) {
-        const { error: cleanupError } = await supabase.storage.from("brand-logos").remove([uploadedPath]);
+        const { error: cleanupError } = await supabase.storage
+          .from("brand-logos")
+          .remove([uploadedPath]);
         if (cleanupError) console.error("[BrandsPage] Erro ao remover upload órfão:", cleanupError);
       }
       await loadBrands();
-      toast.error(error instanceof Error ? error.message : "Não foi possível salvar.");
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar a logo.");
     } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDeleteLogo = async (brand: MergedBrand) => {
-    if (!brand.logo || !currentCompanyId) return;
-    if (!window.confirm(`Remover a logo da marca "${brand.brandName}"?`)) return;
-
-    setBusy(true);
-    try {
-      await deleteBrandLogo({
-        data: {
-          logoId: brand.logo.id,
-          logoUrl: brand.logo.logo_url ?? undefined,
-        },
-      });
-      setAllBrands((current) =>
-        current.map((item) => (item.brandName === brand.brandName ? { ...item, logo: null } : item)),
-      );
-      toast.success("Logo removida.");
-      await loadBrands();
-    } catch (error) {
-      console.error("[BrandsPage] Erro ao remover logo:", error);
-      toast.error(error instanceof Error ? error.message : "Não foi possível remover a logo.");
-    } finally {
-      setBusy(false);
+      setBusyKey(null);
+      setCropTarget(null);
     }
   };
 
@@ -521,12 +531,18 @@ function BrandsPage() {
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">Marcas</h1>
             <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-              Gerencie as marcas dos seus produtos e personalize a vitrine da sua loja virtual.
+              Renomeie, envie logos e defina a visibilidade de cada marca direto na lista.
             </p>
           </div>
         </div>
-        <Button onClick={openCreate} className="shrink-0 gap-2 self-start">
-          <Plus className="h-4 w-4" />
+        <Button
+          onClick={() => setCreating((value) => !value)}
+          variant={creating ? "outline" : "default"}
+          disabled={!isOwner}
+          title={isOwner ? undefined : "Apenas o dono da empresa pode criar marcas"}
+          className="shrink-0 gap-2 self-start"
+        >
+          {creating ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
           Nova marca
         </Button>
       </header>
@@ -620,17 +636,20 @@ function BrandsPage() {
         </div>
       </section>
 
+      {/* Nova marca (inline) */}
+      {creating && (
+        <NewBrandRow busy={busyKey === "__create__"} onCancel={() => setCreating(false)} onCreate={handleCreate} />
+      )}
+
       {loading ? (
-        <div
-          className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-4"
-          role="status"
-          aria-label="Carregando marcas"
-        >
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div key={index} className="rounded-xl border bg-card p-3">
-              <div className="aspect-[4/3] animate-pulse rounded-lg bg-muted" />
-              <div className="mt-3 h-4 w-2/3 animate-pulse rounded-full bg-muted" />
-              <div className="mt-2 h-3 w-1/2 animate-pulse rounded-full bg-muted" />
+        <div className="space-y-2" role="status" aria-label="Carregando marcas">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="flex items-center gap-3 rounded-lg border bg-card p-3">
+              <div className="h-12 w-12 animate-pulse rounded-lg bg-muted" />
+              <div className="flex-1 space-y-2">
+                <div className="h-4 w-1/3 animate-pulse rounded-full bg-muted" />
+                <div className="h-3 w-1/4 animate-pulse rounded-full bg-muted" />
+              </div>
             </div>
           ))}
         </div>
@@ -655,10 +674,10 @@ function BrandsPage() {
               ? `Não encontramos marcas correspondentes a "${searchQuery}".`
               : filter !== "todas"
               ? "Nenhuma marca neste filtro. Escolha outro filtro para ver todas."
-              : "Cadastre produtos com o campo da marca preenchido ou adicione uma nova marca para começar."}
+              : "Cadastre produtos com o campo da marca preenchido ou crie uma nova marca para começar."}
           </p>
           {!searchQuery && filter === "todas" && (
-            <Button className="mt-5 gap-2" onClick={openCreate}>
+            <Button className="mt-5 gap-2" onClick={() => setCreating(true)}>
               <Plus className="h-4 w-4" />
               Adicionar marca
             </Button>
@@ -670,260 +689,292 @@ function BrandsPage() {
             {visibleBrands.length} {visibleBrands.length === 1 ? "marca" : "marcas"}
             {searchQuery ? ` para "${searchQuery}"` : ""}
           </p>
-          <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {visibleBrands.map((brand) => {
-              const imageUrl = logoSource(brand.logo);
-              const key = normalizeBrandName(brand.brandName);
-              const isHidden = Boolean(brand.logo?.hidden_from_store);
-              return (
-                <article
-                  key={key}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => openEdit(brand)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      openEdit(brand);
-                    }
-                  }}
-                  aria-label={`Editar marca ${brand.brandName}`}
-                  className="group relative flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-card transition hover:border-foreground/20 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <div className="flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted/40 p-4">
-                    {brand.logo && imageUrl ? (
-                      <img
-                        src={imageUrl}
-                        alt={`Logo ${brand.brandName}`}
-                        className="max-h-16 max-w-full object-contain transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                        onError={(event) => {
-                          (event.target as HTMLImageElement).style.display = "none";
-                        }}
-                      />
-                    ) : (
-                      <div className="grid h-12 w-12 place-items-center rounded-xl bg-background">
-                        <Tag className="h-5 w-5 text-muted-foreground/40" />
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex flex-1 flex-col gap-2 p-3">
-                    <div className="flex items-start gap-2">
-                      <h3 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-tight text-foreground">
-                        {brand.brandName}
-                      </h3>
-                      {isHidden && (
-                        <span
-                          title="Marca oculta: os produtos dela não aparecem no CRM nem na loja virtual"
-                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400"
-                        >
-                          <EyeOff className="h-3 w-3" />
-                          Oculta
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className={cn(
-                            "h-1.5 w-1.5 rounded-full",
-                            brand.hasStock ? "bg-emerald-500" : "bg-muted-foreground/30",
-                          )}
-                        />
-                        {brand.hasStock ? "Em estoque" : "Sem estoque"}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Package className="h-3.5 w-3.5" />
-                        {brand.productCount} {brand.productCount === 1 ? "produto" : "produtos"}
-                      </span>
-                      {brand.logo ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                          <Check className="h-3.5 w-3.5" />
-                          Logo ok
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1">
-                          <ImageIcon className="h-3.5 w-3.5" />
-                          Sem logo
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1 border-t bg-muted/30 p-1.5">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        openEdit(brand);
-                      }}
-                      className="h-8 flex-1 gap-1.5 text-xs"
-                    >
-                      {brand.logo ? <Pencil className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
-                      {brand.logo ? "Editar" : "Logo"}
-                    </Button>
-                    {brand.logo && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void handleDeleteLogo(brand);
-                        }}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        title="Remover logo"
-                        aria-label={`Remover logo de ${brand.brandName}`}
-                        disabled={busy}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <ul className="space-y-2">
+            {visibleBrands.map((brand) => (
+              <BrandRow
+                key={normalizeBrandName(brand.brandName)}
+                brand={brand}
+                canEdit={isOwner}
+                busy={busyKey === brand.brandName}
+                onRename={(name) => handleRename(brand, name)}
+                onToggleHidden={(hidden) => handleToggleHidden(brand, hidden)}
+                onPickLogo={() => openFilePicker({ kind: "row", key: brand.brandName })}
+                onRemoveLogo={() => void handleRemoveLogo(brand)}
+              />
+            ))}
+          </ul>
         </>
       )}
 
-      <Dialog open={dialogOpen} onOpenChange={(open) => (open ? setDialogOpen(true) : closeDialog())}>
-        <DialogContent className="max-h-[92vh] max-w-xl overflow-y-auto p-0">
-          <div className="border-b px-6 py-5">
-            <DialogHeader>
-              <DialogTitle>{editingBrand ? "Editar marca" : "Nova marca"}</DialogTitle>
-              <DialogDescription>
-                Atualize a identidade da marca exibida na vitrine da sua loja virtual.
-              </DialogDescription>
-            </DialogHeader>
-          </div>
-
-          <div className="grid gap-6 px-6 py-5 sm:grid-cols-[1fr_190px]">
-            <div className="space-y-5">
-              <div className="space-y-1.5">
-                <label htmlFor="brand-name" className="block text-sm font-medium">
-                  Nome da marca
-                </label>
-                <Input
-                  id="brand-name"
-                  value={brandName}
-                  onChange={(event) => setBrandName(event.target.value)}
-                  placeholder="Ex.: Nike"
-                />
-                <p className="text-xs text-muted-foreground">
-                  Use o mesmo nome do campo "marca" cadastrado nos produtos.
-                </p>
-              </div>
-
-              <div className="flex items-start justify-between gap-3 rounded-xl border bg-muted/30 p-4">
-                <div className="flex items-start gap-2.5">
-                  {hiddenFromStore ? (
-                    <EyeOff className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
-                  ) : (
-                    <Store className="mt-0.5 h-4 w-4 shrink-0 text-foreground" />
-                  )}
-                  <div>
-                    <p className="text-sm font-medium">Ocultar marca e produtos</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Oculta esta marca das pesquisas e todos os seus produtos no CRM e na loja virtual.
-                    </p>
-                  </div>
-                </div>
-                <Switch
-                  aria-label="Ocultar marca e produtos"
-                  checked={hiddenFromStore}
-                  onCheckedChange={(value) => setHiddenFromStore(value)}
-                  disabled={busy}
-                />
-              </div>
-
-              <div className="flex items-start gap-2.5 rounded-xl bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
-                <Store className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Após salvar, a imagem aparece imediatamente no card e é sincronizada com a loja virtual.
-              </div>
-            </div>
-
-            <div className="flex flex-col items-center">
-              <span className="mb-2 w-full text-sm font-medium">Logo da marca</span>
-              <div className="relative w-full">
-                <div className="relative grid aspect-square place-items-center overflow-hidden rounded-xl border border-dashed bg-muted/30">
-                  {logoUrl ? (
-                    <img src={logoUrl} alt="Preview" className="h-full w-full object-contain p-2" />
-                  ) : (
-                    <div className="flex flex-col items-center gap-2 p-4 text-center">
-                      <div className="grid h-10 w-10 place-items-center rounded-lg bg-background">
-                        <ImageIcon className="h-5 w-5 text-muted-foreground/50" />
-                      </div>
-                      <span className="text-xs text-muted-foreground">Sem logo</span>
-                    </div>
-                  )}
-                  {logoUrl && (
-                    <button
-                      type="button"
-                      onClick={() => setLogoUrl(null)}
-                      className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-black/65 text-white transition hover:bg-black/80"
-                      title="Remover imagem"
-                      aria-label="Remover imagem selecionada"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="hidden"
-                  onChange={handleFileChange}
-                />
-                <Button
-                  type="button"
-                  variant={logoUrl ? "outline" : "default"}
-                  className="mt-3 w-full gap-2"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={busy}
-                >
-                  <Upload className="h-4 w-4" />
-                  {logoUrl ? "Trocar imagem" : "Selecionar"}
-                </Button>
-                <p className="mt-2 text-center text-xs text-muted-foreground">
-                  JPG, PNG ou WebP · máx. 5 MB
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <DialogFooter className="border-t bg-muted/20 px-6 py-4">
-            <Button variant="ghost" onClick={closeDialog} disabled={busy}>
-              Cancelar
-            </Button>
-            <Button
-              onClick={() => void handleSave()}
-              disabled={busy || !brandName.trim() || (!editingBrand && !logoUrl)}
-              className="min-w-32 gap-2"
-            >
-              {busy ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" /> Salvando
-                </>
-              ) : (
-                <>
-                  <Check className="h-4 w-4" /> Salvar
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={handleFileChange}
+      />
 
       <ImageCropDialog
         open={cropOpen}
-        onOpenChange={setCropOpen}
+        onOpenChange={(open) => {
+          setCropOpen(open);
+          if (!open) setCropTarget(null);
+        }}
         file={cropFile}
         onConfirm={(blob) => void handleCropConfirm(blob)}
       />
+    </div>
+  );
+}
+
+function BrandRow({
+  brand,
+  canEdit,
+  busy,
+  onRename,
+  onToggleHidden,
+  onPickLogo,
+  onRemoveLogo,
+}: {
+  brand: MergedBrand;
+  canEdit: boolean;
+  busy: boolean;
+  onRename: (name: string) => void;
+  onToggleHidden: (hidden: boolean) => void;
+  onPickLogo: () => void;
+  onRemoveLogo: () => void;
+}) {
+  const [name, setName] = useState(brand.brandName);
+  const [editingName, setEditingName] = useState(false);
+
+  useEffect(() => {
+    setName(brand.brandName);
+    setEditingName(false);
+  }, [brand.brandName]);
+
+  const dirty = name.trim().replace(/\s+/g, " ") !== brand.brandName;
+  const imageUrl = logoSource(brand.logo);
+  const isHidden = Boolean(brand.logo?.hidden_from_store);
+
+  const commitName = () => {
+    setEditingName(false);
+    if (!dirty) return;
+    onRename(name);
+  };
+
+  return (
+    <li className="rounded-lg border bg-card transition hover:border-foreground/20">
+      <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
+        {/* Logo */}
+        <button
+          type="button"
+          onClick={onPickLogo}
+          disabled={busy || !canEdit}
+          title={brand.logo ? "Trocar logo" : "Enviar logo"}
+          aria-label={brand.logo ? `Trocar logo de ${brand.brandName}` : `Enviar logo de ${brand.brandName}`}
+          className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed bg-muted/40 transition hover:border-primary/50 disabled:opacity-60"
+        >
+          {brand.logo && imageUrl ? (
+            <img
+              src={imageUrl}
+              alt={`Logo ${brand.brandName}`}
+              className="h-full w-full object-contain p-1"
+              loading="lazy"
+              onError={(event) => {
+                (event.target as HTMLImageElement).style.display = "none";
+              }}
+            />
+          ) : (
+            <ImageIcon className="h-5 w-5 text-muted-foreground/40" />
+          )}
+        </button>
+
+        {/* Nome + metadados */}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            {editingName ? (
+              <Input
+                autoFocus
+                disabled={!canEdit}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                onBlur={commitName}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    commitName();
+                  }
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setName(brand.brandName);
+                    setEditingName(false);
+                  }
+                }}
+                className="h-9 max-w-xs font-medium"
+                aria-label={`Nome da marca ${brand.brandName}`}
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setEditingName(true)}
+                disabled={!canEdit}
+                className="group inline-flex min-w-0 items-center gap-1.5 text-left disabled:cursor-not-allowed"
+                title="Renomear marca"
+              >
+                <span className="truncate text-sm font-semibold text-foreground">{brand.brandName}</span>
+                <Pencil className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 opacity-0 transition group-hover:opacity-100" />
+              </button>
+            )}
+            {isHidden && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                <EyeOff className="h-3 w-3" />
+                Oculta
+              </span>
+            )}
+          </div>
+
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "h-1.5 w-1.5 rounded-full",
+                  brand.hasStock ? "bg-emerald-500" : "bg-muted-foreground/30",
+                )}
+              />
+              {brand.hasStock ? "Em estoque" : "Sem estoque"}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <Package className="h-3.5 w-3.5" />
+              {brand.productCount} {brand.productCount === 1 ? "produto" : "produtos"}
+            </span>
+            {brand.logo ? (
+              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <Check className="h-3.5 w-3.5" />
+                Logo ok
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                <ImageIcon className="h-3.5 w-3.5" />
+                Sem logo
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Ações da linha */}
+        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs text-muted-foreground">
+            {isHidden ? (
+              <EyeOff className="h-3.5 w-3.5" />
+            ) : (
+              <Eye className="h-3.5 w-3.5" />
+            )}
+            Oculta
+            <Switch
+              aria-label={`Ocultar ${brand.brandName} e seus produtos`}
+              checked={isHidden}
+              disabled={busy || !canEdit}
+              onCheckedChange={(value) => onToggleHidden(value)}
+            />
+          </label>
+
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onPickLogo}
+            disabled={busy || !canEdit}
+            className="h-9 gap-1.5 text-xs"
+          >
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+            {brand.logo ? "Trocar logo" : "Enviar logo"}
+          </Button>
+
+          {dirty && editingName && (
+            <Button
+              size="sm"
+              onClick={commitName}
+              disabled={busy}
+              className="h-9 gap-1.5 text-xs"
+            >
+              <Check className="h-3.5 w-3.5" />
+              Salvar nome
+            </Button>
+          )}
+
+          {brand.logo && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={onRemoveLogo}
+              disabled={busy || !canEdit}
+              className="h-9 w-9 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+              title="Remover logo"
+              aria-label={`Remover logo de ${brand.brandName}`}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function NewBrandRow({
+  busy,
+  onCancel,
+  onCreate,
+}: {
+  busy: boolean;
+  onCancel: () => void;
+  onCreate: (name: string) => void;
+}) {
+  const [name, setName] = useState("");
+
+  const submit = () => {
+    if (!name.trim()) {
+      toast.error("Informe o nome da marca.");
+      return;
+    }
+    onCreate(name);
+    setName("");
+  };
+
+  return (
+    <div className="mb-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="grid h-12 w-12 shrink-0 place-items-center rounded-lg border border-dashed bg-background">
+          <Tag className="h-5 w-5 text-muted-foreground/40" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <Input
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                submit();
+              }
+            }}
+            placeholder="Nome da nova marca (ex.: Nike)"
+            aria-label="Nome da nova marca"
+            className="h-9 bg-background font-medium"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Use o mesmo nome do campo "marca" dos produtos. Depois de criada, envie a logo na linha.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 sm:justify-end">
+          <Button size="sm" variant="ghost" onClick={onCancel} disabled={busy} className="h-9">
+            Cancelar
+          </Button>
+          <Button size="sm" onClick={submit} disabled={busy || !name.trim()} className="h-9 gap-1.5">
+            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" />}
+            Criar marca
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -967,40 +1018,4 @@ function StatCard({
       </span>
     </button>
   );
-}
-
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Arquivo de imagem inválido."));
-    };
-    reader.onerror = () => reject(reader.error ?? new Error("Falha ao ler arquivo."));
-    reader.readAsDataURL(blob);
-  });
-}
-
-function dataUrlToBlob(dataUrl: string): Blob {
-  const comma = dataUrl.indexOf(",");
-  if (comma === -1) throw new Error("Pré-visualização da imagem inválida.");
-
-  const header = dataUrl.slice(0, comma);
-  const base64 = dataUrl.slice(comma + 1);
-  const contentType = dataUrlContentType(dataUrl);
-  const binary = window.atob(base64);
-  const bytes = new Uint8Array(binary.length);
-
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-
-  void header;
-  return new Blob([bytes], { type: contentType });
-}
-
-function dataUrlContentType(dataUrl: string): "image/jpeg" | "image/png" | "image/webp" {
-  if (dataUrl.startsWith("data:image/png;base64,")) return "image/png";
-  if (dataUrl.startsWith("data:image/webp;base64,")) return "image/webp";
-  return "image/jpeg";
 }

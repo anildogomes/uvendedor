@@ -199,6 +199,29 @@ export function StoreAuthDialog({
         });
         return;
       }
+      // RESERVA: o pedido também pode ser gravado na fila por CNPJ
+      // (`acessos_loja`), que é lida pela aba "Lojistas" do CRM. Sem
+      // esta reserva o lojista ficava sem NENHUM registro no CRM.
+      const cnpjReserva = cnpjDigits(form.cnpj) || cnpjDigits(readCnpjSalvo());
+      if (cnpjReserva && form.email.trim()) {
+        const fallback = await submitStoreAccessRequest(supabase, {
+          companyId,
+          cnpj: form.cnpj || cnpjReserva,
+          razaoSocial: form.razaoSocial.trim() || form.nomeFantasia.trim() || form.email.trim(),
+          nomeContato: form.nomeFantasia.trim() || form.email.trim(),
+          email: form.email.trim(),
+          telefone: form.telefone.trim(),
+        });
+        if (fallback.ok) {
+          setVinculo("pendente");
+          setFeedback({
+            tipo: "info",
+            texto:
+              "Não foi possível entrar com esses dados, mas seu pedido de acesso foi enviado. A distribuidora já pode visualizá-lo na aba “Lojistas” do CRM e liberar o acesso quando quiser.",
+          });
+          return;
+        }
+      }
       setFeedback({
         tipo: "erro",
         texto:
@@ -312,18 +335,21 @@ export function StoreAuthDialog({
    * pedido chegue à aba "Lojistas" do CRM — inclusive quando o lojista já
    * tem conta (e por isso não consegue entrar, ou digita a senha errada).
    */
+  /** Lê o CNPJ salvo no navegador (digitado numa visita anterior). */
+  const readCnpjSalvo = (): string => {
+    try {
+      return window.localStorage.getItem("uvendedor:lojista:cnpj") ?? "";
+    } catch {
+      return "";
+    }
+  };
+
   const registrarPedidoComDados = async (): Promise<boolean> => {
     const email = form.email.trim();
     // O CNPJ pode ter sido digitado na aba de cadastro (ou numa visita
     // anterior ao diálogo): usamos o rascunho salvo para que o pedido
     // NUNCA se perca por falta do CNPJ no formulário.
-    const cnpjSalvo = (() => {
-      try {
-        return window.localStorage.getItem("uvendedor:lojista:cnpj") ?? "";
-      } catch {
-        return "";
-      }
-    })();
+    const cnpjSalvo = readCnpjSalvo();
     const cnpj = cnpjDigits(form.cnpj) || cnpjDigits(cnpjSalvo);
     if (!email || !isValidCnpj(cnpj)) return false;
 

@@ -463,6 +463,23 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       }
     }
 
+    // ESPELHO NA FILA POR CNPJ: o pedido gravado no vínculo é TAMBÉM
+    // registrado em `acessos_loja` (fila por CNPJ), que é a segunda fonte
+    // lida pela aba "Lojistas" do CRM. Antes, o pedido existia apenas em
+    // `distribuidor_lojistas` e podia não aparecer em nenhum lugar do CRM
+    // (nem na fila unificada nem no histórico).
+    if (vinculoGravado && userId) {
+      const espelhado = await registrarPedidoPorCnpj(supabaseAdmin, data.companyId, cnpj, {
+        nome: razaoSocial,
+        email,
+        telefone,
+        userId,
+      });
+      if (!espelhado) {
+        console.error("[store] espelho do pedido em acessos_loja não foi gravado.");
+      }
+    }
+
     // RESERVA FINAL: se o vínculo por usuário não foi gravado (tabela
     // ausente, erro de gravação ou conta sem id local), o pedido é
     // registrado NA FILA POR CNPJ (`acessos_loja`) — a aba "Lojistas" do

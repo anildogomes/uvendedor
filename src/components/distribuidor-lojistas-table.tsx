@@ -16,9 +16,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   listarDistribuidorLojistas,
+  listarDistribuidorLojistasDireto,
   type DistribuidorLojistaRow,
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
+import { listarPedidosAcessoServer } from "@/lib/lojistas-queue.functions";
 import {
   decidirSolicitacao,
   listarSolicitacoesUnificadas,
@@ -110,6 +112,59 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
       status: null,
       busca: null,
     });
+
+    // Leitura DIRETA da tabela `distribuidor_lojistas` (a mesma onde o
+    // servidor grava o pedido). Garante que o pedido recém-enviado apareça
+    // na fila mesmo quando a RPC da fila unificada ainda não existe no
+    // banco ou devolve uma lista desatualizada.
+    // Leitura pelo SERVIDOR (service role): é a mesma tabela onde o pedido
+    // do lojista é gravado, lida sem RLS — o pedido sempre aparece.
+    let direto = { rows: [] as DistribuidorLojistaRow[], disponivel: false };
+    try {
+      const filaServidor = await listarPedidosAcessoServer({
+        data: { companyId },
+      });
+      direto = {
+        rows: (filaServidor.rows ?? []) as unknown as DistribuidorLojistaRow[],
+        disponivel: filaServidor.disponivel,
+      };
+    } catch (e) {
+      console.error("[crm] fila de pedidos (servidor):", e);
+    }
+    if (!direto.disponivel) {
+      // Sem servidor: tenta a leitura direta no navegador.
+      direto = await listarDistribuidorLojistasDireto(supabase, {
+        distribuidorId: companyId,
+      });
+    }
+    const diretos: SolicitacaoUnificadaRow[] = direto.rows.map(
+      (row: DistribuidorLojistaRow) => ({
+        id: row.id,
+        origem: "vinculo" as SolicitacaoOrigem,
+        usuario_id: row.usuario_id,
+        nome_loja: row.nome_loja,
+        razao_social: row.razao_social ?? null,
+        nome_fantasia: row.nome_fantasia ?? null,
+        cnpj: row.cnpj,
+        telefone: row.telefone,
+        status: row.status,
+        status_bruto: row.status,
+        criado_em: row.created_at,
+        usuario_nome: row.usuario_nome,
+        usuario_email: row.usuario_email,
+        total_count: 0,
+      }),
+    );
+
+    // Mescla: a fila unificada tem prioridade, a leitura direta completa
+    // o que faltar (ex.: o pedido gravado há segundos).
+    const porId = new Map<string, SolicitacaoUnificadaRow>();
+    for (const row of result.rows) porId.set(row.id, row);
+    for (const row of diretos) if (!porId.has(row.id)) porId.set(row.id, row);
+    const merged = Array.from(porId.values()).sort((a, b) =>
+      String(b.criado_em ?? "").localeCompare(String(a.criado_em ?? "")),
+    );
+
     if (result.indisponivel) {
       // Migration da fila unificada ainda não aplicada: usa a listagem
       // antiga (somente vínculos por usuário) para não deixar a aba vazia.
@@ -118,8 +173,8 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
         status: null,
         busca: null,
       });
-      setRows(
-        fallback.rows.map((row: DistribuidorLojistaRow) => ({
+      const fallbackRows: SolicitacaoUnificadaRow[] = fallback.rows.map(
+        (row: DistribuidorLojistaRow) => ({
           id: row.id,
           origem: "vinculo" as SolicitacaoOrigem,
           usuario_id: row.usuario_id,
@@ -134,15 +189,30 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
           usuario_nome: row.usuario_nome,
           usuario_email: row.usuario_email,
           total_count: row.total_count,
-        })),
+        }),
       );
-      setUnavailable(fallback.indisponivel);
+      const porIdFallback = new Map<string, SolicitacaoUnificadaRow>();
+      for (const row of fallbackRows) porIdFallback.set(row.id, row);
+      for (const row of diretos) if (!porIdFallback.has(row.id)) porIdFallback.set(row.id, row);
+      setRows(Array.from(porIdFallback.values()));
+      setUnavailable(fallback.indisponivel && !direto.disponivel);
       setLoading(false);
       return;
     }
-    setRows(result.rows);
-    setUnavailable(result.indisponivel);
+    setRows(merged);
+    setUnavailable(result.indisponivel && !direto.disponivel);
     setLoading(false);
+  }, [companyId]);
+
+  // Atualização periódica da fila: o lojista pode enviar o pedido de acesso
+  // pelo portal enquanto o gestor está com a aba aberta — sem isto, o pedido
+  // só apareceria após recarregar a página.
+  useEffect(() => {
+    if (!companyId) return;
+    const intervalo = setInterval(() => {
+      if (document.visibilityState === "visible") void load();
+    }, 30000);
+    return () => clearInterval(intervalo);
   }, [companyId]);
 
   useEffect(() => {

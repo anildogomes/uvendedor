@@ -246,12 +246,14 @@ export function StoreAuthDialog({
       const nomeFantasia = form.nomeFantasia.trim();
       const telefone = form.telefone.replace(/\D/g, "");
 
-      // 1) Garante a conta de usuário (idempotente).
       const { data: sessionData } = await supabase.auth.getSession();
-      if (!sessionData?.session) {
-        // NOVO USUÁRIO (sem sessão): o pedido é gravado NO SERVIDOR, que
-        // cria/confirma a conta, autentica e grava o vínculo `pendente`.
-        // Sem isso o pedido nunca apareceria no CRM.
+
+      // 1) Pedido gravado NO SERVIDOR — a ÚNICA fonte que a aba "Lojistas"
+      //    do CRM lê (`distribuidor_lojistas`). O caminho do servidor vale
+      //    tanto para a conta nova quanto para quem JÁ ESTAVA autenticado:
+      //    antes, quem já tinha conta registrava o pedido por uma RPC do
+      //    navegador e o pedido podia não aparecer na fila do CRM.
+      try {
         const resultado = await submitRequestServer({
           data: {
             companyId,
@@ -267,7 +269,40 @@ export function StoreAuthDialog({
           },
         });
 
-        if (!resultado.vinculoRegistrado) {
+        if (resultado.vinculoRegistrado) {
+          // Aplica a sessão devolvida pelo servidor: a vitrine passa a
+          // reagir (os preços são reidratados quando o acesso for aprovado).
+          if (resultado.accessToken && resultado.refreshToken) {
+            await supabase.auth.setSession({
+              access_token: resultado.accessToken,
+              refresh_token: resultado.refreshToken,
+            });
+          }
+          setSubmitting(false);
+          // O CNPJ já aprovado entra direto como ATIVO.
+          const status = (await fetchMyLojistaVinculo(supabase, companyId)) ?? "pendente";
+          setVinculo(status);
+          if (status === "aprovado") {
+            setFeedback({
+              tipo: "ok",
+              texto:
+                "Acesso liberado! O CNPJ da sua loja já está aprovado nesta distribuidora, então os preços já estão disponíveis nesta página.",
+            });
+            toast.success("Acesso liberado");
+            return;
+          }
+          setFeedback({
+            tipo: "ok",
+            texto:
+              "Pedido de acesso enviado! A distribuidora vai analisar o seu cadastro e, assim que aprovar, os preços aparecem nesta mesma página.",
+          });
+          toast.success("Pedido de acesso enviado");
+          return;
+        }
+
+        // Não gravou e o lojista ainda não tem sessão: ou a conta já existe
+        // com outra senha, ou a gravação falhou.
+        if (!sessionData?.session) {
           setSubmitting(false);
           setFeedback({
             tipo: "erro",
@@ -279,25 +314,17 @@ export function StoreAuthDialog({
           if (resultado.motivo !== "falha_gravacao") setTab("signin");
           return;
         }
-
-        // Aplica a sessão devolvida pelo servidor: a vitrine passa a
-        // reagir (os preços são reidratados quando o acesso for aprovado).
-        if (resultado.accessToken && resultado.refreshToken) {
-          await supabase.auth.setSession({
-            access_token: resultado.accessToken,
-            refresh_token: resultado.refreshToken,
+      } catch (e) {
+        console.error("[store] pedido de acesso (servidor):", e);
+        if (!sessionData?.session) {
+          setSubmitting(false);
+          setFeedback({
+            tipo: "erro",
+            texto: "Não foi possível enviar o pedido agora. Tente novamente em instantes.",
           });
+          return;
         }
-
-        setSubmitting(false);
-        setVinculo("pendente");
-        setFeedback({
-          tipo: "ok",
-          texto:
-            "Pedido de acesso enviado! A distribuidora vai analisar o seu cadastro e, assim que aprovar, os preços aparecem nesta mesma página.",
-        });
-        toast.success("Pedido de acesso enviado");
-        return;
+        // Com sessão ativa, cai no caminho do navegador (passo 2).
       }
 
       // 2) Registra o vínculo com a distribuidora (status `pendente`).

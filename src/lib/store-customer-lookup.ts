@@ -36,7 +36,16 @@ const NAME_FIELDS = [
   "contato_nome",
 ];
 const PHONE_FIELDS = ["telefone", "phone", "celular", "whatsapp", "telefone_contato", "contato_telefone"];
-const COMPANY_FIELDS = ["company_id", "empresa_id", "companyid", "empresaid", "id_empresa"];
+const COMPANY_FIELDS = [
+  "company_id",
+  "empresa_id",
+  "companyid",
+  "empresaid",
+  "id_empresa",
+  "distribuidora_id",
+  "distribuidor_id",
+  "owner_company_id",
+];
 
 const pick = (row: Record<string, unknown>, fields: string[]): unknown => {
   for (const field of fields) {
@@ -77,15 +86,24 @@ export function filterByCompany(
   companyId: string,
 ): Record<string, unknown>[] {
   if (!companyId) return rows;
-  const scoped = rows.filter((row) => {
+  // Descobre se a tabela tem alguma coluna de empresa/distribuidora.
+  const temColunaDeEmpresa = rows.some((row) =>
+    COMPANY_FIELDS.some((field) => row[field] !== undefined && row[field] !== null),
+  );
+  if (!temColunaDeEmpresa) {
+    // A tabela não diferencia distribuidoras: não há como provar que a
+    // linha pertence a esta distribuidora, então nada é devolvido
+    // (evita expor clientes de outras empresas).
+    return [];
+  }
+  // Mantém apenas as linhas da distribuidora informada. Linhas sem a
+  // coluna preenchida são descartadas (não dá para provar a titularidade).
+  return rows.filter((row) => {
     for (const field of COMPANY_FIELDS) {
       const value = row[field];
       if (value === undefined || value === null) continue;
       return String(value) === companyId;
     }
-    return true;
+    return false;
   });
-  // Se nenhuma linha tinha a coluna de empresa, devolve todas (o filtro do
-  // documento é o que decide).
-  return scoped.length ? scoped : rows;
 }

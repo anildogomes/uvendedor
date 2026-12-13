@@ -293,6 +293,79 @@ export async function listarDistribuidorLojistas(
   }
 }
 
+/**
+ * Lista os vínculos direto da tabela `distribuidor_lojistas` (sem RPC).
+ *
+ * POR QUE ISTO EXISTE: a fila do CRM depende de RPCs (`loja_listar_lojistas`,
+ * `loja_listar_solicitacoes_unificadas`) que podem não existir no banco (ou
+ * podem demorar até a migration ser aplicada). O pedido, porém, é gravado
+ * pelo SERVIDOR direto na tabela — então, quando a RPC falha, a aba "Lojistas"
+ * ficava vazia e o gestor não via o pedido. Esta leitura direta garante que
+ * o pedido gravado SEMPRE apareça na tela.
+ */
+export async function listarDistribuidorLojistasDireto(
+  client: RpcClient,
+  args: { distribuidorId: string },
+): Promise<{ rows: DistribuidorLojistaRow[]; disponivel: boolean }> {
+  const vazio = { rows: [] as DistribuidorLojistaRow[], disponivel: false };
+  try {
+    const { data, error } = await (client as any)
+      .from("distribuidor_lojistas")
+      .select(
+        "id,usuario_id,nome_loja,razao_social,nome_fantasia,cnpj,telefone,status,created_at,updated_at",
+      )
+      .eq("distribuidor_id", args.distribuidorId)
+      .order("created_at", { ascending: false });
+    if (error) return vazio;
+    const lista = (Array.isArray(data) ? data : []) as Array<Record<string, any>>;
+
+    // Nomes/e-mails dos lojistas (tabela `profiles`), quando existir.
+    const ids = lista.map((row) => row.usuario_id).filter(Boolean);
+    let perfis = new Map<string, { nome: string | null; email: string | null }>();
+    if (ids.length > 0) {
+      try {
+        const { data: dados, error: erroPerfis } = await (client as any)
+          .from("profiles")
+          .select("id,name,email")
+          .in("id", ids);
+        if (!erroPerfis && Array.isArray(dados)) {
+          perfis = new Map(
+            (dados as Array<Record<string, any>>).map((p) => [
+              String(p.id),
+              { nome: p.name ?? null, email: p.email ?? null },
+            ]),
+          );
+        }
+      } catch {
+        // Sem perfis: a lista continua válida, só sem nome/e-mail.
+      }
+    }
+
+    const rows = lista.map((row) => {
+      const perfil = row.usuario_id ? perfis.get(String(row.usuario_id)) : undefined;
+      const status = isStatus(row.status) ? row.status : "pendente";
+      return {
+        id: String(row.id),
+        usuario_id: String(row.usuario_id ?? ""),
+        nome_loja: row.nome_loja ?? null,
+        razao_social: row.razao_social ?? null,
+        nome_fantasia: row.nome_fantasia ?? null,
+        cnpj: row.cnpj ?? null,
+        telefone: row.telefone ?? null,
+        status,
+        created_at: row.created_at ?? null,
+        updated_at: row.updated_at ?? null,
+        usuario_nome: perfil?.nome ?? null,
+        usuario_email: perfil?.email ?? null,
+        total_count: 0,
+      } as DistribuidorLojistaRow;
+    });
+    return { rows, disponivel: true };
+  } catch {
+    return vazio;
+  }
+}
+
 /** Lista compacta do CNPJ (apenas dígitos) — usado na validação do cadastro. */
 export const cnpjDigits = (value: string): string => value.replace(/\D/g, "");
 

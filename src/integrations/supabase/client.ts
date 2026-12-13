@@ -132,7 +132,15 @@ function createSupabaseClient() {
     ];
     const message = `Configuração do Supabase ausente: ${missing.join(', ')}. Conecte o Supabase ao projeto.`;
     console.error(`[Supabase] ${message}`);
-    throw new Error(message);
+    // Sem o backend vinculado, o cliente não pode ser criado de verdade.
+    // Lancar o erro aqui derrubava a página inteira (tela "Erro ao carregar a
+    // página"); em vez disso usamos um cliente de mentira que apenas falha nas
+    // consultas, para que as telas continuem carregando e a mensagem de
+    // configuração permaneça visível no console.
+    return createClient<Database>('https://supabase.invalid', 'preview-placeholder-key', {
+      auth: { storage: brokeredPreviewStorage(), persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+      global: { fetch: resilientFetch },
+    }) as ReturnType<typeof createSupabaseClient>;
   }
 
   return createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {

@@ -682,7 +682,7 @@ export function StorefrontCustomizePage({ slug, initialTab }: { slug: string; in
         <TabsContent value="lojistas" className="mt-0 space-y-5">
         {canDecideAccess && companyDbId && (
         <>
-        <LojistasTab companyId={companyDbId} />
+        <LojistasTab companyId={companyDbId} lojaNome={storeName} />
         </>
         )}
         </TabsContent>

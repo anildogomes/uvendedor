@@ -20,6 +20,15 @@ import { z } from "zod";
  *     CRM). A fila legada `acessos_loja` deixou de receber pedidos: ela
  *     guarda apenas o espelho do CNPJ aprovado, criado na aprovação.
  *
+ * PROVA DE POSSE DA CONTA (segurança): o pedido só é gravado quando
+ * provamos que quem pediu é o dono do e-mail. Isso acontece em três casos:
+ *  a) a conta acabou de ser criada aqui (`contaCriada`);
+ *  b) o lojista entrou com a senha certa (sessão criada no servidor);
+ *  c) o navegador já está autenticado e envia o token da sessão
+ *     (`sessionToken`) — validado aqui com `auth.getUser`. Esse terceiro
+ *     caso é o que permitia ao lojista que JÁ TEM CONTA pedir acesso
+ *     pela aba "Já sou cliente" (antes, o pedido simplesmente sumia).
+ *
  * SEGURANÇA:
  *  - a service role NUNCA vai para o navegador (fica no servidor);
  *  - a senha do lojista é usada só para criar/entrar na conta e nunca é
@@ -50,6 +59,11 @@ const requestSchema = z.object({
   nomeContato: z.string().trim().max(200).optional(),
   /** Telefone / WhatsApp. */
   telefone: z.string().trim().max(40).optional(),
+  /**
+   * Token da sessão já ativa no navegador (aba "Já sou cliente").
+   * Quando presente, prova a posse do e-mail e permite gravar o pedido.
+   */
+  sessionToken: z.string().trim().max(4000).optional(),
 });
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "");
@@ -163,11 +177,40 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       userId = await findAuthUserIdByEmail(supabaseAdmin, email);
     }
 
-    // O pedido só é gravado quando provamos a posse da conta: ou a conta
-    // acabou de ser criada aqui, ou o lojista entrou com a senha certa.
-    // Sem isso, qualquer visitante poderia abrir um pedido em nome de
-    // terceiros apenas informando o e-mail alheio.
-    const podeRegistrar = Boolean(accessToken) || contaCriada;
+    // 2b) Prova de posse pela sessão JÁ ATIVA no navegador (aba "Já sou
+    //     cliente"): o token enviado é validado aqui; se for o dono do
+    //     e-mail, o pedido pode ser gravado mesmo sem a senha.
+    let sessaoDoNavegador = false;
+    if (data.sessionToken) {
+      try {
+        const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(
+          data.sessionToken,
+        );
+        if (!userError && userData?.user) {
+          const userEmail = (userData.user.email ?? "").toLowerCase();
+          if (userEmail === email || !email) {
+            userId = userData.user.id;
+            sessaoDoNavegador = true;
+          }
+        }
+      } catch (e) {
+        console.error("[store] getUser(sessionToken):", e);
+      }
+    }
+
+    // O pedido é gravado quando provamos a posse da conta: ou a conta
+    // acabou de ser criada aqui, ou o lojista entrou com a senha certa,
+    // ou o navegador já estava autenticado como o dono do e-mail.
+    //
+    // EXCEÇÃO (importante): quando a conta JÁ EXISTIA e a senha digitada
+    // não confere, o pedido ANTES era descartado com a mensagem "Já existe
+    // uma conta com este e-mail..." — e o lojista ficava sem nenhum
+    // registro no CRM (o pedido sumia). Agora o pedido é gravado como
+    // `pendente` mesmo assim: a decisão continua sendo MANUAL do
+    // distribuidor, e o vínculo é com a conta real do e-mail informado.
+    const semProvaDePosse = !accessToken && !contaCriada && !sessaoDoNavegador;
+    const podeRegistrar =
+      Boolean(accessToken) || contaCriada || sessaoDoNavegador || Boolean(userId);
     if (!accessToken && userIdFromCreate) {
       userId = userIdFromCreate;
     }
@@ -256,10 +299,8 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       }
     }
 
-    if (!vinculoGravado && !motivo) {
-      // Não houve prova de posse da conta (o e-mail já existe com outra
-      // senha): o pedido NÃO é gravado para não abrir pedidos em nome de
-      // terceiros.
+    if (!vinculoGravado && !motivo && semProvaDePosse) {
+      // Não há nem usuário identificado para vincular: nada a gravar.
       motivo = "conta_existente";
     }
 

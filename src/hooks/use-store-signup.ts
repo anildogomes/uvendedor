@@ -18,11 +18,23 @@ import { createStoreCustomerAccount } from "@/lib/store-signup.functions";
  */
 
 export type StoreSignupResult =
-  | { ok: true; /** `true` quando já há sessão ativa (preços podem ser reidratados). */ session: boolean }
+  | {
+      ok: true;
+      /** `true` quando já há sessão ativa (preços podem ser reidratados). */
+      session: boolean;
+      /**
+       * A conta JÁ EXISTIA e o e-mail está confirmado. O pedido de acesso
+       * deve ser registrado mesmo assim (o servidor identifica a conta pelo
+       * e-mail), então o fluxo continua em vez de abortar.
+       */
+      contaExistente?: boolean;
+      /** Aviso a exibir junto do pedido (ex.: conta já existente). */
+      aviso?: string;
+    }
   | { ok: false; mensagem: string };
 
 /** O Auth do Supabase está com o auto-cadastro por e-mail desligado? */
-function isSignupsDisabled(message: string): boolean {
+export function isSignupsDisabled(message: string): boolean {
   const raw = message.toLowerCase();
   return (
     raw.includes("signups are disabled") ||
@@ -32,17 +44,34 @@ function isSignupsDisabled(message: string): boolean {
   );
 }
 
+/** A conta já existe no Auth (e-mail cadastrado). */
+export function isAlreadyRegistered(message: string): boolean {
+  const raw = message.toLowerCase();
+  return (
+    raw.includes("already registered") ||
+    raw.includes("already been registered") ||
+    raw.includes("user already exists") ||
+    raw.includes("already exists")
+  );
+}
+
 /** Traduz os erros do Auth para português claro (sem expor mensagem crua). */
 export function translateAuthError(message: string): string {
   const raw = message.toLowerCase();
   if (raw.includes("email not confirmed")) {
     return "Confirme o seu e-mail para continuar. Enviamos um link de confirmação.";
   }
-  if (raw.includes("already registered") || raw.includes("already been registered")) {
-    return "Já existe uma conta com este e-mail. Tente entrar com a sua senha.";
-  }
-  if (raw.includes("invalid login credentials")) {
+  if (raw.includes("invalid login credentials") || raw.includes("invalid credentials")) {
     return "E-mail ou senha incorretos. Confira os dados e tente novamente.";
+  }
+  if (raw.includes("user not found") || raw.includes("no user found")) {
+    return "Não encontramos uma conta com este e-mail. Use a aba “Ainda não sou cliente” para solicitar o acesso.";
+  }
+  if (raw.includes("email logins are disabled") || raw.includes("email login is disabled")) {
+    return "O login por e-mail está desativado nesta loja. Use o Google ou fale com a distribuidora.";
+  }
+  if (raw.includes("unable to validate email") || raw.includes("invalid email")) {
+    return "E-mail inválido. Confira o endereço digitado.";
   }
   if (raw.includes("password should be at least")) {
     return "A senha precisa ter ao menos 6 caracteres.";
@@ -76,7 +105,32 @@ export function useStoreSignup() {
         return { ok: true, session: Boolean(data.session) };
       }
 
-      // 2) Autocadastro desativado no Auth → cria pelo servidor e entra.
+      // 2) A conta JÁ EXISTE: o cadastro é bloqueado pelo Auth, mas o PEDIDO
+      //    DE ACESSO não pode se perder. Tentamos entrar com a senha
+      //    informada; se entrar, há sessão e o pedido é gravado com prova
+      //    de posse. Se a senha não conferir, devolvemos `contaExistente`
+      //    para que o chamadorAINDA registre o pedido (o servidor
+      //    identifica a conta pelo e-mail). Antes, esse caminho abortava
+      //    com a mensagem "Já existe uma conta com este e-mail..." e o
+      //    lojista ficava SEM NENHUM registro na aba "Lojistas" do CRM.
+      if (isAlreadyRegistered(error.message)) {
+        const { data: sessionData, error: signInError } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!signInError && sessionData?.session) {
+          return { ok: true, session: true };
+        }
+        return {
+          ok: true,
+          session: false,
+          contaExistente: true,
+          aviso:
+            "Já existe uma conta com este e-mail. Enviamos o seu pedido de acesso para a distribuidora — entre com a sua senha na aba “Já sou cliente” para ver os preços assim que for aprovado.",
+        };
+      }
+
+      // 3) Autocadastro desativado no Auth → cria pelo servidor e entra.
       if (isSignupsDisabled(error.message)) {
         try {
           await createAccountFn({
@@ -93,9 +147,11 @@ export function useStoreSignup() {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) {
           return {
-            ok: false,
-            mensagem:
-              "Sua conta foi criada, mas não foi possível entrar automaticamente. Tente entrar na aba “Já sou cliente”.",
+            ok: true,
+            session: false,
+            contaExistente: true,
+            aviso:
+              "Sua conta foi criada. Enviamos o seu pedido de acesso para a distribuidora — entre com a sua senha na aba “Já sou cliente” para ver os preços assim que for aprovado.",
           };
         }
         return { ok: true, session: true };

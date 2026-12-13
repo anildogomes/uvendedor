@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Clock, Loader2, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,7 +16,6 @@ import {
 import {
   cnpjDigits,
   fetchMyLojistaVinculo,
-  formatCnpj,
   formatPhone,
   isValidCnpj,
   solicitarLojistaVinculoDetalhado,
@@ -29,12 +28,34 @@ import { StoreExistingCustomerAlert } from "@/components/store-existing-customer
 import type { StoreCustomerHit } from "@/lib/store-customer-lookup";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { translateAuthError } from "@/hooks/use-store-signup";
+import { cn } from "@/lib/utils";
 
 /**
  * Une o status do vínculo (`distribuidor_lojistas`) com o status legado
  * (`acessos_loja`): qualquer um dos dois caminhos de aprovação libera o
  * preço no banco, então o modal precisa refletir a mesma verdade.
  */
+/**
+ * Máscara automática do documento informado: enquanto o usuário digita
+ * não sabemos se é CPF (11 dígitos) ou CNPJ (14 dígitos). A regra é a mesma
+ * da referência da tela: até 11 dígitos, o documento recebe a máscara de
+ * CPF; a partir do 12º dígito, passa a receber a de CNPJ.
+ */
+export function maskDocumento(value: string | null | undefined): string {
+  const d = String(value ?? "").replace(/\D/g, "").slice(0, 14);
+  if (d.length <= 11) {
+    return d
+      .replace(/^(\d{3})(\d)/, "$1.$2")
+      .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3-$4");
+  }
+  return d
+    .replace(/^(\d{2})(\d)/, "$1.$2")
+    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+    .replace(/^(\d{2})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3/$4")
+    .replace(/^(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})(\d)/, "$1.$2.$3/$4-$5");
+}
+
 function combineStatus(
   vinculo: LojistaVinculoStatus | null,
   legacy: StoreAccessStatus | null,
@@ -119,6 +140,8 @@ export function StoreAuthDialog({
    */
   const [existingCustomer, setExistingCustomer] = useState<StoreCustomerHit | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
+  /** Visibilidade da senha no campo "Senha" (ícone de olho). */
+  const [showPassword, setShowPassword] = useState(false);
   /**
    * Etapa do formulário de solicitação: "cnpj" (só o documento) ou "form"
    * (demais dados). Quando o CNPJ já tem cadastro na distribuidora, o
@@ -274,14 +297,34 @@ export function StoreAuthDialog({
   };
 
   /**
+   * Link "Esqueceu sua senha ou primeiro acesso?": nesta etapa o evento
+   * apenas orienta o visitante e leva o foco para o quadro "Ainda não é
+   * nosso cliente?" (onde fica o primeiro acesso). A recuperação de senha
+   * em si entra na próxima etapa.
+   */
+  const handleEsqueceuSenha = () => {
+    setSignupStage("cnpj");
+    setFeedback({
+      tipo: "info",
+      texto:
+        "Primeiro acesso? Informe o seu CPF ou CNPJ no quadro abaixo e solicite a análise comercial. Para recuperar uma senha já cadastrada, fale com a distribuidora.",
+    });
+    const campo = document.getElementById("store-auth-cnpj");
+    if (campo) {
+      campo.scrollIntoView({ behavior: "smooth", block: "center" });
+      campo.focus();
+    }
+  };
+
+  /**
    * "Verificar" do bloco "Ainda não é nosso cliente?": confirma se o CNPJ
    * já tem cadastro. Se tem, avisa e segue só para a senha; se não tem,
    * libera o preenchimento dos demais dados.
    */
   const handleVerificar = async () => {
     const digitos = cnpjDigits(form.cnpj);
-    if (!isValidCnpj(digitos)) {
-      setFeedback({ tipo: "erro", texto: "Informe um CNPJ válido." });
+    if (!isValidCnpj(digitos) && digitos.length !== 11) {
+      setFeedback({ tipo: "erro", texto: "Informe um CPF ou CNPJ válido." });
       return;
     }
     setLookupBusy(true);
@@ -744,34 +787,57 @@ export function StoreAuthDialog({
     inputMode?: "text" | "email" | "tel",
     autoComplete?: string,
     required = true,
+    withEyeToggle = false,
   ) => (
     <div className="space-y-1.5">
       <Label htmlFor={id} className="text-sm">
         {label}
       </Label>
-      <Input
-        id={id}
-        type={type}
-        inputMode={inputMode}
-        autoComplete={autoComplete}
-        className="h-11 w-full text-base"
-        placeholder={placeholder}
-        value={form[key]}
-        onChange={(e) => {
-          const raw = e.target.value;
-          setForm((prev) => ({
-            ...prev,
-            [key]: key === "cnpj" ? formatCnpj(raw) : key === "telefone" ? formatPhone(raw) : raw,
-          }));
-          if (feedback?.tipo === "erro") setFeedback(null);
-          // Ao trocar o documento, a verificação anterior deixa de valer.
-          if (key === "cnpj") {
-            setExistingCustomer(null);
-            setSignupStage("cnpj");
-          }
-        }}
-        required={required}
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          type={withEyeToggle && !showPassword ? "password" : type}
+          inputMode={inputMode}
+          autoComplete={autoComplete}
+          className={cn("h-11 w-full text-base", withEyeToggle && "pr-11")}
+          placeholder={placeholder}
+          value={form[key]}
+          onChange={(e) => {
+            const raw = e.target.value;
+            setForm((prev) => ({
+              ...prev,
+              [key]:
+                key === "cnpj"
+                  ? maskDocumento(raw)
+                  : key === "telefone"
+                    ? formatPhone(raw)
+                    : raw,
+            }));
+            if (feedback?.tipo === "erro") setFeedback(null);
+            // Ao trocar o documento, a verificação anterior deixa de valer.
+            if (key === "cnpj") {
+              setExistingCustomer(null);
+              setSignupStage("cnpj");
+            }
+          }}
+          required={required}
+        />
+        {withEyeToggle ? (
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted-foreground transition hover:text-foreground"
+            aria-label={showPassword ? "Ocultar senha" : "Ver senha"}
+            title={showPassword ? "Ocultar senha" : "Ver senha"}
+          >
+            {showPassword ? (
+              <EyeOff className="h-4 w-4" aria-hidden />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden />
+            )}
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 
@@ -843,28 +909,33 @@ export function StoreAuthDialog({
       >
         {/* Identidade da DISTRIBUIDORA (white-label): logo, nome e cor
             primária. Nenhuma marca do uVendedor aparece aqui. */}
-        <DialogHeader>
-          <div className="flex items-center gap-3">
+        <DialogHeader className="space-y-3">
+          <div className="flex items-center justify-center gap-2">
             {logoUrl ? (
-              <img src={logoUrl} alt={companyName} className="h-12 w-12 shrink-0 rounded object-contain" />
+              <img src={logoUrl} alt={companyName} className="h-10 w-10 shrink-0 rounded object-contain" />
             ) : null}
-            <div className="min-w-0">
-              <DialogTitle
-                className="truncate text-lg sm:text-xl"
-                style={primaryColor ? { color: primaryColor } : undefined}
-              >
-                {companyName}
-              </DialogTitle>
-              <DialogDescription className="text-sm">
-                {productName ? (
-                  <>
-                    Entre para ver os preços de <strong className="text-foreground">{productName}</strong>.
-                  </>
-                ) : (
-                  "Entre para ver os preços e solicitar o seu acesso."
-                )}
-              </DialogDescription>
-            </div>
+            <span
+              className="truncate text-sm font-medium text-muted-foreground"
+              style={primaryColor ? { color: primaryColor } : undefined}
+            >
+              {companyName}
+            </span>
+          </div>
+          <div className="space-y-1 text-center">
+            <DialogTitle className="text-xl font-semibold text-foreground sm:text-2xl">
+              Bem-vindo de volta
+            </DialogTitle>
+            <DialogDescription className="text-sm">
+              Acesse sua conta para continuar comprando
+              {productName ? (
+                <>
+                  {" "}
+                  e ver os preços de <strong className="text-foreground">{productName}</strong>.
+                </>
+              ) : (
+                "."
+              )}
+            </DialogDescription>
           </div>
         </DialogHeader>
 
@@ -895,12 +966,12 @@ export function StoreAuthDialog({
                   )}
                 </>
               ) : (
-                <form onSubmit={doSignIn} className="space-y-3">
+                <form onSubmit={doSignIn} className="space-y-4">
                   {field(
                     "store-auth-login-user",
-                    "Usuário (e-mail, telefone ou CNPJ)",
+                    "Usuário",
                     "loginUser",
-                    "voce@empresa.com.br ou 68028569000107",
+                    "E-mail, telefone ou CNPJ",
                     "text",
                     "text",
                     "username",
@@ -909,26 +980,53 @@ export function StoreAuthDialog({
                     "store-auth-login-password",
                     "Senha",
                     "senha",
-                    "Sua senha",
+                    "Digite sua senha",
                     "password",
                     undefined,
                     "current-password",
+                    true,
+                    true,
                   )}
+                  <div className="text-right">
+                    <button
+                      type="button"
+                      onClick={handleEsqueceuSenha}
+                      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                    >
+                      Esqueceu sua senha ou primeiro acesso?
+                    </button>
+                  </div>
                   {feedbackBox}
-                  <Button type="submit" className="w-full" disabled={authBusy}>
+                  <Button
+                    type="submit"
+                    className="w-full bg-destructive text-destructive-foreground shadow hover:bg-destructive/90"
+                    disabled={authBusy}
+                  >
                     {authBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
                     {authBusy ? "Entrando…" : "Entrar"}
                   </Button>
                 </form>
               )}
 
-              <div className="space-y-3 border-t pt-5">
-                <p className="text-sm text-muted-foreground">
-                  Ainda não é nosso cliente? Preencha seu CNPJ e solicite uma análise comercial. A{" "}
-                  {companyName} analisa o pedido e, assim que aprovar o seu acesso, os preços
-                  aparecem nesta mesma página.
-                </p>
-                {field("store-auth-cnpj", "CNPJ", "cnpj", "00.000.000/0000-00", "text", "text", "off")}
+              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold text-foreground">
+                    Ainda não é nosso cliente?
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    Preencha seu CNPJ e solicite uma análise comercial. A {companyName} analisa o
+                    pedido e, assim que aprovar o seu acesso, os preços aparecem nesta mesma página.
+                  </p>
+                </div>
+                {field(
+                  "store-auth-cnpj",
+                  "CPF ou CNPJ",
+                  "cnpj",
+                  "00.000.000/0000-00",
+                  "text",
+                  "text",
+                  "off",
+                )}
                 {lookupBusy && !existingCustomer ? (
                   <p className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Verificando o cadastro…
@@ -938,14 +1036,26 @@ export function StoreAuthDialog({
                   <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                     <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                     <span>
-                      Você <strong>já possui cadastro</strong> nesta distribuidora (CNPJ{" "}
-                      {form.cnpj}). Basta registrar a sua senha para solicitar o acesso — os
+                      Você <strong>já possui cadastro</strong> nesta distribuidora ({form.cnpj}).
+                      Basta registrar a sua senha para solicitar o acesso — os
                       demais dados já estão preenchidos.
                     </span>
                   </div>
                 ) : null}
-                {signupStage === "form" ? (
-                  <form onSubmit={doSubmitRequest} className="space-y-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => void handleVerificar()}
+                  disabled={lookupBusy}
+                >
+                  {lookupBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                  {lookupBusy ? "Verificando…" : "Verificar"}
+                </Button>
+              </div>
+
+              {signupStage === "form" ? (
+                <form onSubmit={doSubmitRequest} className="space-y-3">
                     {existingCustomer ? (
                       <StoreExistingCustomerAlert
                         nome={existingCustomer.nome}
@@ -996,19 +1106,8 @@ export function StoreAuthDialog({
                       {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
                       {submitting ? "Enviando…" : "Solicitar acesso"}
                     </Button>
-                  </form>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    onClick={() => void handleVerificar()}
-                    disabled={lookupBusy}
-                  >
-                    {lookupBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                    {lookupBusy ? "Verificando…" : "Verificar"}
-                  </Button>
-                )}
+                </form>
+              ) : null}
               </div>
           </div>
         )}

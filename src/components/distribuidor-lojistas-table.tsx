@@ -78,6 +78,41 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
     void load();
   }, [load]);
 
+  // Atualização automática: um pedido novo (loja virtual privada) precisa
+  // aparecer na lista sem que o gestor precise recarregar a página.
+  // Realtime (postgres_changes) traz o evento na hora; o polling de 20 s é
+  // a rede de segurança quando o realtime não está disponível.
+  useEffect(() => {
+    if (!companyId) return;
+    const channel = supabase
+      .channel(`distribuidor-lojistas-${companyId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "distribuidor_lojistas",
+          filter: `distribuidor_id=eq.${companyId}`,
+        },
+        () => {
+          void load();
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [companyId, load]);
+
+  useEffect(() => {
+    if (!companyId) return;
+    const timer = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      void load();
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [companyId, load]);
+
   const decide = async (row: DistribuidorLojistaRow, status: LojistaVinculoStatus) => {
     setActingId(row.id);
     const result = await decidirLojistaVinculo(supabase, { id: row.id, status });

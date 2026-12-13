@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { signInWithGoogle } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { formatCnpj, submitStoreAccessRequest } from "@/lib/store-access-request";
+import { createStoreCustomerAccount } from "@/lib/store-signup.functions";
 import { translateAuthError, useStoreSignup } from "@/hooks/use-store-signup";
 
 export type StorePriceAccessDialogProps = {
@@ -77,6 +79,12 @@ export function StorePriceAccessDialog({
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const signup = useStoreSignup();
+  /**
+   * Criação de conta pelo SERVIDOR (`email_confirm: true`): quando o Auth
+   * exige confirmação de e-mail, o cadastro pelo navegador devolve SEM
+   * sessão e o visitante ficava travado (sem poder pedir o acesso).
+   */
+  const createAccountServer = useServerFn(createStoreCustomerAccount);
   const [feedback, setFeedback] = useState<{ tipo: "erro" | "ok"; texto: string } | null>(null);
   const [form, setForm] = useState({
     cnpj: "",
@@ -157,20 +165,44 @@ export function StorePriceAccessDialog({
     e.preventDefault();
     setAuthBusy(true);
     const result = await signup({ email, password, name });
-    setAuthBusy(false);
     if (!result.ok) {
+      setAuthBusy(false);
       toast.error("Não foi possível criar a conta.", { description: result.mensagem });
       return;
     }
     if (result.session) {
+      setAuthBusy(false);
       toast.success("Conta criada!");
       await refresh();
       return;
     }
-    toast.success("Conta criada!", {
-      description:
-        "Verifique seu e-mail para confirmar a conta. Depois volte a esta loja para solicitar o acesso.",
+    // O Auth exige confirmação de e-mail: a conta foi criada, mas o
+    // visitante NÃO tem sessão — e a RPC do pedido (`loja_solicitar_acesso`)
+    // exige `auth.uid()`. Criamos a conta pelo servidor (já confirmada) e
+    // abrimos a sessão para o pedido ser registrado de fato.
+    try {
+      await createAccountServer({ data: { email: email.trim(), password, name: name.trim() || undefined } });
+    } catch {
+      setAuthBusy(false);
+      toast.error("Não foi possível criar a conta.", {
+        description: "Tente novamente em instantes ou use a aba Entrar.",
+      });
+      return;
+    }
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
     });
+    setAuthBusy(false);
+    if (signInError) {
+      toast.error("Conta criada!", {
+        description: "Entre com a sua senha para solicitar o acesso a esta loja.",
+      });
+      setTab("signin");
+      return;
+    }
+    toast.success("Conta criada!");
+    await refresh();
   };
 
   const doGoogle = async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Clock, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
+import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +16,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   cnpjDigits,
-  cnpjJaCadastrado,
   fetchMyLojistaVinculo,
   formatCnpj,
   formatPhone,
@@ -24,8 +24,9 @@ import {
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
 import { submitStoreAccessRequest } from "@/lib/store-access-request";
+import { submitStoreAccessRequestServer } from "@/lib/store-access-request.functions";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
-import { translateAuthError, useStoreSignup } from "@/hooks/use-store-signup";
+import { translateAuthError } from "@/hooks/use-store-signup";
 
 /**
  * Une o status do vínculo (`distribuidor_lojistas`) com o status legado
@@ -104,7 +105,13 @@ export function StoreAuthDialog({
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const signup = useStoreSignup();
+  /**
+   * Pedido gravado NO SERVIDOR: garante a conta do lojista e registra o
+   * pedido mesmo quando o navegador ainda não tem sessão (o caso do NOVO
+   * usuário). É este caminho que faz o pedido aparecer automaticamente na
+   * aba "Lojistas / Solicitações de acesso" do CRM.
+   */
+  const submitRequestServer = useServerFn(submitStoreAccessRequestServer);
   const [vinculo, setVinculo] = useState<LojistaVinculoStatus | null>(null);
   // Acesso legado (fila `acessos_loja`, por CNPJ): também libera o preço no
   // banco. É consultado para não «esconder» um lojista já aprovado por esse
@@ -242,60 +249,73 @@ export function StoreAuthDialog({
     try {
       const cnpj = cnpjDigits(form.cnpj);
       const email = form.email.trim();
+      const razaoSocial = form.razaoSocial.trim();
+      const nomeFantasia = form.nomeFantasia.trim();
+      const telefone = form.telefone.replace(/\D/g, "");
 
       // 1) Garante a conta de usuário (idempotente).
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData?.session) {
-        // CNPJ já cadastrado no sistema: reaproveita a conta existente em
-        // vez de criar uma duplicada (o usuário já é cliente de alguma
-        // distribuidora e só precisa deste novo vínculo).
-        const jaExiste = await cnpjJaCadastrado(supabase, cnpj);
-        if (jaExiste) {
-          const { error: signInError } = await supabase.auth.signInWithPassword({
+        // NOVO USUÁRIO (sem sessão): o pedido é gravado NO SERVIDOR, que
+        // cria/confirma a conta, autentica e grava o vínculo `pendente`.
+        // Sem isso o pedido nunca apareceria no CRM.
+        const resultado = await submitRequestServer({
+          data: {
+            companyId,
             email,
             password: form.senha,
+            name: razaoSocial,
+            cnpj,
+            razaoSocial,
+            nomeFantasia,
+            nomeLoja: nomeFantasia,
+            nomeContato: nomeFantasia,
+            telefone,
+            legacy: legacyRequest,
+          },
+        });
+
+        if (!resultado.vinculoRegistrado) {
+          setSubmitting(false);
+          setFeedback({
+            tipo: "erro",
+            texto:
+              resultado.motivo === "falha_gravacao"
+                ? "Não foi possível registrar o seu pedido agora. Tente novamente em instantes."
+                : "Já existe uma conta com este e-mail. Entre na aba “Já sou cliente” com a sua senha e depois solicite o acesso a esta loja.",
           });
-          if (signInError) {
-            setSubmitting(false);
-            setFeedback({
-              tipo: "erro",
-              texto:
-                "Este CNPJ já está cadastrado no sistema. Entre com a sua conta existente na aba “Já sou cliente” e depois solicite o acesso a esta loja.",
-            });
-            setTab("signin");
-            return;
-          }
-        } else {
-          const result = await signup({
-            email,
-            password: form.senha,
-            name: form.razaoSocial.trim(),
-          });
-          if (!result.ok) {
-            setSubmitting(false);
-            setFeedback({ tipo: "erro", texto: result.mensagem });
-            return;
-          }
-          if (!result.session) {
-            setSubmitting(false);
-            setFeedback({
-              tipo: "ok",
-              texto:
-                "Conta criada! Confirme o e-mail que enviamos e volte a esta loja para concluir o pedido de acesso.",
-            });
-            return;
-          }
+          if (resultado.motivo !== "falha_gravacao") setTab("signin");
+          return;
         }
+
+        // Aplica a sessão devolvida pelo servidor: a vitrine passa a
+        // reagir (os preços são reidratados quando o acesso for aprovado).
+        if (resultado.accessToken && resultado.refreshToken) {
+          await supabase.auth.setSession({
+            access_token: resultado.accessToken,
+            refresh_token: resultado.refreshToken,
+          });
+        }
+
+        setSubmitting(false);
+        setVinculo("pendente");
+        setFeedback({
+          tipo: "ok",
+          texto:
+            "Pedido de acesso enviado! A distribuidora vai analisar o seu cadastro e, assim que aprovar, os preços aparecem nesta mesma página.",
+        });
+        toast.success("Pedido de acesso enviado");
+        return;
       }
 
       // 2) Registra o vínculo com a distribuidora (status `pendente`).
       const outcome = await solicitarLojistaVinculoDetalhado(supabase, {
         distribuidorId: companyId,
-        nomeLoja: form.nomeFantasia.trim(),
-        razaoSocial: form.razaoSocial.trim(),
-        nomeFantasia: form.nomeFantasia.trim(),
+        nomeLoja: nomeFantasia,
+        razaoSocial,
+        nomeFantasia,
         cnpj,
-        telefone: form.telefone.replace(/\D/g, ""),
+        telefone,
       });
       setSubmitting(false);
       if (!outcome.ok) {
@@ -305,9 +325,9 @@ export function StoreAuthDialog({
           const fallback = await submitStoreAccessRequest(supabase, {
             companyId,
             cnpj: form.cnpj,
-            razaoSocial: form.razaoSocial.trim(),
-            nomeContato: form.nomeFantasia.trim(),
-            email: form.email.trim(),
+            razaoSocial,
+            nomeContato: nomeFantasia,
+            email,
             telefone: form.telefone.trim(),
           });
           if (!fallback.ok) {
@@ -333,9 +353,9 @@ export function StoreAuthDialog({
         await submitStoreAccessRequest(supabase, {
           companyId,
           cnpj: form.cnpj,
-          razaoSocial: form.razaoSocial.trim(),
-          nomeContato: form.nomeFantasia.trim(),
-          email: form.email.trim(),
+          razaoSocial,
+          nomeContato: nomeFantasia,
+          email,
           telefone: form.telefone.trim(),
         });
       }

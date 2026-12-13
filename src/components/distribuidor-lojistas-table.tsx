@@ -4,6 +4,7 @@ import {
   Ban,
   CheckCircle2,
   Loader2,
+  MessageCircle,
   PauseCircle,
   PlayCircle,
   RefreshCw,
@@ -64,6 +65,21 @@ function fmtDateTime(value: string | null): string {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+/**
+ * Link de WhatsApp para o lojista, com o número que ele informou no
+ * pedido de acesso. A distribuidora usa para tirar dúvidas sobre o
+ * pedido (CNPJ, dados da loja) sem precisar sair do CRM.
+ */
+function whatsappLink(telefone: string | null, nome: string): string | null {
+  const digitos = String(telefone ?? "").replace(/\D/g, "");
+  if (!digitos) return null;
+  const numero = digits.length <= 11 ? `55${digitos}` : digitos;
+  const mensagem = encodeURIComponent(
+    `Olá, ${nome}! Aqui é da distribuidora. Recebemos o seu pedido de acesso à nossa loja virtual. Podemos falar sobre alguma dúvida?`,
+  );
+  return `https://wa.me/${numero}?text=${mensagem}`;
 }
 
 function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
@@ -406,6 +422,8 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
           {visible.map((row) => {
             const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
             const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
+            const contatoNome = row.usuario_nome || titulo;
+            const linkWhatsapp = whatsappLink(row.telefone, contatoNome);
             return (
               <li key={row.id} className="rounded-xl border bg-card p-4 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -442,6 +460,19 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                   </div>
 
                   <div className="flex shrink-0 flex-wrap gap-1.5">
+                    {linkWhatsapp ? (
+                      <Button asChild size="sm" variant="outline">
+                        <a
+                          href={linkWhatsapp}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`Falar com ${contatoNome} no WhatsApp`}
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                          WhatsApp
+                        </a>
+                      </Button>
+                    ) : null}
                     {row.status === "pendente" ? (
                       <>
                         <Button

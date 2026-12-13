@@ -32,6 +32,21 @@ type VinculoRow = {
   updated_at: string | null;
 };
 
+/** A tabela/RPC não existe neste banco (migration ausente)? */
+function isMissingRelation(error: unknown): boolean {
+  const code = String((error as { code?: string })?.code ?? "");
+  const message = String((error as { message?: string })?.message ?? "").toLowerCase();
+  return (
+    code === "42P01" ||
+    code === "PGRST205" ||
+    code === "42883" ||
+    code === "PGRST202" ||
+    message.includes("does not exist") ||
+    message.includes("não existe") ||
+    message.includes("schema cache")
+  );
+}
+
 export const listarPedidosAcessoServer = createServerFn({ method: "GET" })
   .inputValidator((d: unknown) => listSchema.parse(d))
   .handler(async ({ data }: { data: { companyId: string } }) => {
@@ -52,6 +67,23 @@ export const listarPedidosAcessoServer = createServerFn({ method: "GET" })
     }
 
     const lista = (Array.isArray(vinculos) ? vinculos : []) as VinculoRow[];
+
+    // Fila por CNPJ (`acessos_loja`): é o REGISTRO ALTERNATIVO do pedido
+    // (usado quando o vínculo não pôde ser ligado a um `usuario_id`).
+    // Lemos aqui para que o pedido NUNCA fique invisível na aba "Lojistas".
+    const legados: Array<Record<string, any>> = [];
+    try {
+      const { data: legacy, error: legacyError } = await (supabaseAdmin as any)
+        .from("acessos_loja")
+        .select("*")
+        .eq("empresa_id", data.companyId)
+        .order("created_at", { ascending: false });
+      if (!legacyError && Array.isArray(legacy)) {
+        legados.push(...(legacy as Array<Record<string, any>>));
+      }
+    } catch (e) {
+      console.error("[crm] fila por CNPJ:", e);
+    }
 
     // Nomes/e-mails dos lojistas (perfis) — melhor effort.
     const ids = lista.map((r) => r.usuario_id).filter(Boolean) as string[];
@@ -75,7 +107,7 @@ export const listarPedidosAcessoServer = createServerFn({ method: "GET" })
       }
     }
 
-    const rows = lista.map((row) => {
+    const rows: Array<Record<string, any>> = lista.map((row) => {
       const perfil = row.usuario_id ? perfis.get(String(row.usuario_id)) : undefined;
       const statusBruto = String(row.status ?? "pendente").toLowerCase();
       const status =
@@ -102,5 +134,164 @@ export const listarPedidosAcessoServer = createServerFn({ method: "GET" })
       };
     });
 
+    // Mescla a fila por CNPJ, sem repetir quem já está na fila por usuário.
+    const cnpjJaNaFila = new Set(
+      lista.map((r) => (r.cnpj ?? "").replace(/\D/g, "")).filter(Boolean),
+    );
+    for (const legado of legados) {
+      const cnpj = String(legado.cnpj ?? "").replace(/\D/g, "");
+      if (cnpj && cnpjJaNaFila.has(cnpj)) continue;
+      const statusBruto = String(legado.status ?? "pendente").toLowerCase();
+      const status =
+        statusBruto === "aprovado"
+          ? "aprovado"
+          : statusBruto === "bloqueado" || statusBruto === "recusado"
+            ? "bloqueado"
+            : "pendente";
+      const nome =
+        legado.nome_loja ?? legado.nome_fantasia ?? legado.razao_social ?? legado.nome_contato ?? null;
+      rows.push({
+        id: String(legado.id ?? `cnpj:${cnpj}`),
+        origem: "cnpj" as const,
+        usuario_id: legado.user_id ? String(legado.user_id) : "",
+        nome_loja: nome,
+        razao_social: legado.razao_social ?? nome,
+        nome_fantasia: legado.nome_fantasia ?? nome,
+        cnpj: legado.cnpj ?? null,
+        telefone: legado.telefone ?? null,
+        status,
+        status_bruto: statusBruto,
+        criado_em: legado.created_at ?? legado.data_criacao ?? null,
+        usuario_nome: legado.nome_contato ?? legado.nome ?? null,
+        usuario_email: legado.email ?? null,
+        total_count: 0,
+      });
+    }
+    rows.sort((a, b) =>
+      String(b.criado_em ?? "").localeCompare(String(a.criado_em ?? "")),
+    );
+
     return { rows, disponivel: true };
+  });
+
+/**
+ * DECISÃO DO PEDIDO (Autorizar / Recusar / Pausar) — PELO SERVIDOR.
+ *
+ * POR QUE ISTO EXISTE: a decisão costuma passar pela RPC
+ * `loja_decidir_solicitacao`, que pode não existir no banco (ou falhar).
+ * Quando isso acontecia, o gestor clicava em "Autorizar" e o pedido
+ * continuava na fila — sem nenhuma decisão registrada. Aqui a decisão é
+ * gravada direto na tabela (service role), com o espelho do CNPJ
+ * aprovado, exatamente como a RPC faria.
+ */
+const decideSchema = z.object({
+  companyId: z.string().uuid(),
+  id: z.string().trim().min(1),
+  origem: z.enum(["vinculo", "cnpj"]),
+  status: z.enum(["pendente", "aprovado", "bloqueado"]),
+});
+
+export const decidirPedidoAcessoServer = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => decideSchema.parse(d))
+  .handler(async ({ data }: { data: z.infer<typeof decideSchema> }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!supabaseAdmin) return { ok: false, mensagem: "Servidor indisponível." };
+
+    const status = data.status === "bloqueado" ? "bloqueado" : data.status;
+
+    try {
+      if (data.origem === "cnpj") {
+        const statusLegado = status === "bloqueado" ? "recusado" : status;
+        const { data: linha, error: erroLeitura } = await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .select("id,cnpj,user_id,status")
+          .eq("id", data.id)
+          .eq("empresa_id", data.companyId)
+          .maybeSingle();
+        if (erroLeitura && !isMissingRelation(erroLeitura)) {
+          return { ok: false, mensagem: erroLeitura.message };
+        }
+        if (!linha) return { ok: false, mensagem: "Pedido não encontrado." };
+
+        const { error: erroUpdate } = await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .update({ status: statusLegado })
+          .eq("id", data.id);
+        if (erroUpdate && !isMissingRelation(erroUpdate)) {
+          return { ok: false, mensagem: erroUpdate.message };
+        }
+
+        // Ao aprovar, o vínculo por usuário nasce/é atualizado para que o
+        // lojista entre na loja como aprovado.
+        if (status === "aprovado" && linha.user_id) {
+          await (supabaseAdmin as any).from("distribuidor_lojistas").upsert(
+            {
+              distribuidor_id: data.companyId,
+              usuario_id: linha.user_id,
+              cnpj: linha.cnpj ?? null,
+              status: "aprovado",
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "distribuidor_id,usuario_id" },
+          );
+        }
+        return { ok: true, status };
+      }
+
+      // Origem "vinculo": pedido por usuário (`distribuidor_lojistas`).
+      const { data: vinculo, error: erroLeitura } = await (supabaseAdmin as any)
+        .from("distribuidor_lojistas")
+        .select("id,usuario_id,cnpj,nome_loja,razao_social,nome_fantasia,telefone,status")
+        .eq("id", data.id)
+        .eq("distribuidor_id", data.companyId)
+        .maybeSingle();
+      if (erroLeitura && !isMissingRelation(erroLeitura)) {
+        return { ok: false, mensagem: erroLeitura.message };
+      }
+      if (!vinculo) return { ok: false, mensagem: "Pedido não encontrado." };
+
+      const { error: erroUpdate } = await (supabaseAdmin as any)
+        .from("distribuidor_lojistas")
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq("id", data.id);
+      if (erroUpdate && !isMissingRelation(erroUpdate)) {
+        return { ok: false, mensagem: erroUpdate.message };
+      }
+
+      // Espelho do CNPJ aprovado (libera o preço por CNPJ).
+      if (status === "aprovado" && vinculo.cnpj) {
+        const { data: espelho } = await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .select("id")
+          .eq("empresa_id", data.companyId)
+          .eq("cnpj", vinculo.cnpj)
+          .maybeSingle();
+        if (espelho) {
+          await (supabaseAdmin as any)
+            .from("acessos_loja")
+            .update({ status: "aprovado" })
+            .eq("id", espelho.id);
+        } else {
+          await (supabaseAdmin as any).from("acessos_loja").insert({
+            empresa_id: data.companyId,
+            cnpj: vinculo.cnpj,
+            status: "aprovado",
+          });
+        }
+        await (supabaseAdmin as any)
+          .from("acessos_loja_cnpj_links")
+          .upsert(
+            {
+              empresa_id: data.companyId,
+              cnpj: vinculo.cnpj,
+              user_id: vinculo.usuario_id ?? null,
+            },
+            { onConflict: "empresa_id,cnpj,user_id", ignoreDuplicates: true },
+          );
+      }
+      return { ok: true, status };
+    } catch (e) {
+      console.error("[crm] decisão do pedido:", e);
+      return { ok: false, mensagem: "Não foi possível registrar a decisão agora." };
+    }
   });

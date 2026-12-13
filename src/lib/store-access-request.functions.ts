@@ -100,6 +100,149 @@ async function findAuthUserIdByEmail(
 }
 
 /**
+ * Procura o id do usuário pelo e-mail na tabela `profiles` (o perfil é
+ * criado junto com a conta no Auth). É a RESERVA para quando o
+ * `listUsers` do Auth não devolve a conta (conta antiga, listagem
+ * limitada, etc.): sem ela o pedido ficava sem `usuario_id` e o lojista
+ * sumia da aba "Lojistas" do CRM.
+ */
+async function findProfileIdByEmail(
+  supabaseAdmin: any,
+  email: string,
+): Promise<string | null> {
+  try {
+    const { data, error } = await (supabaseAdmin as any)
+      .from("profiles")
+      .select("id,email")
+      .ilike("email", email)
+      .limit(1);
+    if (error) return null;
+    const lista = Array.isArray(data) ? data : [];
+    return lista[0]?.id ? String(lista[0].id) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Grava o vínculo em `distribuidor_lojistas` tolerando differences de
+ * schema: se alguma coluna opcional não existir (ou for NOT NULL e não
+ * preenchida), o pedido é gravado com o conjunto mínimo de colunas.
+ * Sem isso, o pedido era silenciosamente perdido.
+ */
+async function inserirVinculoTolerante(
+  supabaseAdmin: any,
+  payload: Record<string, unknown>,
+): Promise<any | null> {
+  const { error } = await (supabaseAdmin as any)
+    .from("distribuidor_lojistas")
+    .insert(payload);
+  if (!error) return null;
+  if (isMissingRelation(error)) return error;
+
+  const codigo = String((error as any)?.code ?? "");
+  const mensagem = String((error as any)?.message ?? "");
+  const pareceColuna =
+    codigo === "42703" ||
+    codigo === "23502" ||
+    /column|not-null|null value|violates/i.test(mensagem);
+  if (!pareceColuna) return error;
+
+  const reduzido = {
+    distribuidor_id: payload.distribuidor_id,
+    usuario_id: payload.usuario_id,
+    cnpj: payload.cnpj,
+    status: payload.status,
+  };
+  const { error: erroReduzido } = await (supabaseAdmin as any)
+    .from("distribuidor_lojistas")
+    .insert(reduzido);
+  return erroReduzido ?? null;
+}
+
+/**
+ * Fila por CNPJ (`acessos_loja`): usada como REGISTRO ALTERNATIVO do pedido
+ * quando não foi possível ligar o pedido a um `usuario_id` (conta já
+ * existente, senha não conferida). O gestor continua vendo o pedido na
+ * aba "Lojistas" e a decisão continua manual.
+ */
+async function registrarPedidoPorCnpj(
+  supabaseAdmin: any,
+  companyId: string,
+  cnpj: string,
+  dados: { nome: string; email: string; telefone: string | null; userId?: string | null },
+): Promise<boolean> {
+  try {
+    const { data: existente, error: erroLeitura } = await (supabaseAdmin as any)
+      .from("acessos_loja")
+      .select("id,status")
+      .eq("empresa_id", companyId)
+      .eq("cnpj", cnpj)
+      .maybeSingle();
+    if (erroLeitura && !isMissingRelation(erroLeitura)) {
+      console.error("[store] acessos_loja select:", erroLeitura.message);
+      return false;
+    }
+    if (existente) {
+      const status = String(existente.status ?? "").toLowerCase();
+      // Já decidido (aprovado/recusado): não sobrescreve a decisão.
+      if (status === "aprovado" || status === "recusado" || status === "bloqueado") {
+        return true;
+      }
+      const { error: erroUpdate } = await (supabaseAdmin as any)
+        .from("acessos_loja")
+        .update({ status: "pendente" })
+        .eq("id", existente.id);
+      return !erroUpdate || isMissingRelation(erroUpdate);
+    }
+
+    // Grava com os dados de contato quando as colunas existem; se não
+    // existirem (schema antigo), grava só o mínimo.
+    const completo = {
+      empresa_id: companyId,
+      cnpj,
+      status: "pendente",
+      email: dados.email,
+      nome_contato: dados.nome,
+      telefone: dados.telefone,
+      user_id: dados.userId ?? null,
+    };
+    let { error: erroInsert } = await (supabaseAdmin as any)
+      .from("acessos_loja")
+      .insert(completo);
+    if (erroInsert) {
+      const codigo = String((erroInsert as any)?.code ?? "");
+      const mensagem = String((erroInsert as any)?.message ?? "");
+      if (
+        codigo === "42703" ||
+        codigo === "23502" ||
+        /column|not-null|null value|violates/i.test(mensagem)
+      ) {
+        const { error: erroMinimo } = await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .insert({
+            empresa_id: companyId,
+            cnpj,
+            status: "pendente",
+            ...(dados.userId ? { user_id: dados.userId } : {}),
+          });
+        erroInsert = erroMinimo;
+      }
+    }
+    if (erroInsert) {
+      if (!isMissingRelation(erroInsert)) {
+        console.error("[store] acessos_loja insert:", erroInsert.message);
+      }
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("[store] registro do pedido por CNPJ:", e);
+    return false;
+  }
+}
+
+/**
  * Registra o pedido de acesso do lojista e devolve a sessão (quando
  * possível) para o navegador abrir a loja já autenticado.
  */
@@ -175,6 +318,12 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       // A conta pode já existir com outra senha (ou o login pode ter sido
       // bloqueado): ainda assim o pedido é registrado, pelo id do usuário.
       userId = await findAuthUserIdByEmail(supabaseAdmin, email);
+      if (!userId) {
+        // RESERVA: o perfil local conhece o id mesmo quando o Auth não
+        // devolve a conta na listagem. Sem isso o pedido ficava SEM
+        // `usuario_id` e nunca aparecia na aba "Lojistas" do CRM.
+        userId = await findProfileIdByEmail(supabaseAdmin, email);
+      }
     }
 
     // 2b) Prova de posse pela sessão JÁ ATIVA no navegador (aba "Já sou
@@ -231,7 +380,7 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       if (vinculoError && !isMissingRelation(vinculoError)) {
         console.error("[store] distribuidor_lojistas select:", vinculoError.message);
       } else if (!vinculo) {
-        const { error: insertError } = await (supabaseAdmin as any).from("distribuidor_lojistas").insert({
+        const insertError = await inserirVinculoTolerante(supabaseAdmin, {
           distribuidor_id: data.companyId,
           usuario_id: userId,
           nome_loja: nomeLoja,
@@ -268,34 +417,66 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
         // Já aprovado ou bloqueado: o pedido já existe (nada a gravar).
         vinculoGravado = true;
       }
+    } else {
+      // NÃO foi possível ligar o pedido a um usuário (conta já existente com
+      // outra senha e sem perfil local). O pedido é gravado na fila por
+      // CNPJ (`acessos_loja`) para que o gestor ainda o veja na aba
+      // "Lojistas" — a autorização continua sendo manual.
+      const gravadoPorCnpj = await registrarPedidoPorCnpj(supabaseAdmin, data.companyId, cnpj, {
+        nome: razaoSocial,
+        email,
+        telefone,
+        userId,
+      });
+      if (gravadoPorCnpj) {
+        vinculoGravado = true;
+        motivo = null;
+      }
+    }
 
-      // ORIGEM ÚNICA com a fila legada: se o CNPJ já está APROVADO nesta
-      // distribuidora (espelho criado na aprovação), o novo lojista entra
-      // direto como aprovado — sem passar por nova análise.
-      if (vinculoGravado && userId) {
-        const { data: espelho, error: espelhoError } = await (supabaseAdmin as any)
-          .from("acessos_loja")
-          .select("status")
-          .eq("empresa_id", data.companyId)
-          .eq("cnpj", cnpj)
-          .maybeSingle();
+    // ORIGEM ÚNICA com a fila legada: se o CNPJ já está APROVADO nesta
+    // distribuidora (espelho criado na aprovação), o novo lojista entra
+    // direto como aprovado — sem passar por nova análise.
+    if (vinculoGravado && userId) {
+      const { data: espelho, error: espelhoError } = await (supabaseAdmin as any)
+        .from("acessos_loja")
+        .select("status")
+        .eq("empresa_id", data.companyId)
+        .eq("cnpj", cnpj)
+        .maybeSingle();
 
-        if (espelhoError && !isMissingRelation(espelhoError)) {
-          console.error("[store] acessos_loja select:", espelhoError.message);
-        } else if (espelho?.status === "aprovado") {
-          await (supabaseAdmin as any)
-            .from("distribuidor_lojistas")
-            .update({ status: "aprovado", updated_at: new Date().toISOString() })
-            .eq("distribuidor_id", data.companyId)
-            .eq("usuario_id", userId);
+      if (espelhoError && !isMissingRelation(espelhoError)) {
+        console.error("[store] acessos_loja select:", espelhoError.message);
+      } else if (espelho?.status === "aprovado") {
+        await (supabaseAdmin as any)
+          .from("distribuidor_lojistas")
+          .update({ status: "aprovado", updated_at: new Date().toISOString() })
+          .eq("distribuidor_id", data.companyId)
+          .eq("usuario_id", userId);
 
-          await (supabaseAdmin as any)
-            .from("acessos_loja_cnpj_links")
-            .upsert(
-              { empresa_id: data.companyId, cnpj, user_id: userId },
-              { onConflict: "empresa_id,cnpj,user_id", ignoreDuplicates: true },
-            );
-        }
+        await (supabaseAdmin as any)
+          .from("acessos_loja_cnpj_links")
+          .upsert(
+            { empresa_id: data.companyId, cnpj, user_id: userId },
+            { onConflict: "empresa_id,cnpj,user_id", ignoreDuplicates: true },
+          );
+      }
+    }
+
+    // RESERVA FINAL: se o vínculo por usuário não foi gravado (tabela
+    // ausente, erro de gravação ou conta sem id local), o pedido é
+    // registrado NA FILA POR CNPJ (`acessos_loja`) — a aba "Lojistas" do
+    // CRM lê as duas filas, então o pedido NUNCA some.
+    if (!vinculoGravado) {
+      const gravadoPorCnpj = await registrarPedidoPorCnpj(supabaseAdmin, data.companyId, cnpj, {
+        nome: razaoSocial,
+        email,
+        telefone,
+        userId,
+      });
+      if (gravadoPorCnpj) {
+        vinculoGravado = true;
+        motivo = null;
       }
     }
 

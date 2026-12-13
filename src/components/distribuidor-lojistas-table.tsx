@@ -12,15 +12,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  decidirLojistaVinculo,
   listarDistribuidorLojistas,
-  LOJISTA_STATUS_LABEL,
   type DistribuidorLojistaRow,
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
+import {
+  decidirSolicitacao,
+  listarSolicitacoesUnificadas,
+  SOLICITACAO_STATUS_LABEL,
+  type SolicitacaoOrigem,
+  type SolicitacaoStatus,
+  type SolicitacaoUnificadaRow,
+} from "@/lib/store-access-unified";
 import { cn } from "@/lib/utils";
 
-const STATUS_CLASS: Record<LojistaVinculoStatus, string> = {
+const STATUS_CLASS: Record<SolicitacaoStatus, string> = {
   pendente: "bg-amber-500/10 text-amber-700",
   aprovado: "bg-emerald-700/10 text-emerald-700",
   bloqueado: "bg-muted text-muted-foreground",
@@ -42,14 +48,20 @@ function fmtDateTime(value: string | null): string {
 /**
  * Tabela "Lojistas / Solicitações de Acesso" do CRM da distribuidora.
  *
- * Lista os vínculos da tabela `distribuidor_lojistas` (multi-tenant: só os
- * da distribuidora atual), permite filtrar por status e aprovar/bloquear em
- * um clique. A decisão é gravada no BACKEND (RPC `loja_decidir_lojista`),
- * que valida a permissão de quem está mirando.
+ * Esta é a ÚNICA fila de solicitações do CRM: a RPC
+ * `loja_listar_solicitacoes_unificadas` junta os vínculos por usuário
+ * (`distribuidor_lojistas`) e os pedidos por CNPJ (`acessos_loja`) em uma
+ * lista só, sem repetir o que é o mesmo pedido. Permite filtrar por status
+ * e aprovar/bloquear em um clique — a decisão é gravada no BACKEND
+ * (RPC `loja_decidir_solicitacao`), que valida a permissão de quem está
+ * mirando e propaga a decisão para as duas tabelas.
+ *
+ * Se a migration da fila unificada ainda não estiver aplicada no banco,
+ * a tabela cai para a listagem antiga (só `distribuidor_lojistas`).
  */
 export function DistribuidorLojistasTable({ companyId }: { companyId: string }) {
-  const [rows, setRows] = useState<DistribuidorLojistaRow[]>([]);
-  const [statusFilter, setStatusFilter] = useState<"all" | LojistaVinculoStatus>("pendente");
+  const [rows, setRows] = useState<SolicitacaoUnificadaRow[]>([]);
+  const [statusFilter, setStatusFilter] = useState<"all" | SolicitacaoStatus>("pendente");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -64,11 +76,41 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
   const load = useCallback(async () => {
     if (!companyId) return;
     setLoading(true);
-    const result = await listarDistribuidorLojistas(supabase, {
+    const result = await listarSolicitacoesUnificadas(supabase, {
       distribuidorId: companyId,
       status: statusFilter === "all" ? null : statusFilter,
       busca: debouncedSearch || null,
     });
+    if (result.indisponivel) {
+      // Migration da fila unificada ainda não aplicada: usa a listagem
+      // antiga (somente vínculos por usuário) para não deixar a aba vazia.
+      const fallback = await listarDistribuidorLojistas(supabase, {
+        distribuidorId: companyId,
+        status: statusFilter === "all" ? null : (statusFilter as LojistaVinculoStatus),
+        busca: debouncedSearch || null,
+      });
+      setRows(
+        fallback.rows.map((row: DistribuidorLojistaRow) => ({
+          id: row.id,
+          origem: "vinculo" as SolicitacaoOrigem,
+          usuario_id: row.usuario_id,
+          nome_loja: row.nome_loja,
+          razao_social: row.razao_social ?? null,
+          nome_fantasia: row.nome_fantasia ?? null,
+          cnpj: row.cnpj,
+          telefone: row.telefone,
+          status: row.status,
+          status_bruto: row.status,
+          criado_em: row.created_at,
+          usuario_nome: row.usuario_nome,
+          usuario_email: row.usuario_email,
+          total_count: row.total_count,
+        })),
+      );
+      setUnavailable(fallback.indisponivel);
+      setLoading(false);
+      return;
+    }
     setRows(result.rows);
     setUnavailable(result.indisponivel);
     setLoading(false);
@@ -113,9 +155,13 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
     return () => clearInterval(timer);
   }, [companyId, load]);
 
-  const decide = async (row: DistribuidorLojistaRow, status: LojistaVinculoStatus) => {
+  const decide = async (row: SolicitacaoUnificadaRow, status: SolicitacaoStatus) => {
     setActingId(row.id);
-    const result = await decidirLojistaVinculo(supabase, { id: row.id, status });
+    const result = await decidirSolicitacao(supabase, {
+      id: row.id,
+      origem: row.origem,
+      status,
+    });
     setActingId(null);
     if (!result.ok) {
       toast.error(result.mensagem ?? "Não foi possível registrar a decisão.");
@@ -138,7 +184,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
           Situação
           <Select
             value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as "all" | LojistaVinculoStatus)}
+            onValueChange={(value) => setStatusFilter(value as "all" | SolicitacaoStatus)}
           >
             <SelectTrigger aria-label="Filtrar lojistas por situação">
               <SelectValue />
@@ -233,7 +279,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                     </td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.cnpj || "—"}</td>
                     <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                      {fmtDateTime(row.created_at)}
+                      {fmtDateTime(row.criado_em)}
                     </td>
                     <td className="px-4 py-2.5">
                       <span
@@ -242,7 +288,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                           STATUS_CLASS[row.status] ?? "bg-muted text-muted-foreground",
                         )}
                       >
-                        {LOJISTA_STATUS_LABEL[row.status] ?? row.status}
+                        {SOLICITACAO_STATUS_LABEL[row.status] ?? row.status}
                       </span>
                     </td>
                     <td className="px-4 py-2.5">

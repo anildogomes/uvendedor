@@ -1536,9 +1536,6 @@ function StorePage() {
         initialTab={authDialogTab}
         productName={authDialogProduct?.name ?? null}
         onApproved={rehydratePrices}
-        /* Na loja com PREÇOS privados a aprovação acontece na fila por CNPJ
-           (`acessos_loja`); o pedido entra também nessa fila. */
-        legacyRequest={privatePrices && !privateStore}
       />
 
       <Dialog open={accessRequestOpen} onOpenChange={setAccessRequestOpen}>

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
-import { ContactRound, Users, Package, ChevronRight, UserSquare2, Truck, ClipboardList, Building2 } from "lucide-react";
+import { ContactRound, Users, Package, ChevronRight, UserSquare2, Truck, ClipboardList } from "lucide-react";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { StoreAccessPendingBadge } from "@/components/store-access-pending-badge";
 
@@ -50,13 +50,6 @@ function ContactsPage() {
             label: "Lojistas / Solicitações de acesso",
             desc: "Analise os lojistas vinculados e aprove os pedidos de acesso à sua loja.",
             icon: ClipboardList,
-            badge: false,
-          },
-          {
-            to: "/app/$slug/solicitacoes-cnpj",
-            label: "Solicitações por CNPJ",
-            desc: "Analise os pedidos de acesso aos preços da sua loja virtual.",
-            icon: Building2,
             badge: true,
           },
         ]

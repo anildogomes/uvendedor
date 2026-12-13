@@ -4,7 +4,9 @@
  * O registro do pedido acontece NO BANCO, pela RPC
  * `loja_solicitar_acesso` (SECURITY DEFINER), que:
  *  - valida o CNPJ (14 dígitos + dígitos verificadores);
- *  - grava o pedido em `acessos_loja` com status 'pendente';
+ *  - grava o pedido em `distribuidor_lojistas` com status 'pendente'
+ *    (ORIGEM ÚNICA do pedido — a fila legada `acessos_loja` guarda apenas
+ *    o espelho do CNPJ aprovado, criado no momento da aprovação);
  *  - resolve duplicidade (pedido já existente para o mesmo CNPJ);
  *  - libera o acesso automaticamente quando o CNPJ já está aprovado na
  *    distribuidora.

@@ -63,12 +63,6 @@ export type StoreAuthDialogProps = {
   productName?: string | null;
   /** Chamado quando o lojista entra e o preço deve ser reidratado na vitrine. */
   onApproved?: () => void | Promise<void>;
-  /**
-   * A loja usa PREÇOS privados (visibilidade 'privada'): além do vínculo
-   * `distribuidor_lojistas`, o pedido também entra na fila legada por CNPJ
-   * (`acessos_loja`), que é onde a distribuidora aprova esse modo.
-   */
-  legacyRequest?: boolean;
 };
 
 /**
@@ -98,7 +92,6 @@ export function StoreAuthDialog({
   initialTab = "signin",
   productName,
   onApproved,
-  legacyRequest = false,
 }: StoreAuthDialogProps) {
   const [tab, setTab] = useState<"signin" | "signup">(initialTab);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -271,7 +264,6 @@ export function StoreAuthDialog({
             nomeLoja: nomeFantasia,
             nomeContato: nomeFantasia,
             telefone,
-            legacy: legacyRequest,
           },
         });
 
@@ -346,19 +338,19 @@ export function StoreAuthDialog({
         setFeedback({ tipo: "erro", texto: outcome.mensagem });
         return;
       }
-      setVinculo("pendente");
-      // Loja com PREÇOS privados: entra também na fila legada por CNPJ
-      // (`acessos_loja`), que é a fila de aprovação desse modo no CRM.
-      if (legacyRequest) {
-        await submitStoreAccessRequest(supabase, {
-          companyId,
-          cnpj: form.cnpj,
-          razaoSocial,
-          nomeContato: nomeFantasia,
-          email,
-          telefone: form.telefone.trim(),
+      // O CNPJ já pode estar aprovado nesta distribuidora: nesse caso o
+      // vínculo nasce aprovado e os preços aparecem de imediato.
+      if (outcome.status === "aprovado") {
+        setVinculo("aprovado");
+        setFeedback({
+          tipo: "ok",
+          texto:
+            "Acesso liberado! O CNPJ da sua loja já está aprovado nesta distribuidora, então os preços já estão disponíveis nesta página.",
         });
+        toast.success("Acesso liberado");
+        return;
       }
+      setVinculo("pendente");
       setFeedback({
         tipo: "ok",
         texto:

@@ -3,7 +3,9 @@
  *
  * - `publica`  → qualquer visitante da loja vê o preço dos produtos;
  * - `privada` → o preço fica oculto; o visitante precisa solicitar acesso e
- *                ser aprovado pela distribuidora (tabela `acessos_loja`).
+ *                ser aprovado pela distribuidora (vínculo em
+ *                `distribuidor_lojistas`; a fila legada `acessos_loja` guarda
+ *                apenas o espelho do CNPJ aprovado).
  *
  * A gravação é sempre validada NO BANCO (RPC `loja_set_visibilidade_precos`,
  * SECURITY DEFINER): só o gestor/owner da empresa (ou o admin do SaaS)

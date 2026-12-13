@@ -1,10 +1,12 @@
 /**
- * Badge com o número de solicitações de acesso (CNPJ) pendentes.
+ * Badge com o número de solicitações de acesso pendentes.
  *
- * A contagem vem do BANCO (`loja_contar_acessos_pendentes`), que só
- * devolve números da PRÓPRIA empresa do gestor. O componente atualiza a
- * contagem periodicamente (sem realtime pesado) para que o gestor perceba
- * a chegada de um novo pedido.
+ * A contagem vem do BANCO, sobre a FILA UNIFICADA de pedidos (vínculos por
+ * usuário + pedidos por CNPJ, sem repetir o mesmo pedido): a RPC
+ * `loja_contar_solicitacoes_pendentes` só devolve números da PRÓPRIA
+ * distribuidora do gestor. O componente atualiza a contagem periodicamente
+ * (sem realtime pesado) para que o gestor perceba a chegada de um novo
+ * pedido.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +14,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { countPendingStoreAccessRequests } from "@/lib/store-access-requests";
+import { countPendingSolicitacoesUnificadas } from "@/lib/store-access-unified";
 
 /** Intervalo de atualização da contagem de pendentes (ms). */
 const REFRESH_INTERVAL = 60_000;
@@ -31,7 +33,7 @@ export function StoreAccessPendingBadge({ companyId }: { companyId?: string | nu
       setReady(true);
       return;
     }
-    const total = await countPendingStoreAccessRequests(supabase, target);
+    const total = await countPendingSolicitacoesUnificadas(supabase, target);
     // Notificação simples (sem realtime): avisa quando chega uma nova
     // solicitação enquanto o gestor está no painel.
     if (!firstLoadRef.current && total > countRef.current) {

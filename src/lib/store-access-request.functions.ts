@@ -16,10 +16,9 @@ import { z } from "zod";
  *  2) autentica o lojista no servidor e devolve a sessão para o navegador
  *     (o erro "não foi possível entrar automaticamente" deixa de existir);
  *  3) grava o vínculo `distribuidor_lojistas` (status `pendente`) — é a
- *     fonte da aba "Lojistas / Solicitações de acesso" do CRM;
- *  4) grava o pedido `acessos_loja` (status `pendente`) — fila por CNPJ,
- *     usada pelas lojas com PREÇOS privados (`legacy: true`);
- *  5) vincula o usuário ao CNPJ em `acessos_loja_cnpj_links`.
+ *     ÚNICA fonte do pedido (aba "Lojistas / Solicitações de acesso" do
+ *     CRM). A fila legada `acessos_loja` deixou de receber pedidos: ela
+ *     guarda apenas o espelho do CNPJ aprovado, criado na aprovação.
  *
  * SEGURANÇA:
  *  - a service role NUNCA vai para o navegador (fica no servidor);
@@ -51,11 +50,6 @@ const requestSchema = z.object({
   nomeContato: z.string().trim().max(200).optional(),
   /** Telefone / WhatsApp. */
   telefone: z.string().trim().max(40).optional(),
-  /**
-   * A loja usa PREÇOS privados: o pedido também entra na fila legada por
-   * CNPJ (`acessos_loja`), que é a fila de aprovação desse modo no CRM.
-   */
-  legacy: z.boolean().optional(),
 });
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "");
@@ -110,8 +104,6 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
     const nomeLoja =
       (data.nomeLoja ?? data.nomeFantasia ?? data.razaoSocial ?? "").trim() || razaoSocial;
     const telefone = (data.telefone ?? "").trim() || null;
-    /** A loja usa PREÇOS privados (fila legada `acessos_loja`)? */
-    const legacy = data.legacy === true;
 
     if (cnpj.length !== 14) {
       throw new Error("CNPJ inválido: informe os 14 dígitos do CNPJ.");
@@ -233,60 +225,33 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
         // Já aprovado ou bloqueado: o pedido já existe (nada a gravar).
         vinculoGravado = true;
       }
-    }
 
-    // 4) Fila de pedidos por CNPJ (`acessos_loja`) — usada pelas lojas com
-    //    PREÇOS privados (modo legado de aprovação por CNPJ). Nas lojas
-    //    privadas o pedido vive em `distribuidor_lojistas` (aba "Lojistas").
-    if (legacy && podeRegistrar) {
-      const { data: pedido, error: pedidoError } = await (supabaseAdmin as any)
-        .from("acessos_loja")
-        .select("id,status")
-        .eq("empresa_id", data.companyId)
-        .eq("cnpj", cnpj)
-        .maybeSingle();
-
-      if (pedidoError && !isMissingRelation(pedidoError)) {
-        console.error("[store] acessos_loja select:", pedidoError.message);
-      } else if (!pedido) {
-        const { error: insertError } = await (supabaseAdmin as any).from("acessos_loja").insert({
-          empresa_id: data.companyId,
-          user_id: userId,
-          cnpj,
-          razao_social: razaoSocial,
-          nome_contato: nomeContato,
-          email,
-          telefone,
-          status: "pendente",
-        });
-        if (insertError && !isMissingRelation(insertError)) {
-          console.error("[store] acessos_loja insert:", insertError.message);
-        }
-      } else if (pedido.status === "pendente") {
-        // `user_id` só é reescrito quando temos o id do usuário: caso
-        // contrário mantemos o vínculo já existente.
-        await (supabaseAdmin as any)
+      // ORIGEM ÚNICA com a fila legada: se o CNPJ já está APROVADO nesta
+      // distribuidora (espelho criado na aprovação), o novo lojista entra
+      // direto como aprovado — sem passar por nova análise.
+      if (vinculoGravado && userId) {
+        const { data: espelho, error: espelhoError } = await (supabaseAdmin as any)
           .from("acessos_loja")
-          .update({
-            ...(userId ? { user_id: userId } : {}),
-            razao_social: razaoSocial,
-            nome_contato: nomeContato,
-            email,
-            telefone,
-          })
-          .eq("id", pedido.id);
-      }
+          .select("status")
+          .eq("empresa_id", data.companyId)
+          .eq("cnpj", cnpj)
+          .maybeSingle();
 
-      // 5) Vínculo usuário ↔ CNPJ (base da liberação de preço por CNPJ).
-      if (userId) {
-        const { error: linkError } = await (supabaseAdmin as any)
-          .from("acessos_loja_cnpj_links")
-          .upsert(
-            { empresa_id: data.companyId, cnpj, user_id: userId },
-            { onConflict: "empresa_id,cnpj,user_id", ignoreDuplicates: true },
-          );
-        if (linkError && !isMissingRelation(linkError)) {
-          console.error("[store] acessos_loja_cnpj_links insert:", linkError.message);
+        if (espelhoError && !isMissingRelation(espelhoError)) {
+          console.error("[store] acessos_loja select:", espelhoError.message);
+        } else if (espelho?.status === "aprovado") {
+          await (supabaseAdmin as any)
+            .from("distribuidor_lojistas")
+            .update({ status: "aprovado", updated_at: new Date().toISOString() })
+            .eq("distribuidor_id", data.companyId)
+            .eq("usuario_id", userId);
+
+          await (supabaseAdmin as any)
+            .from("acessos_loja_cnpj_links")
+            .upsert(
+              { empresa_id: data.companyId, cnpj, user_id: userId },
+              { onConflict: "empresa_id,cnpj,user_id", ignoreDuplicates: true },
+            );
         }
       }
     }

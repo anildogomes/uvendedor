@@ -293,26 +293,6 @@ export async function listarDistribuidorLojistas(
   }
 }
 
-/** Aprova / bloqueia um lojista (um clique, no CRM). */
-export async function decidirLojistaVinculo(
-  client: RpcClient,
-  args: { id: string; status: LojistaVinculoStatus },
-): Promise<{ ok: boolean; status?: LojistaVinculoStatus; mensagem?: string }> {
-  try {
-    const { data, error } = await rpc(client, "loja_decidir_lojista", {
-      p_id: args.id,
-      p_status: args.status,
-    });
-    if (error) {
-      return { ok: false, mensagem: error.message ?? "Não foi possível registrar a decisão." };
-    }
-    const row = (Array.isArray(data) ? data[0] : data) as { status?: string } | null;
-    return { ok: true, status: isStatus(row?.status) ? row!.status : args.status };
-  } catch {
-    return { ok: false, mensagem: "Não foi possível registrar a decisão agora." };
-  }
-}
-
 /** Lista compacta do CNPJ (apenas dígitos) — usado na validação do cadastro. */
 export const cnpjDigits = (value: string): string => value.replace(/\D/g, "");
 
@@ -350,10 +330,4 @@ export const formatPhone = (value: string): string => {
     return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
   }
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-};
-
-export const LOJISTA_STATUS_LABEL: Record<LojistaVinculoStatus, string> = {
-  pendente: "Aguardando aprovação",
-  aprovado: "Aprovado",
-  bloqueado: "Bloqueado",
 };

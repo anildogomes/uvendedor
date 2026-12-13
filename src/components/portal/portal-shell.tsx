@@ -69,7 +69,7 @@ export function PortalShell() {
   }
 
   if (!session) {
-    return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
+    return <Navigate to="/login" search={{ redirect: pathname }} replace />;
   }
 
   return (

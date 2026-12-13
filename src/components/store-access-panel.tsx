@@ -212,10 +212,10 @@ export function StoreAccessPanel({ companyId, companyName, storeSlug, onAccessCh
           </div>
           <div className="flex shrink-0 gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/auth" search={{ redirect }}>Entrar</Link>
+              <Link to="/login" search={{ redirect }}>Entrar</Link>
             </Button>
             <Button asChild size="sm">
-              <Link to="/auth" search={{ redirect, mode: "signup" }}>Criar conta</Link>
+              <Link to="/login" search={{ redirect, mode: "signup" }}>Criar conta</Link>
             </Button>
           </div>
         </div>

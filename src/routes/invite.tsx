@@ -102,7 +102,7 @@ function InvitePage() {
       }
       await supabase.auth.signOut();
       toast.error("Sua sessão expirou. Entre novamente para aceitar o convite.");
-      navigate({ to: "/auth", replace: true });
+      navigate({ to: "/login", replace: true });
       return;
     }
 
@@ -198,7 +198,7 @@ function InvitePage() {
 
             {!session ? (
               <Link
-                to="/auth"
+                to="/login"
                 onClick={() => {
                   if (typeof window !== "undefined") {
                     window.localStorage.setItem("uvendedor.pendingInviteToken", token);

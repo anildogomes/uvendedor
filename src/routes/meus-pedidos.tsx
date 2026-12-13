@@ -33,7 +33,7 @@ function LegacyMyOrdersRedirect() {
     );
   }
 
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session) return <Navigate to="/login" replace />;
 
   return <Navigate to="/portal/pedidos" replace />;
 }

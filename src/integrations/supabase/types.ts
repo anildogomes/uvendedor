@@ -2314,6 +2314,7 @@ export type Database = {
           id: string
           name: string
           role: Database["public"]["Enums"]["user_role"]
+          suspended: boolean
           updated_at: string
         }
         ComputedFields: never
@@ -2325,6 +2326,7 @@ export type Database = {
           id: string
           name: string
           role?: Database["public"]["Enums"]["user_role"]
+          suspended?: boolean
           updated_at?: string
         }
         Update: {
@@ -2335,6 +2337,7 @@ export type Database = {
           id?: string
           name?: string
           role?: Database["public"]["Enums"]["user_role"]
+          suspended?: boolean
           updated_at?: string
         }
         Relationships: [

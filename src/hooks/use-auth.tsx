@@ -13,6 +13,8 @@ export interface AppProfile {
   role: AppRole;
   company_id: string | null;
   avatar_url: string | null;
+  /** Conta suspensa pelo administrador do SaaS (sem acesso ao app). */
+  suspended?: boolean;
 }
 
 export interface Membership {
@@ -98,7 +100,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const [profileResult, membershipsResult] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, name, email, role, company_id, avatar_url")
+        .select("id, name, email, role, company_id, avatar_url, suspended")
         .eq("id", userId)
         .maybeSingle(),
       supabase

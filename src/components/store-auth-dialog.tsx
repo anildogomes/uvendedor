@@ -186,9 +186,25 @@ export function StoreAuthDialog({
     });
     setAuthBusy(false);
     if (error) {
+      const texto = translateAuthError(error.message);
+      // Mesmo sem conseguir entrar, o pedido de acesso não pode se
+      // perder: gravamos o pedido no servidor (que identifica a conta pelo
+      // e-mail) para que ele apareça na aba “Lojistas” do CRM.
+      const registrado = await registrarPedidoComDados();
+      if (registrado) {
+        setFeedback({
+          tipo: "info",
+          texto:
+            "Não foi possível entrar com esses dados, mas seu pedido de acesso foi enviado. A distribuidora já pode visualizá-lo na aba “Lojistas” do CRM e liberar o acesso quando quiser.",
+        });
+        return;
+      }
       setFeedback({
         tipo: "erro",
-        texto: translateAuthError(error.message),
+        texto:
+          texto === "Não foi possível concluir agora. Tente novamente em instantes."
+            ? "Não foi possível entrar com esses dados. Confira o e-mail e a senha — ou use a aba “Ainda não sou cliente” para enviar a solicitação de acesso (o pedido é registrado mesmo sem o login)."
+            : texto,
       });
       return;
     }
@@ -213,12 +229,128 @@ export function StoreAuthDialog({
       });
       return;
     }
+    // Entrou na conta, mas ainda NÃO existe vínculo com esta loja.
+    // Se os dados do pedido (CNPJ) já estão preenchidos — o caso de quem
+    // preencheu o CNPJ na aba de cadastro e depois entrou em "Já sou
+    // cliente" — o pedido é registrado AGORA: a sessão autenticada prova
+    // a posse do e-mail. Antes, o lojista era apenas mandado para a outra
+    // aba e o pedido nunca chegava ao CRM.
+    if (isValidCnpj(form.cnpj)) {
+      const registrado = await registrarPedidoNaSessao();
+      if (registrado) return;
+    }
+
     setFeedback({
       tipo: "info",
       texto:
-        "Você entrou na sua conta, mas ainda não tem vínculo com esta loja. Use a aba “Solicitar acesso” para pedir a liberação.",
+        "Você entrou na sua conta, mas ainda não tem vínculo com esta loja. Volte à aba “Solicitar acesso”, preencha o CNPJ e envie o pedido (os dados digitados foram mantidos).",
     });
     setTab("signup");
+  };
+
+  /**
+   * Registra o pedido de acesso usando a sessão já ativa no navegador
+   * (prova de posse do e-mail). Usado depois do login na aba "Já sou
+   * cliente" e como reforço no final do cadastro.
+   */
+  const registrarPedidoNaSessao = async (): Promise<boolean> => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData?.session?.access_token;
+    if (!token) return false;
+
+    const email = (sessionData?.session?.user?.email ?? form.email).trim();
+    const cnpj = cnpjDigits(form.cnpj);
+    const razaoSocial = form.razaoSocial.trim() || form.nomeFantasia.trim() || email;
+    const nomeFantasia = form.nomeFantasia.trim() || razaoSocial;
+
+    try {
+      const resultado = await submitRequestServer({
+        data: {
+          companyId,
+          email,
+          password: form.senha || "temp-sem-senha",
+          name: razaoSocial,
+          cnpj,
+          razaoSocial,
+          nomeFantasia,
+          nomeLoja: nomeFantasia,
+          nomeContato: nomeFantasia,
+          telefone: form.telefone.replace(/\D/g, ""),
+          sessionToken: token,
+        },
+      });
+
+      if (!resultado.vinculoRegistrado) return false;
+
+      const status = (await fetchMyLojistaVinculo(supabase, companyId)) ?? "pendente";
+      setVinculo(status);
+      if (status === "aprovado") {
+        setFeedback({
+          tipo: "ok",
+          texto:
+            "Acesso liberado! O CNPJ da sua loja já está aprovado nesta distribuidora, então os preços já estão disponíveis nesta página.",
+        });
+        toast.success("Acesso liberado");
+        return true;
+      }
+      setFeedback({
+        tipo: "ok",
+        texto:
+          "Pedido de acesso enviado! A distribuidora vai analisar o seu cadastro e, assim que aprovar, os preços aparecem nesta mesma página.",
+      });
+      toast.success("Pedido de acesso enviado");
+      return true;
+    } catch (e) {
+      console.error("[store] registro do pedido com sessão:", e);
+      return false;
+    }
+  };
+
+  /**
+   * Registra o pedido de acesso a partir dos dados digitados no formulário,
+   * SEM depender de sessão do navegador. É o caminho que garante que todo
+   * pedido chegue à aba "Lojistas" do CRM — inclusive quando o lojista já
+   * tem conta (e por isso não consegue entrar, ou digita a senha errada).
+   */
+  const registrarPedidoComDados = async (): Promise<boolean> => {
+    const email = form.email.trim();
+    if (!email || !isValidCnpj(form.cnpj)) return false;
+
+    const cnpj = cnpjDigits(form.cnpj);
+    const razaoSocial = form.razaoSocial.trim() || form.nomeFantasia.trim() || email;
+    const nomeFantasia = form.nomeFantasia.trim() || razaoSocial;
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const resultado = await submitRequestServer({
+        data: {
+          companyId,
+          email,
+          password: form.senha || "temp-sem-senha",
+          name: razaoSocial,
+          cnpj,
+          razaoSocial,
+          nomeFantasia,
+          nomeLoja: nomeFantasia,
+          nomeContato: nomeFantasia,
+          telefone: form.telefone.replace(/\D/g, ""),
+          sessionToken: sessionData?.session?.access_token,
+        },
+      });
+      if (!resultado.vinculoRegistrado) return false;
+      if (resultado.accessToken && resultado.refreshToken) {
+        await supabase.auth.setSession({
+          access_token: resultado.accessToken,
+          refresh_token: resultado.refreshToken,
+        });
+      }
+      const status = (await fetchMyLojistaVinculo(supabase, companyId)) ?? "pendente";
+      setVinculo(status);
+      return true;
+    } catch (e) {
+      console.error("[store] registro do pedido sem sessão:", e);
+      return false;
+    }
   };
 
   const doSubmitRequest = async (e: React.FormEvent) => {
@@ -266,6 +398,9 @@ export function StoreAuthDialog({
             nomeLoja: nomeFantasia,
             nomeContato: nomeFantasia,
             telefone,
+            // Prova de posse: o navegador já está autenticado como o dono
+            // do e-mail (aba "Já sou cliente") — o pedido pode ser gravado.
+            sessionToken: sessionData?.session?.access_token,
           },
         });
 

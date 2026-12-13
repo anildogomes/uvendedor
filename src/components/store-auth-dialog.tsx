@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   cnpjDigits,
   fetchMyLojistaVinculo,
@@ -26,6 +25,7 @@ import {
 import { submitStoreAccessRequest } from "@/lib/store-access-request";
 import { submitStoreAccessRequestServer } from "@/lib/store-access-request.functions";
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
+import { StoreExistingCustomerAlert } from "@/components/store-existing-customer-alert";
 import type { StoreCustomerHit } from "@/lib/store-customer-lookup";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { translateAuthError } from "@/hooks/use-store-signup";
@@ -95,7 +95,6 @@ export function StoreAuthDialog({
   productName,
   onApproved,
 }: StoreAuthDialogProps) {
-  const [tab, setTab] = useState<"signin" | "signup">(initialTab);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
@@ -120,6 +119,12 @@ export function StoreAuthDialog({
    */
   const [existingCustomer, setExistingCustomer] = useState<StoreCustomerHit | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
+  /**
+   * Etapa do formulário de solicitação: "cnpj" (só o documento) ou "form"
+   * (demais dados). Quando o CNPJ já tem cadastro na distribuidora, o
+   * avisa e o lojista segue direto para a senha.
+   */
+  const [signupStage, setSignupStage] = useState<"cnpj" | "form">("cnpj");
   const lookupCustomer = useServerFn(lookupStoreCustomerByCnpj);
   const [form, setForm] = useState({
     razaoSocial: "",
@@ -128,10 +133,17 @@ export function StoreAuthDialog({
     telefone: "",
     email: "",
     senha: "",
+    /** Usuário do login: e-mail, telefone ou CNPJ. */
+    loginUser: "",
   });
 
   useEffect(() => {
-    if (open) setTab(initialTab);
+    // Ao abrir o diálogo na aba de login, o campo "usuário" já vem com o
+    // e-mail conhecido (quando houver sessão ou rascunho salvo).
+    if (!open) return;
+    setForm((prev) =>
+      prev.loginUser ? prev : { ...prev, loginUser: prev.email || "" },
+    );
   }, [open, initialTab]);
 
   /**
@@ -155,6 +167,8 @@ export function StoreAuthDialog({
         const hit = resultado?.found ? resultado.customer : null;
         setExistingCustomer(hit ?? null);
         if (hit) {
+          // Cadastro encontrado: o lojista só precisa registrar a senha.
+          setSignupStage("form");
           setForm((prev) => ({
             ...prev,
             razaoSocial: prev.razaoSocial || hit.nome || "",
@@ -162,6 +176,19 @@ export function StoreAuthDialog({
             telefone: prev.telefone || hit.telefone || "",
             email: prev.email || hit.email || "",
           }));
+          setFeedback({
+            tipo: "info",
+            texto:
+              "Você já possui cadastro nesta distribuidora. Basta registrar a sua senha para solicitar o acesso a esta loja — os dados já foram preenchidos.",
+          });
+        } else {
+          // Sem cadastro anterior: segue pedindo os demais dados.
+          setSignupStage("form");
+          setFeedback({
+            tipo: "info",
+            texto:
+              "Não encontramos cadastro com este documento. Preencha os dados abaixo para solicitar uma análise comercial.",
+          });
         }
       } catch (e) {
         console.error("[store] consulta de cliente por CNPJ:", e);
@@ -173,7 +200,7 @@ export function StoreAuthDialog({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [form.cnpj, companyId]);
+  }, [form.cnpj, companyId, lookupCustomer]);
 
   // Sessão do visitante: o modal reage ao login/logout sem recarregar a loja.
   useEffect(() => {
@@ -183,7 +210,7 @@ export function StoreAuthDialog({
       const mail = session?.user?.email ?? null;
       setSignedIn(!!session);
       setSessionEmail(mail);
-      if (mail) setForm((prev) => (prev.email ? prev : { ...prev, email: mail }));
+      if (mail) setForm((prev) => (prev.email ? prev : { ...prev, email: mail, loginUser: mail }));
     };
     void supabase.auth.getSession().then(({ data }) => apply(data.session));
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => apply(session));
@@ -227,12 +254,95 @@ export function StoreAuthDialog({
     await onApproved?.();
   };
 
+  /**
+   * Resolve o e-mail do login quando o usuário digita CNPJ/CPF: procura o
+   * cliente já cadastrado na distribuidora e usa o e-mail dele.
+   */
+  const resolverEmailLogin = async (usuario: string): Promise<string> => {
+    const trimmed = usuario.trim();
+    if (trimmed.includes("@")) return trimmed;
+    const digitos = cnpjDigits(trimmed);
+    if (digitos.length < 11) return "";
+    try {
+      const resultado = await lookupCustomer({ data: { companyId, cnpj: digitos } });
+      return resultado?.found && resultado.customer?.email
+        ? resultado.customer.email
+        : "";
+    } catch {
+      return "";
+    }
+  };
+
+  /**
+   * "Verificar" do bloco "Ainda não é nosso cliente?": confirma se o CNPJ
+   * já tem cadastro. Se tem, avisa e segue só para a senha; se não tem,
+   * libera o preenchimento dos demais dados.
+   */
+  const handleVerificar = async () => {
+    const digitos = cnpjDigits(form.cnpj);
+    if (!isValidCnpj(digitos)) {
+      setFeedback({ tipo: "erro", texto: "Informe um CNPJ válido." });
+      return;
+    }
+    setLookupBusy(true);
+    try {
+      const resultado = await lookupCustomer({ data: { companyId, cnpj: digitos } });
+      const hit = resultado?.found ? resultado.customer : null;
+      setExistingCustomer(hit ?? null);
+      if (hit) {
+        setForm((prev) => ({
+          ...prev,
+          razaoSocial: prev.razaoSocial || hit.nome || "",
+          nomeFantasia: prev.nomeFantasia || hit.nome || "",
+          telefone: prev.telefone || hit.telefone || "",
+          email: prev.email || hit.email || "",
+        }));
+        setSignupStage("form");
+        setFeedback({
+          tipo: "info",
+          texto:
+            "Você já possui cadastro nesta distribuidora. Basta registrar a sua senha para solicitar o acesso a esta loja — os dados já foram preenchidos.",
+        });
+        return;
+      }
+      setSignupStage("form");
+      setFeedback({
+        tipo: "info",
+        texto:
+          "Não encontramos cadastro com este CNPJ. Preencha os dados abaixo para solicitar uma análise comercial.",
+      });
+    } catch (e) {
+      console.error("[store] verificação de cadastro por CNPJ:", e);
+      setFeedback({
+        tipo: "erro",
+        texto: "Não foi possível verificar o cadastro agora. Tente novamente em instantes.",
+      });
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
   const doSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthBusy(true);
     setFeedback(null);
+    const usuario = (form.loginUser || form.email).trim();
+    let emailLogin = usuario;
+    if (!usuario.includes("@")) {
+      const resolvido = await resolverEmailLogin(usuario);
+      if (!resolvido) {
+        setAuthBusy(false);
+        setFeedback({
+          tipo: "erro",
+          texto: "Informe o seu e-mail (ou o CNPJ já cadastrado) para entrar.",
+        });
+        return;
+      }
+      emailLogin = resolvido;
+      setForm((prev) => ({ ...prev, email: resolvido }));
+    }
     const { error } = await supabase.auth.signInWithPassword({
-      email: form.email.trim(),
+      email: emailLogin,
       password: form.senha,
     });
     setAuthBusy(false);
@@ -317,9 +427,8 @@ export function StoreAuthDialog({
     setFeedback({
       tipo: "info",
       texto:
-        "Você entrou na sua conta, mas ainda não tem vínculo com esta loja. Volte à aba “Solicitar acesso”, preencha o CNPJ e envie o pedido (os dados digitados foram mantidos).",
+        "Você entrou na sua conta, mas ainda não tem vínculo com esta loja. Abaixo, preencha o CNPJ e envie o pedido (os dados digitados foram mantidos).",
     });
-    setTab("signup");
   };
 
   /**
@@ -540,7 +649,11 @@ export function StoreAuthDialog({
                 ? "Não foi possível registrar o seu pedido agora. Tente novamente em instantes."
                 : "Já existe uma conta com este e-mail. Entre na aba “Já sou cliente” com a sua senha e depois solicite o acesso a esta loja.",
           });
-          if (resultado.motivo !== "falha_gravacao") setTab("signin");
+          if (resultado.motivo !== "falha_gravacao") setFeedback({
+            tipo: "info",
+            texto:
+              "Já existe uma conta com este e-mail. Entre com o seu usuário e senha acima e, se o acesso ainda não estiver liberado, solicite-o novamente.",
+          });
           return;
         }
       } catch (e) {
@@ -651,6 +764,11 @@ export function StoreAuthDialog({
             [key]: key === "cnpj" ? formatCnpj(raw) : key === "telefone" ? formatPhone(raw) : raw,
           }));
           if (feedback?.tipo === "erro") setFeedback(null);
+          // Ao trocar o documento, a verificação anterior deixa de valer.
+          if (key === "cnpj") {
+            setExistingCustomer(null);
+            setSignupStage("cnpj");
+          }
         }}
         required={required}
       />
@@ -755,13 +873,7 @@ export function StoreAuthDialog({
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Verificando a sua sessão…
           </p>
         ) : (
-          <Tabs value={tab} onValueChange={(value) => setTab(value as "signin" | "signup")}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="signin">Já sou cliente</TabsTrigger>
-              <TabsTrigger value="signup">Ainda não sou cliente</TabsTrigger>
-            </TabsList>
-
-            <TabsContent value="signin" className="mt-4 space-y-3">
+          <div className="mt-4 space-y-5">
               {signedIn ? (
                 <>
                   {sessionEmail ? (
@@ -785,13 +897,13 @@ export function StoreAuthDialog({
               ) : (
                 <form onSubmit={doSignIn} className="space-y-3">
                   {field(
-                    "store-auth-login-email",
-                    "E-mail",
-                    "email",
-                    "voce@empresa.com.br",
-                    "email",
-                    "email",
-                    "email",
+                    "store-auth-login-user",
+                    "Usuário (e-mail, telefone ou CNPJ)",
+                    "loginUser",
+                    "voce@empresa.com.br ou 68028569000107",
+                    "text",
+                    "text",
+                    "username",
                   )}
                   {field(
                     "store-auth-login-password",
@@ -809,10 +921,8 @@ export function StoreAuthDialog({
                   </Button>
                 </form>
               )}
-            </TabsContent>
 
-            <TabsContent value="signup" className="mt-4 space-y-3">
-              <form onSubmit={doSubmitRequest} className="space-y-3">
+              <div className="space-y-3 border-t pt-5">
                 <p className="text-sm text-muted-foreground">
                   Ainda não é nosso cliente? Preencha seu CNPJ e solicite uma análise comercial. A{" "}
                   {companyName} analisa o pedido e, assim que aprovar o seu acesso, os preços
@@ -834,53 +944,73 @@ export function StoreAuthDialog({
                     </span>
                   </div>
                 ) : null}
-                {field(
-                  "store-auth-razao-social",
-                  "Razão social",
-                  "razaoSocial",
-                  "Razão social da empresa",
+                {signupStage === "form" ? (
+                  <form onSubmit={doSubmitRequest} className="space-y-3">
+                    {existingCustomer ? (
+                      <StoreExistingCustomerAlert
+                        nome={existingCustomer.nome}
+                        email={existingCustomer.email}
+                      />
+                    ) : null}
+                    {field(
+                      "store-auth-razao-social",
+                      "Razão social",
+                      "razaoSocial",
+                      "Razão social da empresa",
+                    )}
+                    {field(
+                      "store-auth-nome-fantasia",
+                      "Nome de fantasia",
+                      "nomeFantasia",
+                      "Como a sua loja aparece na vitrine",
+                    )}
+                    {field(
+                      "store-auth-telefone",
+                      "WhatsApp / Telefone",
+                      "telefone",
+                      "(11) 99999-9999",
+                      "tel",
+                      "tel",
+                      "tel",
+                    )}
+                    {field(
+                      "store-auth-signup-email",
+                      "E-mail",
+                      "email",
+                      "voce@empresa.com.br",
+                      "email",
+                      "email",
+                      "email",
+                    )}
+                    {field(
+                      "store-auth-signup-password",
+                      "Senha",
+                      "senha",
+                      "Mínimo de 6 caracteres",
+                      "password",
+                      undefined,
+                      "new-password",
+                    )}
+                    {feedbackBox}
+                    <Button type="submit" className="w-full" disabled={submitting}>
+                      {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                      {submitting ? "Enviando…" : "Solicitar acesso"}
+                    </Button>
+                  </form>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    onClick={() => void handleVerificar()}
+                    disabled={lookupBusy}
+                  >
+                    {lookupBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                    {lookupBusy ? "Verificando…" : "Verificar"}
+                  </Button>
                 )}
-                {field(
-                  "store-auth-nome-fantasia",
-                  "Nome de fantasia",
-                  "nomeFantasia",
-                  "Como a sua loja aparece na vitrine",
-                )}
-                {field(
-                  "store-auth-telefone",
-                  "WhatsApp / Telefone",
-                  "telefone",
-                  "(11) 99999-9999",
-                  "tel",
-                  "tel",
-                  "tel",
-                )}
-                {field(
-                  "store-auth-signup-email",
-                  "E-mail",
-                  "email",
-                  "voce@empresa.com.br",
-                  "email",
-                  "email",
-                  "email",
-                )}
-                {field(
-                  "store-auth-signup-password",
-                  "Senha",
-                  "senha",
-                  "Mínimo de 6 caracteres",
-                  "password",
-                  undefined,
-                  "new-password",
-                )}
-                {feedbackBox}
-                <Button type="submit" className="w-full" disabled={submitting}>
-                  {submitting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                  {submitting ? "Enviando…" : "Solicitar acesso"}
-                </Button>
-              </form>
-            </TabsContent>
-          </Tabs>
+              </div>
+          </div>
         )}
       </DialogContent>
     </Dialog>

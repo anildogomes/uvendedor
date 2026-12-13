@@ -25,6 +25,8 @@ import {
 } from "@/lib/distribuidor-lojistas";
 import { submitStoreAccessRequest } from "@/lib/store-access-request";
 import { submitStoreAccessRequestServer } from "@/lib/store-access-request.functions";
+import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
+import type { StoreCustomerHit } from "@/lib/store-customer-lookup";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { translateAuthError } from "@/hooks/use-store-signup";
 
@@ -111,6 +113,14 @@ export function StoreAuthDialog({
   // caminho antigo.
   const [legacyStatus, setLegacyStatus] = useState<StoreAccessStatus | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "erro" | "ok" | "info"; texto: string } | null>(null);
+  /**
+   * Cliente JÁ CADASTRADO na distribuidora (mesmo CNPJ/CPF). Detectado
+   * enquanto o lojista digita o documento: nesse caso ele não precisa
+   * preencher tudo de novo — só registrar a senha.
+   */
+  const [existingCustomer, setExistingCustomer] = useState<StoreCustomerHit | null>(null);
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const lookupCustomer = useServerFn(lookupStoreCustomerByCnpj);
   const [form, setForm] = useState({
     razaoSocial: "",
     nomeFantasia: "",
@@ -123,6 +133,47 @@ export function StoreAuthDialog({
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [open, initialTab]);
+
+  /**
+   * Ao digitar um CNPJ/CPF válido, procura um cliente já cadastrado na
+   * distribuidora. Se encontrar, avisamos que o cadastro existe e o
+   * lojista só precisa registrar a senha; se não, o fluxo segue pedindo
+   * os demais dados.
+   */
+  useEffect(() => {
+    const digitos = form.cnpj.replace(/\D/g, "");
+    if (!isValidCnpj(digitos) && digitos.length !== 11) {
+      setExistingCustomer(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setLookupBusy(true);
+      try {
+        const resultado = await lookupCustomer({ data: { companyId, cnpj: digitos } });
+        if (cancelled) return;
+        const hit = resultado?.found ? resultado.customer : null;
+        setExistingCustomer(hit ?? null);
+        if (hit) {
+          setForm((prev) => ({
+            ...prev,
+            razaoSocial: prev.razaoSocial || hit.nome || "",
+            nomeFantasia: prev.nomeFantasia || hit.nome || "",
+            telefone: prev.telefone || hit.telefone || "",
+            email: prev.email || hit.email || "",
+          }));
+        }
+      } catch (e) {
+        console.error("[store] consulta de cliente por CNPJ:", e);
+      } finally {
+        if (!cancelled) setLookupBusy(false);
+      }
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [form.cnpj, companyId]);
 
   // Sessão do visitante: o modal reage ao login/logout sem recarregar a loja.
   useEffect(() => {
@@ -397,7 +448,7 @@ export function StoreAuthDialog({
       setFeedback({ tipo: "erro", texto: "Informe um CNPJ válido." });
       return;
     }
-    if (!form.razaoSocial.trim() || !form.nomeFantasia.trim()) {
+    if (!existingCustomer && (!form.razaoSocial.trim() || !form.nomeFantasia.trim())) {
       setFeedback({ tipo: "erro", texto: "Preencha a razão social e o nome de fantasia." });
       return;
     }
@@ -763,10 +814,26 @@ export function StoreAuthDialog({
             <TabsContent value="signup" className="mt-4 space-y-3">
               <form onSubmit={doSubmitRequest} className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  Preencha os dados abaixo. A {companyName} analisa o pedido e, assim que aprovar o
-                  seu acesso, os preços aparecem nesta mesma página.
+                  Ainda não é nosso cliente? Preencha seu CNPJ e solicite uma análise comercial. A{" "}
+                  {companyName} analisa o pedido e, assim que aprovar o seu acesso, os preços
+                  aparecem nesta mesma página.
                 </p>
                 {field("store-auth-cnpj", "CNPJ", "cnpj", "00.000.000/0000-00", "text", "text", "off")}
+                {lookupBusy && !existingCustomer ? (
+                  <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Verificando o cadastro…
+                  </p>
+                ) : null}
+                {existingCustomer ? (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    <span>
+                      Você <strong>já possui cadastro</strong> nesta distribuidora (CNPJ{" "}
+                      {form.cnpj}). Basta registrar a sua senha para solicitar o acesso — os
+                      demais dados já estão preenchidos.
+                    </span>
+                  </div>
+                ) : null}
                 {field(
                   "store-auth-razao-social",
                   "Razão social",

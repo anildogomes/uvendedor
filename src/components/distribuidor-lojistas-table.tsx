@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Ban, CheckCircle2, Loader2, RefreshCw, Search, Store, UserRound } from "lucide-react";
+import {
+  Ban,
+  CheckCircle2,
+  Loader2,
+  PauseCircle,
+  PlayCircle,
+  RefreshCw,
+  Search,
+  Store,
+  UserRound,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,12 +35,19 @@ const STATUS_CLASS: Record<SolicitacaoStatus, string> = {
   bloqueado: "bg-muted text-muted-foreground",
 };
 
+/** Rótulo curto da situação, no vocabulário da tela de gestão. */
+const STATUS_LABEL: Record<SolicitacaoStatus, string> = {
+  pendente: "Pendente",
+  aprovado: "Ativo",
+  bloqueado: "Sem acesso",
+};
+
 type FiltroStatus = "all" | SolicitacaoStatus;
 
 const FILTROS: { value: FiltroStatus; label: string }[] = [
-  { value: "pendente", label: "Aguardando" },
-  { value: "aprovado", label: "Aprovados" },
-  { value: "bloqueado", label: "Bloqueados" },
+  { value: "pendente", label: "Pendentes" },
+  { value: "aprovado", label: "Ativos" },
+  { value: "bloqueado", label: "Sem acesso" },
   { value: "all", label: "Todos" },
 ];
 
@@ -64,8 +81,10 @@ function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
  * UM card por lojista, com toda a informação útil em um único bloco:
  * nome da loja, responsável, contato, CNPJ, data do pedido e a decisão.
  *
- * O histórico de decisões da fila legada fica em um painel separado
- * (aba expansível), para não repetir as mesmas linhas duas vezes.
+ * As ações são apenas de gestão de acesso: Autorizar / Recusar (pedido
+ * pendente), Pausar acesso (lojista ativo) e Reativar acesso (lojista sem
+ * acesso). Não há segunda lista de histórico: ela repetia as mesmas
+ * pessoas da fila atual.
  */
 export function DistribuidorLojistasTable({ companyId }: { companyId: string }) {
   const [rows, setRows] = useState<SolicitacaoUnificadaRow[]>([]);
@@ -177,10 +196,13 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
       toast.error(result.mensagem ?? "Não foi possível registrar a decisão.");
       return;
     }
+    const nome = row.nome_loja || row.usuario_nome || "o lojista";
     toast.success(
       status === "aprovado"
-        ? `Acesso aprovado para ${row.nome_loja || row.usuario_nome || "o lojista"}.`
-        : `Acesso bloqueado para ${row.nome_loja || row.usuario_nome || "o lojista"}.`,
+        ? `Acesso autorizado para ${nome}.`
+        : row.status === "aprovado"
+          ? `Acesso pausado para ${nome}.`
+          : `Pedido recusado para ${nome}.`,
     );
     await load();
   };
@@ -278,8 +300,12 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
           {debouncedSearch
             ? "Nenhum lojista encontrado para esta busca."
             : statusFilter === "pendente"
-              ? "Nenhuma solicitação aguardando aprovação."
-              : "Nenhum lojista nesta situação."}
+              ? "Nenhum pedido de acesso aguardando decisão."
+              : statusFilter === "aprovado"
+                ? "Nenhum lojista com acesso ativo."
+                : statusFilter === "bloqueado"
+                  ? "Nenhum lojista sem acesso."
+                  : "Nenhum lojista cadastrado."}
         </div>
       ) : (
         <ul className="grid gap-3">
@@ -301,7 +327,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                           STATUS_CLASS[row.status] ?? "bg-muted text-muted-foreground",
                         )}
                       >
-                        {SOLICITACAO_STATUS_LABEL[row.status] ?? row.status}
+                        {STATUS_LABEL[row.status] ?? SOLICITACAO_STATUS_LABEL[row.status] ?? row.status}
                       </span>
                     </div>
                     {subtitulo && (
@@ -322,31 +348,55 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                   </div>
 
                   <div className="flex shrink-0 flex-wrap gap-1.5">
-                    {row.status !== "aprovado" ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={actingId === row.id}
-                        onClick={() => void decide(row, "aprovado")}
-                      >
-                        {actingId === row.id ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="h-4 w-4" />
-                        )}
-                        Aprovar
-                      </Button>
+                    {row.status === "pendente" ? (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={actingId === row.id}
+                          onClick={() => void decide(row, "aprovado")}
+                        >
+                          {actingId === row.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4" />
+                          )}
+                          Autorizar
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={actingId === row.id}
+                          onClick={() => void decide(row, "bloqueado")}
+                        >
+                          <Ban className="h-4 w-4" />
+                          Recusar
+                        </Button>
+                      </>
                     ) : null}
-                    {row.status !== "bloqueado" ? (
+                    {row.status === "aprovado" ? (
                       <Button
                         type="button"
                         size="sm"
-                        variant="ghost"
+                        variant="outline"
                         disabled={actingId === row.id}
                         onClick={() => void decide(row, "bloqueado")}
                       >
-                        <Ban className="h-4 w-4" />
-                        Bloquear
+                        <PauseCircle className="h-4 w-4" />
+                        Pausar acesso
+                      </Button>
+                    ) : null}
+                    {row.status === "bloqueado" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={actingId === row.id}
+                        onClick={() => void decide(row, "aprovado")}
+                      >
+                        <PlayCircle className="h-4 w-4" />
+                        Reativar acesso
                       </Button>
                     ) : null}
                   </div>

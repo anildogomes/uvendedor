@@ -1,13 +1,38 @@
 /** Per-user image upload stats. Gaps above SESSION_GAP_MS are pauses, not work intervals. */
 export const SESSION_GAP_MS = 30 * 60 * 1000;
 
-export interface ImageUploadEvent { user_id: string | null; user_name: string | null; created_at: string; entity_id?: string | null }
+export interface ImageUploadEvent {
+  user_id: string | null;
+  user_name: string | null;
+  created_at: string;
+  entity_id?: string | null;
+  /** true quando o produto já tinha imagem antes deste envio (troca de imagem). */
+  had_previous_image?: boolean | null;
+}
+
+/**
+ * Mantém apenas a PRIMEIRA inserção de imagem de cada produto.
+ * - Eventos devem vir ordenados do mais antigo para o mais novo.
+ * - `had_previous_image === true` significa que o produto já tinha imagem antes
+ *   daquele envio: nem esse evento é uma inserção.
+ */
+export function firstImageUploads(events: ImageUploadEvent[]): ImageUploadEvent[] {
+  const seen = new Set<string>();
+  const kept: ImageUploadEvent[] = [];
+  for (const e of events) {
+    if (!e.entity_id) continue; // sem produto identificado não dá para aplicar a regra
+    if (seen.has(e.entity_id)) continue; // já houve uma inserção deste produto
+    seen.add(e.entity_id);
+    if (e.had_previous_image === true) continue; // o produto já tinha imagem antes
+    kept.push(e);
+  }
+  return kept;
+}
 export interface ImageUploaderStat { key: string; name: string; uploads: number; avgIntervalMs: number | null; lastAt: string }
 
 export function imageUploaderStats(events: ImageUploadEvent[]): ImageUploaderStat[] {
-  // O banco já devolve somente a primeira imagem de cada produto
-  // (`company_image_uploads`); a deduplicação abaixo é apenas uma rede de
-  // segurança para o caso de a RPC antiga (sem filtro) ainda estar no banco.
+  // A regra de "primeira imagem de cada produto" já é aplicada antes (no servidor,
+  // em `fetchImageUploadEvents`); a deduplicação abaixo é uma rede de segurança.
   interface Group { name: string; byProduct: Map<string, number>; loose: number[] }
   const groups = new Map<string, Group>();
   for (const e of events) {

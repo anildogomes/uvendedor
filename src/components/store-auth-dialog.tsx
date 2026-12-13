@@ -56,6 +56,29 @@ export function maskDocumento(value: string | null | undefined): string {
     .replace(/^(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})(\d)/, "$1.$2.$3/$4-$5");
 }
 
+/**
+ * Validação de CPF pelos dígitos verificadores (o CNPJ já tem `isValidCnpj`).
+ */
+export function isValidCpfDigits(value: string): boolean {
+  const d = String(value ?? "").replace(/\D/g, "");
+  if (d.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(d)) return false;
+  const digito = (base: string): number => {
+    let soma = 0;
+    for (let i = 0; i < base.length; i++) soma += Number(base[i]) * (base.length + 1 - i);
+    const resto = (soma * 10) % 11;
+    return resto === 10 ? 0 : resto;
+  };
+  return digito(d.slice(0, 9)) === Number(d[9]) && digito(d.slice(0, 10)) === Number(d[10]);
+}
+
+/** Documento válido: CPF (11 dígitos) ou CNPJ (14 dígitos). */
+export function isValidDocumento(value: string): boolean {
+  const d = String(value ?? "").replace(/\D/g, "");
+  if (d.length === 11) return isValidCpfDigits(d);
+  return isValidCnpj(d);
+}
+
 function combineStatus(
   vinculo: LojistaVinculoStatus | null,
   legacy: StoreAccessStatus | null,
@@ -140,6 +163,17 @@ export function StoreAuthDialog({
    */
   const [existingCustomer, setExistingCustomer] = useState<StoreCustomerHit | null>(null);
   const [lookupBusy, setLookupBusy] = useState(false);
+  /**
+   * Resultado do botão "Verificar":
+   *  - "existente": o documento JÁ tem cadastro na distribuidora;
+   *  - "novo": o documento não foi encontrado na base.
+   * O visitante só avança para o fluxo correspondente ao clicar em
+   * "Continuar".
+   */
+  const [verificacao, setVerificacao] = useState<{
+    resultado: "existente" | "novo";
+    customer: StoreCustomerHit | null;
+  } | null>(null);
   /** Visibilidade da senha no campo "Senha" (ícone de olho). */
   const [showPassword, setShowPassword] = useState(false);
   /**
@@ -177,7 +211,7 @@ export function StoreAuthDialog({
    */
   useEffect(() => {
     const digitos = form.cnpj.replace(/\D/g, "");
-    if (!isValidCnpj(digitos) && digitos.length !== 11) {
+    if (!isValidDocumento(digitos)) {
       setExistingCustomer(null);
       return;
     }
@@ -191,7 +225,6 @@ export function StoreAuthDialog({
         setExistingCustomer(hit ?? null);
         if (hit) {
           // Cadastro encontrado: o lojista só precisa registrar a senha.
-          setSignupStage("form");
           setForm((prev) => ({
             ...prev,
             razaoSocial: prev.razaoSocial || hit.nome || "",
@@ -199,19 +232,6 @@ export function StoreAuthDialog({
             telefone: prev.telefone || hit.telefone || "",
             email: prev.email || hit.email || "",
           }));
-          setFeedback({
-            tipo: "info",
-            texto:
-              "Você já possui cadastro nesta distribuidora. Basta registrar a sua senha para solicitar o acesso a esta loja — os dados já foram preenchidos.",
-          });
-        } else {
-          // Sem cadastro anterior: segue pedindo os demais dados.
-          setSignupStage("form");
-          setFeedback({
-            tipo: "info",
-            texto:
-              "Não encontramos cadastro com este documento. Preencha os dados abaixo para solicitar uma análise comercial.",
-          });
         }
       } catch (e) {
         console.error("[store] consulta de cliente por CNPJ:", e);
@@ -323,11 +343,13 @@ export function StoreAuthDialog({
    */
   const handleVerificar = async () => {
     const digitos = cnpjDigits(form.cnpj);
-    if (!isValidCnpj(digitos) && digitos.length !== 11) {
+    if (!isValidDocumento(digitos)) {
+      setVerificacao(null);
       setFeedback({ tipo: "erro", texto: "Informe um CPF ou CNPJ válido." });
       return;
     }
     setLookupBusy(true);
+    setFeedback(null);
     try {
       const resultado = await lookupCustomer({ data: { companyId, cnpj: digitos } });
       const hit = resultado?.found ? resultado.customer : null;
@@ -340,22 +362,11 @@ export function StoreAuthDialog({
           telefone: prev.telefone || hit.telefone || "",
           email: prev.email || hit.email || "",
         }));
-        setSignupStage("form");
-        setFeedback({
-          tipo: "info",
-          texto:
-            "Você já possui cadastro nesta distribuidora. Basta registrar a sua senha para solicitar o acesso a esta loja — os dados já foram preenchidos.",
-        });
-        return;
       }
-      setSignupStage("form");
-      setFeedback({
-        tipo: "info",
-        texto:
-          "Não encontramos cadastro com este CNPJ. Preencha os dados abaixo para solicitar uma análise comercial.",
-      });
+      setVerificacao({ resultado: hit ? "existente" : "novo", customer: hit ?? null });
     } catch (e) {
       console.error("[store] verificação de cadastro por CNPJ:", e);
+      setVerificacao(null);
       setFeedback({
         tipo: "erro",
         texto: "Não foi possível verificar o cadastro agora. Tente novamente em instantes.",
@@ -363,6 +374,40 @@ export function StoreAuthDialog({
     } finally {
       setLookupBusy(false);
     }
+  };
+
+  /**
+   * "Continuar" após a verificação: leva o visitante ao fluxo correto —
+   * cliente existente (registrar senha) ou novo cliente (solicitação de
+   * análise comercial).
+   */
+  const handleContinuar = () => {
+    if (!verificacao) return;
+    if (verificacao.resultado === "existente") {
+      const hit = verificacao.customer;
+      setExistingCustomer(hit ?? null);
+      setForm((prev) => ({
+        ...prev,
+        razaoSocial: prev.razaoSocial || hit?.nome || "",
+        nomeFantasia: prev.nomeFantasia || hit?.nome || "",
+        telefone: prev.telefone || hit?.telefone || "",
+        email: prev.email || hit?.email || "",
+      }));
+      setSignupStage("form");
+      setFeedback({
+        tipo: "info",
+        texto:
+          "Cadastro encontrado! Cadastre sua senha abaixo para solicitar o acesso a esta loja.",
+      });
+      return;
+    }
+    setExistingCustomer(null);
+    setSignupStage("form");
+    setFeedback({
+      tipo: "info",
+      texto:
+        "Preencha os dados abaixo para solicitar uma análise comercial e se tornar nosso cliente.",
+    });
   };
 
   const doSignIn = async (e: React.FormEvent) => {
@@ -817,6 +862,7 @@ export function StoreAuthDialog({
             // Ao trocar o documento, a verificação anterior deixa de valer.
             if (key === "cnpj") {
               setExistingCustomer(null);
+              setVerificacao(null);
               setSignupStage("cnpj");
             }
           }}
@@ -1032,16 +1078,6 @@ export function StoreAuthDialog({
                     <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Verificando o cadastro…
                   </p>
                 ) : null}
-                {existingCustomer ? (
-                  <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-                    <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    <span>
-                      Você <strong>já possui cadastro</strong> nesta distribuidora ({form.cnpj}).
-                      Basta registrar a sua senha para solicitar o acesso — os
-                      demais dados já estão preenchidos.
-                    </span>
-                  </div>
-                ) : null}
                 <Button
                   type="button"
                   variant="outline"
@@ -1052,6 +1088,37 @@ export function StoreAuthDialog({
                   {lookupBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
                   {lookupBusy ? "Verificando…" : "Verificar"}
                 </Button>
+                {verificacao ? (
+                  <div
+                    className={
+                      verificacao.resultado === "existente"
+                        ? "flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+                        : "flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground"
+                    }
+                  >
+                    {verificacao.resultado === "existente" ? (
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    ) : (
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                    )}
+                    <div className="space-y-2">
+                      <span>
+                        {verificacao.resultado === "existente"
+                          ? "Identificamos que você já possui cadastro em nossa distribuidora! Para acessar sua conta, basta cadastrar sua senha."
+                          : "Não encontramos seu cadastro em nossa base. Você poderá solicitar uma análise comercial para se tornar nosso cliente."}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={handleContinuar}
+                      >
+                        Continuar
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
 
               {signupStage === "form" ? (

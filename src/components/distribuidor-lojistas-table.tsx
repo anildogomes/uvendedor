@@ -1,16 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Ban, Loader2, RefreshCw, Search, Store, UserRound } from "lucide-react";
+import { Ban, CheckCircle2, Loader2, RefreshCw, Search, Store, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   listarDistribuidorLojistas,
   type DistribuidorLojistaRow,
@@ -32,6 +25,15 @@ const STATUS_CLASS: Record<SolicitacaoStatus, string> = {
   bloqueado: "bg-muted text-muted-foreground",
 };
 
+type FiltroStatus = "all" | SolicitacaoStatus;
+
+const FILTROS: { value: FiltroStatus; label: string }[] = [
+  { value: "pendente", label: "Aguardando" },
+  { value: "aprovado", label: "Aprovados" },
+  { value: "bloqueado", label: "Bloqueados" },
+  { value: "all", label: "Todos" },
+];
+
 function fmtDateTime(value: string | null): string {
   if (!value) return "—";
   const date = new Date(value);
@@ -45,23 +47,29 @@ function fmtDateTime(value: string | null): string {
   });
 }
 
+function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
+  if (!busca) return true;
+  const alvo = busca.toLowerCase();
+  return [row.nome_loja, row.razao_social, row.nome_fantasia, row.usuario_nome, row.usuario_email, row.cnpj, row.telefone]
+    .filter(Boolean)
+    .some((value) => String(value).toLowerCase().includes(alvo));
+}
+
 /**
- * Tabela "Lojistas / Solicitações de Acesso" do CRM da distribuidora.
+ * Fila ÚNICA de lojistas da aba "Lojistas" do CRM (Personalizar loja).
  *
- * Esta é a ÚNICA fila de solicitações do CRM: a RPC
- * `loja_listar_solicitacoes_unificadas` junta os vínculos por usuário
- * (`distribuidor_lojistas`) e os pedidos por CNPJ (`acessos_loja`) em uma
- * lista só, sem repetir o que é o mesmo pedido. Permite filtrar por status
- * e aprovar/bloquear em um clique — a decisão é gravada no BACKEND
- * (RPC `loja_decidir_solicitacao`), que valida a permissão de quem está
- * mirando e propaga a decisão para as duas tabelas.
+ * A fila unificada (`loja_listar_solicitacoes_unificadas`) já reúne os
+ * pedidos por usuário (`distribuidor_lojistas`) e por CNPJ (`acessos_loja`)
+ * em uma lista só, sem repetir o mesmo pedido. Por isso esta tela mostra
+ * UM card por lojista, com toda a informação útil em um único bloco:
+ * nome da loja, responsável, contato, CNPJ, data do pedido e a decisão.
  *
- * Se a migration da fila unificada ainda não estiver aplicada no banco,
- * a tabela cai para a listagem antiga (só `distribuidor_lojistas`).
+ * O histórico de decisões da fila legada fica em um painel separado
+ * (aba expansível), para não repetir as mesmas linhas duas vezes.
  */
 export function DistribuidorLojistasTable({ companyId }: { companyId: string }) {
   const [rows, setRows] = useState<SolicitacaoUnificadaRow[]>([]);
-  const [statusFilter, setStatusFilter] = useState<"all" | SolicitacaoStatus>("pendente");
+  const [statusFilter, setStatusFilter] = useState<FiltroStatus>("pendente");
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -69,25 +77,27 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
   const [actingId, setActingId] = useState<string | null>(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 350);
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
     return () => clearTimeout(timer);
   }, [search]);
 
   const load = useCallback(async () => {
     if (!companyId) return;
     setLoading(true);
+    // Carrega a fila inteira (sem filtro de situação) para que os contadores
+    // das abas e a busca sejam consistentes sem refazer a consulta.
     const result = await listarSolicitacoesUnificadas(supabase, {
       distribuidorId: companyId,
-      status: statusFilter === "all" ? null : statusFilter,
-      busca: debouncedSearch || null,
+      status: null,
+      busca: null,
     });
     if (result.indisponivel) {
       // Migration da fila unificada ainda não aplicada: usa a listagem
       // antiga (somente vínculos por usuário) para não deixar a aba vazia.
       const fallback = await listarDistribuidorLojistas(supabase, {
         distribuidorId: companyId,
-        status: statusFilter === "all" ? null : (statusFilter as LojistaVinculoStatus),
-        busca: debouncedSearch || null,
+        status: null,
+        busca: null,
       });
       setRows(
         fallback.rows.map((row: DistribuidorLojistaRow) => ({
@@ -114,7 +124,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
     setRows(result.rows);
     setUnavailable(result.indisponivel);
     setLoading(false);
-  }, [companyId, statusFilter, debouncedSearch]);
+  }, [companyId]);
 
   useEffect(() => {
     void load();
@@ -175,41 +185,81 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
     await load();
   };
 
-  const pendingCount = useMemo(() => rows.filter((row) => row.status === "pendente").length, [rows]);
+  const counts = useMemo(() => {
+    const base = { pendente: 0, aprovado: 0, bloqueado: 0, all: rows.length };
+    for (const row of rows) {
+      if (row.status === "pendente") base.pendente += 1;
+      else if (row.status === "aprovado") base.aprovado += 1;
+      else if (row.status === "bloqueado") base.bloqueado += 1;
+    }
+    return base;
+  }, [rows]);
+
+  const visible = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          (statusFilter === "all" || row.status === statusFilter) &&
+          matches(row, debouncedSearch),
+      ),
+    [rows, statusFilter, debouncedSearch],
+  );
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <label className="space-y-1 text-sm font-medium">
-          Situação
-          <Select
-            value={statusFilter}
-            onValueChange={(value) => setStatusFilter(value as "all" | SolicitacaoStatus)}
-          >
-            <SelectTrigger aria-label="Filtrar lojistas por situação">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos</SelectItem>
-              <SelectItem value="pendente">Aguardando aprovação</SelectItem>
-              <SelectItem value="aprovado">Aprovados</SelectItem>
-              <SelectItem value="bloqueado">Bloqueados</SelectItem>
-            </SelectContent>
-          </Select>
-        </label>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="flex flex-wrap gap-1.5"
+          role="tablist"
+          aria-label="Filtrar lojistas por situação"
+        >
+          {FILTROS.map((filtro) => {
+            const ativo = statusFilter === filtro.value;
+            return (
+              <button
+                key={filtro.value}
+                type="button"
+                role="tab"
+                aria-selected={ativo}
+                onClick={() => setStatusFilter(filtro.value)}
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition",
+                  ativo
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted/60",
+                )}
+              >
+                {filtro.label}
+                <span className={cn("rounded-full px-1.5 text-[11px] tabular-nums", ativo ? "bg-primary/15" : "bg-muted")}>
+                  {counts[filtro.value]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-        <label className="space-y-1 text-sm font-medium lg:col-span-2">
-          Buscar lojista
-          <div className="relative">
+        <div className="flex items-center gap-2">
+          <div className="relative w-full sm:w-72">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               className="pl-9"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Nome da loja, responsável, e-mail ou CNPJ"
+              placeholder="Buscar por loja, responsável, e-mail ou CNPJ"
+              aria-label="Buscar lojista"
             />
           </div>
-        </label>
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            onClick={() => void load()}
+            disabled={loading}
+            aria-label="Atualizar lista de lojistas"
+          >
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+          </Button>
+        </div>
       </div>
 
       {unavailable && (
@@ -219,69 +269,32 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
         </p>
       )}
 
-      <section className="rounded-xl border bg-card shadow-sm">
-        <div className="flex flex-col gap-2 border-b p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="font-semibold">Lojistas / Solicitações de acesso</h2>
-            <p className="text-xs text-muted-foreground">
-              {rows.length} {rows.length === 1 ? "lojista" : "lojistas"} ·{" "}
-              {pendingCount} {pendingCount === 1 ? "aguardando" : "aguardando"} aprovação
-            </p>
-          </div>
-          <Button type="button" size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-            Atualizar
-          </Button>
+      {loading && rows.length === 0 ? (
+        <div className="flex items-center gap-2 rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+          <Loader2 className="h-4 w-4 animate-spin" /> Carregando lojistas…
         </div>
-
-        {loading ? (
-          <div className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
-          </div>
-        ) : rows.length === 0 ? (
-          <p className="p-6 text-center text-sm text-muted-foreground">
-            Nenhum lojista encontrado para estes filtros.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 font-medium">Loja</th>
-                  <th className="px-4 py-2.5 font-medium">Contato</th>
-                  <th className="px-4 py-2.5 font-medium">CNPJ</th>
-                  <th className="px-4 py-2.5 font-medium">Solicitado em</th>
-                  <th className="px-4 py-2.5 font-medium">Situação</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => (
-                  <tr key={row.id} className="border-t align-top transition-colors hover:bg-muted/30">
-                    <td className="px-4 py-2.5">
-                      <p className="flex items-center gap-1.5 font-medium">
-                        <Store className="h-3.5 w-3.5 text-muted-foreground" />
-                        {row.nome_loja || "Loja sem nome"}
-                      </p>
-                      {row.razao_social && row.razao_social !== row.nome_loja && (
-                        <p className="text-xs text-muted-foreground">{row.razao_social}</p>
-                      )}
-                      {row.usuario_nome && (
-                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <UserRound className="h-3 w-3" />
-                          {row.usuario_nome}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs">
-                      <p>{row.usuario_email || "—"}</p>
-                      {row.telefone && <p className="text-muted-foreground">{row.telefone}</p>}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">{row.cnpj || "—"}</td>
-                    <td className="px-4 py-2.5 text-xs text-muted-foreground">
-                      {fmtDateTime(row.criado_em)}
-                    </td>
-                    <td className="px-4 py-2.5">
+      ) : visible.length === 0 ? (
+        <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
+          {debouncedSearch
+            ? "Nenhum lojista encontrado para esta busca."
+            : statusFilter === "pendente"
+              ? "Nenhuma solicitação aguardando aprovação."
+              : "Nenhum lojista nesta situação."}
+        </div>
+      ) : (
+        <ul className="grid gap-3">
+          {visible.map((row) => {
+            const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
+            const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
+            return (
+              <li key={row.id} className="rounded-xl border bg-card p-4 shadow-sm">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                        <Store className="h-3.5 w-3.5" />
+                      </span>
+                      <p className="truncate font-medium">{titulo}</p>
                       <span
                         className={cn(
                           "inline-flex rounded-full px-2 py-0.5 text-xs font-medium",
@@ -290,45 +303,59 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                       >
                         {SOLICITACAO_STATUS_LABEL[row.status] ?? row.status}
                       </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {row.status !== "aprovado" ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={actingId === row.id}
-                            onClick={() => void decide(row, "aprovado")}
-                          >
-                            {actingId === row.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <CheckCircle2 className="h-4 w-4" />
-                            )}
-                            Aprovar
-                          </Button>
-                        ) : null}
-                        {row.status !== "bloqueado" ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            disabled={actingId === row.id}
-                            onClick={() => void decide(row, "bloqueado")}
-                          >
-                            <Ban className="h-4 w-4" />
-                            Bloquear
-                          </Button>
-                        ) : null}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+                    </div>
+                    {subtitulo && (
+                      <p className="truncate text-xs text-muted-foreground">{subtitulo}</p>
+                    )}
+                    <dl className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-xs text-muted-foreground">
+                      {row.usuario_nome && (
+                        <div className="flex items-center gap-1.5">
+                          <UserRound className="h-3 w-3" />
+                          <dd>{row.usuario_nome}</dd>
+                        </div>
+                      )}
+                      {row.usuario_email && <div className="truncate">{row.usuario_email}</div>}
+                      {row.telefone && <div>{row.telefone}</div>}
+                      {row.cnpj && <div>CNPJ {row.cnpj}</div>}
+                      <div>Solicitado em {fmtDateTime(row.criado_em)}</div>
+                    </dl>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                    {row.status !== "aprovado" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={actingId === row.id}
+                        onClick={() => void decide(row, "aprovado")}
+                      >
+                        {actingId === row.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="h-4 w-4" />
+                        )}
+                        Aprovar
+                      </Button>
+                    ) : null}
+                    {row.status !== "bloqueado" ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        disabled={actingId === row.id}
+                        onClick={() => void decide(row, "bloqueado")}
+                      >
+                        <Ban className="h-4 w-4" />
+                        Bloquear
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

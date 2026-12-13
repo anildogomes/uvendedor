@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Store,
   ClipboardList,
-  History,
   Crop,
   Eye,
   Power,
@@ -24,8 +23,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { usePermission, PERMISSIONS } from "@/hooks/use-permission";
 import { AccessDenied } from "@/components/access-denied";
 import { SectionManager } from "@/components/section-manager";
-import { DistribuidorLojistasTable } from "@/components/distribuidor-lojistas-table";
-import { AccessRequestsLegacyTable } from "@/components/access-requests-legacy-table";
+import { LojistasTab } from "@/components/lojistas-tab";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -684,21 +682,7 @@ export function StorefrontCustomizePage({ slug, initialTab }: { slug: string; in
         <TabsContent value="lojistas" className="mt-0 space-y-5">
         {canDecideAccess && companyDbId && (
         <>
-        <SectionCard
-          icon={ClipboardList}
-          title="Lojistas / Solicitações de acesso"
-          description="Lojistas que solicitaram acesso à sua loja virtual. A aprovação libera os preços para aquele lojista — apenas nesta distribuidora."
-        >
-          <DistribuidorLojistasTable companyId={companyDbId} />
-        </SectionCard>
-
-        <SectionCard
-          icon={History}
-          title="Pedidos de acesso e histórico"
-          description="Fila legada de pedidos de acesso, com histórico de decisões e justificativa das aprovações, recusas e bloqueios."
-        >
-          <AccessRequestsLegacyTable companyId={companyDbId} />
-        </SectionCard>
+        <LojistasTab companyId={companyDbId} />
         </>
         )}
         </TabsContent>

@@ -72,12 +72,13 @@ function fmtDateTime(value: string | null): string {
  * pedido de acesso. A distribuidora usa para tirar dúvidas sobre o
  * pedido (CNPJ, dados da loja) sem precisar sair do CRM.
  */
-function whatsappLink(telefone: string | null, nome: string): string | null {
+function whatsappLink(telefone: string | null, nome: string, loja: string): string | null {
   const digitos = String(telefone ?? "").replace(/\D/g, "");
   if (!digitos) return null;
   const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
+  const nomeLoja = loja.trim() || "nossa loja virtual";
   const mensagem = encodeURIComponent(
-    `Olá, ${nome}! Aqui é da distribuidora. Recebemos o seu pedido de acesso à nossa loja virtual. Podemos falar sobre alguma dúvida?`,
+    `Olá, ${nome}! Seja bem-vindo(a) à ${nomeLoja}! Agradecemos o seu interesse em acessar a nossa loja virtual. Confirmamos o recebimento do seu pedido de acesso à loja. Podemos falar sobre alguma dúvida?`,
   );
   return `https://wa.me/${numero}?text=${mensagem}`;
 }
@@ -104,7 +105,14 @@ function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
  * acesso). Não há segunda lista de histórico: ela repetia as mesmas
  * pessoas da fila atual.
  */
-export function DistribuidorLojistasTable({ companyId }: { companyId: string }) {
+export function DistribuidorLojistasTable({
+  companyId,
+  lojaNome = "",
+}: {
+  companyId: string;
+  /** Nome da loja virtual escolhida pela distribuidora, usado na mensagem. */
+  lojaNome?: string;
+}) {
   const [rows, setRows] = useState<SolicitacaoUnificadaRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<FiltroStatus>("pendente");
   const [search, setSearch] = useState("");
@@ -423,7 +431,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
             const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
             const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
             const contatoNome = row.usuario_nome || titulo;
-            const linkWhatsapp = whatsappLink(row.telefone, contatoNome);
+            const linkWhatsapp = whatsappLink(row.telefone, contatoNome, lojaNome);
             return (
               <li key={row.id} className="rounded-xl border bg-card p-4 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -466,7 +474,7 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                           href={linkWhatsapp}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Falar com ${contatoNome} no WhatsApp`}
+                          title={`Enviar boas-vindas para ${contatoNome} no WhatsApp`}
                         >
                           <MessageCircle className="h-4 w-4" />
                           WhatsApp

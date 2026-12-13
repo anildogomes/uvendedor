@@ -12,7 +12,14 @@ import { DistribuidorLojistasTable } from "@/components/distribuidor-lojistas-ta
  * O histórico continua registrado no banco e nos logs; aqui o gestor vê
  * apenas a fila atual com a decisão pendente.
  */
-export function LojistasTab({ companyId }: { companyId: string }) {
+export function LojistasTab({
+  companyId,
+  lojaNome = "",
+}: {
+  companyId: string;
+  /** Nome da loja virtual escolhida pela distribuidora. */
+  lojaNome?: string;
+}) {
   return (
     <div className="space-y-5">
       <section className="rounded-xl border bg-card p-5 shadow-sm">
@@ -29,7 +36,7 @@ export function LojistasTab({ companyId }: { companyId: string }) {
           </div>
         </div>
 
-        <DistribuidorLojistasTable companyId={companyId} />
+        <DistribuidorLojistasTable companyId={companyId} lojaNome={lojaNome} />
       </section>
     </div>
   );

@@ -32,7 +32,7 @@ function DashboardDispatcher() {
   if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
   }
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session) return <Navigate to="/login" replace />;
 
   // Falha ao carregar o perfil/empresas: mostra o erro real em vez de ficar
   // em "Carregando perfil..." indefinidamente.
@@ -81,6 +81,11 @@ function DashboardDispatcher() {
   }
 
   if (memberships.length === 0) {
+    // Aguarda a checagem de vínculo: sem ela, um lojista seria manda(o) para
+    // o onboarding (criando uma empresa por engano) antes de sabermos.
+    if (isLojista === null) {
+      return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
+    }
     // Lojista da loja virtual: não é distribuidor/colaborador — o painel do
     // CRM não se aplica a ele (antes ele caía no onboarding e criava uma
     // empresa por engano).

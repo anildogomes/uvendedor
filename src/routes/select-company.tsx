@@ -13,7 +13,7 @@ function SelectCompanyPage() {
   const navigate = useNavigate();
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session) return <Navigate to="/login" replace />;
   if (memberships.length === 0) return <Navigate to="/onboarding" replace />;
 
   const pick = (companyId: string, slug: string) => {

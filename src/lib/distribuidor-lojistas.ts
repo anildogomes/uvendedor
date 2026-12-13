@@ -30,6 +30,8 @@ export type DistribuidorLojistaRow = {
   id: string;
   usuario_id: string;
   nome_loja: string | null;
+  razao_social?: string | null;
+  nome_fantasia?: string | null;
   cnpj: string | null;
   telefone: string | null;
   status: LojistaVinculoStatus;
@@ -164,6 +166,84 @@ export async function solicitarLojistaVinculo(
 }
 
 /**
+ * Registra o vínculo do lojista com a distribuidora carregando também a
+ * razão social e o nome fantasia.
+ *
+ * Usa a RPC `loja_solicitar_vinculo_detalhado`; se ela não existir no banco
+ * (migration ausente), cai para `loja_solicitar_vinculo`.
+ */
+export async function solicitarLojistaVinculoDetalhado(
+  client: RpcClient,
+  args: {
+    distribuidorId: string;
+    nomeLoja: string;
+    razaoSocial: string;
+    nomeFantasia: string;
+    cnpj: string;
+    telefone: string;
+  },
+): Promise<SolicitarVinculoResult> {
+  try {
+    const { data, error } = await rpc(client, "loja_solicitar_vinculo_detalhado", {
+      p_distribuidor_id: args.distribuidorId,
+      p_nome_loja: args.nomeLoja,
+      p_razao_social: args.razaoSocial,
+      p_nome_fantasia: args.nomeFantasia,
+      p_cnpj: args.cnpj,
+      p_telefone: args.telefone,
+    });
+    if (error) {
+      if (isMissingRpc(error)) {
+        return solicitarLojistaVinculo(client, {
+          distribuidorId: args.distribuidorId,
+          nomeLoja: args.nomeLoja,
+          cnpj: args.cnpj,
+          telefone: args.telefone,
+        });
+      }
+      return { ok: false, mensagem: error.message ?? "Não foi possível enviar o pedido de acesso." };
+    }
+    const row = (Array.isArray(data) ? data[0] : data) as
+      | { status?: string; criado?: boolean }
+      | null;
+    const status = row?.status;
+    return {
+      ok: true,
+      status: isStatus(status) ? status : "pendente",
+      criado: Boolean(row?.criado),
+    };
+  } catch {
+    return {
+      ok: false,
+      mensagem: "Não foi possível enviar o pedido de acesso agora. Tente novamente em instantes.",
+    };
+  }
+}
+
+/**
+ * O CNPJ já está cadastrado como lojista no sistema?
+ *
+ * Quando é `true`, a conta de usuário provavelmente já existe: o modal
+ * deve tentar entrar com a conta informada em vez de criar uma duplicada.
+ */
+export async function cnpjJaCadastrado(
+  client: RpcClient,
+  cnpj: string,
+): Promise<boolean> {
+  const digits = cnpjDigits(cnpj);
+  if (!digits) return false;
+  try {
+    const { data, error } = await rpc(client, "loja_cnpj_ja_cadastrado", {
+      p_cnpj: digits,
+    });
+    if (error) return false;
+    return data === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * O usuário autenticado é um LOJISTA vinculado (em qualquer distribuidora)?
  * Usado na guarda de rotas do CRM: lojista sem vínculo de equipe não entra
  * no painel da distribuidora.
@@ -184,11 +264,20 @@ export async function listarDistribuidorLojistas(
   args: { distribuidorId: string; status?: LojistaVinculoStatus | null; busca?: string | null },
 ): Promise<{ rows: DistribuidorLojistaRow[]; total: number; indisponivel: boolean }> {
   try {
-    const { data, error } = await rpc(client, "loja_listar_lojistas", {
+    // RPC completa (razão social + nome de fantasia); cai para a anterior
+    // quando a migration ainda não foi aplicada.
+    let { data, error } = await rpc(client, "loja_listar_lojistas_detalhado", {
       p_distribuidor_id: args.distribuidorId,
       p_status: args.status ?? null,
       p_busca: args.busca ?? null,
     });
+    if (error && isMissingRpc(error)) {
+      ({ data, error } = await rpc(client, "loja_listar_lojistas", {
+        p_distribuidor_id: args.distribuidorId,
+        p_status: args.status ?? null,
+        p_busca: args.busca ?? null,
+      }));
+    }
     if (error) {
       return {
         rows: [],

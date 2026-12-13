@@ -19,7 +19,7 @@ export function ProtectedRoute({ children, roles }: Props) {
     if (loading) return;
 
     if (!session) {
-      navigate({ to: "/auth", replace: true });
+      navigate({ to: "/login", replace: true });
       return;
     }
 

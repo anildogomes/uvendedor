@@ -98,7 +98,7 @@ function AppLayout() {
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
   if (!session) {
     if (isLoggingOut()) return null;
-    return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
+    return <Navigate to="/login" search={{ redirect: pathname }} replace />;
   }
   // Conta suspensa pelo administrador do SaaS: o acesso ao app é negado.
   if (profile?.suspended) {

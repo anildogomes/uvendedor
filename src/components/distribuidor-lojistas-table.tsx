@@ -182,6 +182,9 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
                         <Store className="h-3.5 w-3.5 text-muted-foreground" />
                         {row.nome_loja || "Loja sem nome"}
                       </p>
+                      {row.razao_social && row.razao_social !== row.nome_loja && (
+                        <p className="text-xs text-muted-foreground">{row.razao_social}</p>
+                      )}
                       {row.usuario_nome && (
                         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                           <UserRound className="h-3 w-3" />

@@ -614,7 +614,7 @@ function DangerZone() {
       await runDelete();
       await supabase.auth.signOut();
       toast.success("Conta excluída.");
-      navigate({ to: "/auth", replace: true });
+      navigate({ to: "/login", replace: true });
     } catch (err) { toast.error(err instanceof Error ? err.message : "Falha ao excluir conta"); setBusy(false); }
   }
 

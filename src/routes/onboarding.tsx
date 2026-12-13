@@ -52,7 +52,7 @@ function OnboardingPage() {
   const [busy, setBusy] = useState(false);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
-  if (!session) return <Navigate to="/auth" replace />;
+  if (!session) return <Navigate to="/login" replace />;
 
   const taxIdDigits = onlyDigits(taxId);
   const taxOk = entityType === "PF" ? taxIdDigits.length === 11 : taxIdDigits.length === 14;

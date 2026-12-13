@@ -14,6 +14,7 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MeusPedidosRouteImport } from './routes/meus-pedidos'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as PortalRouteImport } from './routes/portal'
@@ -81,6 +82,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const InviteRoute = InviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MeusPedidosRoute = MeusPedidosRouteImport.update({
@@ -312,6 +318,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
+  '/login': typeof LoginRoute
   '/meus-pedidos': typeof MeusPedidosRoute
   '/onboarding': typeof OnboardingRoute
   '/portal': typeof PortalRouteWithChildren
@@ -362,6 +369,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
+  '/login': typeof LoginRoute
   '/meus-pedidos': typeof MeusPedidosRoute
   '/onboarding': typeof OnboardingRoute
   '/select-company': typeof SelectCompanyRoute
@@ -412,6 +420,7 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/dashboard': typeof DashboardRoute
   '/invite': typeof InviteRoute
+  '/login': typeof LoginRoute
   '/meus-pedidos': typeof MeusPedidosRoute
   '/onboarding': typeof OnboardingRoute
   '/portal': typeof PortalRouteWithChildren
@@ -464,6 +473,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite'
+    | '/login'
     | '/meus-pedidos'
     | '/onboarding'
     | '/portal'
@@ -514,6 +524,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite'
+    | '/login'
     | '/meus-pedidos'
     | '/onboarding'
     | '/select-company'
@@ -563,6 +574,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/dashboard'
     | '/invite'
+    | '/login'
     | '/meus-pedidos'
     | '/onboarding'
     | '/portal'
@@ -614,6 +626,7 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   DashboardRoute: typeof DashboardRoute
   InviteRoute: typeof InviteRoute
+  LoginRoute: typeof LoginRoute
   MeusPedidosRoute: typeof MeusPedidosRoute
   OnboardingRoute: typeof OnboardingRoute
   PortalRoute: typeof PortalRouteWithChildren
@@ -659,6 +672,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/meus-pedidos': {
@@ -1079,6 +1099,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   DashboardRoute: DashboardRoute,
   InviteRoute: InviteRoute,
+  LoginRoute: LoginRoute,
   MeusPedidosRoute: MeusPedidosRoute,
   OnboardingRoute: OnboardingRoute,
   PortalRoute: PortalRouteWithChildren,

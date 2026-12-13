@@ -219,10 +219,10 @@ function LandingPage() {
           </div>
           <div className="mt-8 grid w-full max-w-sm grid-cols-2 gap-3">
             <Button asChild className="h-11 text-base">
-              <Link to="/auth">Entrar</Link>
+              <Link to="/login">Entrar</Link>
             </Button>
             <Button asChild variant="outline" className="h-11 text-base">
-              <Link to="/auth">Começar Grátis</Link>
+              <Link to="/login">Começar Grátis</Link>
             </Button>
           </div>
         </div>

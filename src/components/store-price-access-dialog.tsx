@@ -30,6 +30,10 @@ export type StorePriceAccessDialogProps = {
   /** Produto que originou a abertura do modal (retorno ao mesmo produto). */
   productId?: string | null;
   productName?: string | null;
+  /** Logotipo da distribuidora (white-label). */
+  logoUrl?: string | null;
+  /** Cor primária da distribuidora (white-label). */
+  primaryColor?: string | null;
   /** Status do acesso já conhecido pela página da loja. */
   accessStatus?: StoreAccessStatus | null;
   /** Chamado quando o acesso muda (para a página recarregar o catálogo). */
@@ -57,6 +61,8 @@ export function StorePriceAccessDialog({
   slug,
   productId,
   productName,
+  logoUrl,
+  primaryColor,
   accessStatus,
   onAccessChanged,
 }: StorePriceAccessDialogProps) {
@@ -336,19 +342,36 @@ export function StorePriceAccessDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] w-[94vw] overflow-y-auto p-4 sm:p-6">
+      <DialogContent
+        className="max-h-[92vh] w-[94vw] overflow-y-auto p-4 sm:p-6"
+        style={primaryColor ? { borderTop: `4px solid ${primaryColor}` } : undefined}
+      >
+        {/* Identidade da DISTRIBUIDORA (white-label): logo, nome e cor
+            primária. Nenhuma marca do uVendedor aparece aqui. */}
         <DialogHeader>
-          <DialogTitle className="text-lg sm:text-xl">Acessar preços</DialogTitle>
-          <DialogDescription className="text-sm">
-            {productName ? (
-              <>
-                Os preços de <strong className="text-foreground">{productName}</strong> nesta loja
-                ({companyName}) exigem um acesso aprovado.
-              </>
-            ) : (
-              <>Os preços desta loja ({companyName}) exigem um acesso aprovado.</>
-            )}
-          </DialogDescription>
+          <div className="flex items-center gap-3">
+            {logoUrl ? (
+              <img src={logoUrl} alt={companyName} className="h-12 w-12 shrink-0 rounded object-contain" />
+            ) : null}
+            <div className="min-w-0">
+              <DialogTitle
+                className="truncate text-lg sm:text-xl"
+                style={primaryColor ? { color: primaryColor } : undefined}
+              >
+                {companyName}
+              </DialogTitle>
+              <DialogDescription className="text-sm">
+                {productName ? (
+                  <>
+                    Os preços de <strong className="text-foreground">{productName}</strong> exigem um
+                    acesso aprovado.
+                  </>
+                ) : (
+                  "Os preços desta loja exigem um acesso aprovado."
+                )}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {signedIn === null ? (

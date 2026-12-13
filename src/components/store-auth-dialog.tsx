@@ -15,15 +15,33 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   cnpjDigits,
+  cnpjJaCadastrado,
   fetchMyLojistaVinculo,
   formatCnpj,
   formatPhone,
   isValidCnpj,
-  solicitarLojistaVinculo,
+  solicitarLojistaVinculoDetalhado,
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
 import { submitStoreAccessRequest } from "@/lib/store-access-request";
+import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { translateAuthError, useStoreSignup } from "@/hooks/use-store-signup";
+
+/**
+ * Une o status do vínculo (`distribuidor_lojistas`) com o status legado
+ * (`acessos_loja`): qualquer um dos dois caminhos de aprovação libera o
+ * preço no banco, então o modal precisa refletir a mesma verdade.
+ */
+function combineStatus(
+  vinculo: LojistaVinculoStatus | null,
+  legacy: StoreAccessStatus | null,
+): LojistaVinculoStatus | null {
+  if (vinculo === "aprovado" || legacy === "aprovado") return "aprovado";
+  if (vinculo === "bloqueado" || legacy === "bloqueado" || legacy === "recusado")
+    return "bloqueado";
+  if (vinculo === "pendente" || legacy === "pendente") return "pendente";
+  return null;
+}
 
 export type StoreAuthDialogProps = {
   open: boolean;
@@ -44,6 +62,12 @@ export type StoreAuthDialogProps = {
   productName?: string | null;
   /** Chamado quando o lojista entra e o preço deve ser reidratado na vitrine. */
   onApproved?: () => void | Promise<void>;
+  /**
+   * A loja usa PREÇOS privados (visibilidade 'privada'): além do vínculo
+   * `distribuidor_lojistas`, o pedido também entra na fila legada por CNPJ
+   * (`acessos_loja`), que é onde a distribuidora aprova esse modo.
+   */
+  legacyRequest?: boolean;
 };
 
 /**
@@ -58,9 +82,10 @@ export type StoreAuthDialogProps = {
  *    estiver `pendente`, mostra aviso amigável (sem liberar preço); se
  *    estiver `bloqueado`, orienta falar com a distribuidora; se estiver
  *    `aprovado`, fecha o modal e reidrata os preços na vitrine;
- *  - aba "Solicitar acesso": Nome do responsável, Nome da Loja, CNPJ,
- *    WhatsApp/Telefone, E-mail e Senha — cria a conta e registra o
- *    vínculo com a distribuidora em status `pendente`.
+ *  - aba "Solicitar acesso": CNPJ, Razão social, Nome de fantasia,
+ *    WhatsApp/Telefone, E-mail e Senha — cria a conta (aproveitando a conta
+ *    existente quando o CNPJ já está no sistema) e registra o vínculo com a
+ *    distribuidora em status `pendente`.
  */
 export function StoreAuthDialog({
   open,
@@ -72,6 +97,7 @@ export function StoreAuthDialog({
   initialTab = "signin",
   productName,
   onApproved,
+  legacyRequest = false,
 }: StoreAuthDialogProps) {
   const [tab, setTab] = useState<"signin" | "signup">(initialTab);
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -80,10 +106,14 @@ export function StoreAuthDialog({
   const [submitting, setSubmitting] = useState(false);
   const signup = useStoreSignup();
   const [vinculo, setVinculo] = useState<LojistaVinculoStatus | null>(null);
+  // Acesso legado (fila `acessos_loja`, por CNPJ): também libera o preço no
+  // banco. É consultado para não «esconder» um lojista já aprovado por esse
+  // caminho antigo.
+  const [legacyStatus, setLegacyStatus] = useState<StoreAccessStatus | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: "erro" | "ok" | "info"; texto: string } | null>(null);
   const [form, setForm] = useState({
-    responsavel: "",
-    loja: "",
+    razaoSocial: "",
+    nomeFantasia: "",
     cnpj: "",
     telefone: "",
     email: "",
@@ -112,19 +142,29 @@ export function StoreAuthDialog({
     };
   }, []);
 
-  // Status do vínculo do lojista com a distribuidora (lido no banco).
+  // Status do vínculo do lojista com a distribuidora (lido no banco),
+  // considerando também o acesso legado (`acessos_loja`).
   const loadVinculo = async () => {
-    const status = await fetchMyLojistaVinculo(supabase, companyId);
+    const [status, legacy] = await Promise.all([
+      fetchMyLojistaVinculo(supabase, companyId),
+      fetchMyStoreAccess(supabase, companyId),
+    ]);
     setVinculo(status);
-    return status;
+    setLegacyStatus(legacy);
+    return combineStatus(status, legacy);
   };
 
   useEffect(() => {
     if (!open || !signedIn) return;
     let cancelled = false;
     void (async () => {
-      const status = await fetchMyLojistaVinculo(supabase, companyId);
-      if (!cancelled) setVinculo(status);
+      const [status, legacy] = await Promise.all([
+        fetchMyLojistaVinculo(supabase, companyId),
+        fetchMyStoreAccess(supabase, companyId),
+      ]);
+      if (cancelled) return;
+      setVinculo(status);
+      setLegacyStatus(legacy);
     })();
     return () => {
       cancelled = true;
@@ -189,42 +229,72 @@ export function StoreAuthDialog({
       setFeedback({ tipo: "erro", texto: "Informe um CNPJ válido." });
       return;
     }
-    if (!form.responsavel.trim() || !form.loja.trim()) {
-      setFeedback({ tipo: "erro", texto: "Preencha o nome do responsável e o nome da loja." });
+    if (!form.razaoSocial.trim() || !form.nomeFantasia.trim()) {
+      setFeedback({ tipo: "erro", texto: "Preencha a razão social e o nome de fantasia." });
+      return;
+    }
+    if (!form.email.trim() || !form.senha) {
+      setFeedback({ tipo: "erro", texto: "Informe o e-mail e a senha da conta." });
       return;
     }
 
     setSubmitting(true);
     try {
+      const cnpj = cnpjDigits(form.cnpj);
+      const email = form.email.trim();
+
       // 1) Garante a conta de usuário (idempotente).
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData?.session) {
-        const result = await signup({
-          email: form.email.trim(),
-          password: form.senha,
-          name: form.responsavel.trim(),
-        });
-        if (!result.ok) {
-          setSubmitting(false);
-          setFeedback({ tipo: "erro", texto: result.mensagem });
-          return;
-        }
-        if (!result.session) {
-          setSubmitting(false);
-          setFeedback({
-            tipo: "ok",
-            texto:
-              "Conta criada! Confirme o e-mail que enviamos e volte a esta loja para concluir o pedido de acesso.",
+        // CNPJ já cadastrado no sistema: reaproveita a conta existente em
+        // vez de criar uma duplicada (o usuário já é cliente de alguma
+        // distribuidora e só precisa deste novo vínculo).
+        const jaExiste = await cnpjJaCadastrado(supabase, cnpj);
+        if (jaExiste) {
+          const { error: signInError } = await supabase.auth.signInWithPassword({
+            email,
+            password: form.senha,
           });
-          return;
+          if (signInError) {
+            setSubmitting(false);
+            setFeedback({
+              tipo: "erro",
+              texto:
+                "Este CNPJ já está cadastrado no sistema. Entre com a sua conta existente na aba “Já sou cliente” e depois solicite o acesso a esta loja.",
+            });
+            setTab("signin");
+            return;
+          }
+        } else {
+          const result = await signup({
+            email,
+            password: form.senha,
+            name: form.razaoSocial.trim(),
+          });
+          if (!result.ok) {
+            setSubmitting(false);
+            setFeedback({ tipo: "erro", texto: result.mensagem });
+            return;
+          }
+          if (!result.session) {
+            setSubmitting(false);
+            setFeedback({
+              tipo: "ok",
+              texto:
+                "Conta criada! Confirme o e-mail que enviamos e volte a esta loja para concluir o pedido de acesso.",
+            });
+            return;
+          }
         }
       }
 
       // 2) Registra o vínculo com a distribuidora (status `pendente`).
-      const outcome = await solicitarLojistaVinculo(supabase, {
+      const outcome = await solicitarLojistaVinculoDetalhado(supabase, {
         distribuidorId: companyId,
-        nomeLoja: form.loja.trim(),
-        cnpj: cnpjDigits(form.cnpj),
+        nomeLoja: form.nomeFantasia.trim(),
+        razaoSocial: form.razaoSocial.trim(),
+        nomeFantasia: form.nomeFantasia.trim(),
+        cnpj,
         telefone: form.telefone.replace(/\D/g, ""),
       });
       setSubmitting(false);
@@ -235,8 +305,8 @@ export function StoreAuthDialog({
           const fallback = await submitStoreAccessRequest(supabase, {
             companyId,
             cnpj: form.cnpj,
-            razaoSocial: form.loja.trim(),
-            nomeContato: form.responsavel.trim(),
+            razaoSocial: form.razaoSocial.trim(),
+            nomeContato: form.nomeFantasia.trim(),
             email: form.email.trim(),
             telefone: form.telefone.trim(),
           });
@@ -257,6 +327,18 @@ export function StoreAuthDialog({
         return;
       }
       setVinculo("pendente");
+      // Loja com PREÇOS privados: entra também na fila legada por CNPJ
+      // (`acessos_loja`), que é a fila de aprovação desse modo no CRM.
+      if (legacyRequest) {
+        await submitStoreAccessRequest(supabase, {
+          companyId,
+          cnpj: form.cnpj,
+          razaoSocial: form.razaoSocial.trim(),
+          nomeContato: form.nomeFantasia.trim(),
+          email: form.email.trim(),
+          telefone: form.telefone.trim(),
+        });
+      }
       setFeedback({
         tipo: "ok",
         texto:
@@ -329,7 +411,8 @@ export function StoreAuthDialog({
   ) : null;
 
   const statusPanel = () => {
-    if (vinculo === "aprovado") {
+    const status = combineStatus(vinculo, legacyStatus);
+    if (status === "aprovado") {
       return (
         <div className="space-y-3 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-700">
@@ -346,7 +429,7 @@ export function StoreAuthDialog({
         </div>
       );
     }
-    if (vinculo === "bloqueado") {
+    if (status === "bloqueado") {
       return (
         <div className="space-y-3 text-center">
           <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-destructive/10 text-destructive">
@@ -407,7 +490,7 @@ export function StoreAuthDialog({
           <Tabs value={tab} onValueChange={(value) => setTab(value as "signin" | "signup")}>
             <TabsList className="grid w-full grid-cols-2">
               <TabsTrigger value="signin">Já sou cliente</TabsTrigger>
-              <TabsTrigger value="signup">Solicitar acesso</TabsTrigger>
+              <TabsTrigger value="signup">Ainda não sou cliente</TabsTrigger>
             </TabsList>
 
             <TabsContent value="signin" className="mt-4 space-y-3">
@@ -466,14 +549,19 @@ export function StoreAuthDialog({
                   Preencha os dados abaixo. A {companyName} analisa o pedido e, assim que aprovar o
                   seu acesso, os preços aparecem nesta mesma página.
                 </p>
-                {field(
-                  "store-auth-responsavel",
-                  "Nome do responsável",
-                  "responsavel",
-                  "Quem responde pelo cadastro",
-                )}
-                {field("store-auth-loja", "Nome da loja", "loja", "Sua loja")}
                 {field("store-auth-cnpj", "CNPJ", "cnpj", "00.000.000/0000-00", "text", "text", "off")}
+                {field(
+                  "store-auth-razao-social",
+                  "Razão social",
+                  "razaoSocial",
+                  "Razão social da empresa",
+                )}
+                {field(
+                  "store-auth-nome-fantasia",
+                  "Nome de fantasia",
+                  "nomeFantasia",
+                  "Como a sua loja aparece na vitrine",
+                )}
                 {field(
                   "store-auth-telefone",
                   "WhatsApp / Telefone",

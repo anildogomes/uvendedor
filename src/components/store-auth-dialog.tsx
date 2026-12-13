@@ -203,7 +203,7 @@ export function StoreAuthDialog({
         tipo: "erro",
         texto:
           texto === "Não foi possível concluir agora. Tente novamente em instantes."
-            ? "Não foi possível entrar com esses dados. Confira o e-mail e a senha — ou use a aba “Ainda não sou cliente” para enviar a solicitação de acesso (o pedido é registrado mesmo sem o login)."
+            ? "Não foi possível entrar com esses dados. Se você ainda não tem conta nesta loja, volte à aba “Ainda não sou cliente” e envie o pedido: a solicitação de acesso fica registrada na distribuidora mesmo sem o login."
             : texto,
       });
       return;
@@ -314,9 +314,19 @@ export function StoreAuthDialog({
    */
   const registrarPedidoComDados = async (): Promise<boolean> => {
     const email = form.email.trim();
-    if (!email || !isValidCnpj(form.cnpj)) return false;
+    // O CNPJ pode ter sido digitado na aba de cadastro (ou numa visita
+    // anterior ao diálogo): usamos o rascunho salvo para que o pedido
+    // NUNCA se perca por falta do CNPJ no formulário.
+    const cnpjSalvo = (() => {
+      try {
+        return window.localStorage.getItem("uvendedor:lojista:cnpj") ?? "";
+      } catch {
+        return "";
+      }
+    })();
+    const cnpj = cnpjDigits(form.cnpj) || cnpjDigits(cnpjSalvo);
+    if (!email || !isValidCnpj(cnpj)) return false;
 
-    const cnpj = cnpjDigits(form.cnpj);
     const razaoSocial = form.razaoSocial.trim() || form.nomeFantasia.trim() || email;
     const nomeFantasia = form.nomeFantasia.trim() || razaoSocial;
 
@@ -373,6 +383,13 @@ export function StoreAuthDialog({
     setSubmitting(true);
     try {
       const cnpj = cnpjDigits(form.cnpj);
+      // Guarda o CNPJ digitado pelo lojista: ao voltar pela aba "Já sou
+      // cliente", o pedido é registrado mesmo sem repetir o CNPJ.
+      try {
+        window.localStorage.setItem("uvendedor:lojista:cnpj", form.cnpj);
+      } catch {
+        /* armazenamento indisponível: o fluxo segue normalmente */
+      }
       const email = form.email.trim();
       const razaoSocial = form.razaoSocial.trim();
       const nomeFantasia = form.nomeFantasia.trim();

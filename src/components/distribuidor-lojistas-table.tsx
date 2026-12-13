@@ -20,7 +20,7 @@ import {
   type DistribuidorLojistaRow,
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
-import { listarPedidosAcessoServer } from "@/lib/lojistas-queue.functions";
+import { listarPedidosAcessoServer, decidirPedidoAcessoServer } from "@/lib/lojistas-queue.functions";
 import {
   decidirSolicitacao,
   listarSolicitacoesUnificadas,
@@ -137,19 +137,19 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
         distribuidorId: companyId,
       });
     }
-    const diretos: SolicitacaoUnificadaRow[] = direto.rows.map(
-      (row: DistribuidorLojistaRow) => ({
+    const diretos: SolicitacaoUnificadaRow[] = (direto.rows as any[]).map(
+      (row: any) => ({
         id: row.id,
-        origem: "vinculo" as SolicitacaoOrigem,
-        usuario_id: row.usuario_id,
+        origem: (row.origem ?? "vinculo") as SolicitacaoOrigem,
+        usuario_id: row.usuario_id ?? "",
         nome_loja: row.nome_loja,
         razao_social: row.razao_social ?? null,
         nome_fantasia: row.nome_fantasia ?? null,
         cnpj: row.cnpj,
         telefone: row.telefone,
         status: row.status,
-        status_bruto: row.status,
-        criado_em: row.created_at,
+        status_bruto: row.status ?? row.status_bruto,
+        criado_em: row.criado_em ?? row.created_at,
         usuario_nome: row.usuario_nome,
         usuario_email: row.usuario_email,
         total_count: 0,
@@ -256,15 +256,39 @@ export function DistribuidorLojistasTable({ companyId }: { companyId: string }) 
 
   const decide = async (row: SolicitacaoUnificadaRow, status: SolicitacaoStatus) => {
     setActingId(row.id);
-    const result = await decidirSolicitacao(supabase, {
-      id: row.id,
-      origem: row.origem,
-      status,
-    });
-    setActingId(null);
-    if (!result.ok) {
-      toast.error(result.mensagem ?? "Não foi possível registrar a decisão.");
-      return;
+    // 1) Decisão pelo SERVIDOR (grava direto na tabela): é o caminho que
+    //    funciona mesmo sem a RPC `loja_decidir_solicitacao` — antes o
+    //    clique em "Autorizar" não registrava nada e o pedido continuava
+    //    na fila.
+    let registrado = false;
+    try {
+      const resultado = await decidirPedidoAcessoServer({
+        data: {
+          companyId,
+          id: row.id,
+          origem: row.origem,
+          status,
+        },
+      });
+      registrado = Boolean(resultado?.ok);
+    } catch (e) {
+      console.error("[crm] decisão do pedido (servidor):", e);
+    }
+    // 2) Reserva: a RPC (quando existe) propaga a decisão para as duas
+    //    tabelas.
+    if (!registrado) {
+      const result = await decidirSolicitacao(supabase, {
+        id: row.id,
+        origem: row.origem,
+        status,
+      });
+      setActingId(null);
+      if (!result.ok) {
+        toast.error(result.mensagem ?? "Não foi possível registrar a decisão.");
+        return;
+      }
+    } else {
+      setActingId(null);
     }
     const nome = row.nome_loja || row.usuario_nome || "o lojista";
     toast.success(

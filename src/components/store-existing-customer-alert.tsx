@@ -1,38 +1,58 @@
-import { CheckCircle2, ShieldAlert } from "lucide-react";
-import type { StoreCustomerHit } from "@/lib/store-customer-lookup";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
-export type StoreExistingCustomerAlertProps = {
-  /** Cliente já cadastrado na distribuidora (mesmo CNPJ/CPF). */
-  customer: StoreCustomerHit;
-};
+export interface StoreExistingCustomerAlertProps {
+  /** Nome do cliente já cadastrado na distribuidora (razão social). */
+  nome?: string | null;
+  /** E-mail já cadastrado (opcional, apenas informativo). */
+  email?: string | null;
+  /** Documento (CNPJ/CPF) que originou a busca, apenas informativo. */
+  documento?: string | null;
+  /** Mensagem de erro na busca do cadastro (opcional). */
+  erro?: string | null;
+}
 
 /**
- * Aviso exibido no pedido de acesso da loja virtual quando o CNPJ/CPF
- * digitado JÁ está cadastrado como cliente da distribuidora.
- *
- * Nesse caso o lojista não precisa preencher os dados da empresa: basta
- * registrar a senha da conta para concluir o pedido.
+ * Aviso mostrado no pedido de acesso da loja virtual quando o CNPJ/CPF
+ * informado JÁ tem cadastro de cliente na distribuidora: nesse caso o
+ * lojista não precisa solicitar a análise comercial — basta registrar
+ * a senha para solicitar o acesso à loja.
  */
-export function StoreExistingCustomerAlert({ customer }: StoreExistingCustomerAlertProps) {
+export function StoreExistingCustomerAlert({
+  nome,
+  email,
+  documento,
+  erro,
+}: StoreExistingCustomerAlertProps) {
+  if (erro) {
+    return (
+      <div
+        role="alert"
+        className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+      >
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <span>{erro}</span>
+      </div>
+    );
+  }
+
   return (
     <div
-      role="status"
-      className="flex items-start gap-2 rounded-lg border border-[#B7E4C7] bg-[#E8F8EE] p-3 text-sm text-[#0F6B37]"
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-900"
     >
       <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="space-y-1">
-        <p className="font-semibold">Você já possui cadastro nesta distribuidora.</p>
-        <p className="text-[#0F6B37]/90">
-          Encontramos o cliente <strong>{customer.nome || "cadastrado"}</strong> com este CNPJ/CPF.
-          Você só precisa registrar a senha da sua conta para concluir o pedido de acesso.
+        <p className="font-medium">
+          Você já possui cadastro nesta distribuidora
+          {nome ? ` (${nome})` : ""}
+          {documento ? ` — ${documento}` : ""}.
         </p>
-        {customer.email ? (
-          <p className="flex items-center gap-1 text-xs text-[#0F6B37]/80">
-            <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
-            E-mail no cadastro: {customer.email}
-            {customer.telefone ? ` · Telefone: ${customer.telefone}` : ""}
-          </p>
-        ) : null}
+        <p>
+          Por isso não é preciso solicitar uma nova análise comercial: basta
+          registrar a sua senha para solicitar o acesso a esta loja. Os dados
+          do seu cadastro já foram preenchidos abaixo
+          {email ? ` (${email})` : ""}.
+        </p>
       </div>
     </div>
   );

@@ -75,7 +75,7 @@ function fmtDateTime(value: string | null): string {
 function whatsappLink(telefone: string | null, nome: string): string | null {
   const digitos = String(telefone ?? "").replace(/\D/g, "");
   if (!digitos) return null;
-  const numero = digits.length <= 11 ? `55${digitos}` : digitos;
+  const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
   const mensagem = encodeURIComponent(
     `Olá, ${nome}! Aqui é da distribuidora. Recebemos o seu pedido de acesso à nossa loja virtual. Podemos falar sobre alguma dúvida?`,
   );

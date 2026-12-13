@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Shield, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Sparkles, ImagePlus, FileText, ExternalLink, Link2, QrCode, Download,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Sparkles, ImagePlus, FileText, ExternalLink, Link2, QrCode, Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -100,6 +100,22 @@ function AppLayout() {
     if (isLoggingOut()) return null;
     return <Navigate to="/auth" search={{ redirect: pathname }} replace />;
   }
+  // Conta suspensa pelo administrador do SaaS: o acesso ao app é negado.
+  if (profile?.suspended) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-xl font-semibold">Acesso suspenso</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          O acesso desta conta foi suspenso pelo administrador da plataforma. Entre em contato com o suporte para reativar.
+        </p>
+      </div>
+    );
+  }
+  // O administrador do SaaS não opera o CRM de distribuidora: ele é
+  // direcionado ao console de gestão de contas dos clientes.
+  if (profile?.role === "admin") {
+    return <Navigate to="/admin" replace />;
+  }
   if (memberships.length === 0) {
     if (isLojista === null) {
       return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando...</div>;
@@ -126,7 +142,7 @@ function AppLayout() {
       </div>
     );
   }
-  if (company.access_blocked && profile?.role !== "admin") {
+  if (company.access_blocked) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
         <h1 className="text-xl font-semibold">Acesso suspenso</h1>
@@ -208,9 +224,9 @@ function AppLayout() {
     ] : []),
   ];
 
-  const extraItems = [
-    ...(profile?.role === "admin" ? [{ to: "/admin", label: "Admin", icon: Shield, params: {} as Record<string, string> }] : []),
-  ];
+  // O administrador do SaaS é direcionado ao console /admin antes deste layout,
+  // portanto o CRM de distribuidora não exibe itens administrativos.
+  const extraItems: Array<{ to: string; label: string; icon: typeof Search; params: Record<string, string> }> = [];
 
   // A seção "Vendas" do CRM inclui pedidos, clientes, agendamentos e lixeira.
   const salesSectionPaths = ["/orders", "/customers", "/atendimentos", "/lixeira"];

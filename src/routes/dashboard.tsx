@@ -61,6 +61,25 @@ function DashboardDispatcher() {
     return <div className="flex min-h-screen items-center justify-center text-muted-foreground">Carregando perfil...</div>;
   }
 
+  // Conta suspensa pelo administrador do SaaS: o acesso ao app é negado.
+  if (profile.suspended) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <h1 className="text-xl font-semibold">Acesso suspenso</h1>
+        <p className="max-w-md text-sm text-muted-foreground">
+          O acesso desta conta foi suspenso pelo administrador da plataforma. Entre em contato com o suporte para reativar.
+        </p>
+        <Button variant="outline" onClick={() => void signOut()}>Sair</Button>
+      </div>
+    );
+  }
+
+  // O administrador do SaaS não usa o CRM de distribuidora: o acesso dele é o
+  // console de gestão de contas dos clientes.
+  if (profile.role === "admin") {
+    return <Navigate to="/admin" replace />;
+  }
+
   if (memberships.length === 0) {
     // Lojista da loja virtual: não é distribuidor/colaborador — o painel do
     // CRM não se aplica a ele (antes ele caía no onboarding e criava uma

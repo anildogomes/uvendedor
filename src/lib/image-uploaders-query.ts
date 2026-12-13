@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { fetchImageUploadEvents } from "@/lib/image-uploaders.functions";
 import type { ImageUploadEvent } from "@/lib/image-uploader-stats";
 
 export type ImageUploadPeriod = "today" | "yesterday" | "7d" | "30d";
@@ -20,7 +20,7 @@ export function imageUploadersQueryOptions(companyId: string | null, period: Ima
     queryKey: ["image-uploaders", companyId, period],
     enabled: Boolean(companyId),
     staleTime: 0,
-    // Poll the membership-checked RPC: audit-log subscriptions exclude sellers.
+    // Poll the membership-checked server function: audit-log subscriptions exclude sellers.
     // Hidden tabs pause polling and refresh immediately when the user returns.
     refetchInterval: 10_000,
     refetchIntervalInBackground: false,
@@ -31,18 +31,16 @@ export function imageUploadersQueryOptions(companyId: string | null, period: Ima
       if (!companyId) return [];
       // Recalculate on every fetch, including when an open dashboard crosses midnight.
       const { from, to } = range(period);
-      const events: ImageUploadEvent[] = [];
-      const pageSize = 1000;
-      // PostgREST caps RPC responses too; a SQL LIMIT alone cannot fetch all rows.
-      for (let offset = 0; ; offset += pageSize) {
-        const { data, error } = await supabase.rpc("company_image_uploads", {
-          _company: companyId, _from: from.toISOString(), _to: to.toISOString(),
-        }).range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        const rows = data ?? [];
-        events.push(...rows);
-        if (rows.length < pageSize) return events;
-      }
+      // A regra "conta apenas a primeira imagem de cada produto" é aplicada no
+      // servidor: reenviar/trocar a imagem de um produto que já tinha imagem
+      // não entra na contagem.
+      const response = (await fetchImageUploadEvents({
+        data: { companyId, from: from.toISOString(), to: to.toISOString() },
+      })) as unknown;
+      const rows = Array.isArray(response)
+        ? (response as ImageUploadEvent[])
+        : ((response as { data?: ImageUploadEvent[] })?.data ?? []);
+      return rows;
     },
   });
 }

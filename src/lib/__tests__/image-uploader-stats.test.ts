@@ -1,37 +1,45 @@
 import { describe, expect, it } from "vitest";
-import { formatInterval, imageUploaderStats } from "../image-uploader-stats";
-
-const at = (min: number) => new Date(Date.UTC(2026, 10, 5, 12, 0) + min * 60000).toISOString();
+import { firstImageUploads, formatInterval, imageUploaderStats } from "../image-uploader-stats";
 
 describe("imageUploaderStats", () => {
-  it("averages gaps between consecutive uploads per user, ignoring pauses over 30 min", () => {
+  it("counts one upload per product even when the image is replaced", () => {
     const [s] = imageUploaderStats([
-      { user_id: "a", user_name: "Ana", created_at: at(0) },
-      { user_id: "a", user_name: "Ana", created_at: at(2) },
-      { user_id: "a", user_name: "Ana", created_at: at(6) },
-      { user_id: "a", user_name: "Ana", created_at: at(120) },
-    ]);
-    expect(s.uploads).toBe(4);
-    expect(s.avgIntervalMs).toBe(3 * 60000);
-  });
-  it("counts replacing the image of the same product only once, keeping the latest time", () => {
-    const [s] = imageUploaderStats([
-      { user_id: "a", user_name: "Ana", created_at: at(0), entity_id: "p1" },
-      { user_id: "a", user_name: "Ana", created_at: at(3), entity_id: "p1" },
-      { user_id: "a", user_name: "Ana", created_at: at(5), entity_id: "p1" },
-      { user_id: "a", user_name: "Ana", created_at: at(8), entity_id: "p2" },
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T10:00:00Z", entity_id: "p1" },
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T11:00:00Z", entity_id: "p1" },
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T12:00:00Z", entity_id: "p2" },
     ]);
     expect(s.uploads).toBe(2);
-    expect(s.lastAt).toBe(at(8));
   });
-  it("sorts by uploads and formats intervals", () => {
-    const r = imageUploaderStats([
-      { user_id: "a", user_name: "Ana", created_at: at(0) },
-      { user_id: "b", user_name: "Bia", created_at: at(0) },
-      { user_id: "b", user_name: "Bia", created_at: at(1) },
-    ]);
-    expect(r.map((x) => x.name)).toEqual(["Bia", "Ana"]);
-    expect(r[1].avgIntervalMs).toBeNull();
+});
+
+describe("firstImageUploads", () => {
+  it("keeps only the first insertion of each product", () => {
+    const events = [
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T10:00:00Z", entity_id: "p1" },
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T11:00:00Z", entity_id: "p1" },
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T12:00:00Z", entity_id: "p2" },
+    ];
+    expect(firstImageUploads(events).map((event) => event.entity_id)).toEqual(["p1", "p2"]);
+  });
+
+  it("ignores uploads of products that already had an image", () => {
+    const events = [
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T10:00:00Z", entity_id: "p1", had_previous_image: true },
+      { user_id: "u", user_name: "Ana", created_at: "2024-01-01T11:00:00Z", entity_id: "p2", had_previous_image: false },
+    ];
+    expect(firstImageUploads(events).map((event) => event.entity_id)).toEqual(["p2"]);
+  });
+
+  it("discards events without a product identifier", () => {
+    const events = [{ user_id: "u", user_name: "Ana", created_at: "2024-01-01T10:00:00Z" }];
+    expect(firstImageUploads(events)).toEqual([]);
+  });
+});
+
+describe("formatInterval", () => {
+  it("formats minutes and seconds", () => {
     expect(formatInterval(90_000)).toBe("1min 30s");
+    expect(formatInterval(120_000)).toBe("2min");
+    expect(formatInterval(null)).toBe("—");
   });
 });

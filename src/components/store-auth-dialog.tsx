@@ -1175,7 +1175,6 @@ export function StoreAuthDialog({
                     </Button>
                 </form>
               ) : null}
-              </div>
           </div>
         )}
       </DialogContent>

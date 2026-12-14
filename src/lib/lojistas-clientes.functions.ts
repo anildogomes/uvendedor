@@ -42,6 +42,8 @@ const editarSchema = z.object({
   origem: z.enum(["vinculo", "cnpj"]),
   status: z.enum(["pendente", "aprovado", "bloqueado"]).optional(),
   dados: dadosSchema.optional(),
+  /** Usuário (auth) do lojista, quando o pedido veio pelo vínculo. */
+  usuarioId: z.string().trim().optional(),
 });
 
 function digitos(valor?: string | null): string {
@@ -109,70 +111,124 @@ function isMissingRelation(erro: { message?: string; code?: string }): boolean {
   );
 }
 
+/** Colunas onde o documento (CPF/CNPJ) pode estar gravado. */
+const COLUNAS_DOCUMENTO = [
+  "cnpj",
+  "cnpj_cpf",
+  "cnpjcpf",
+  "document",
+  "documento",
+  "doc",
+  "cpf",
+];
+
+/** Colunas de vínculo com a distribuidora em `customers`. */
+const COLUNAS_EMPRESA = ["company_id", "empresa_id", "distribuidora_id"];
+
+/**
+ * Lista os clientes da distribuidora, tolerante ao nome da coluna de
+ * empresa (`company_id` na base padrão, `empresa_id` em bases antigas).
+ */
+async function listarClientesDaDistribuidora(
+  companyId: string,
+): Promise<any[]> {
+  for (const coluna of COLUNAS_EMPRESA) {
+    try {
+      const { data, error } = await supabaseAdmin
+        .from("customers")
+        .select("*")
+        .eq(coluna, companyId)
+        .limit(2000);
+      if (!error && Array.isArray(data)) return data as any[];
+    } catch {
+      /* tenta a próxima coluna */
+    }
+  }
+  return [];
+}
+
 /**
  * Garante que exista um cliente na base de clientes da distribuidora.
  * Se já existir com o mesmo documento (na mesma distribuidora), apenas
  * atualiza os campos informados — nunca duplica.
+ *
+ * O nome das colunas varia entre bases (`name`/`nome`, `document`/`cnpj`,
+ * `company_id`/`empresa_id`), então o cadastro é gravado usando apenas
+ * as colunas realmente existentes.
  */
 async function garantirCliente(
   companyId: string,
   documento: string,
   dados: PedidoDados,
+  usuarioId?: string,
 ): Promise<{ ok: true; customerId: string } | { ok: false; mensagem: string }> {
   const doc = digitos(documento);
   if (!doc) return { ok: false, mensagem: "Informe o CPF/CNPJ do cliente." };
 
-  let existente: any = null;
-  try {
-    const { data, error } = await supabaseAdmin
-      .from("customers")
-      .select("*")
-      .eq("empresa_id", companyId)
-      .eq("cnpj", doc)
-      .maybeSingle();
-    if (error && !isMissingRelation(error)) {
-      return { ok: false, mensagem: error.message };
-    }
-    existente = data ?? null;
-  } catch {
-    existente = null;
-  }
+  const clientes = await listarClientesDaDistribuidora(companyId);
+  const existente: any =
+    clientes.find((row) =>
+      COLUNAS_DOCUMENTO.some(
+        (coluna) => row[coluna] !== undefined && digitos(String(row[coluna])) === doc,
+      ),
+    ) ?? null;
 
+  const nome = (dados.nome || dados.razaoSocial || existente?.name || existente?.nome || "").trim();
+  const email = (dados.email || existente?.email || "").trim() || null;
+  const telefone = (dados.telefone || existente?.phone || existente?.telefone || "").trim() || null;
+  const razaoSocial = (dados.razaoSocial || "").trim() || null;
+  const nomeFantasia = (dados.nomeFantasia || "").trim() || null;
+  const responsavel = (dados.responsavel || "").trim() || null;
+
+  // Pares de nomes possíveis: só os que existem na base são gravados.
   const payload: Record<string, any> = {
-    nome: (dados.nome || dados.razaoSocial || "").trim(),
-    razao_social: (dados.razaoSocial || "").trim() || null,
-    nome_fantasia: (dados.nomeFantasia || "").trim() || null,
-    email: (dados.email || "").trim() || null,
-    telefone: (dados.telefone || "").trim() || null,
+    name: nome,
+    nome,
+    document: doc,
     cnpj: doc,
+    company_id: companyId,
     empresa_id: companyId,
-    contact_person: (dados.responsavel || "").trim() || null,
+    email,
+    phone: telefone,
+    telefone,
+    razao_social: razaoSocial,
+    nome_fantasia: nomeFantasia,
+    contact_person: responsavel,
+    contact_name: responsavel,
   };
 
   let customerId: string | null = existente?.id ?? null;
+  const colunas = await listarColunas(supabaseAdmin, "customers");
+  const payloadSeguro = colunas
+    ? Object.fromEntries(
+        Object.entries(payload).filter(([chave]) => colunas.has(chave)),
+      )
+    : payload;
+
   if (customerId) {
-    const { error } = await supabaseAdmin
-      .from("customers")
-      .update({
-        nome: payload.nome || existente.nome,
-        email: payload.email || existente.email,
-        telefone: payload.telefone || existente.telefone,
-        contact_person: payload.contact_person || existente.contact_person,
-        razao_social: payload.razao_social || existente.razao_social,
-        nome_fantasia: payload.nome_fantasia || existente.nome_fantasia,
-      })
-      .eq("id", customerId);
-    if (error && !isMissingRelation(error)) {
-      return { ok: false, mensagem: error.message };
+    const atual: Record<string, any> = {};
+    for (const [chave, valor] of Object.entries(payloadSeguro)) {
+      if (valor === null || valor === undefined) continue;
+      if (chave === "name" || chave === "nome") {
+        if (!valor) continue;
+      }
+      atual[chave] = valor;
+    }
+    if (Object.keys(atual).length > 0) {
+      const { error } = await supabaseAdmin
+        .from("customers")
+        .update(atual)
+        .eq("id", customerId);
+      if (error && !isMissingRelation(error)) {
+        return { ok: false, mensagem: error.message };
+      }
     }
   } else {
     // O esquema de `customers` pode variar entre bases: usa apenas as
     // colunas realmente existentes, para não falhar a gravação.
-    const colunas = await listarColunas(supabaseAdmin, "customers");
-    const payloadSeguro = colunas
-      ? Object.fromEntries(Object.entries(payload).filter(([chave]) => colunas.has(chave)))
-      : payload;
-
+    if (colunas && !Object.keys(payloadSeguro).length) {
+      return { ok: false, mensagem: "A base de clientes não tem as colunas esperadas." };
+    }
     const { data: novo, error } = await supabaseAdmin
       .from("customers")
       .insert(payloadSeguro)
@@ -180,9 +236,16 @@ async function garantirCliente(
       .maybeSingle();
     if (error) {
       // Esquemas antigos podem ter colunas obrigatórias diferentes.
+      const minimo = colunas
+        ? Object.fromEntries(
+            Object.entries(payloadSeguro).filter(([chave]) =>
+              ["name", "nome", "document", "cnpj", "company_id", "empresa_id"].includes(chave),
+            ),
+          )
+        : { nome: nome, cnpj: doc };
       const { data: novo2, error: erro2 } = await supabaseAdmin
         .from("customers")
-        .insert({ nome: payloadSeguro.nome, cnpj: payloadSeguro.cnpj })
+        .insert(minimo)
         .select("id")
         .maybeSingle();
       if (erro2) return { ok: false, mensagem: erro2.message };
@@ -204,18 +267,30 @@ async function garantirCliente(
 async function vincularCliente(
   companyId: string,
   customerId: string,
+  usuarioId?: string,
 ): Promise<void> {
   try {
     const { data: jaVinculado } = await supabaseAdmin
       .from("distributor_customers")
-      .select("id")
+      .select("id,customer_id,linked_customer_id,status")
       .eq("company_id", companyId)
       .eq("linked_customer_id", customerId)
       .maybeSingle();
-    if (jaVinculado?.id) return;
+    if (jaVinculado?.id) {
+      // Reaproveita o vínculo: garante que a conta do lojista (e-mail)
+      // e a situação "ativa" fiquem registradas para o mesmo cliente.
+      const patch: Record<string, any> = { status: "active" };
+      if (usuarioId && !jaVinculado.customer_id) patch.customer_id = usuarioId;
+      await supabaseAdmin
+        .from("distributor_customers")
+        .update(patch)
+        .eq("id", jaVinculado.id);
+      return;
+    }
     await supabaseAdmin.from("distributor_customers").insert({
       company_id: companyId,
       linked_customer_id: customerId,
+      customer_id: usuarioId ?? null,
       status: "active",
     });
   } catch {
@@ -309,9 +384,9 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
       // Aprovado = entra na base de clientes da distribuidora.
       if (data.status === "aprovado") {
         const documento = digitos(d.documento) || digitos(linhaDocumento(data.origem, d));
-        const r = await garantirCliente(companyId, documento, d);
+        const r = await garantirCliente(companyId, documento, d, data.usuarioId);
         if (!r.ok) return { ok: false, mensagem: r.mensagem };
-        await vincularCliente(companyId, r.customerId);
+        await vincularCliente(companyId, r.customerId, data.usuarioId);
         return { ok: true, clienteId: r.customerId, mensagem: "Cliente cadastrado." };
       }
 

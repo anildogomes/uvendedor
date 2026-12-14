@@ -8,6 +8,7 @@ import { ProductCard } from "@/components/product-card";
 import { ImageLightbox } from "@/components/image-lightbox";
 import { useStoreCart } from "@/hooks/use-store-cart";
 import { StoreCartButton } from "@/components/store-cart-button";
+import { StoreCustomerIdentity } from "@/components/store-customer-identity";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
 import { StorePriceAccessDialog } from "@/components/store-price-access-dialog";
 import { StoreAuthDialog } from "@/components/store-auth-dialog";
@@ -1155,6 +1156,8 @@ function StorePage() {
                 Faça seu login
               </Button>
             )}
+            {/* Nome/razão social do cliente logado, ao lado do carrinho. */}
+            <StoreCustomerIdentity companyId={company.id} />
             <StoreCartButton cart={cart} slug={company.slug} accent={accent} />
           </div>
         </div>

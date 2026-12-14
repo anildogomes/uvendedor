@@ -131,9 +131,49 @@ async function buscarCliente(
     console.error("[store] ativação: busca em distributor_customers:", e);
   }
 
+  // 3) Lojistas já aprovados na distribuidora (aba "Lojistas" do CRM):
+  //    o cliente pode estar ativo na base comercial com o documento em
+  //    outra coluna ou em outra tabela. A busca parte do vínculo da
+  //    própria distribuidora, então o escopo multiempresa é preservado.
+  try {
+    const { data: lojistas } = await (supabaseAdmin as any)
+      .from("distribuidor_lojistas")
+      .select("usuario_id, razao_social, nome_loja, cnpj")
+      .eq("distribuidor_id", companyId)
+      .limit(2000);
+    const linhas = Array.isArray(lojistas) ? lojistas : [];
+    const usuarios = linhas
+      .map((l: any) => l?.usuario_id)
+      .filter((id: unknown): id is string => typeof id === "string");
+    if (usuarios.length > 0) {
+      const { data: vinculos } = await (supabaseAdmin as any)
+        .from("distributor_customers")
+        .select("linked_customer_id")
+        .eq("company_id", companyId)
+        .in("customer_id", usuarios)
+        .not("linked_customer_id", "is", null)
+        .limit(2000);
+      const ids = (Array.isArray(vinculos) ? vinculos : [])
+        .map((v: any) => v?.linked_customer_id)
+        .filter((id: unknown): id is string => typeof id === "string");
+      if (ids.length > 0) {
+        const { data: rows } = await (supabaseAdmin as any)
+          .from("customers")
+          .select("*")
+          .in("id", ids)
+          .limit(2000);
+        if (Array.isArray(rows)) {
+          const hit = matchCustomerByDocument(filterByCompany(rows, companyId), digits);
+          if (hit) return hit;
+        }
+      }
+    }
+  } catch (e) {
+    console.error("[store] ativação: busca em distribuidor_lojistas:", e);
+  }
+
   return null;
 }
-
 /**
  * Etapa 1 — envia o código de confirmação para o contato cadastrado do
  * cliente (e-mail verificado no cadastro da distribuidora).

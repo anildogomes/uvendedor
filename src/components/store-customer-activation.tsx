@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   PASSWORD_REQUIREMENTS,
+  maskDocumentoParcial,
   validateStorePassword,
 } from "@/lib/store-customer-activation.rules";
 import { AlertCircle, CheckCircle2, Loader2, Lock, ShieldCheck } from "lucide-react";
@@ -13,13 +14,6 @@ import {
   completeStoreActivation,
   sendStoreActivationCode,
 } from "@/lib/store-customer-activation.functions";
-/** Máscara parcial do documento (ex.: 680.285.690/0001-07). */
-function maskDocumentoParcial(documento: string): string {
-  const d = String(documento ?? "").replace(/\D/g, "");
-  if (d.length === 14) return `***.${d.slice(2, 6)}.${d.slice(6, 10)}/****-${d.slice(12)}`;
-  if (d.length === 11) return `***.${d.slice(3, 7)}.${d.slice(7, 10)}-**`;
-  return "••••••";
-}
 
 /**
  * TELA DE ATIVAÇÃO DE CONTA (cliente já cadastrado na distribuidora).

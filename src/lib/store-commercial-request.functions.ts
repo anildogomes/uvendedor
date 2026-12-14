@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
 import { validarEmpresaDaLoja } from "@/lib/store-tenant-scope.functions";
+import { validarDocumento } from "@/lib/store-document-validation";
 
 /**
  * SOLICITAÇÃO DE CADASTRO COMERCIAL — REGISTRO NO SERVIDOR.
@@ -27,10 +28,14 @@ const documento = z
   .string()
   .trim()
   .min(1, "Informe o CPF ou CNPJ.")
-  .refine((v) => {
-    const d = v.replace(/\D/g, "");
-    return d.length === 11 || d.length === 14;
-  }, "CPF ou CNPJ inválido.");
+  .refine(
+    (v) => {
+      const d = v.replace(/\D/g, "");
+      return d.length === 11 || d.length === 14;
+    },
+    "CPF ou CNPJ inválido.",
+  )
+  .refine((v) => !validarDocumento(v), "CPF ou CNPJ inválido.");
 
 const schema = z.object({
   companyId: z.string().trim().min(1),

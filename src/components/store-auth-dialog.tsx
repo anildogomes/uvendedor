@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { validarDocumento, mascaraDocumento } from "@/lib/store-document-validation";
 import {
   cnpjDigits,
   fetchMyLojistaVinculo,
@@ -44,18 +45,7 @@ import { cn } from "@/lib/utils";
  * CPF; a partir do 12º dígito, passa a receber a de CNPJ.
  */
 export function maskDocumento(value: string | null | undefined): string {
-  const d = String(value ?? "").replace(/\D/g, "").slice(0, 14);
-  if (d.length <= 11) {
-    return d
-      .replace(/^(\d{3})(\d)/, "$1.$2")
-      .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
-      .replace(/^(\d{3})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3-$4");
-  }
-  return d
-    .replace(/^(\d{2})(\d)/, "$1.$2")
-    .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
-    .replace(/^(\d{2})\.(\d{3})\.(\d{3})(\d)/, "$1.$2.$3/$4")
-    .replace(/^(\d{2})\.(\d{3})\.(\d{3})\/(\d{4})(\d)/, "$1.$2.$3/$4-$5");
+  return mascaraDocumento(String(value ?? ""));
 }
 
 /**
@@ -76,9 +66,7 @@ export function isValidCpfDigits(value: string): boolean {
 
 /** Documento válido: CPF (11 dígitos) ou CNPJ (14 dígitos). */
 export function isValidDocumento(value: string): boolean {
-  const d = String(value ?? "").replace(/\D/g, "");
-  if (d.length === 11) return isValidCpfDigits(d);
-  return isValidCnpj(d);
+  return validarDocumento(value) === null;
 }
 
 function combineStatus(

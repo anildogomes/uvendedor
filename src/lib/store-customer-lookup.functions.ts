@@ -7,6 +7,7 @@ import {
   onlyDocumentDigits,
 } from "@/lib/store-customer-lookup";
 import { validarEmpresaDaLoja } from "@/lib/store-tenant-scope.functions";
+import { validarDocumento } from "@/lib/store-document-validation";
 
 /**
  * Procura (no servidor, com service role) um cliente já cadastrado na
@@ -36,9 +37,13 @@ export const lookupStoreCustomerByCnpj = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const digits = onlyDocumentDigits(data.cnpj);
-    // Só CPF (11 dígitos) ou CNPJ (14 dígitos) são procurados.
+    // Só CPF (11 dígitos) ou CNPJ (14 dígitos) são procurados, e os
+    // dígitos verificadores precisam ser válidos.
     if (!digits || (digits.length !== 11 && digits.length !== 14)) {
-      return { found: false as const, customer: null };
+      return { found: false as const, customer: null, documentoInvalido: true as const };
+    }
+    if (validarDocumento(digits)) {
+      return { found: false as const, customer: null, documentoInvalido: true as const };
     }
 
     // Escopo multiempresa validado no servidor: o `companyId` informado

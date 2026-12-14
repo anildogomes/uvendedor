@@ -13,6 +13,8 @@
  */
 
 export type StoreCustomerHit = {
+  /** Id do cliente encontrado (quando a linha tem id). */
+  id?: string | null;
   /** E-mail cadastrado do cliente (para preencher o login). */
   email: string | null;
   /** Nome/razão social do cliente. */
@@ -71,6 +73,7 @@ export function matchCustomerByDocument(
       if (value === undefined || value === null) continue;
       if (onlyDocumentDigits(String(value)) !== digits) continue;
       return {
+        id: (row.id as string | undefined) ?? null,
         email: (pick(row, EMAIL_FIELDS) as string | null) ?? null,
         nome: (pick(row, NAME_FIELDS) as string | null) ?? null,
         telefone: (pick(row, PHONE_FIELDS) as string | null) ?? null,

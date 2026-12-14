@@ -1,16 +1,32 @@
 import { useEffect, useState } from "react";
 import * as supabaseModule from "@/integrations/supabase/client";
 import { getStoreCustomerIdentity } from "@/lib/store-customer-identity.functions";
-import { Building2 } from "lucide-react";
+import { Building2, ChevronDown, LogOut } from "lucide-react";
+import { toast } from "sonner";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 type StoreCustomerIdentityProps = {
   /** Distribuidora dona da loja virtual privada. */
   companyId: string;
 };
 
+function getSupabase() {
+  const mod = supabaseModule as any;
+  return mod.supabase ?? mod.default ?? null;
+}
+
 /**
  * Cabeçalho da loja virtual privada: mostra o NOME/RAZÃO SOCIAL do
  * cliente logado ao lado do botão do carrinho.
+ *
+ * Clicando no nome abre o menu com a opção de DESLOGAR (sair da conta).
  *
  * O nome é buscado no servidor, dentro do escopo da distribuidora da
  * loja (nunca de outra empresa). Quando não há sessão ou não há
@@ -21,11 +37,11 @@ type StoreCustomerIdentityProps = {
  */
 export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps) {
   const [nome, setNome] = useState<string | null>(null);
+  const [saindo, setSaindo] = useState(false);
 
   useEffect(() => {
     let cancelado = false;
-    const mod = supabaseModule as any;
-    const supabase = mod.supabase ?? mod.default ?? null;
+    const supabase = getSupabase();
     if (!supabase) return;
 
     const carregar = async (userIdInformado?: string | null) => {
@@ -70,16 +86,58 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
     };
   }, [companyId]);
 
+  const sair = async () => {
+    if (saindo) return;
+    setSaindo(true);
+    try {
+      const supabase = getSupabase();
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      setNome(null);
+      toast.success("Você saiu da sua conta.");
+    } catch (e: any) {
+      console.error("[store] erro ao sair:", e);
+      toast.error("Não foi possível sair agora. Tente novamente.");
+    } finally {
+      setSaindo(false);
+    }
+  };
+
   if (!nome) return null;
 
   return (
-    <span
-      className="inline-flex max-w-[160px] items-center gap-1.5 truncate text-sm font-medium text-muted-foreground sm:max-w-[220px]"
-      title={nome}
-      data-testid="store-customer-identity"
-    >
-      <Building2 className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="truncate">{nome}</span>
-    </span>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex h-9 max-w-[160px] shrink-0 items-center gap-1.5 rounded-full border border-current/30 bg-transparent px-3 text-sm font-medium transition hover:bg-black/5 sm:max-w-[220px]"
+          title={`${nome} — clique para sair da conta`}
+          aria-label={`Conta de ${nome}`}
+          data-testid="store-customer-identity"
+        >
+          <Building2 className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">{nome}</span>
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel className="truncate text-xs font-medium text-muted-foreground">
+          {nome}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          className="gap-2 text-destructive focus:text-destructive"
+          disabled={saindo}
+          onSelect={(event) => {
+            event.preventDefault();
+            void sair();
+          }}
+          data-testid="store-customer-signout"
+        >
+          <LogOut className="h-4 w-4" aria-hidden />
+          {saindo ? "Saindo..." : "Sair da conta"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

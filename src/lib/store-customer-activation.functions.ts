@@ -7,7 +7,10 @@ import {
   matchCustomerByDocument,
   onlyDocumentDigits,
 } from "@/lib/store-customer-lookup";
-import { findAuthUserIdByEmail } from "@/lib/store-account-helpers";
+import {
+  findAuthUserIdByEmail,
+  validarEmpresaDaLoja,
+} from "@/lib/store-tenant-scope.functions";
 
 /**
  * ATIVAÇÃO DE CONTA DE CLIENTE JÁ CADASTRADO NA DISTRIBUIDORA
@@ -157,6 +160,17 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ data }) => {
+    // Escopo multiempresa validado no servidor: a ativação só acontece
+    // para uma loja virtual existente (a distribuidora visitada).
+    const escopo = await validarEmpresaDaLoja(data.companyId);
+    if (!escopo.ok) {
+      return {
+        ok: false as const,
+        mensagem:
+          "Não foi possível validar a loja no momento. Tente novamente em instantes.",
+      };
+    }
+
     const cliente = await buscarCliente(data.companyId, data.cnpj);
     if (!cliente) {
       return {
@@ -176,7 +190,7 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
     }
 
     // Garante que exista UMA conta do Auth para este e-mail (sem duplicar).
-    let userId = await findAuthUserIdByEmail(supabaseAdmin, email);
+    let userId = await findAuthUserIdByEmail(email);
     if (!userId) {
       const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
         email,
@@ -233,6 +247,17 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const erroSenha = validatePasswordStrength(data.password);
     if (erroSenha) return { ok: false as const, mensagem: erroSenha };
+
+    // Escopo multiempresa validado no servidor (nenhuma ativação para
+    // distribuidora diferente da loja acessada).
+    const escopo = await validarEmpresaDaLoja(data.companyId);
+    if (!escopo.ok) {
+      return {
+        ok: false as const,
+        mensagem:
+          "Não foi possível validar a loja no momento. Tente novamente em instantes.",
+      };
+    }
 
     const cliente = await buscarCliente(data.companyId, data.cnpj);
     if (!cliente) {
@@ -374,11 +399,10 @@ async function vincularClienteAloja(
   }
 
   try {
-    // `acessos_loja` tem unicidade (empresa_id, cnpj) e um gatilho que
-    // exige CNPJ com 14 dígitos — por isso só espelhamos ali documentos
-    // de 14 dígitos (pessoa jurídica). Para CPF, o vínculo em
-    // `distribuidor_lojistas` é o registro válido do acesso.
-    if (digits.length === 14) {
+    // `acessos_loja` tem unicidade (empresa_id, cnpj) e o gatilho aceita
+    // 11 (CPF) ou 14 (CNPJ) dígitos. O espelho é feito nos dois casos para
+    // que clientes pessoa física também visualizem os preços privados.
+    if (digits.length === 14 || digits.length === 11) {
       await (supabaseAdmin as any)
         .from("acessos_loja")
         .upsert(

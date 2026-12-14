@@ -6,6 +6,7 @@ import {
   matchCustomerByDocument,
   onlyDocumentDigits,
 } from "@/lib/store-customer-lookup";
+import { validarEmpresaDaLoja } from "@/lib/store-tenant-scope.functions";
 
 /**
  * Procura (no servidor, com service role) um cliente já cadastrado na
@@ -37,6 +38,15 @@ export const lookupStoreCustomerByCnpj = createServerFn({ method: "GET" })
     const digits = onlyDocumentDigits(data.cnpj);
     // Só CPF (11 dígitos) ou CNPJ (14 dígitos) são procurados.
     if (!digits || (digits.length !== 11 && digits.length !== 14)) {
+      return { found: false as const, customer: null };
+    }
+
+    // Escopo multiempresa validado no servidor: o `companyId` informado
+    // pelo navegador precisa ser de fato uma loja virtual existente.
+    // Sem isso, um visitante poderia apontar o id de outra distribuidora
+    // e consultar a base de clientes dela.
+    const escopo = await validarEmpresaDaLoja(data.companyId);
+    if (!escopo.ok) {
       return { found: false as const, customer: null };
     }
 

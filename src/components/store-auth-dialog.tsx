@@ -25,6 +25,7 @@ import { submitStoreAccessRequest } from "@/lib/store-access-request";
 import { submitStoreAccessRequestServer } from "@/lib/store-access-request.functions";
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
 import { StoreExistingCustomerAlert } from "@/components/store-existing-customer-alert";
+import { StoreCustomerActivation } from "@/components/store-customer-activation";
 import type { StoreCustomerHit } from "@/lib/store-customer-lookup";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { translateAuthError } from "@/hooks/use-store-signup";
@@ -182,6 +183,15 @@ export function StoreAuthDialog({
    * avisa e o lojista segue direto para a senha.
    */
   const [signupStage, setSignupStage] = useState<"cnpj" | "form">("cnpj");
+  /**
+   * Tela de ATIVAÇÃO: cliente já cadastrado na distribuidora que precisa
+   * apenas criar a senha (com confirmação de identidade por código).
+   */
+  const [ativacao, setAtivacao] = useState<{
+    cnpj: string;
+    nome: string | null;
+    email: string | null;
+  } | null>(null);
   const lookupCustomer = useServerFn(lookupStoreCustomerByCnpj);
   const [form, setForm] = useState({
     razaoSocial: "",
@@ -393,14 +403,20 @@ export function StoreAuthDialog({
         telefone: prev.telefone || hit?.telefone || "",
         email: prev.email || hit?.email || "",
       }));
-      setSignupStage("form");
-      setFeedback({
-        tipo: "info",
-        texto:
-          "Cadastro encontrado! Cadastre sua senha abaixo para solicitar o acesso a esta loja.",
+      // Cliente já cadastrado: vai para a ativação (criar senha com
+      // confirmação de identidade pelo contato já verificado).
+      setAtivacao({
+        cnpj: form.cnpj,
+        nome: hit?.nome ?? null,
+        email: hit?.email ?? null,
       });
+      // A partir de agora a tela é a de ativação (senha + código).
+      setVerificacao(null);
+      setSignupStage("form");
+      setFeedback(null);
       return;
     }
+    setAtivacao(null);
     setExistingCustomer(null);
     setSignupStage("form");
     setFeedback({
@@ -1121,7 +1137,35 @@ export function StoreAuthDialog({
                 ) : null}
               </div>
 
-              {signupStage === "form" ? (
+              {ativacao ? (
+                <StoreCustomerActivation
+                  companyId={companyId}
+                  companyName={companyName}
+                  cnpj={ativacao.cnpj}
+                  nome={ativacao.nome}
+                  email={ativacao.email}
+                  onBack={() => setAtivacao(null)}
+                  onSuccess={async () => {
+                    // Senha criada: a sessão já foi aberta no navegador.
+                    // Recarrega o vínculo para liberar os preços da loja.
+                    setAtivacao(null);
+                    setExistingCustomer(null);
+                    setSignupStage("cnpj");
+                    setFeedback({
+                      tipo: "ok",
+                      texto:
+                        "Senha cadastrada! Seu acesso à loja virtual já está liberado.",
+                    });
+                    const status = await loadVinculo();
+                    if (status === "aprovado") {
+                      toast.success("Bem-vindo de volta!");
+                      await handleApproved();
+                    }
+                  }}
+                />
+              ) : null}
+
+              {!ativacao && signupStage === "form" ? (
                 <form onSubmit={doSubmitRequest} className="space-y-3">
                     {existingCustomer ? (
                       <StoreExistingCustomerAlert

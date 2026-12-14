@@ -9,10 +9,7 @@ import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 // SPA mode: the pages are rendered on the client, so the static preview (Editor) can show them.
 // Server features (login, server functions, SSR APIs) keep working in the deployed server build.
 export default defineConfig({
-  spa: {
-    enabled: true,
-  },
-  tanstack: {
+  tanstackStart: {
     spa: {
       enabled: true,
     },

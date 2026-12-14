@@ -19,8 +19,14 @@ export type StoreCustomerHit = {
   email: string | null;
   /** Nome/razão social do cliente. */
   nome: string | null;
-  /** Telefone cadastrado. */
+  /** Telefone/WhatsApp cadastrado. */
   telefone: string | null;
+  /** Endereço já cadastrado (quando houver). */
+  endereco?: string | null;
+  /** Cidade já cadastrada (quando houver). */
+  cidade?: string | null;
+  /** Estado já cadastrado (quando houver). */
+  estado?: string | null;
 };
 
 export const onlyDocumentDigits = (value: string): string =>
@@ -38,6 +44,9 @@ const NAME_FIELDS = [
   "contato_nome",
 ];
 const PHONE_FIELDS = ["telefone", "phone", "celular", "whatsapp", "telefone_contato", "contato_telefone"];
+const ADDRESS_FIELDS = ["endereco", "address", "logradouro", "rua"];
+const CITY_FIELDS = ["cidade", "city", "municipio"];
+const STATE_FIELDS = ["estado", "uf", "state"];
 const COMPANY_FIELDS = [
   "company_id",
   "empresa_id",
@@ -77,6 +86,9 @@ export function matchCustomerByDocument(
         email: (pick(row, EMAIL_FIELDS) as string | null) ?? null,
         nome: (pick(row, NAME_FIELDS) as string | null) ?? null,
         telefone: (pick(row, PHONE_FIELDS) as string | null) ?? null,
+        endereco: (pick(row, ADDRESS_FIELDS) as string | null) ?? null,
+        cidade: (pick(row, CITY_FIELDS) as string | null) ?? null,
+        estado: (pick(row, STATE_FIELDS) as string | null) ?? null,
       };
     }
   }

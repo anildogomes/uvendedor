@@ -166,12 +166,41 @@ async function garantirCliente(
   if (!doc) return { ok: false, mensagem: "Informe o CPF/CNPJ do cliente." };
 
   const clientes = await listarClientesDaDistribuidora(companyId);
-  const existente: any =
-    clientes.find((row) =>
-      COLUNAS_DOCUMENTO.some(
-        (coluna) => row[coluna] !== undefined && digitos(String(row[coluna])) === doc,
-      ),
-    ) ?? null;
+  const casaDocumento = (row: any) =>
+    COLUNAS_DOCUMENTO.some(
+      (coluna) => row[coluna] !== undefined && digitos(String(row[coluna])) === doc,
+    );
+
+  let existente: any = clientes.find(casaDocumento) ?? null;
+
+  // O cliente ATIVO da distribuidora pode estar vinculado por
+  // `distributor_customers` (com o documento em outra coluna ou em outro
+  // esquema). Buscar por esse vínculo evita DUPLICAR o cadastro no CRM:
+  // o cliente encontrado é apenas ATUALIZADO com os dados novos.
+  if (!existente) {
+    try {
+      const { data: vinculos } = await supabaseAdmin
+        .from("distributor_customers")
+        .select("linked_customer_id")
+        .eq("company_id", companyId)
+        .not("linked_customer_id", "is", null)
+        .limit(2000);
+      const ids = (Array.isArray(vinculos) ? vinculos : [])
+        .map((v: any) => v?.linked_customer_id)
+        .filter((id: unknown): id is string => typeof id === "string");
+      if (ids.length > 0) {
+        const { data: linhas } = await supabaseAdmin
+          .from("customers")
+          .select("*")
+          .in("id", ids)
+          .limit(2000);
+        const candidatas = Array.isArray(linhas) ? (linhas as any[]) : [];
+        existente = candidatas.find(casaDocumento) ?? null;
+      }
+    } catch {
+      /* Tabela de vínculo ausente: segue com a busca por documento. */
+    }
+  }
 
   const nome = (dados.nome || dados.razaoSocial || existente?.name || existente?.nome || "").trim();
   const email = (dados.email || existente?.email || "").trim() || null;
@@ -308,6 +337,10 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
     const companyId = data.companyId;
     const d = data.dados ?? {};
 
+    // Documento já gravado no pedido (usado quando o gestor não digita
+    // o CNPJ/CPF na edição — evita duplicar o cliente no CRM).
+    let documentoDaLinha = "";
+
     try {
       if (data.origem === "cnpj") {
         const { data: linha, error: erroLeitura } = await supabaseAdmin
@@ -315,6 +348,7 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
+        documentoDaLinha = digitos(linha?.cnpj ?? linha?.documento ?? "");
         if (erroLeitura && !isMissingRelation(erroLeitura)) {
           return { ok: false, mensagem: erroLeitura.message };
         }
@@ -341,6 +375,7 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
+        documentoDaLinha = digitos(vinculo?.cnpj ?? vinculo?.documento ?? "");
         if (erroLeitura && !isMissingRelation(erroLeitura)) {
           return { ok: false, mensagem: erroLeitura.message };
         }
@@ -383,7 +418,11 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
 
       // Aprovado = entra na base de clientes da distribuidora.
       if (data.status === "aprovado") {
-        const documento = digitos(d.documento) || digitos(linhaDocumento(data.origem, d));
+        // O documento vem do que o gestor digitou ou, na falta, do que já
+        // estava gravado no pedido — assim o cliente ativo da distribuidora
+        // é ATUALIZADO (nunca duplicado no CRM).
+        const documento =
+          digitos(d.documento) || digitos(linhaDocumento(data.origem, d)) || documentoDaLinha;
         const r = await garantirCliente(companyId, documento, d, data.usuarioId);
         if (!r.ok) return { ok: false, mensagem: r.mensagem };
         await vincularCliente(companyId, r.customerId, data.usuarioId);

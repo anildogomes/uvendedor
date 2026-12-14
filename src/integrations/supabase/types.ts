@@ -14,6 +14,25 @@ export type Database = {
   }
   public: {
     Tables: {
+      _teste_loja_log_apagar_20261213: {
+        Row: {
+          criado_em: string | null
+          id: number
+          payload: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string | null
+          id?: number
+          payload?: Json | null
+        }
+        Update: {
+          criado_em?: string | null
+          id?: number
+          payload?: Json | null
+        }
+        Relationships: []
+      }
       acessos_loja: {
         Row: {
           analisado_em: string | null
@@ -61,6 +80,39 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "acessos_loja_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      acessos_loja_cnpj_links: {
+        Row: {
+          cnpj: string
+          criado_em: string
+          empresa_id: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cnpj: string
+          criado_em?: string
+          empresa_id: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          cnpj?: string
+          criado_em?: string
+          empresa_id?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "acessos_loja_cnpj_links_empresa_id_fkey"
             columns: ["empresa_id"]
             isOneToOne: false
             referencedRelation: "companies"
@@ -154,162 +206,6 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      buyer_cart_items: {
-        Row: {
-          cart_id: string
-          company_id: string
-          created_at: string
-          id: string
-          product_id: string
-          quantity: number
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          cart_id: string
-          company_id: string
-          created_at?: string
-          id?: string
-          product_id: string
-          quantity: number
-          updated_at?: string
-        }
-        Update: {
-          cart_id?: string
-          company_id?: string
-          created_at?: string
-          id?: string
-          product_id?: string
-          quantity?: number
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "buyer_cart_items_cart_id_fkey"
-            columns: ["cart_id"]
-            isOneToOne: false
-            referencedRelation: "buyer_carts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "buyer_cart_items_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "buyer_cart_items_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      buyer_cart_orders: {
-        Row: {
-          cart_id: string
-          company_id: string
-          created_at: string
-          customer_profile_id: string
-          item_count: number
-          quote_id: string
-          total: number
-        }
-        ComputedFields: never
-        Insert: {
-          cart_id: string
-          company_id: string
-          created_at?: string
-          customer_profile_id: string
-          item_count?: number
-          quote_id: string
-          total?: number
-        }
-        Update: {
-          cart_id?: string
-          company_id?: string
-          created_at?: string
-          customer_profile_id?: string
-          item_count?: number
-          quote_id?: string
-          total?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "buyer_cart_orders_cart_id_fkey"
-            columns: ["cart_id"]
-            isOneToOne: true
-            referencedRelation: "buyer_carts"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "buyer_cart_orders_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "buyer_cart_orders_customer_profile_id_fkey"
-            columns: ["customer_profile_id"]
-            isOneToOne: false
-            referencedRelation: "customer_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "buyer_cart_orders_quote_id_fkey"
-            columns: ["quote_id"]
-            isOneToOne: true
-            referencedRelation: "quotes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      buyer_carts: {
-        Row: {
-          company_id: string
-          created_at: string
-          customer_profile_id: string
-          id: string
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          company_id: string
-          created_at?: string
-          customer_profile_id: string
-          id?: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          company_id?: string
-          created_at?: string
-          customer_profile_id?: string
-          id?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "buyer_carts_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "buyer_carts_customer_profile_id_fkey"
-            columns: ["customer_profile_id"]
-            isOneToOne: false
-            referencedRelation: "customer_profiles"
             referencedColumns: ["id"]
           },
         ]
@@ -443,6 +339,7 @@ export type Database = {
           primary_color: string | null
           show_prices: boolean
           slug: string
+          store_access_mode: string
           store_default_stock_filter: string
           store_display_name: string | null
           store_enabled: boolean
@@ -450,7 +347,6 @@ export type Database = {
           store_search_filter: string
           store_show_brand_showcase: boolean
           store_show_stock: boolean
-          store_access_mode: string
           store_type: string
           tax_id: string | null
           timezone: string
@@ -477,6 +373,7 @@ export type Database = {
           primary_color?: string | null
           show_prices?: boolean
           slug: string
+          store_access_mode?: string
           store_default_stock_filter?: string
           store_display_name?: string | null
           store_enabled?: boolean
@@ -484,7 +381,6 @@ export type Database = {
           store_search_filter?: string
           store_show_brand_showcase?: boolean
           store_show_stock?: boolean
-          store_access_mode?: string
           store_type?: string
           tax_id?: string | null
           timezone?: string
@@ -510,6 +406,7 @@ export type Database = {
           primary_color?: string | null
           show_prices?: boolean
           slug?: string
+          store_access_mode?: string
           store_default_stock_filter?: string
           store_display_name?: string | null
           store_enabled?: boolean
@@ -517,7 +414,6 @@ export type Database = {
           store_search_filter?: string
           store_show_brand_showcase?: boolean
           store_show_stock?: boolean
-          store_access_mode?: string
           store_type?: string
           tax_id?: string | null
           timezone?: string
@@ -1167,6 +1063,57 @@ export type Database = {
           },
         ]
       }
+      distribuidor_lojistas: {
+        Row: {
+          cnpj: string | null
+          created_at: string
+          distribuidor_id: string
+          id: string
+          nome_fantasia: string | null
+          nome_loja: string | null
+          razao_social: string | null
+          status: string
+          telefone: string | null
+          updated_at: string
+          usuario_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cnpj?: string | null
+          created_at?: string
+          distribuidor_id: string
+          id?: string
+          nome_fantasia?: string | null
+          nome_loja?: string | null
+          razao_social?: string | null
+          status?: string
+          telefone?: string | null
+          updated_at?: string
+          usuario_id: string
+        }
+        Update: {
+          cnpj?: string | null
+          created_at?: string
+          distribuidor_id?: string
+          id?: string
+          nome_fantasia?: string | null
+          nome_loja?: string | null
+          razao_social?: string | null
+          status?: string
+          telefone?: string | null
+          updated_at?: string
+          usuario_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "distribuidor_lojistas_distribuidor_id_fkey"
+            columns: ["distribuidor_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       distributor_customer_status_history: {
         Row: {
           company_id: string
@@ -1179,7 +1126,9 @@ export type Database = {
           distributor_customer_id: string | null
           id: string
           new_status: Database["public"]["Enums"]["distributor_customer_status"]
-          previous_status: Database["public"]["Enums"]["distributor_customer_status"] | null
+          previous_status:
+            | Database["public"]["Enums"]["distributor_customer_status"]
+            | null
           reason: string | null
         }
         ComputedFields: never
@@ -1194,7 +1143,9 @@ export type Database = {
           distributor_customer_id?: string | null
           id?: string
           new_status: Database["public"]["Enums"]["distributor_customer_status"]
-          previous_status?: Database["public"]["Enums"]["distributor_customer_status"] | null
+          previous_status?:
+            | Database["public"]["Enums"]["distributor_customer_status"]
+            | null
           reason?: string | null
         }
         Update: {
@@ -1208,10 +1159,19 @@ export type Database = {
           distributor_customer_id?: string | null
           id?: string
           new_status?: Database["public"]["Enums"]["distributor_customer_status"]
-          previous_status?: Database["public"]["Enums"]["distributor_customer_status"] | null
+          previous_status?:
+            | Database["public"]["Enums"]["distributor_customer_status"]
+            | null
           reason?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "distributor_customer_status_histor_distributor_customer_id_fkey"
+            columns: ["distributor_customer_id"]
+            isOneToOne: false
+            referencedRelation: "distributor_customers"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "distributor_customer_status_history_company_id_fkey"
             columns: ["company_id"]
@@ -1224,13 +1184,6 @@ export type Database = {
             columns: ["customer_id"]
             isOneToOne: false
             referencedRelation: "customer_profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "distributor_customer_status_history_distributor_customer_id_fkey"
-            columns: ["distributor_customer_id"]
-            isOneToOne: false
-            referencedRelation: "distributor_customers"
             referencedColumns: ["id"]
           },
         ]
@@ -1539,7 +1492,6 @@ export type Database = {
       }
       orders: {
         Row: {
-          buyer_customer_profile_id: string | null
           company_id: string
           created_at: string
           customer_id: string | null
@@ -1558,7 +1510,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          buyer_customer_profile_id?: string | null
           company_id: string
           created_at?: string
           customer_id?: string | null
@@ -1576,7 +1527,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          buyer_customer_profile_id?: string | null
           company_id?: string
           created_at?: string
           customer_id?: string | null
@@ -1594,13 +1544,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "orders_buyer_customer_profile_id_fkey"
-            columns: ["buyer_customer_profile_id"]
-            isOneToOne: false
-            referencedRelation: "customer_profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "orders_company_id_fkey"
             columns: ["company_id"]
@@ -2353,8 +2296,6 @@ export type Database = {
       quote_items: {
         Row: {
           id: string
-          base_price: number | null
-          discount: number
           price: number
           product_id: string | null
           product_name: string | null
@@ -2366,8 +2307,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           id?: string
-          base_price?: number | null
-          discount?: number
           price: number
           product_id?: string | null
           product_name?: string | null
@@ -2378,8 +2317,6 @@ export type Database = {
         }
         Update: {
           id?: string
-          base_price?: number | null
-          discount?: number
           price?: number
           product_id?: string | null
           product_name?: string | null
@@ -2419,59 +2356,8 @@ export type Database = {
           },
         ]
       }
-      quote_status_history: {
-        Row: {
-          buyer_customer_profile_id: string | null
-          changed_by: string | null
-          changed_by_name: string | null
-          company_id: string
-          created_at: string
-          id: string
-          new_status: string
-          note: string | null
-          previous_status: string | null
-          quote_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          buyer_customer_profile_id?: string | null
-          changed_by?: string | null
-          changed_by_name?: string | null
-          company_id: string
-          created_at?: string
-          id?: string
-          new_status: string
-          note?: string | null
-          previous_status?: string | null
-          quote_id: string
-        }
-        Update: {
-          buyer_customer_profile_id?: string | null
-          changed_by?: string | null
-          changed_by_name?: string | null
-          company_id?: string
-          created_at?: string
-          id?: string
-          new_status?: string
-          note?: string | null
-          previous_status?: string | null
-          quote_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "quote_status_history_quote_id_fkey"
-            columns: ["quote_id"]
-            isOneToOne: false
-            referencedRelation: "quotes"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       quotes: {
         Row: {
-          b2b_confirmed_at: string | null
-          buyer_customer_profile_id: string | null
-          commercial_terms: Json | null
           company_id: string
           created_at: string
           customer_company: string | null
@@ -2494,9 +2380,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          b2b_confirmed_at?: string | null
-          buyer_customer_profile_id?: string | null
-          commercial_terms?: Json | null
           company_id: string
           created_at?: string
           customer_company?: string | null
@@ -2518,9 +2401,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          b2b_confirmed_at?: string | null
-          buyer_customer_profile_id?: string | null
-          commercial_terms?: Json | null
           company_id?: string
           created_at?: string
           customer_company?: string | null
@@ -2542,13 +2422,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "quotes_buyer_customer_profile_id_fkey"
-            columns: ["buyer_customer_profile_id"]
-            isOneToOne: false
-            referencedRelation: "customer_profiles"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "quotes_company_id_fkey"
             columns: ["company_id"]
@@ -3288,142 +3161,6 @@ export type Database = {
       }
     }
     Views: {
-      b2b_customer_reconciliation_candidates: {
-        Row: {
-          company_id: string
-          customer_profile_id: string | null
-          customer_type: string
-          document: string | null
-          email: string | null
-          id: string
-          name: string
-          phone: string | null
-          price_list_id: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          company_id?: string
-          customer_profile_id?: string | null
-          customer_type?: string
-          document?: string | null
-          email?: string | null
-          id?: string
-          name?: string
-          phone?: string | null
-          price_list_id?: string | null
-        }
-        Update: {
-          company_id?: string
-          customer_profile_id?: string | null
-          customer_type?: string
-          document?: string | null
-          email?: string | null
-          id?: string
-          name?: string
-          phone?: string | null
-          price_list_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "customers_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      b2b_distributor_customer_directory: {
-        Row: {
-          approved_at: string | null
-          blocked_at: string | null
-          company_id: string
-          company_name: string
-          created_at: string
-          customer_company_name: string | null
-          customer_document: string | null
-          customer_email: string
-          customer_id: string
-          customer_name: string
-          customer_phone: string | null
-          customer_type: string | null
-          decided_by: string | null
-          decision_reason: string | null
-          id: string
-          linked_customer_id: string | null
-          linked_customer_name: string | null
-          linked_customer_profile_id: string | null
-          rejected_at: string | null
-          requested_at: string
-          status: Database["public"]["Enums"]["distributor_customer_status"]
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          approved_at?: string | null
-          blocked_at?: string | null
-          company_id?: string
-          company_name?: string
-          created_at?: string
-          customer_company_name?: string | null
-          customer_document?: string | null
-          customer_email?: string
-          customer_id?: string
-          customer_name?: string
-          customer_phone?: string | null
-          customer_type?: string | null
-          decided_by?: string | null
-          decision_reason?: string | null
-          id?: string
-          linked_customer_id?: string | null
-          linked_customer_name?: string | null
-          linked_customer_profile_id?: string | null
-          rejected_at?: string | null
-          requested_at?: string
-          status?: Database["public"]["Enums"]["distributor_customer_status"]
-          updated_at?: string
-        }
-        Update: {
-          approved_at?: string | null
-          blocked_at?: string | null
-          company_id?: string
-          company_name?: string
-          created_at?: string
-          customer_company_name?: string | null
-          customer_document?: string | null
-          customer_email?: string
-          customer_id?: string
-          customer_name?: string
-          customer_phone?: string | null
-          customer_type?: string | null
-          decided_by?: string | null
-          decision_reason?: string | null
-          id?: string
-          linked_customer_id?: string | null
-          linked_customer_name?: string | null
-          linked_customer_profile_id?: string | null
-          rejected_at?: string | null
-          requested_at?: string
-          status?: Database["public"]["Enums"]["distributor_customer_status"]
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "distributor_customers_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "distributor_customers_customer_id_fkey"
-            columns: ["customer_id"]
-            isOneToOne: false
-            referencedRelation: "customer_profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       crm_appointments: {
         Row: {
           appointment_id: string | null
@@ -4002,43 +3739,17 @@ export type Database = {
         Row: {
           brand: string | null
           category: string | null
-          company_id: string
+          company_id: string | null
           description: string | null
-          id: string
+          id: string | null
           image_thumbnail_url: string | null
           image_url: string | null
-          name: string
+          name: string | null
           price: number | null
           sku: string | null
           stock: number | null
         }
         ComputedFields: never
-        Insert: {
-          brand?: string | null
-          category?: string | null
-          company_id?: string
-          description?: string | null
-          id?: string
-          image_thumbnail_url?: string | null
-          image_url?: string | null
-          name?: string
-          price?: number | null
-          sku?: string | null
-          stock?: number | null
-        }
-        Update: {
-          brand?: string | null
-          category?: string | null
-          company_id?: string
-          description?: string | null
-          id?: string
-          image_thumbnail_url?: string | null
-          image_url?: string | null
-          name?: string
-          price?: number | null
-          sku?: string | null
-          stock?: number | null
-        }
         Relationships: []
       }
       visible_products: {
@@ -4145,19 +3856,15 @@ export type Database = {
       b2b_access_request_history: {
         Args: { p_link_id: string }
         Returns: {
-          id: string
-          previous_status: string | null
-          new_status: string
-          reason: string | null
-          customer_name: string
-          customer_email: string
-          decided_by_name: string | null
           created_at: string
+          customer_email: string
+          customer_name: string
+          decided_by_name: string
+          id: string
+          new_status: string
+          previous_status: string
+          reason: string
         }[]
-      }
-      b2b_associate_customer_profile: {
-        Args: { p_customer_id: string; p_customer_profile_id: string }
-        Returns: string
       }
       b2b_can_decide_customer_access: {
         Args: { p_company_id: string }
@@ -4171,57 +3878,9 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: boolean
       }
-      b2b_cart_add_item: {
-        Args: { p_company_id: string; p_product_id: string; p_quantity: number }
-        Returns: string
-      }
-      b2b_cart_count: {
-        Args: { p_company_id: string }
-        Returns: number
-      }
-      b2b_cart_get: {
-        Args: { p_company_id: string }
-        Returns: {
-          cart_id: string
-          product_id: string
-          name: string
-          sku: string | null
-          image_url: string | null
-          stock: number | null
-          hidden: boolean
-          quantity: number
-          unit_price: number | null
-          line_total: number | null
-        }[]
-      }
-      b2b_cart_remove_item: {
-        Args: { p_company_id: string; p_product_id: string }
-        Returns: boolean
-      }
-      b2b_cart_set_item_qty: {
-        Args: { p_company_id: string; p_product_id: string; p_quantity: number }
-        Returns: boolean
-      }
-      b2b_claim_customer_profile: {
-        Args: { p_customer_id: string }
-        Returns: string
-      }
       b2b_company_accepts_access_requests: {
         Args: { p_company_id: string }
         Returns: boolean
-      }
-      b2b_company_publishes_prices: {
-        Args: { p_company_id: string }
-        Returns: boolean
-      }
-      b2b_create_order: {
-        Args: { p_company_id: string; p_notes?: string | null }
-        Returns: {
-          quote_id: string
-          number: number
-          total: number
-          item_count: number
-        }[]
       }
       b2b_current_customer_profile: {
         Args: Record<PropertyKey, never>
@@ -4230,23 +3889,19 @@ export type Database = {
       b2b_customer_access_state: {
         Args: { p_company_id: string }
         Returns: {
-          status: string
-          decision_reason: string | null
-          previous_reason: string | null
-          requested_at: string | null
-          decided_at: string | null
           attempts: number
           can_request: boolean
-          company_name: string | null
           company_accepts_requests: boolean
+          company_name: string
+          decided_at: string
+          decision_reason: string
+          previous_reason: string
+          requested_at: string
+          status: string
         }[]
       }
       b2b_decide_distributor_access: {
-        Args: {
-          p_link_id: string
-          p_approved: boolean
-          p_reason?: string | null
-        }
+        Args: { p_approved: boolean; p_link_id: string; p_reason?: string }
         Returns: Database["public"]["Enums"]["distributor_customer_status"]
       }
       b2b_effective_price: {
@@ -4265,144 +3920,39 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
-      b2b_has_recent_demand: {
-        Args: {
-          p_company_id: string
-          p_contact: string
-          p_days?: number
-          p_product_id: string
-        }
-        Returns: boolean
-      }
       b2b_is_distributor_member: {
-        Args: { p_company_id: string }
-        Returns: boolean
-      }
-      b2b_is_public_store: {
         Args: { p_company_id: string }
         Returns: boolean
       }
       b2b_list_access_requests: {
         Args: {
           p_company_id: string
-          p_status?: string | null
-          p_search?: string | null
           p_limit?: number
           p_offset?: number
+          p_search?: string
+          p_status?: string
         }
         Returns: {
-          link_id: string
-          customer_profile_id: string
-          customer_name: string
-          customer_email: string
-          customer_company: string
-          customer_phone: string
-          customer_document: string
-          status: Database["public"]["Enums"]["distributor_customer_status"]
-          requested_at: string
-          approved_at: string | null
-          rejected_at: string | null
-          blocked_at: string | null
-          decided_at: string | null
-          decision_reason: string | null
-          linked_customer_id: string | null
-          linked_customer_name: string | null
+          approved_at: string
           attempts: number
+          blocked_at: string
+          customer_company: string
+          customer_document: string
+          customer_email: string
+          customer_name: string
+          customer_phone: string
+          customer_profile_id: string
+          decided_at: string
+          decision_reason: string
           history_count: number
+          link_id: string
+          linked_customer_id: string
+          linked_customer_name: string
+          rejected_at: string
+          requested_at: string
+          status: Database["public"]["Enums"]["distributor_customer_status"]
           total_count: number
         }[]
-      }
-      b2b_my_carts: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          company_id: string
-          name: string
-          slug: string
-          logo_url: string | null
-          primary_color: string | null
-          cart_id: string
-          item_count: number
-          quantity_total: number
-          total: number
-          updated_at: string | null
-        }[]
-      }
-      b2b_my_distributors: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          company_id: string
-          name: string
-          slug: string
-          order_count: number
-        }[]
-      }
-      b2b_my_order_detail: {
-        Args: { p_quote_id: string }
-        Returns: Json
-      }
-      b2b_my_orders: {
-        Args: {
-          p_company_id?: string | null
-          p_status?: string | null
-          p_from?: string | null
-          p_to?: string | null
-          p_search?: string | null
-          p_limit?: number | null
-          p_offset?: number | null
-        }
-        Returns: {
-          id: string
-          number: number
-          company_id: string
-          distributor_name: string
-          distributor_slug: string
-          status: string
-          total: number
-          item_count: number
-          quantity_total: number
-          created_at: string
-          expected_delivery: string | null
-          installments: number
-          interval_days: number
-        }[]
-      }
-      b2b_my_profile: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          id: string
-          email: string
-          name: string
-          company_name: string | null
-          phone: string | null
-          document: string | null
-          customer_type: string | null
-          status: string
-          created_at: string | null
-          updated_at: string | null
-        }[]
-      }
-      b2b_my_relationships: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          company_id: string
-          name: string
-          slug: string
-          logo_url: string | null
-          primary_color: string | null
-          store_enabled: boolean
-          status: string
-          requested_at: string | null
-          decided_at: string | null
-          decision_reason: string | null
-          can_request: boolean
-          order_count: number
-          cart_item_count: number
-          cart_total: number
-        }[]
-      }
-      b2b_my_summary: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
       }
       b2b_owns_customer_profile: {
         Args: { p_customer_profile_id: string }
@@ -4416,92 +3966,33 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: string
       }
-      b2b_require_approved_relationship: {
-        Args: { p_company_id: string }
-        Returns: string
-      }
-      b2b_set_order_status: {
-        Args: {
-          p_quote_id: string
-          p_status: string
-          p_note?: string | null
-        }
-        Returns: {
-          quote_id: string
-          number: number
-          status: string
-        }[]
-      }
       b2b_set_store_access_mode: {
         Args: { p_company_id: string; p_mode: string }
         Returns: string
       }
-      b2b_store_access_granted: {
-        Args: { p_company_id: string }
-        Returns: boolean
-      }
-      b2b_store_access_mode: {
-        Args: { p_company_id: string }
+      b2b_set_store_type: {
+        Args: { p_company_id: string; p_type: string }
         Returns: string
       }
-      b2b_store_catalog_visible: {
-        Args: { p_company_id: string }
-        Returns: boolean
-      }
-      b2b_store_catalog_priced: {
-        Args: { p_company_id: string }
-        Returns: {
-          id: string
-          name: string
-          brand: string | null
-          category: string | null
-          description: string | null
-          sku: string | null
-          stock: number | null
-          price: number | null
-          price_list_id: string | null
-          image_url: string | null
-          image_thumbnail_url: string | null
-        }[]
-      }
+      b2b_store_access_mode: { Args: { p_company_id: string }; Returns: string }
       b2b_store_prices: {
         Args: { p_company_id: string; p_product_ids: string[] }
         Returns: {
+          name: string
+          price: number
           product_id: string
-          name: string
-          sku: string | null
-          stock: number | null
-          price: number | null
+          sku: string
+          stock: number
         }[]
       }
+      b2b_store_private_access_granted: {
+        Args: { p_company_id: string }
+        Returns: boolean
+      }
+      b2b_store_type: { Args: { p_company_id: string }; Returns: string }
       b2b_update_distributor_access: {
-        Args: {
-          p_link_id: string
-          p_action: string
-          p_reason?: string | null
-        }
+        Args: { p_action: string; p_link_id: string; p_reason?: string }
         Returns: Database["public"]["Enums"]["distributor_customer_status"]
-      }
-      b2b_update_my_profile: {
-        Args: {
-          p_name: string
-          p_company_name?: string | null
-          p_phone?: string | null
-          p_document?: string | null
-          p_customer_type?: string | null
-        }
-        Returns: {
-          id: string
-          email: string
-          name: string
-          company_name: string | null
-          phone: string | null
-          document: string | null
-          customer_type: string | null
-          status: string
-          created_at: string | null
-          updated_at: string | null
-        }[]
       }
       begin_product_import: {
         Args: {
@@ -4853,9 +4344,273 @@ export type Database = {
         Returns: boolean
       }
       is_member_of: { Args: { _company: string }; Returns: boolean }
+      loja_acesso_aprovado: { Args: { p_empresa_id: string }; Returns: boolean }
+      loja_analisar_acesso: {
+        Args: { p_acesso_id: string; p_status: string }
+        Returns: Json
+      }
+      loja_catalogo_acesso: { Args: { p_empresa_id: string }; Returns: boolean }
+      loja_catalogo_publico: {
+        Args: { p_empresa_id?: string }
+        Returns: {
+          brand: string
+          category: string
+          company_id: string
+          description: string
+          id: string
+          image_thumbnail_url: string
+          image_url: string
+          name: string
+          price: number
+          sku: string
+          stock: number
+        }[]
+      }
+      loja_cnpj_ja_cadastrado: { Args: { p_cnpj: string }; Returns: boolean }
+      loja_cnpj_valido: { Args: { p_cnpj: string }; Returns: boolean }
+      loja_contar_acessos_pendentes: {
+        Args: { p_empresa_id: string }
+        Returns: number
+      }
+      loja_contar_solicitacoes_pendentes: {
+        Args: { p_empresa_id: string }
+        Returns: number
+      }
+      loja_decidir_lojista: {
+        Args: { p_id: string; p_status: string }
+        Returns: Json
+      }
+      loja_decidir_solicitacao: {
+        Args: { p_id: string; p_origem: string; p_status: string }
+        Returns: Json
+      }
+      loja_decidir_solicitacao_crm: {
+        Args: {
+          p_id: string
+          p_motivo?: string
+          p_origem: string
+          p_status: string
+        }
+        Returns: Json
+      }
+      loja_get_visibilidade_precos: {
+        Args: { p_empresa_id: string }
+        Returns: string
+      }
+      loja_listar_acessos: {
+        Args: {
+          p_busca?: string
+          p_empresa_id: string
+          p_limite?: number
+          p_offset?: number
+          p_status?: string
+        }
+        Returns: {
+          analisado_em: string
+          cnpj: string
+          criado_em: string
+          email: string
+          id: string
+          nome_contato: string
+          razao_social: string
+          status: string
+          telefone: string
+          total_count: number
+        }[]
+      }
+      loja_listar_lojistas: {
+        Args: { p_busca?: string; p_distribuidor_id: string; p_status?: string }
+        Returns: {
+          cnpj: string
+          created_at: string
+          id: string
+          nome_loja: string
+          status: string
+          telefone: string
+          total_count: number
+          updated_at: string
+          usuario_email: string
+          usuario_id: string
+          usuario_nome: string
+        }[]
+      }
+      loja_listar_lojistas_detalhado: {
+        Args: { p_busca?: string; p_distribuidor_id: string; p_status?: string }
+        Returns: {
+          cnpj: string
+          created_at: string
+          id: string
+          nome_fantasia: string
+          nome_loja: string
+          razao_social: string
+          status: string
+          telefone: string
+          total_count: number
+          updated_at: string
+          usuario_email: string
+          usuario_id: string
+          usuario_nome: string
+        }[]
+      }
+      loja_listar_solicitacoes_crm: {
+        Args: { p_busca?: string; p_empresa_id: string; p_status?: string }
+        Returns: {
+          cnpj: string
+          criado_em: string
+          id: string
+          nome_fantasia: string
+          nome_loja: string
+          origem: string
+          razao_social: string
+          status: string
+          status_bruto: string
+          telefone: string
+          total_count: number
+          usuario_email: string
+          usuario_id: string
+          usuario_nome: string
+        }[]
+      }
+      loja_listar_solicitacoes_unificadas: {
+        Args: { p_busca?: string; p_empresa_id: string; p_status?: string }
+        Returns: {
+          cnpj: string
+          criado_em: string
+          id: string
+          nome_fantasia: string
+          nome_loja: string
+          origem: string
+          razao_social: string
+          status: string
+          status_bruto: string
+          telefone: string
+          total_count: number
+          usuario_email: string
+          usuario_id: string
+          usuario_nome: string
+        }[]
+      }
+      loja_meu_acesso: { Args: { p_empresa_id: string }; Returns: string }
+      loja_meu_vinculo: { Args: { p_distribuidor_id: string }; Returns: string }
+      loja_meu_vinculo_detalhes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      loja_pode_gerenciar_acessos: {
+        Args: { p_empresa_id: string }
+        Returns: boolean
+      }
+      loja_pode_gerenciar_lojistas: {
+        Args: { p_empresa_id: string }
+        Returns: boolean
+      }
+      loja_possui_vinculo_lojista: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      loja_preco_liberado: { Args: { p_empresa_id: string }; Returns: boolean }
+      loja_preco_visivel: { Args: { p_empresa_id: string }; Returns: boolean }
+      loja_precos_publicos: { Args: { p_empresa_id: string }; Returns: boolean }
+      loja_set_visibilidade_precos: {
+        Args: { p_empresa_id: string; p_visibilidade: string }
+        Returns: string
+      }
+      loja_solicitar_acesso: {
+        Args: {
+          p_cnpj: string
+          p_email?: string
+          p_empresa_id: string
+          p_nome_contato?: string
+          p_razao_social?: string
+          p_telefone?: string
+        }
+        Returns: Json
+      }
+      loja_solicitar_vinculo: {
+        Args: {
+          p_cnpj: string
+          p_distribuidor_id: string
+          p_nome_loja: string
+          p_telefone: string
+        }
+        Returns: Json
+      }
+      loja_solicitar_vinculo_detalhado: {
+        Args: {
+          p_cnpj: string
+          p_distribuidor_id: string
+          p_nome_fantasia: string
+          p_nome_loja: string
+          p_razao_social: string
+          p_telefone: string
+        }
+        Returns: Json
+      }
+      loja_solicitar_vinculo_publico: {
+        Args: {
+          p_cnpj?: string
+          p_distribuidor_id: string
+          p_email: string
+          p_legacy?: boolean
+          p_nome_fantasia?: string
+          p_nome_loja: string
+          p_razao_social?: string
+          p_telefone?: string
+          p_user_id: string
+        }
+        Returns: Json
+      }
+      loja_visibilidade_precos: {
+        Args: { p_empresa_id: string }
+        Returns: string
+      }
       member_can: { Args: { _company: string; _key: string }; Returns: boolean }
       next_order_number: { Args: { _company: string }; Returns: number }
       next_quote_number: { Args: { _company: string }; Returns: number }
+      obter_produtos_loja_pagina: {
+        Args: {
+          p_busca?: string
+          p_categoria?: string
+          p_categoria_id?: string
+          p_empresa_id: string
+          p_ids?: string[]
+          p_limite?: number
+          p_marca?: string
+          p_offset?: number
+          p_ordem?: string
+          p_somente_estoque?: boolean
+        }
+        Returns: {
+          brand: string
+          category: string
+          company_id: string
+          description: string
+          id: string
+          image_thumbnail_url: string
+          image_url: string
+          name: string
+          price: number
+          sku: string
+          stock: number
+          total_count: number
+        }[]
+      }
+      obter_produtos_loja_por_ids: {
+        Args: { p_empresa_id: string; p_ids: string[] }
+        Returns: {
+          brand: string
+          category: string
+          company_id: string
+          description: string
+          id: string
+          image_thumbnail_url: string
+          image_url: string
+          name: string
+          price: number
+          sku: string
+          stock: number
+        }[]
+      }
       prepare_product_import: { Args: { _job: string }; Returns: Json }
       process_product_import_queue: {
         Args: Record<PropertyKey, never>
@@ -4888,10 +4643,7 @@ export type Database = {
       }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
-      store_catalog_facets: {
-        Args: { _company: string }
-        Returns: Json
-      }
+      store_catalog_facets: { Args: { _company: string }; Returns: Json }
       store_category_facets: {
         Args: { _company: string }
         Returns: {
@@ -4909,6 +4661,7 @@ export type Database = {
           product_id: string
         }[]
       }
+      teste_anon_loja: { Args: Record<PropertyKey, never>; Returns: Json }
       upload_product_import_rows: {
         Args: { _job: string; _offset: number; _rows: Json }
         Returns: undefined
@@ -4957,7 +4710,11 @@ export type Database = {
         | "convertido"
         | "sem_interesse"
         | "perdido"
-      distributor_customer_status: "pending" | "approved" | "rejected" | "blocked"
+      distributor_customer_status:
+        | "pending"
+        | "approved"
+        | "rejected"
+        | "blocked"
       entity_type: "PF" | "PJ"
       invite_status: "PENDING" | "ACCEPTED" | "REVOKED"
       membership_role: "OWNER" | "SELLER"
@@ -5131,7 +4888,12 @@ export const Constants = {
         "sem_interesse",
         "perdido",
       ],
-      distributor_customer_status: ["pending", "approved", "rejected", "blocked"],
+      distributor_customer_status: [
+        "pending",
+        "approved",
+        "rejected",
+        "blocked",
+      ],
       entity_type: ["PF", "PJ"],
       invite_status: ["PENDING", "ACCEPTED", "REVOKED"],
       membership_role: ["OWNER", "SELLER"],

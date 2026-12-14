@@ -30,6 +30,8 @@ import {
   type SolicitacaoStatus,
   type SolicitacaoUnificadaRow,
 } from "@/lib/store-access-unified";
+import { DistribuidorLojistaEditarDialog } from "@/components/distribuidor-lojista-editar-dialog";
+import { atualizarPedidoLojistaServer } from "@/lib/lojistas-clientes.functions";
 import { cn } from "@/lib/utils";
 
 const STATUS_CLASS: Record<SolicitacaoStatus, string> = {
@@ -314,6 +316,35 @@ export function DistribuidorLojistasTable({
     } else {
       setActingId(null);
     }
+    // Aprovado = o lojista passa a existir como CLIENTE da distribuidora
+    // (mesma base de CRM → Navegar → Vendas → Clientes).
+    if (status === "aprovado") {
+      try {
+        const r = await atualizarPedidoLojistaServer({
+          data: {
+            companyId,
+            id: row.id,
+            origem: row.origem,
+            status: "aprovado",
+            dados: {
+              nome: row.nome_loja ?? undefined,
+              razaoSocial: row.razao_social ?? undefined,
+              nomeFantasia: row.nome_fantasia ?? undefined,
+              documento: row.cnpj ?? undefined,
+              telefone: row.telefone ?? undefined,
+              email: row.usuario_email ?? undefined,
+              responsavel: row.usuario_nome ?? undefined,
+            },
+          },
+        });
+        if (!r?.ok) {
+          toast.error(r?.mensagem ?? "Não foi possível cadastrar o cliente aprovado.");
+        }
+      } catch (e) {
+        console.error("[crm] cadastro do cliente aprovado:", e);
+      }
+    }
+
     const nome = row.nome_loja || row.usuario_nome || "o lojista";
     toast.success(
       status === "aprovado"
@@ -468,6 +499,11 @@ export function DistribuidorLojistasTable({
                   </div>
 
                   <div className="flex shrink-0 flex-wrap gap-1.5">
+                    <DistribuidorLojistaEditarDialog
+                      companyId={companyId}
+                      row={row}
+                      onSaved={() => void load()}
+                    />
                     {linkWhatsapp ? (
                       <Button asChild size="sm" variant="outline">
                         <a

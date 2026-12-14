@@ -427,7 +427,17 @@ export function StoreAuthDialog({
     e.preventDefault();
     setAuthBusy(true);
     setFeedback(null);
-    const usuario = (form.loginUser || form.email).trim();
+    // O usuário pode ter digitado o documento no quadro "Ainda não é
+    // nosso cliente?" (CPF/CNPJ) e clicado em "Entrar" sem preencher o
+    // campo "Usuário": nesse caso usamos o documento (ou o rascunho salvo)
+    // como identificador, senão o servidor responderia apenas "informe o
+    // seu e-mail (ou o CNPJ já cadastrado)".
+    const usuario = (
+      form.loginUser ||
+      form.email ||
+      cnpjDigits(form.cnpj) ||
+      cnpjDigits(readCnpjSalvo())
+    ).trim();
     let emailLogin = usuario;
     if (!usuario.includes("@")) {
       const resolvido = await resolverEmailLogin(usuario);
@@ -473,6 +483,11 @@ export function StoreAuthDialog({
         }
       } catch (e) {
         console.error("[store] login via servidor:", e);
+        // Mensagem do servidor tem prioridade sobre a do navegador: o
+        // aviso de "login por e-mail desativado" do Auth é enganoso,
+        // porque o login por e-mail/CNPJ funciona pelo servidor.
+        mensagemDoServidor =
+          "Não foi possível confirmar seu acesso agora. Tente novamente em instantes ou fale com a distribuidora.";
       }
     }
     setAuthBusy(false);
@@ -506,6 +521,9 @@ export function StoreAuthDialog({
       return;
     }
     if (error || mensagemDoServidor) {
+      // O servidor é a fonte de verdade do login da loja: a mensagem dele
+      // tem prioridade sobre a tradução do erro do Auth (que costuma
+      // avisar que o login por e-mail está desativado, mesmo funcionando).
       const texto = mensagemDoServidor ?? translateAuthError(error?.message ?? "");
       // Mesmo sem conseguir entrar, o pedido de acesso não pode se
       // perder: gravamos o pedido no servidor (que identifica a conta pelo

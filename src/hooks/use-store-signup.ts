@@ -68,7 +68,7 @@ export function translateAuthError(message: string): string {
     return "Não encontramos uma conta com este e-mail. Use a aba “Ainda não sou cliente” para solicitar o acesso.";
   }
   if (raw.includes("email logins are disabled") || raw.includes("email login is disabled")) {
-    return "O login por e-mail está desativado nesta loja. Use o Google ou fale com a distribuidora.";
+    return "Não foi possível entrar com este e-mail. Use o CNPJ/CPF já cadastrado, ative seu acesso ou fale com a distribuidora.";
   }
   if (raw.includes("unable to validate email") || raw.includes("invalid email")) {
     return "E-mail inválido. Confira o endereço digitado.";

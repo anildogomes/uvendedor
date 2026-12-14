@@ -15,6 +15,9 @@ type StoreCustomerIdentityProps = {
  * O nome é buscado no servidor, dentro do escopo da distribuidora da
  * loja (nunca de outra empresa). Quando não há sessão ou não há
  * vínculo, nada é exibido — o cabeçalho permanece como antes.
+ *
+ * A identidade acompanha o estado de autenticação: ao entrar (ou sair)
+ * pela própria página, o nome aparece (ou some) sem precisar recarregar.
  */
 export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps) {
   const [nome, setNome] = useState<string | null>(null);
@@ -25,24 +28,45 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
     const supabase = mod.supabase ?? mod.default ?? null;
     if (!supabase) return;
 
-    const carregar = async () => {
+    const carregar = async (userIdInformado?: string | null) => {
       try {
-        const { data } = await supabase.auth.getSession();
-        const userId = data?.session?.user?.id;
-        if (!userId || cancelado) return;
+        let userId: string | undefined = userIdInformado ?? undefined;
+        if (!userId) {
+          const { data } = await supabase.auth.getSession();
+          userId = data?.session?.user?.id ?? undefined;
+        }
+        if (!userId) {
+          if (!cancelado) setNome(null);
+          return;
+        }
         const resposta = await getStoreCustomerIdentity({
           companyId,
           userId: String(userId),
         });
-        if (!cancelado && resposta?.ok) setNome(resposta.nome ?? null);
+        if (!cancelado) setNome(resposta?.ok ? resposta.nome ?? null : null);
       } catch {
         /* Sem identidade não é possível mostrar o nome: segue sem exibir. */
       }
     };
 
     void carregar();
+
+    // Reflete login/logout feitos na própria loja (modal de acesso).
+    const auth = supabase.auth;
+    const inscricao = auth?.onAuthStateChange?.((_evento: string, sessao: any) => {
+      void carregar(sessao?.user?.id ?? null);
+    });
+    // Compatibilidade: o retorno pode ser { data: { subscription } } ou a
+    // própria assinatura, dependendo da versão do cliente.
+    const assinatura = inscricao?.data?.subscription ?? inscricao;
+
     return () => {
       cancelado = true;
+      try {
+        assinatura?.unsubscribe?.();
+      } catch {
+        /* Ignora falha ao cancelar a assinatura. */
+      }
     };
   }, [companyId]);
 
@@ -50,7 +74,7 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
 
   return (
     <span
-      className="hidden max-w-[220px] items-center gap-1.5 truncate text-sm font-medium text-muted-foreground md:inline-flex"
+      className="inline-flex max-w-[160px] items-center gap-1.5 truncate text-sm font-medium text-muted-foreground sm:max-w-[220px]"
       title={nome}
       data-testid="store-customer-identity"
     >

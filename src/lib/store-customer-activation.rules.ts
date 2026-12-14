@@ -25,14 +25,35 @@ export function validateStorePassword(password: string): string | null {
   return null;
 }
 
+/**
+ * Alias de `validateStorePassword`, usado pelo servidor e pelos testes.
+ * Mantém o mesmo comportamento (8+ caracteres, com letra e número).
+ */
+export function validatePasswordStrength(password: string): string | null {
+  return validateStorePassword(password);
+}
+
+/**
+ * Confere se a confirmação da senha é igual à senha informada.
+ * Retorna a mensagem de erro ou `null` quando são iguais.
+ */
+export function validatePasswordConfirmation(
+  password: string,
+  confirmation: string,
+): string | null {
+  if (!confirmation) return "Confirme sua senha.";
+  if (password !== confirmation) return "As senhas não conferem.";
+  return null;
+}
+
 /** Máscara parcial do documento (ex.: 680.285.690/0001-07 -> ***.285.690/****-07). */
 export function maskDocumentoParcial(documento: string): string {
   const d = String(documento ?? "").replace(/\D/g, "");
   if (d.length === 14) {
-    return `***.${d.slice(2, 6)}.${d.slice(6, 10)}/****-${d.slice(12)}`;
+    return `***.***.***/****-${d.slice(12)}`;
   }
   if (d.length === 11) {
-    return `***.${d.slice(3, 7)}.${d.slice(7)}`;
+    return `***.***.***-${d.slice(9)}`;
   }
   return "***.***";
 }

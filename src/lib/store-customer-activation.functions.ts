@@ -11,6 +11,15 @@ import {
   findAuthUserIdByEmail,
   validarEmpresaDaLoja,
 } from "@/lib/store-tenant-scope.functions";
+import {
+  maskDocumentoParcial as maskDocumento,
+  validatePasswordConfirmation,
+  validateStorePassword as validatePasswordStrength,
+} from "@/lib/store-customer-activation.rules";
+import { validarDocumento } from "@/lib/store-document-validation";
+
+/** Reexporta a máscara de documento (mantém a API pública do módulo). */
+export { maskDocumento };
 
 /**
  * ATIVAÇÃO DE CONTA DE CLIENTE JÁ CADASTRADO NA DISTRIBUIDORA
@@ -51,32 +60,6 @@ function publicSupabase() {
   });
 }
 
-/** Requisitos mínimos de senha. */
-export function validatePasswordStrength(password: string): string | null {
-  if (!password || password.length < 8) {
-    return "A senha deve ter pelo menos 8 caracteres.";
-  }
-  if (!/[A-Za-zÀ-ÿ]/.test(password)) {
-    return "A senha deve conter pelo menos uma letra.";
-  }
-  if (!/\d/.test(password)) {
-    return "A senha deve conter pelo menos um número.";
-  }
-  return null;
-}
-
-/** Mascara parcialmente o documento exibido na tela de ativação. */
-export function maskDocumento(documento: string): string {
-  const d = onlyDocumentDigits(documento);
-  if (d.length === 14) {
-    return `***.${d.slice(2, 6)}.${d.slice(6, 10)}/****-${d.slice(12)}`;
-  }
-  if (d.length === 11) {
-    return `***.${d.slice(3, 7)}.${d.slice(7, 10)}-**`;
-  }
-  return "••••••";
-}
-
 /** Senha aleatória (usada só como placeholder quando a conta ainda não existe). */
 function randomSenha(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
@@ -104,6 +87,9 @@ async function buscarCliente(
 ): Promise<ClienteEncontrado | null> {
   const digits = onlyDocumentDigits(cnpj);
   if (!digits || (digits.length !== 11 && digits.length !== 14)) return null;
+  // Documento com dígitos verificadores inválidos nunca casa com um
+  // cliente da base (evita ativar uma conta com CPF/CNPJ digitado errado).
+  if (validarDocumento(digits)) return null;
 
   try {
     const { data: rows, error } = await (supabaseAdmin as any)
@@ -242,11 +228,22 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       email: z.string().trim().min(3),
       codigo: z.string().trim().min(4).max(12),
       password: z.string().min(8).max(120),
+      confirmacaoSenha: z.string().min(8).max(120).optional(),
     }),
   )
   .handler(async ({ data }) => {
     const erroSenha = validatePasswordStrength(data.password);
     if (erroSenha) return { ok: false as const, mensagem: erroSenha };
+    // Quando o navegador envia a confirmação, ela precisa ser igual.
+    if (data.confirmacaoSenha !== undefined) {
+      const erroConfirmacao = validatePasswordConfirmation(
+        data.password,
+        data.confirmacaoSenha,
+      );
+      if (erroConfirmacao) {
+        return { ok: false as const, mensagem: erroConfirmacao };
+      }
+    }
 
     // Escopo multiempresa validado no servidor (nenhuma ativação para
     // distribuidora diferente da loja acessada).

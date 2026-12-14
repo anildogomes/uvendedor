@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { submitCommercialRequest } from "@/lib/store-commercial-request.functions";
+import { mascaraDocumento, validarDocumento } from "@/lib/store-document-validation";
 
 /**
  * Formulário de solicitação de cadastro comercial para visitantes que
@@ -47,21 +48,14 @@ const vazio: Dados = {
   complemento: "",
 };
 
-/** Máscara automática de CPF/CNPJ conforme a quantidade de dígitos. */
-export function maskDocumentoDocumento(valor: string): string {
-  const d = valor.replace(/\D/g, "").slice(0, 14);
-  if (d.length <= 11) {
-    return d
-      .replace(/(\d{3})(\d)/, "$1.$2")
-      .replace(/(\d{3})(\d{3})/, "$1.$2")
-      .replace(/(\d{3})(\d{2})$/, "$1-$2");
-  }
-  return d
-    .replace(/(\d{2})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1.$2")
-    .replace(/(\d{3})(\d)/, "$1/$2")
-    .replace(/(\d{4})(\d{2})$/, "$1-$2");
-}
+/**
+ * Máscara automática do documento (CPF/CNPJ) — a mesma regra da tela de
+ * login da loja virtual.
+ */
+export const maskDocumentoDocumento = mascaraDocumento;
+
+/** Reexporta a validação de documento (mesma regra da tela de login). */
+export { validarDocumento };
 
 export function StoreCommercialRequestForm({
   companyId,
@@ -99,9 +93,8 @@ export function StoreCommercialRequestForm({
   };
 
   const validar = (): string | null => {
-    const digitos = dados.cnpj.replace(/\D/g, "");
-    if (digitos.length !== 11 && digitos.length !== 14)
-      return "Informe um CPF ou CNPJ válido.";
+    const problemaDocumento = validarDocumento(dados.cnpj);
+    if (problemaDocumento) return problemaDocumento;
     if (!dados.razaoSocial.trim()) return "Informe o nome completo ou razão social.";
     if (!dados.nomeResponsavel.trim()) return "Informe o nome do responsável.";
     if (dados.telefone.replace(/\D/g, "").length < 8) return "Informe o telefone/WhatsApp.";

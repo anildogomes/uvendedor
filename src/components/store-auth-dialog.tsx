@@ -26,6 +26,7 @@ import { submitStoreAccessRequestServer } from "@/lib/store-access-request.funct
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
 import { StoreExistingCustomerAlert } from "@/components/store-existing-customer-alert";
 import { StoreCustomerActivation } from "@/components/store-customer-activation";
+import { StoreCommercialRequestForm } from "@/components/store-commercial-request-form";
 import type { StoreCustomerHit } from "@/lib/store-customer-lookup";
 import { fetchMyStoreAccess, type StoreAccessStatus } from "@/lib/store-catalog-page";
 import { translateAuthError } from "@/hooks/use-store-signup";
@@ -182,7 +183,7 @@ export function StoreAuthDialog({
    * (demais dados). Quando o CNPJ já tem cadastro na distribuidora, o
    * avisa e o lojista segue direto para a senha.
    */
-  const [signupStage, setSignupStage] = useState<"cnpj" | "form">("cnpj");
+  const [signupStage, setSignupStage] = useState<"cnpj" | "form" | "solicitacao">("cnpj");
   /**
    * Tela de ATIVAÇÃO: cliente já cadastrado na distribuidora que precisa
    * apenas criar a senha (com confirmação de identidade por código).
@@ -418,11 +419,13 @@ export function StoreAuthDialog({
     }
     setAtivacao(null);
     setExistingCustomer(null);
-    setSignupStage("form");
+    // Visitante SEM cadastro na distribuidora: vai para o FORMULÁRIO DE
+    // SOLICITAÇÃO COMERCIAL (dados completos para análise da equipe).
+    setSignupStage("solicitacao");
     setFeedback({
       tipo: "info",
       texto:
-        "Preencha os dados abaixo para solicitar uma análise comercial e se tornar nosso cliente.",
+        "Preencha seus dados para que nossa equipe comercial possa analisar sua solicitação.",
     });
   };
 
@@ -1163,6 +1166,24 @@ export function StoreAuthDialog({
                     }
                   }}
                 />
+              ) : null}
+
+              {!ativacao && signupStage === "solicitacao" ? (
+                <div className="space-y-3">
+                  <StoreCommercialRequestForm
+                    companyId={companyId}
+                    companyName={companyName}
+                    cnpjInicial={form.cnpj}
+                    onCancel={() => setSignupStage("cnpj")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setSignupStage("form")}
+                    className="w-full text-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    Já tenho conta: quero solicitar o acesso com e-mail e senha
+                  </button>
+                </div>
               ) : null}
 
               {!ativacao && signupStage === "form" ? (

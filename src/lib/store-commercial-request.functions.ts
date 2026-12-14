@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
+import { validarEmpresaDaLoja } from "@/lib/store-tenant-scope.functions";
 
 /**
  * SOLICITAÇÃO DE CADASTRO COMERCIAL — REGISTRO NO SERVIDOR.
@@ -62,6 +63,18 @@ export const submitCommercialRequest = createServerFn({ method: "POST" })
     { ok: true } | { ok: false; motivo: "duplicado" | "falha"; mensagem: string }
   > => {
     const digits = data.cnpj.replace(/\D/g, "");
+
+    // Escopo multiempresa validado no servidor: a solicitação só pode ser
+    // gravada para uma loja virtual existente (a distribuidora visitada).
+    const escopo = await validarEmpresaDaLoja(data.companyId);
+    if (!escopo.ok) {
+      return {
+        ok: false,
+        motivo: "falha",
+        mensagem:
+          "Não foi possível identificar a loja solicitada. Recarregue a página e tente novamente.",
+      };
+    }
 
     // Reconfere a duplicidade: só clientes DESTA distribuidora contam.
     try {

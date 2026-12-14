@@ -25,6 +25,7 @@ import {
 import { submitStoreAccessRequest } from "@/lib/store-access-request";
 import { submitStoreAccessRequestServer } from "@/lib/store-access-request.functions";
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
+import { signInStoreCustomer } from "@/lib/store-login.functions";
 import { StoreExistingCustomerAlert } from "@/components/store-existing-customer-alert";
 import { StoreCustomerActivation } from "@/components/store-customer-activation";
 import { StoreCommercialRequestForm } from "@/components/store-commercial-request-form";
@@ -182,6 +183,11 @@ export function StoreAuthDialog({
     email: string | null;
   } | null>(null);
   const lookupCustomer = useServerFn(lookupStoreCustomerByCnpj);
+  /**
+   * Login no SERVIDOR: resolve o cliente dentro da distribuidora e
+   * contorna o bloqueio de "login por e-mail" do Auth.
+   */
+  const signInServer = useServerFn(signInStoreCustomer);
   const [form, setForm] = useState({
     razaoSocial: "",
     nomeFantasia: "",
@@ -425,24 +431,82 @@ export function StoreAuthDialog({
     let emailLogin = usuario;
     if (!usuario.includes("@")) {
       const resolvido = await resolverEmailLogin(usuario);
-      if (!resolvido) {
-        setAuthBusy(false);
+      if (resolvido) {
+        emailLogin = resolvido;
+        setForm((prev) => ({ ...prev, email: resolvido }));
+      }
+      // Sem e-mail resolvido (documento ainda não espelhado no cadastro ou
+      // login por e-mail desativado): NÃO abortamos aqui — o servidor
+      // resolve o cliente dentro da distribuidora e devolve a sessão.
+    }
+
+    let error: { message: string } | null = null;
+    if (emailLogin.includes("@")) {
+      const resposta = await supabase.auth.signInWithPassword({
+        email: emailLogin,
+        password: form.senha,
+      });
+      error = resposta.error ?? null;
+    }
+
+    // Fallback no SERVIDOR: o Auth pode recusar o login por e-mail e o
+    // visitante pode ter digitado o CNPJ/CPF. No servidor a sessão é criada
+    // com a service role, sempre dentro da distribuidora da loja.
+    let mensagemDoServidor: string | null = null;
+    let entrouNoServidor = false;
+    if (error || !emailLogin.includes("@")) {
+      try {
+        const servidor = await signInServer({
+          data: { companyId, identifier: usuario, password: form.senha },
+        });
+        if (servidor?.ok && servidor.accessToken) {
+          await supabase.auth.setSession({
+            access_token: servidor.accessToken,
+            refresh_token: servidor.refreshToken ?? "",
+          });
+          entrouNoServidor = true;
+          if (servidor.email) {
+            setForm((prev) => ({ ...prev, email: servidor.email }));
+          }
+        } else {
+          mensagemDoServidor = servidor?.mensagem ?? null;
+        }
+      } catch (e) {
+        console.error("[store] login via servidor:", e);
+      }
+    }
+    setAuthBusy(false);
+    if (entrouNoServidor) {
+      const status = await loadVinculo();
+      if (status === "aprovado") {
+        toast.success("Bem-vindo de volta!");
+        await handleApproved();
+        return;
+      }
+      if (status === "bloqueado") {
         setFeedback({
           tipo: "erro",
-          texto: "Informe o seu e-mail (ou o CNPJ já cadastrado) para entrar.",
+          texto: `Seu acesso à loja ${companyName} está suspenso. Fale com a distribuidora para regularizar.`,
         });
         return;
       }
-      emailLogin = resolvido;
-      setForm((prev) => ({ ...prev, email: resolvido }));
+      if (status === "pendente") {
+        setFeedback({
+          tipo: "info",
+          texto:
+            "Seu cadastro está em análise pela distribuidora. Assim que o acesso for aprovado, os preços aparecem aqui — você continua na loja.",
+        });
+        return;
+      }
+      setFeedback({
+        tipo: "info",
+        texto:
+          "Você entrou na sua conta, mas ainda não tem vínculo com esta loja. Abaixo, preencha o CNPJ e envie o pedido (os dados digitados foram mantidos).",
+      });
+      return;
     }
-    const { error } = await supabase.auth.signInWithPassword({
-      email: emailLogin,
-      password: form.senha,
-    });
-    setAuthBusy(false);
-    if (error) {
-      const texto = translateAuthError(error.message);
+    if (error || mensagemDoServidor) {
+      const texto = mensagemDoServidor ?? translateAuthError(error?.message ?? "");
       // Mesmo sem conseguir entrar, o pedido de acesso não pode se
       // perder: gravamos o pedido no servidor (que identifica a conta pelo
       // e-mail) para que ele apareça na aba “Lojistas” do CRM.

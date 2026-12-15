@@ -623,13 +623,13 @@ export function ProductCard({
                   </div>
                   <Button
                     size="sm"
-                    className="relative h-8 min-w-0 gap-1 overflow-hidden rounded-xl bg-[#12B76A] px-1 text-[9px] font-bold tabular-nums text-white shadow-[0_4px_12px_rgba(18,183,106,0.22)] transition hover:bg-[#0FA968] hover:shadow-[0_6px_16px_rgba(18,183,106,0.28)] active:scale-[0.98] sm:px-2 sm:text-[10px]"
+                    className="relative flex h-8 min-w-0 shrink-0 flex-nowrap items-center justify-center gap-1 overflow-hidden rounded-xl bg-[#12B76A] px-1 text-[9px] font-bold text-white shadow-[0_4px_12px_rgba(18,183,106,0.22)] transition hover:bg-[#0FA968] hover:shadow-[0_6px_16px_rgba(18,183,106,0.28)] active:scale-[0.98] sm:px-1.5"
                     onClick={() => onAdd?.(qty)}
                     title={showPrice ? `Adicionar ${formatPrice(product.price)}` : "Adicionar"}
                     aria-label={mode === "cart" ? `Adicionar ao carrinho ${showPrice ? formatPrice(product.price) : ""}`.trim() : `Adicionar ao orçamento ${showPrice ? formatPrice(product.price) : ""}`.trim()}
                   >
-                    <ShoppingCart className="relative h-3 w-3 shrink-0" />
-                    <span className="relative truncate leading-none">
+                    <ShoppingCart className="relative hidden h-3 w-3 shrink-0 min-[380px]:block" />
+                    <span className="product-price-fit relative whitespace-nowrap leading-none">
                       {showPrice ? formatPrice(product.price) : "Adicionar"}
                     </span>
                   </Button>

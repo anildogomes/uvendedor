@@ -1316,3 +1316,37 @@ textarea::placeholder {
   }
 }
 
+/* Preço no card (botão de adicionar)
+ * Valores de até seis dígitos (ex.: R$ 123.456,78) precisam caber numa
+ * única linha no computador, sem quebrar nem serem cortados. A fonte é
+ * compacta, com números tabulares e espaçamento de letra reduzido; as
+ * regras usam !important para vencer os ajustes globais de botões/inputs. */
+.product-card .product-price-fit {
+  font-size: 9px !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+}
+
+@media (min-width: 640px) {
+  .product-card .product-price-fit {
+    font-size: 9.5px !important;
+  }
+}
+
+/* A lista (layout horizontal) tem mais espaço: mantém um pouco maior. */
+.product-card .product-card-actions > button .product-price-fit {
+  flex: 0 1 auto !important;
+}
+
+/* No botão da grade, o ícone do carrinho é opcional em telas estreitas
+ * para dar lugar ao valor. */
+@media (max-width: 400px) {
+  .product-card .product-card-actions > button > svg {
+    display: none;
+  }
+}
+

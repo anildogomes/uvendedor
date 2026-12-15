@@ -1165,3 +1165,154 @@ textarea::placeholder {
   }
 }
 
+/* ==========================================================================
+ * Landing (/) — cartões, botões e movimento
+ * Elevação sutil nos cartões, brilho nos CTAs e animação de entrada em
+ * cascata. Tudo em CSS puro (transform/opacity) e desligado quando o sistema
+ * pede menos movimento.
+ * ========================================================================== */
+@keyframes landing-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.landing-rise {
+  animation: landing-rise 420ms var(--ease-standard) both;
+  animation-delay: calc(var(--d, 0) * 45ms);
+}
+
+.landing-card {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform 280ms var(--ease-standard),
+    box-shadow 280ms var(--ease-standard),
+    border-color 280ms var(--ease-standard);
+}
+
+.landing-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklch, var(--primary) 70%, transparent) 30%,
+    var(--primary) 50%,
+    color-mix(in oklch, var(--primary) 70%, transparent) 70%,
+    transparent
+  );
+  pointer-events: none;
+}
+
+.landing-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in oklch, var(--primary) 26%, var(--border));
+  box-shadow:
+    var(--shadow-2),
+    0 24px 48px -22px color-mix(in oklch, var(--primary) 55%, transparent);
+}
+
+.landing-feature-icon {
+  transition:
+    transform 260ms var(--ease-standard),
+    background-color 220ms var(--ease-standard),
+    color 220ms var(--ease-standard),
+    box-shadow 260ms var(--ease-standard);
+}
+
+.landing-feature:hover .landing-feature-icon {
+  transform: translateY(-3px) scale(1.05);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 12px 24px -12px color-mix(in oklch, var(--primary) 85%, transparent);
+}
+
+.landing-cta {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--primary) 86%, white),
+    var(--primary) 62%
+  );
+  box-shadow:
+    var(--shadow-1),
+    0 10px 22px -12px color-mix(in oklch, var(--primary) 80%, transparent);
+}
+
+.landing-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 32%, oklch(1 0 0 / 0.3) 50%, transparent 68%);
+  transform: translateX(-130%);
+  transition: transform 620ms var(--ease-standard);
+  pointer-events: none;
+}
+
+.landing-cta:hover {
+  box-shadow:
+    var(--shadow-2),
+    0 16px 30px -12px color-mix(in oklch, var(--primary) 85%, transparent);
+}
+
+.landing-cta:hover::after {
+  transform: translateX(130%);
+}
+
+.landing-cta-ghost:hover {
+  border-color: color-mix(in oklch, var(--primary) 45%, var(--border));
+  box-shadow: var(--shadow-1);
+}
+
+.landing-link {
+  position: relative;
+}
+
+.landing-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms var(--ease-standard);
+}
+
+.landing-link:hover::after {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-rise {
+    animation: none;
+  }
+
+  .landing-card,
+  .landing-feature-icon,
+  .landing-cta::after,
+  .landing-link::after {
+    transition: none;
+  }
+
+  .landing-card:hover,
+  .landing-feature:hover .landing-feature-icon {
+    transform: none;
+  }
+
+  .landing-cta::after {
+    display: none;
+  }
+}
+

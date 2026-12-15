@@ -16,7 +16,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { performLogout } from "@/lib/logout";
 import { isCustomerFormOpen, requestOpenNewCustomer, subscribeCustomerFormState } from "@/lib/customer-form-bridge";
-import { NotificationIcon, useNotifications } from "@/components/notification-center";
+import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 
@@ -179,8 +179,29 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   return (
     <>
       {/* Cabeçalho do modo PC: a navegação, o logo e a conta já ficam na barra
-          lateral, então aqui fica apenas o atalho "Meu Site". */}
-      <header className="sticky top-0 z-20 hidden h-16 items-center justify-end border-b border-border bg-background px-6 xl:flex">
+          lateral, então aqui ficam o atalho "Criar", "Meu Site" e o sino de
+          notificações. */}
+      <header className="sticky top-0 z-20 hidden h-16 items-center justify-end gap-2 border-b border-border bg-background px-6 xl:flex">
+        <DropdownMenu onOpenChange={setCreateOpen}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(
+                "h-10 shrink-0 gap-2 rounded-full border px-4 font-medium shadow-sm",
+                isCreateActive
+                  ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+                  : "border-border bg-background hover:bg-muted",
+              )}
+              aria-label="Criar"
+              title="Criar"
+              aria-current={isCreateActive ? "page" : undefined}
+            >
+              <Plus className="h-4 w-4" /> Criar
+            </Button>
+          </DropdownMenuTrigger>
+          {createMenu}
+        </DropdownMenu>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted" aria-label="Abrir menu do Meu Site" title="Abrir menu do Meu Site">
@@ -189,6 +210,17 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           </DropdownMenuTrigger>
           {storeMenu}
         </DropdownMenu>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setNotificationsOpen(true)}
+          className="relative h-10 w-10 shrink-0 rounded-full border border-border bg-background p-0 shadow-sm hover:bg-muted"
+          aria-label={unread > 0 ? `Notificações (${unread} não lidas)` : "Notificações"}
+          title="Notificações"
+        >
+          <Bell className="h-5 w-5" />
+          <NotificationDot count={unread} />
+        </Button>
       </header>
 
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-emerald-500/45 via-emerald-500/15 to-background/90 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-foreground backdrop-blur-xl xl:hidden">

@@ -386,7 +386,21 @@ function OrdersPage() {
   } | null>(null);
   const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
   const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(false);
+  // Em celular/tablet a lista só aparece depois de tocar em "Orçamentos".
+  // Ao voltar da criação de um orçamento, abrimos a lista direto para o novo
+  // orçamento ficar visível (no PC a lista já é exibida sempre).
   const [mobileListOpen, setMobileListOpen] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem("uv:orders-open-list") === "1") {
+        sessionStorage.removeItem("uv:orders-open-list");
+        setTab("open");
+        setMobileListOpen(true);
+      }
+    } catch {
+      /* armazenamento indisponível: segue o fluxo normal */
+    }
+  }, []);
 
   useEffect(() => {
     if (!currentCompanyId) return;

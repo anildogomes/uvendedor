@@ -41,7 +41,7 @@ const features = [
 
 const FeaturesGrid = memo(function FeaturesGrid() {
   return (
-    <div className="mt-8 grid grid-cols-3 gap-x-6 gap-y-8 max-w-lg">
+    <div className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-8">
       {features.map(({ icon: Icon, title, desc }) => (
         <div key={title} className="group flex flex-col items-center text-center">
           <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/10 transition-transform duration-200 ease-out group-hover:-translate-y-0.5">
@@ -212,8 +212,8 @@ function LandingPage() {
       />
       <main className="relative flex-1">
         {/* MOBILE hero (below md) */}
-        <div className="flex min-h-[calc(100vh-6rem)] flex-col items-center px-6 pt-12 pb-6 text-center md:hidden">
-          <div className="flex flex-1 flex-col items-center">
+        <div className="flex min-h-[calc(100dvh-6rem)] flex-col items-center justify-center px-6 py-10 text-center md:hidden">
+          <div className="flex w-full flex-col items-center">
             <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain drop-shadow-sm" />
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Uvendedor</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -236,8 +236,8 @@ function LandingPage() {
 
         {/* TABLET (md to lg) — marketing card + login card side by side */}
         <div className="hidden md:block lg:hidden">
-          <div className="mx-auto flex max-w-5xl items-start gap-6 px-6 py-10">
-            <section className="flex-1 rounded-2xl border border-border/80 bg-card/70 p-8 shadow-[var(--shadow-2)]">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-start gap-6 px-6 py-10">
+            <section className="min-w-[280px] flex-1 basis-[420px] rounded-2xl border border-border/80 bg-card/70 p-6 shadow-[var(--shadow-2)] sm:p-8">
               <div className="flex items-center gap-3">
                 <img src={logoAsset.url} alt="" className="h-14 w-14 object-contain" />
                 <span className="text-3xl font-bold tracking-tight">Uvendedor</span>
@@ -253,7 +253,7 @@ function LandingPage() {
               <FeaturesGrid />
             </section>
 
-            <aside className="w-full max-w-sm shrink-0">
+            <aside className="mx-auto w-full max-w-sm shrink-0">
               <LoginCard {...loginProps} idPrefix="tablet" />
               <p className="mt-3 text-center text-xs text-muted-foreground">
                 Grátis para começar. Leva menos de 1 minuto e não pede cartão.

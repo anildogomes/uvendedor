@@ -1,4 +1,5 @@
 import { DashboardFilterSidebar } from "@/components/dashboard-filter-sidebar";
+import { DashboardFilterBar } from "@/components/dashboard-filter-bar";
 import { PortalSlot } from "@/components/portal-slot";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DashboardProductSearch } from "@/components/dashboard-product-search";
@@ -648,38 +649,10 @@ function SearchPage() {
 
   return (
 <div className="w-full min-w-0 px-2 pb-16 pt-14 sm:px-4">
-      <div className="mx-auto grid w-full max-w-[1680px] grid-cols-1 items-start gap-4 xl:grid-cols-[264px_minmax(0,1fr)]">
+      <div className="mx-auto grid w-full max-w-[1680px] grid-cols-1 items-start gap-4">
         {/* Barra de Busca Principal */}
         <div className="contents">
-        <aside
-          id="crm-dashboard-sidebar-filter"
-          aria-label="Filtro de pesquisa"
-          className="sticky top-24 hidden w-full self-start xl:col-start-1 xl:row-span-2 xl:row-start-1 xl:block"
-        >
-          <DashboardFilterSidebar
-            priceList={priceList}
-            onPriceListChange={setPriceList}
-            priceListOptions={priceListOptions}
-            availability={availability}
-            onAvailabilityChange={setAvailability}
-            sortBy={sortBy}
-            onSortByChange={setSortBy}
-            viewMode={viewMode}
-            onViewModeChange={setViewMode}
-            onReset={resetFilters}
-            searchMode={searchMode}
-            categories={categories.data ?? []}
-            assignments={categoryAssignments.data ?? []}
-            brands={brandOptions}
-            selectedBrands={selectedBrands}
-            selectedCategoryIds={selectedCategoryIds}
-            loading={categories.isPending || categoryAssignments.isPending}
-            onSearchModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
-            onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
-            onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
-          />
-        </aside>
-        <main className="min-w-0 xl:col-start-2 xl:row-start-1">
+        <main className="min-w-0">
           <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
             <ImageUploadersPanel companyId={currentCompanyId ?? null} />
             <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
@@ -774,8 +747,31 @@ function SearchPage() {
           </div>
         </div>
 
-        {hasActiveSearchOrFilters && (
-          <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-2 px-1 sm:px-2">
+        <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 sm:px-2">
+          <DashboardFilterBar
+            priceList={priceList}
+            onPriceListChange={setPriceList}
+            priceListOptions={priceListOptions}
+            availability={availability}
+            onAvailabilityChange={setAvailability}
+            sortBy={sortBy}
+            onSortByChange={setSortBy}
+            viewMode={viewMode}
+            onViewModeChange={setViewMode}
+            onReset={resetFilters}
+            searchMode={searchMode}
+            categories={categories.data ?? []}
+            assignments={categoryAssignments.data ?? []}
+            brands={brandOptions}
+            selectedBrands={selectedBrands}
+            selectedCategoryIds={selectedCategoryIds}
+            loading={categories.isPending || categoryAssignments.isPending}
+            onSearchModeChange={(mode) => { setSelected(new Set()); setSearchMode(mode); setSearchFilter({ mode: "brands", value: null }); setBrand(null); }}
+            onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
+            onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
+          />
+          {hasActiveSearchOrFilters && (
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
             <span className="text-xs font-semibold text-[#334155]">
               {sortedProducts?.length ?? 0} resultados
             </span>
@@ -843,11 +839,12 @@ function SearchPage() {
               )}
             </div>
           </div>
-        )}
+          )}
+        </div>
         </main>
         </div>
 
-      <div className="order-3 mt-2 w-full max-w-none xl:order-none xl:col-start-2 xl:row-start-2 xl:mt-0">
+      <div className="mt-2 w-full min-w-0">
         {!sortedProducts ? null : loading ? (
           <ResultsSkeleton />
         ) : sortedProducts.length > 0 ? (

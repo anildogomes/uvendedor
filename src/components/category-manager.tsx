@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Folder, FolderPlus, Pencil, Power, ChevronDown, Loader2, Layers3, Package } from "lucide-react";
+import { Folder, FolderPlus, Pencil, Power, ChevronDown, Loader2, Layers3, Package, Trash2, PackageSearch } from "lucide-react";
 import { toast } from "sonner";
 import { categoriesQuery } from "@/lib/product-categories-query";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 type CategoryAssignment = { id: string; product_id: string; category_id: string };
 
@@ -31,6 +32,8 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
   const [editor, setEditor] = useState<{ mode: "line" | "category"; categoryId?: string; parentId?: string } | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [showInactive, setShowInactive] = useState(false);
+  const [productsFor, setProductsFor] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string; subCount: number } | null>(null);
 
   const all = useMemo(() => categories.data ?? [], [categories.data]);
   const lines = useMemo(() => all.filter((item) => item.parent_id === null), [all]);
@@ -74,6 +77,60 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
       await client.invalidateQueries({ queryKey: ["category-assignments", companyId] });
       await client.invalidateQueries({ queryKey: ["category-products", companyId] });
       toast.success(`"${name}" foi ${isActive ? "ativada" : "desativada"}. Os produtos e o estoque não foram alterados.`);
+    },
+    onError: (error) => toast.error(error.message),
+  });
+
+  const deleteTree = useMutation({
+    mutationFn: async (target: { id: string; name: string }) => {
+      const ids = new Set<string>([target.id]);
+      const collect = (parentId: string) => {
+        for (const child of childrenByParent.get(parentId) ?? []) {
+          if (ids.has(child.id)) continue;
+          ids.add(child.id);
+          collect(child.id);
+        }
+      };
+      collect(target.id);
+      const list = [...ids];
+      for (let start = 0; start < list.length; start += 100) {
+        const chunk = list.slice(start, start + 100);
+        const { error } = await supabase
+          .from("product_category_assignments")
+          .delete()
+          .eq("company_id", companyId)
+          .in("category_id", chunk);
+        if (error) throw new Error(error.message);
+      }
+      const depth = (id: string): number => {
+        let level = 0;
+        let current = all.find((item) => item.id === id);
+        while (current?.parent_id) {
+          level += 1;
+          const parentId: string = current.parent_id;
+          current = all.find((item) => item.id === parentId);
+        }
+        return level;
+      };
+      const ordered = [...list].sort((a, b) => depth(b) - depth(a));
+      for (const id of ordered) {
+        const { error } = await supabase
+          .from("product_categories")
+          .delete()
+          .eq("id", id)
+          .eq("company_id", companyId);
+        if (error) throw new Error(error.message);
+      }
+      return { name: target.name, ids: list };
+    },
+    onSuccess: async ({ name, ids }) => {
+      setDeleteTarget(null);
+      setExpanded((current) => (current && ids.includes(current) ? null : current));
+      setProductsFor((current) => (current && ids.includes(current) ? null : current));
+      await client.invalidateQueries({ queryKey: ["product-categories", companyId] });
+      await client.invalidateQueries({ queryKey: ["category-assignments", companyId] });
+      await client.invalidateQueries({ queryKey: ["category-products", companyId] });
+      toast.success(`"${name}" foi excluída. Os produtos continuam cadastrados no sistema.`);
     },
     onError: (error) => toast.error(error.message),
   });
@@ -130,6 +187,7 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
               </div>
               <Button size="icon" variant="ghost" title="Editar linha" aria-label={`Editar linha ${line.name}`} onClick={() => setEditor({ mode: "line", categoryId: line.id })}><Pencil className="h-4 w-4" /></Button>
               <Button size="icon" variant="ghost" title={line.is_active ? "Desativar linha" : "Ativar linha"} aria-label={`${line.is_active ? "Desativar" : "Ativar"} linha ${line.name}`} disabled={toggleCategory.isPending} onClick={() => toggleCategory.mutate({ id: line.id, isActive: !line.is_active, name: line.name })}><Power className={`h-4 w-4 ${line.is_active ? "text-muted-foreground" : "text-emerald-600"}`} /></Button>
+              <Button size="icon" variant="ghost" title="Excluir linha" aria-label={`Excluir linha ${line.name}`} disabled={deleteTree.isPending} onClick={() => setDeleteTarget({ id: line.id, name: line.name, subCount: (childrenByParent.get(line.id) ?? []).length })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
             </div>
 
             {isExpanded && <div className="border-t border-border bg-muted/20 p-3 sm:p-4">
@@ -138,17 +196,25 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
                 <Button size="sm" variant="outline" onClick={() => setEditor({ mode: "category", parentId: line.id })}><FolderPlus className="h-4 w-4" />Nova categoria</Button>
               </div>
               {children.length === 0 ? <p className="rounded-lg border border-dashed border-border px-3 py-5 text-center text-sm text-muted-foreground">Nenhuma categoria nesta linha.</p> : <div className="divide-y divide-border rounded-lg border border-border bg-background">
-                {children.map((category) => <div key={category.id} className="flex items-center gap-3 p-3">
-                  <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Folder className="h-4 w-4" /></div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-medium">{category.name}</p>{!category.is_active && <Badge variant="secondary">Desativada</Badge>}</div>
-                    <p className="text-xs text-muted-foreground">{productCounts.direct.get(category.id) ?? 0} produto(s)</p>
+                {children.map((category) => <div key={category.id}>
+                  <div className="flex flex-wrap items-center gap-2 p-3 sm:flex-nowrap">
+                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><Folder className="h-4 w-4" /></div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-medium">{category.name}</p>{!category.is_active && <Badge variant="secondary">Desativada</Badge>}</div>
+                      <p className="text-xs text-muted-foreground">{productCounts.direct.get(category.id) ?? 0} produto(s)</p>
+                    </div>
+                    <Button size="icon" variant="ghost" title={productsFor === category.id ? "Ocultar produtos" : "Ver produtos da categoria"} aria-label={`${productsFor === category.id ? "Ocultar" : "Ver"} produtos da categoria ${category.name}`} aria-expanded={productsFor === category.id} onClick={() => setProductsFor(productsFor === category.id ? null : category.id)}><PackageSearch className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" title="Editar categoria" aria-label={`Editar categoria ${category.name}`} onClick={() => setEditor({ mode: "category", categoryId: category.id, parentId: line.id })}><Pencil className="h-4 w-4" /></Button>
+                    <Button size="icon" variant="ghost" title={category.is_active ? "Desativar categoria" : "Ativar categoria"} aria-label={`${category.is_active ? "Desativar" : "Ativar"} categoria ${category.name}`} disabled={toggleCategory.isPending} onClick={() => toggleCategory.mutate({ id: category.id, isActive: !category.is_active, name: category.name })}><Power className={`h-4 w-4 ${category.is_active ? "text-muted-foreground" : "text-emerald-600"}`} /></Button>
+                    <Button size="icon" variant="ghost" title="Excluir categoria" aria-label={`Excluir categoria ${category.name}`} disabled={deleteTree.isPending} onClick={() => setDeleteTarget({ id: category.id, name: category.name, subCount: 0 })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                   </div>
-                  <Button size="icon" variant="ghost" title="Editar categoria" aria-label={`Editar categoria ${category.name}`} onClick={() => setEditor({ mode: "category", categoryId: category.id, parentId: line.id })}><Pencil className="h-4 w-4" /></Button>
-                  <Button size="icon" variant="ghost" title={category.is_active ? "Desativar categoria" : "Ativar categoria"} aria-label={`${category.is_active ? "Desativar" : "Ativar"} categoria ${category.name}`} disabled={toggleCategory.isPending} onClick={() => toggleCategory.mutate({ id: category.id, isActive: !category.is_active, name: category.name })}><Power className={`h-4 w-4 ${category.is_active ? "text-muted-foreground" : "text-emerald-600"}`} /></Button>
+                  {productsFor === category.id && <div className="px-3 pb-3"><CategoryProducts companyId={companyId} categoryId={category.id} /></div>}
                 </div>)}
               </div>}
-              <CategoryProducts companyId={companyId} categoryId={line.id} />
+              <div className="mt-4">
+                <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Produtos direto na linha</p>
+                <CategoryProducts companyId={companyId} categoryId={line.id} />
+              </div>
             </div>}
           </div>;
         })}
@@ -160,5 +226,23 @@ export function CategoryManager({ companyId }: CategoryManagerProps) {
         {editor && <CategoryEditor companyId={companyId} categories={all} mode={editor.mode} categoryId={editor.categoryId} parentId={editor.parentId} onSaved={() => setEditor(null)} onCancel={() => setEditor(null)} />}
       </DialogContent>
     </Dialog>
+
+    <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => { if (!open && !deleteTree.isPending) setDeleteTarget(null); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Excluir "{deleteTarget?.name}"?</AlertDialogTitle>
+          <AlertDialogDescription>
+            {deleteTarget && deleteTarget.subCount > 0 ? `A linha e suas ${deleteTarget.subCount} subcategoria(s) serão excluídas. ` : ""}
+            Os produtos NÃO serão apagados: eles permanecem no cadastro de produtos e nas outras categorias, apenas saem desta categoria.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleteTree.isPending}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction disabled={deleteTree.isPending} onClick={(event) => { event.preventDefault(); if (deleteTarget) deleteTree.mutate({ id: deleteTarget.id, name: deleteTarget.name }); }}>
+            {deleteTree.isPending ? "Excluindo..." : "Excluir categoria"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </section>;
 }

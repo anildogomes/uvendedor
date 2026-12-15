@@ -158,6 +158,21 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    overflow-wrap: break-word;
+  }
+
+  img,
+  video {
+    max-width: 100%;
+  }
+
+  /* Em telas de toque, evita que inputs forcem zoom no iOS (fonte < 16px). */
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
   }
 }
 

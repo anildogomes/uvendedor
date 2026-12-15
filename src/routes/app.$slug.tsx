@@ -250,7 +250,9 @@ function AppLayout() {
 
 
   const sidebarWidth = expanded ? "w-60" : "w-60 md:w-20";
-  const mainPad = "";
+  // A sidebar é fixa (fora do fluxo) a partir de md; compensa a largura no conteúdo
+  // para nada ficar escondido atrás dela. No mobile o layout usa a navegação inferior.
+  const mainPad = expanded ? "md:pl-60" : "md:pl-20";
 
   const storeUrl = `${typeof window !== "undefined" ? window.location.origin : ""}/store/${slug}`;
 

@@ -90,95 +90,22 @@ async function buscarCliente(
   companyId: string,
   cnpj: string,
 ): Promise<ClienteEncontrado | null> {
-  const digits = onlyDocumentDigits(cnpj);
-  if (!digits || (digits.length !== 11 && digits.length !== 14)) return null;
-  // Documento com dígitos verificadores inválidos nunca casa com um
-  // cliente da base (evita ativar uma conta com CPF/CNPJ digitado errado).
-  if (validarDocumento(digits)) return null;
-
-  try {
-    const { data: rows, error } = await (supabaseAdmin as any)
-      .from("customers")
-      .select("*")
-      .eq("company_id", companyId)
-      .limit(2000);
-    if (!error && Array.isArray(rows) && rows.length > 0) {
-      const hit = matchCustomerByDocument(filterByCompany(rows, companyId), digits);
-      if (hit) return hit;
-    }
-  } catch (e) {
-    console.error("[store] ativação: busca em customers:", e);
-  }
-
-  try {
-    const { data: vinculos, error } = await (supabaseAdmin as any)
-      .from("distributor_customers")
-      .select("linked_customer_id")
-      .eq("company_id", companyId)
-      .not("linked_customer_id", "is", null)
-      .limit(2000);
-    const ids = (Array.isArray(vinculos) ? vinculos : [])
-      .map((v: any) => v?.linked_customer_id)
-      .filter((id: unknown): id is string => typeof id === "string");
-    if (!error && ids.length > 0) {
-      const { data: rows } = await (supabaseAdmin as any)
-        .from("customers")
-        .select("*")
-        .in("id", ids)
-        .eq("company_id", companyId)
-        .limit(2000);
-      if (Array.isArray(rows)) {
-        const hit = matchCustomerByDocument(filterByCompany(rows, companyId), digits);
-        if (hit) return hit;
-      }
-    }
-  } catch (e) {
-    console.error("[store] ativação: busca em distributor_customers:", e);
-  }
-
-  // 3) Lojistas já aprovados na distribuidora (aba "Lojistas" do CRM):
-  //    o cliente pode estar ativo na base comercial com o documento em
-  //    outra coluna ou em outra tabela. A busca parte do vínculo da
-  //    própria distribuidora, então o escopo multiempresa é preservado.
-  try {
-    const { data: lojistas } = await (supabaseAdmin as any)
-      .from("distribuidor_lojistas")
-      .select("usuario_id, razao_social, nome_loja, cnpj")
-      .eq("distribuidor_id", companyId)
-      .limit(2000);
-    const linhas = Array.isArray(lojistas) ? lojistas : [];
-    const usuarios = linhas
-      .map((l: any) => l?.usuario_id)
-      .filter((id: unknown): id is string => typeof id === "string");
-    if (usuarios.length > 0) {
-      const { data: vinculos } = await (supabaseAdmin as any)
-        .from("distributor_customers")
-        .select("linked_customer_id")
-        .eq("company_id", companyId)
-        .in("customer_id", usuarios)
-        .not("linked_customer_id", "is", null)
-        .limit(2000);
-      const ids = (Array.isArray(vinculos) ? vinculos : [])
-        .map((v: any) => v?.linked_customer_id)
-        .filter((id: unknown): id is string => typeof id === "string");
-      if (ids.length > 0) {
-        const { data: rows } = await (supabaseAdmin as any)
-          .from("customers")
-          .select("*")
-          .in("id", ids)
-          .limit(2000);
-        if (Array.isArray(rows)) {
-          const hit = matchCustomerByDocument(filterByCompany(rows, companyId), digits);
-          if (hit) return hit;
-        }
-      }
-    }
-  } catch (e) {
-    console.error("[store] ativação: busca em distribuidor_lojistas:", e);
-  }
-
-  return null;
+  // Regra ÚNICA, a mesma usada no botão "Verificar" da loja: lê a base
+  // comercial paginada (sem o corte de 2000 linhas), compara só pelos
+  // dígitos e aceita documento em qualquer coluna, em `customers`,
+  // `clientes`, `distributor_customers` ou no vínculo do lojista.
+  const { buscarClienteNaDistribuidora } = await import(
+    "@/lib/store-customer-lookup.functions"
+  );
+  const hit = await buscarClienteNaDistribuidora(companyId, cnpj);
+  if (!hit) return null;
+  return {
+    email: hit.email ?? null,
+    nome: hit.nome ?? null,
+    telefone: hit.telefone ?? null,
+  };
 }
+
 /**
  * Etapa 1 — envia o código de confirmação para o contato cadastrado do
  * cliente (e-mail verificado no cadastro da distribuidora).
@@ -449,7 +376,24 @@ async function vincularClienteAloja(
       .or(`cnpj.eq.${digits},usuario_id.eq.${userId}`)
       .limit(1);
 
-    const linha = Array.isArray(existentes) ? existentes[0] : undefined;
+    let linha = Array.isArray(existentes) ? existentes[0] : undefined;
+
+    // Segunda chance: o documento pode estar gravado com máscara
+    // (00.000.000/0000-00). Compara pelos dígitos antes de decidir, para
+    // ATUALIZAR o vínculo existente em vez de criar um segundo registro
+    // do mesmo cliente.
+    if (!linha) {
+      const { data: todos } = await (supabaseAdmin as any)
+        .from("distribuidor_lojistas")
+        .select("*")
+        .eq("distribuidor_id", companyId)
+        .limit(2000);
+      linha = (Array.isArray(todos) ? todos : []).find(
+        (l: any) =>
+          l?.usuario_id === userId ||
+          (l?.cnpj && onlyDocumentDigits(String(l.cnpj)) === digits),
+      );
+    }
 
     // Colunas reais de `distribuidor_lojistas`: distribuidor_id, usuario_id,
     // nome_loja, razao_social, nome_fantasia, cnpj, telefone, status.

@@ -22,21 +22,46 @@ function getSupabase() {
   return mod.supabase ?? mod.default ?? null;
 }
 
+function texto(valor: unknown): string | null {
+  return typeof valor === "string" && valor.trim() ? valor.trim() : null;
+}
+
+/**
+ * Nome exibido quando o servidor ainda não conseguiu resolver a razão social:
+ * dados do próprio usuário autenticado (metadados do cadastro ou e-mail).
+ * Garante que o cabeçalho sempre mostre a conta logada e permita sair.
+ */
+function nomeDoUsuario(user: any): string | null {
+  const meta = user?.user_metadata ?? {};
+  return (
+    texto(meta.razao_social) ??
+    texto(meta.razaoSocial) ??
+    texto(meta.nome_fantasia) ??
+    texto(meta.full_name) ??
+    texto(meta.name) ??
+    texto(meta.nome) ??
+    texto(user?.email) ??
+    null
+  );
+}
+
 /**
  * Cabeçalho da loja virtual privada: mostra o NOME/RAZÃO SOCIAL do
  * cliente logado ao lado do botão do carrinho.
  *
- * Clicando no nome abre o menu com a opção de DESLOGAR (sair da conta).
+ * Clicando no nome abre o menu com a opção de DESLOGAR (sair da conta) e
+ * espaço para novos acessos da conta.
  *
- * O nome é buscado no servidor, dentro do escopo da distribuidora da
- * loja (nunca de outra empresa). Quando não há sessão ou não há
- * vínculo, nada é exibido — o cabeçalho permanece como antes.
+ * O nome vem do servidor, dentro do escopo da distribuidora da loja (nunca
+ * de outra empresa). Sem vínculo aprovado, usa o nome/e-mail da própria
+ * conta autenticada, para que a sessão logada sempre apareça e possa sair.
  *
  * A identidade acompanha o estado de autenticação: ao entrar (ou sair)
  * pela própria página, o nome aparece (ou some) sem precisar recarregar.
  */
 export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps) {
   const [nome, setNome] = useState<string | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
   const [saindo, setSaindo] = useState(false);
 
   useEffect(() => {
@@ -44,33 +69,49 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
     const supabase = getSupabase();
     if (!supabase) return;
 
-    const carregar = async (userIdInformado?: string | null) => {
+    const carregar = async (userInformado?: any) => {
       try {
-        let userId: string | undefined = userIdInformado ?? undefined;
-        if (!userId) {
+        let user = userInformado;
+        if (user === undefined) {
           const { data } = await supabase.auth.getSession();
-          userId = data?.session?.user?.id ?? undefined;
+          user = data?.session?.user ?? null;
         }
+        const userId: string | undefined = user?.id ? String(user.id) : undefined;
         if (!userId) {
-          if (!cancelado) setNome(null);
+          if (!cancelado) {
+            setNome(null);
+            setEmail(null);
+          }
           return;
         }
-        const resposta = await getStoreCustomerIdentity({
-          companyId,
-          userId: String(userId),
-        });
-        if (!cancelado) setNome(resposta?.ok ? resposta.nome ?? null : null);
+
+        const fallback = nomeDoUsuario(user);
+        if (!cancelado) {
+          setNome(fallback);
+          setEmail(texto(user?.email));
+        }
+
+        const resposta = await getStoreCustomerIdentity({ companyId, userId });
+        if (cancelado) return;
+        if (resposta?.ok && resposta.nome) {
+          setNome(resposta.nome);
+        }
+        if (resposta?.email) setEmail(resposta.email);
       } catch {
-        /* Sem identidade não é possível mostrar o nome: segue sem exibir. */
+        /* Sem resposta do servidor fica o nome/e-mail da própria conta. */
       }
     };
 
     void carregar();
 
     // Reflete login/logout feitos na própria loja (modal de acesso).
+    // O callback é adiado para não consultar o Auth dentro do evento.
     const auth = supabase.auth;
     const inscricao = auth?.onAuthStateChange?.((_evento: string, sessao: any) => {
-      void carregar(sessao?.user?.id ?? null);
+      const user = sessao?.user ?? null;
+      setTimeout(() => {
+        if (!cancelado) void carregar(user);
+      }, 0);
     });
     // Compatibilidade: o retorno pode ser { data: { subscription } } ou a
     // própria assinatura, dependendo da versão do cliente.
@@ -94,6 +135,7 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
       setNome(null);
+      setEmail(null);
       toast.success("Você saiu da sua conta.");
     } catch (e: any) {
       console.error("[store] erro ao sair:", e);
@@ -110,8 +152,8 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="inline-flex h-9 max-w-[160px] shrink-0 items-center gap-1.5 rounded-full border border-current/30 bg-transparent px-3 text-sm font-medium transition hover:bg-black/5 sm:max-w-[220px]"
-          title={`${nome} — clique para sair da conta`}
+          className="inline-flex h-9 max-w-[150px] shrink-0 items-center gap-1.5 rounded-full border border-current/30 bg-transparent px-3 text-sm font-medium transition hover:bg-black/5 sm:max-w-[220px]"
+          title={`${nome} — clique para abrir as opções da conta`}
           aria-label={`Conta de ${nome}`}
           data-testid="store-customer-identity"
         >
@@ -120,9 +162,14 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
           <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="truncate text-xs font-medium text-muted-foreground">
-          {nome}
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="space-y-0.5">
+          <span className="block truncate text-sm font-medium">{nome}</span>
+          {email && (
+            <span className="block truncate text-xs font-normal text-muted-foreground">
+              {email}
+            </span>
+          )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem

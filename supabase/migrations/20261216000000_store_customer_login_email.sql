@@ -44,7 +44,7 @@ declare
   v_hash text;
   v_ok boolean;
 begin
-  v_ident := lower(trim(coalesce(p_identifier, ''))));
+  v_ident := lower(trim(coalesce(p_identifier, '')));
   if p_company_id is null or v_ident = '' then
     return;
   end if;

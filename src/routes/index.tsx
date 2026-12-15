@@ -15,14 +15,14 @@ import logoAsset from "@/assets/logo.png.asset.json";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Uvendedor — Controle suas vendas, estoque e crescimento" },
+      { title: "Uvendedor — Vendas, estoque e resultados em um só painel" },
       {
         name: "description",
         content:
-          "Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.",
+          "Do cadastro do produto ao pedido faturado: organize seu catálogo, controle o estoque em tempo real e decida com números na mão.",
       },
-      { property: "og:title", content: "Uvendedor — Controle suas vendas, estoque e crescimento" },
-      { property: "og:description", content: "Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança." },
+      { property: "og:title", content: "Uvendedor — Vendas, estoque e resultados em um só painel" },
+      { property: "og:description", content: "Do cadastro do produto ao pedido faturado: organize seu catálogo, controle o estoque em tempo real e decida com números na mão." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -31,12 +31,12 @@ export const Route = createFileRoute("/")({
 });
 
 const features = [
-  { icon: CheckCircle2, title: "Simples", desc: "Fácil de entender e usar" },
-  { icon: Rocket, title: "Completo", desc: "Tudo que você precisa em um só lugar" },
-  { icon: TrendingUp, title: "Eficiente", desc: "Mais controle, mais tempo para vender" },
-  { icon: BarChart3, title: "Mais vendas", desc: "Acompanhe resultados em tempo real." },
-  { icon: Package, title: "Estoque sob controle", desc: "Evite perdas e rupturas com controle inteligente." },
-  { icon: Users, title: "Gestão completa", desc: "Centralize processos e toda sua operação." },
+  { icon: CheckCircle2, title: "Comece em minutos", desc: "Cadastre seus produtos e comece a vender no mesmo dia." },
+  { icon: Rocket, title: "Tudo em um só painel", desc: "Produtos, pedidos, clientes e financeiro sem trocar de sistema." },
+  { icon: TrendingUp, title: "Menos retrabalho", desc: "Automatize o que é repetitivo e libere tempo para vender." },
+  { icon: BarChart3, title: "Mais vendas", desc: "Veja o que sai mais e aja enquanto o cliente decide." },
+  { icon: Package, title: "Estoque sob controle", desc: "Alertas de reposição para não perder venda por falta de produto." },
+  { icon: Users, title: "Decisão com dados", desc: "Indicadores claros para decidir com números, não com achismo." },
 ];
 
 const FeaturesGrid = memo(function FeaturesGrid() {
@@ -74,27 +74,27 @@ function LoginCard(p: LoginCardProps) {
     <div className="w-full max-w-md rounded-2xl border border-border/80 bg-card p-8 shadow-[var(--shadow-3)]">
       <div className="mb-6 text-center">
         <h2 className="text-2xl font-bold tracking-tight">Uvendedor</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
+        <p className="mt-1 text-sm text-muted-foreground">Entre para acessar o painel da sua empresa</p>
       </div>
 
       <Tabs defaultValue="signin" className="w-full">
         <TabsList className="grid w-full grid-cols-2 rounded-full bg-muted p-1">
-          <TabsTrigger value="signin" className="rounded-full data-[state=active]:bg-background">Entrar</TabsTrigger>
-          <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-background">Criar conta</TabsTrigger>
+          <TabsTrigger value="signin" className="rounded-full data-[state=active]:bg-background">Já tenho conta</TabsTrigger>
+          <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-background">Criar conta grátis</TabsTrigger>
         </TabsList>
 
         <TabsContent value="signin" className="mt-5">
           <form onSubmit={p.signIn} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor={`${p.idPrefix}-email`}>E-mail</Label>
-              <Input id={`${p.idPrefix}-email`} type="email" value={p.email} onChange={(e) => p.setEmail(e.target.value)} required />
+              <Input id={`${p.idPrefix}-email`} type="email" placeholder="voce@empresa.com.br" value={p.email} onChange={(e) => p.setEmail(e.target.value)} required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`${p.idPrefix}-password`}>Senha</Label>
-              <Input id={`${p.idPrefix}-password`} type="password" value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
+              <Input id={`${p.idPrefix}-password`} type="password" placeholder="Sua senha" value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
             </div>
             <Button type="submit" className="w-full h-11 text-base" disabled={p.busy}>
-              {p.busy ? "Entrando..." : "Entrar"}
+              {p.busy ? "Entrando..." : "Entrar no painel"}
             </Button>
           </form>
         </TabsContent>
@@ -103,18 +103,18 @@ function LoginCard(p: LoginCardProps) {
           <form onSubmit={p.signUp} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor={`${p.idPrefix}-name`}>Nome</Label>
-              <Input id={`${p.idPrefix}-name`} value={p.name} onChange={(e) => p.setName(e.target.value)} required />
+              <Input id={`${p.idPrefix}-name`} placeholder="Como você se chama" value={p.name} onChange={(e) => p.setName(e.target.value)} required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`${p.idPrefix}-email-2`}>E-mail</Label>
-              <Input id={`${p.idPrefix}-email-2`} type="email" value={p.email} onChange={(e) => p.setEmail(e.target.value)} required />
+              <Input id={`${p.idPrefix}-email-2`} type="email" placeholder="voce@empresa.com.br" value={p.email} onChange={(e) => p.setEmail(e.target.value)} required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={`${p.idPrefix}-password-2`}>Senha</Label>
-              <Input id={`${p.idPrefix}-password-2`} type="password" minLength={6} value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
+              <Input id={`${p.idPrefix}-password-2`} type="password" minLength={6} placeholder="Mínimo de 6 caracteres" value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
             </div>
             <Button type="submit" className="w-full h-11 text-base" disabled={p.busy}>
-              {p.busy ? "Criando..." : "Criar conta"}
+              {p.busy ? "Criando sua conta..." : "Criar minha conta grátis"}
             </Button>
           </form>
         </TabsContent>
@@ -158,10 +158,10 @@ function LandingPage() {
         toast.error(translateAuthError(error.message));
         return;
       }
-      toast.success("Bem-vindo de volta!");
+      toast.success("Bem-vindo de volta! Bom te ver por aqui.");
     } catch (error) {
       console.error("[landing] falha ao entrar:", error);
-      toast.error("Não foi possível entrar. Verifique sua conexão e tente novamente.");
+      toast.error("Não conseguimos conectar agora. Confira sua internet e tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -178,12 +178,12 @@ function LandingPage() {
       }
       toast.success(
         result.session
-          ? "Conta criada! Bem-vindo ao painel."
-          : "Conta criada! Verifique seu e-mail se a confirmação estiver ativada.",
+          ? "Conta criada! Seu painel está pronto para usar."
+          : "Conta criada! Enviamos um link de confirmação para o seu e-mail.",
       );
     } catch (error) {
       console.error("[landing] falha ao criar conta:", error);
-      toast.error("Não foi possível criar a conta. Verifique sua conexão e tente novamente.");
+      toast.error("Não conseguimos criar sua conta agora. Confira sua internet e tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -193,7 +193,7 @@ function LandingPage() {
     try {
       await signInWithGoogle("/dashboard");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Falha ao entrar com Google");
+      toast.error(error instanceof Error ? error.message : "Não foi possível entrar com o Google. Tente novamente.");
     }
   };
 
@@ -217,18 +217,18 @@ function LandingPage() {
             <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain drop-shadow-sm" />
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Uvendedor</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Vendas, estoque e crescimento em um só lugar.
+              Vendas, estoque e resultados sob controle, em um só lugar.
             </p>
             <p className="mt-6 max-w-sm text-sm text-muted-foreground">
-              Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
+              Do cadastro do produto ao pedido faturado: organize seu catálogo, controle o estoque em tempo real e decida com números na mão.
             </p>
           </div>
           <div className="mt-8 grid w-full max-w-sm grid-cols-2 gap-3">
             <Button asChild className="h-11 text-base">
-              <Link to="/login">Entrar</Link>
+              <Link to="/login">Entrar no painel</Link>
             </Button>
             <Button asChild variant="outline" className="h-11 text-base">
-              <Link to="/login">Começar Grátis</Link>
+              <Link to="/login">Criar conta grátis</Link>
             </Button>
           </div>
         </div>
@@ -243,12 +243,12 @@ function LandingPage() {
                 <span className="text-3xl font-bold tracking-tight">Uvendedor</span>
               </div>
               <h1 className="mt-8 text-3xl font-bold leading-tight tracking-tight text-foreground">
-                Controle suas vendas,<br />
-                estoque e crescimento<br />
+                Vendas, estoque e resultados<br />
+                sob controle,<br />
                 em um só lugar.
               </h1>
               <p className="mt-4 max-w-md text-sm text-muted-foreground">
-                Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
+                Do cadastro do produto ao pedido faturado: organize seu catálogo, controle o estoque em tempo real e decida com números na mão.
               </p>
               <FeaturesGrid />
             </section>
@@ -256,7 +256,7 @@ function LandingPage() {
             <aside className="w-full max-w-sm shrink-0">
               <LoginCard {...loginProps} idPrefix="tablet" />
               <p className="mt-3 text-center text-xs text-muted-foreground">
-                Leva menos de 1 minuto. Sem cartão de crédito.
+                Grátis para começar. Leva menos de 1 minuto e não pede cartão.
               </p>
             </aside>
           </div>
@@ -266,12 +266,12 @@ function LandingPage() {
         <div className="mx-auto hidden max-w-7xl gap-10 px-6 py-10 lg:grid lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
           <section className="flex flex-col">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground lg:text-5xl">
-              Controle suas vendas,<br />
-              estoque e crescimento<br />
+              Vendas, estoque e resultados<br />
+              sob controle,<br />
               em um só lugar.
             </h1>
             <p className="mt-5 max-w-lg text-base text-muted-foreground">
-              Sistema completo e inteligente para você vender mais, organizar seu negócio e tomar decisões com confiança.
+              Do cadastro do produto ao pedido faturado: organize seu catálogo, controle o estoque em tempo real e decida com números na mão.
             </p>
             <FeaturesGrid />
           </section>
@@ -279,7 +279,7 @@ function LandingPage() {
           <div className="flex flex-col items-center text-center lg:px-4">
             <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain lg:h-40 lg:w-40" />
             <p className="mt-3 max-w-[200px] text-sm text-muted-foreground">
-              Vendas, estoque e crescimento em um só lugar.
+              Vendas, estoque e resultados sob controle, em um só lugar.
             </p>
           </div>
 

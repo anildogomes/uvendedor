@@ -63,7 +63,7 @@ export function StoreCartPanel({
         <div className="rounded-lg border border-dashed p-6 text-center">
           <p className="text-sm text-muted-foreground">Seu carrinho está vazio.</p>
           <Button asChild variant="outline" className="mt-3">
-            <Link to="/store/$slug" params={{ slug }} search={{ q: "", brand: "__all", stock: "all" }}>
+            <Link to="/store/$slug" params={{ slug }} search={{ q: "", brand: "__all", stock: "available" }}>
               Ver produtos
             </Link>
           </Button>

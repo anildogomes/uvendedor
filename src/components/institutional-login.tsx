@@ -56,10 +56,10 @@ export function InstitutionalLogin({ redirect, mode = "signin" }: InstitutionalL
         toast.error(translateAuthError(error.message));
         return;
       }
-      toast.success("Bem-vindo de volta!");
+      toast.success("Bem-vindo de volta! Bom te ver por aqui.");
     } catch (error) {
       console.error("[auth] falha ao entrar com e-mail e senha:", error);
-      toast.error("Não foi possível entrar. Verifique sua conexão e tente novamente.");
+      toast.error("Não conseguimos conectar agora. Confira sua internet e tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -76,12 +76,12 @@ export function InstitutionalLogin({ redirect, mode = "signin" }: InstitutionalL
       }
       toast.success(
         result.session
-          ? "Conta criada! Bem-vindo ao painel."
-          : "Conta criada! Verifique seu e-mail se a confirmação estiver ativada.",
+          ? "Conta criada! Seu painel está pronto para usar."
+          : "Conta criada! Enviamos um link de confirmação para o seu e-mail.",
       );
     } catch (error) {
       console.error("[auth] falha ao criar conta:", error);
-      toast.error("Não foi possível criar a conta. Verifique sua conexão e tente novamente.");
+      toast.error("Não conseguimos criar sua conta agora. Confira sua internet e tente novamente.");
     } finally {
       setBusy(false);
     }
@@ -92,7 +92,7 @@ export function InstitutionalLogin({ redirect, mode = "signin" }: InstitutionalL
     try {
       await signInWithGoogle(target);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Falha ao entrar com Google");
+      toast.error(error instanceof Error ? error.message : "Não foi possível entrar com o Google. Tente novamente.");
     }
   };
 
@@ -102,7 +102,7 @@ export function InstitutionalLogin({ redirect, mode = "signin" }: InstitutionalL
         <div className="mb-6 text-center">
           <img src={logoAsset.url} alt="Uvendedor" className="mx-auto mb-3 h-16 w-16 object-contain" />
           <h1 className="text-2xl font-bold">Uvendedor</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
+          <p className="mt-1 text-sm text-muted-foreground">Entre para acessar o painel da sua empresa</p>
         </div>
 
         <Tabs defaultValue={mode} className="w-full">
@@ -122,7 +122,7 @@ export function InstitutionalLogin({ redirect, mode = "signin" }: InstitutionalL
                 <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
               <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Entrando..." : "Entrar"}
+                {busy ? "Entrando..." : "Entrar no painel"}
               </Button>
             </form>
           </TabsContent>
@@ -142,7 +142,7 @@ export function InstitutionalLogin({ redirect, mode = "signin" }: InstitutionalL
                 <Input id="password2" type="password" minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} required />
               </div>
               <Button type="submit" className="w-full" disabled={busy}>
-                {busy ? "Criando..." : "Criar conta"}
+                {busy ? "Criando sua conta..." : "Criar minha conta grátis"}
               </Button>
             </form>
           </TabsContent>

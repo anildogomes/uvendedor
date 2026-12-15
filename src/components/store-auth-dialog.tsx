@@ -1039,7 +1039,7 @@ export function StoreAuthDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[92vh] w-[94vw] overflow-y-auto p-4 sm:p-6"
+        className="max-h-[92vh] w-[94vw] overflow-y-auto p-4 sm:w-[33vw] sm:min-w-[380px] sm:max-w-[500px] sm:p-6"
         style={primaryColor ? { borderTop: `4px solid ${primaryColor}` } : undefined}
       >
         {/* Identidade da DISTRIBUIDORA (white-label): logo, nome e cor

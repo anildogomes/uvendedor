@@ -17,6 +17,7 @@ import {
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
 import { buildSearchOrFilter } from "@/lib/store-search-query";
+import { rankStoreSearchResults } from "@/lib/store-search-match";
 import { initialStoreFacetMode, storeFacetLabel } from "@/lib/store-facet-selection";
 import {
   loadStoreCatalogMeta,
@@ -764,7 +765,13 @@ function StorePage() {
         maskLegacyPrices: privatePrices,
       });
       if (cancelled) return;
-      setResults(page.products as StoreProduct[]);
+      const pageProducts = page.products as StoreProduct[];
+      // Mesmo critério do CRM: todas as palavras digitadas precisam casar com
+      // o produto e os resultados mais relevantes ficam no topo.
+      const ranked = hasQuery && sortBy === "sku_asc"
+        ? rankStoreSearchResults(pageProducts, debounced)
+        : pageProducts;
+      setResults(ranked);
       setResultsTotal(page.total);
       setLoading(false);
     })();
@@ -783,7 +790,13 @@ function StorePage() {
         onlyStock: stockFilter === "available",
         maskLegacyPrices: privatePrices,
       });
-      setResults((prev) => [...(prev ?? []), ...(page.products as StoreProduct[])]);
+      const more = page.products as StoreProduct[];
+      setResults((prev) => {
+        const merged = [...(prev ?? []), ...more];
+        return hasQuery && sortBy === "sku_asc"
+          ? rankStoreSearchResults(merged, debounced)
+          : merged;
+      });
       if (page.total != null) setResultsTotal(page.total);
     } catch (e) {
       console.error("[store] obter_produtos_loja_pagina:", e);

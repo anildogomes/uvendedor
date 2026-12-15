@@ -1,0 +1,1 @@
+- Store text search requires every token (OR across fields, AND across tokens) in the masked catalog RPC before pagination, including assigned category names; preserve server ordering and never re-filter returned pages in the browser, because category-only matches must remain visible.

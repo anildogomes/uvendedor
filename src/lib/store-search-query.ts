@@ -19,12 +19,13 @@ export function sanitizeSearchToken(token: string): string {
  * a partir de tokens já sanitizados.
  */
 export function buildSearchOrFilter(tokens: string[]): string {
-  return tokens
+  const clauses = tokens
     .map((token) => sanitizeSearchToken(token))
     .filter((token) => token.length > 0)
     .map(
       (safe) =>
         `name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`,
     )
-    .join(",");
+    .map((fields) => `or(${fields})`);
+  return clauses.length ? `and(${clauses.join(",")})` : "";
 }

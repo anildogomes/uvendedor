@@ -44,8 +44,8 @@ export function cnpjValido(cnpj: string): boolean {
     const dv = resto < 2 ? 0 : 11 - resto;
     return dv === alvo;
   };
-  if (!dig(d, pesos1, Number(d[12]))) return false;
-  return dig(d, pesos2, Number(d[13]));
+  if (!dig(Array.from(d, Number), pesos1, Number(d[12]))) return false;
+  return dig(Array.from(d, Number), pesos2, Number(d[13]));
 }
 
 /**

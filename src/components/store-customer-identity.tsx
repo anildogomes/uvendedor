@@ -91,7 +91,7 @@ export function StoreCustomerIdentity({ companyId }: StoreCustomerIdentityProps)
           setEmail(texto(user?.email));
         }
 
-        const resposta = await getStoreCustomerIdentity({ companyId, userId });
+        const resposta = await getStoreCustomerIdentity({ data: { companyId, userId } });
         if (cancelado) return;
         if (resposta?.ok && resposta.nome) {
           setNome(resposta.nome);

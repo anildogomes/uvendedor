@@ -13,7 +13,7 @@ describe("isolamento entre distribuidoras", () => {
       { id: "c", company_id: "dist-1", cnpj: "22222222222" },
     ];
 
-    constScoped = filterByCompany(linhas as any, "dist-1");
+    const Scoped = filterByCompany(linhas as any, "dist-1");
     expect(Scoped.map((l: any) => l.id)).toEqual(["a", "c"]);
     expect(matchCustomerByDocument(Scoped as any, "11111111111")?.id).toBe("a");
     expect(matchCustomerByDocument(Scoped as any, "22222222222")?.id).toBe("c");

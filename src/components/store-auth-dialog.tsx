@@ -475,8 +475,9 @@ export function StoreAuthDialog({
             refresh_token: servidor.refreshToken ?? "",
           });
           entrouNoServidor = true;
-          if (servidor.email) {
-            setForm((prev) => ({ ...prev, email: servidor.email }));
+          const confirmedEmail = servidor.email;
+          if (confirmedEmail) {
+            setForm((prev) => ({ ...prev, email: confirmedEmail }));
           }
         } else {
           mensagemDoServidor = servidor?.mensagem ?? null;

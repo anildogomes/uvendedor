@@ -133,7 +133,7 @@ function daEmpresa(linha: Record<string, unknown>, companyId: string): boolean {
 /** Executa consultas simples tolerando colunas que não existem na base. */
 async function consultar(
   tabela: string,
-  filtros: Array<Record<string, string>>,
+  filtros: Array<Record<string, string | undefined>>,
 ): Promise<any[]> {
   const encontrados: any[] = [];
   for (const filtro of filtros) {

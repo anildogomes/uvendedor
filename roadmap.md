@@ -1,3 +1,4 @@
+- [x] Corrigir busca da loja: todas as palavras e categorias antes da paginação, sem filtragem duplicada; nove testes e busca real na IB AUTOPARTS aprovados, incluindo três palavras e opção para produtos sem estoque.
 - [x] Ajustar loja virtual: Categorias como padrão, nome legível no campo de busca e apenas seções personalizadas abaixo da busca; dez testes aprovados e loja IB AUTOPARTS verificada no computador e celular, incluindo Miniaturas com 98 produtos.
 - [x] Disponibilizar categorias e subcategorias cadastradas no CRM nos filtros da loja virtual, incluindo a IB AUTOPARTS; leitura pública liberada para lojas ativas.
 - [x] Restore the latest failed build: removed the invalid literal newline escape in the CRM header props; automatic build OK, all 189 app source files parsed without syntax errors, and preview returned HTTP 200 without runtime errors.

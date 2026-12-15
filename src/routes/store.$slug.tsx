@@ -17,7 +17,6 @@ import {
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
 import { buildSearchOrFilter } from "@/lib/store-search-query";
-import { rankStoreSearchResults } from "@/lib/store-search-match";
 import { initialStoreFacetMode, storeFacetLabel } from "@/lib/store-facet-selection";
 import {
   loadStoreCatalogMeta,
@@ -118,7 +117,7 @@ export const Route = createFileRoute("/store/$slug")({
     // milhares de itens).
     const catalogPage = await fetchStoreProductPage(supabase, company.id, {
       limit: STORE_PAGE_SIZE,
-      onlyStock: shareStock !== "all",
+      onlyStock: true,
       maskLegacyPrices: maskPrices,
     });
     const catalogProducts = catalogPage.products as StoreProduct[];
@@ -134,7 +133,7 @@ export const Route = createFileRoute("/store/$slug")({
         brand: shareBrand !== "__all" && !shareIsLegacyCategory ? shareBrand : null,
         category: shareIsLegacyCategory ? shareBrand.slice("legacy:".length) : null,
         limit: STORE_PAGE_SIZE,
-        onlyStock: shareStock !== "all",
+        onlyStock: true,
         maskLegacyPrices: maskPrices,
       });
       shareResults = sharePage.products as StoreProduct[];
@@ -766,12 +765,9 @@ function StorePage() {
       });
       if (cancelled) return;
       const pageProducts = page.products as StoreProduct[];
-      // Mesmo critério do CRM: todas as palavras digitadas precisam casar com
-      // o produto e os resultados mais relevantes ficam no topo.
-      const ranked = hasQuery && sortBy === "sku_asc"
-        ? rankStoreSearchResults(pageProducts, debounced)
-        : pageProducts;
-      setResults(ranked);
+      // O banco filtra todas as palavras e ordena ANTES da paginação.
+      // Não filtrar novamente: termos também podem casar nas categorias do CRM.
+      setResults(pageProducts);
       setResultsTotal(page.total);
       setLoading(false);
     })();
@@ -793,9 +789,7 @@ function StorePage() {
       const more = page.products as StoreProduct[];
       setResults((prev) => {
         const merged = [...(prev ?? []), ...more];
-        return hasQuery && sortBy === "sku_asc"
-          ? rankStoreSearchResults(merged, debounced)
-          : merged;
+        return merged;
       });
       if (page.total != null) setResultsTotal(page.total);
     } catch (e) {
@@ -1423,9 +1417,16 @@ function StorePage() {
                   )}
                 </>
               ) : (
-                <p className="text-center text-sm text-muted-foreground">
-                  Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
-                </p>
+                <div className="space-y-3 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    Nenhum produto encontrado para "<span className="text-foreground">{debounced}</span>".
+                  </p>
+                  {stockFilter === "available" && (
+                    <Button variant="outline" onClick={() => setStockFilter("all")}>
+                      Buscar também sem estoque
+                    </Button>
+                  )}
+                </div>
               )
                           ) : (
                 <div className="space-y-8 sm:space-y-10">

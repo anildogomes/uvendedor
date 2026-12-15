@@ -1039,7 +1039,7 @@ export function StoreAuthDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-h-[92vh] w-[94vw] overflow-y-auto p-4 sm:w-[33vw] sm:min-w-[380px] sm:max-w-[500px] sm:p-6"
+        className="max-h-[92vh] w-[94vw] overflow-y-auto p-4 sm:w-[60vw] sm:min-w-[700px] sm:max-w-[860px] sm:p-6"
         style={primaryColor ? { borderTop: `4px solid ${primaryColor}` } : undefined}
       >
         {/* Identidade da DISTRIBUIDORA (white-label): logo, nome e cor
@@ -1056,22 +1056,6 @@ export function StoreAuthDialog({
               {companyName}
             </span>
           </div>
-          <div className="space-y-1 text-center">
-            <DialogTitle className="text-xl font-semibold text-foreground sm:text-2xl">
-              Bem-vindo de volta
-            </DialogTitle>
-            <DialogDescription className="text-sm">
-              Acesse sua conta para continuar comprando
-              {productName ? (
-                <>
-                  {" "}
-                  e ver os preços de <strong className="text-foreground">{productName}</strong>.
-                </>
-              ) : (
-                "."
-              )}
-            </DialogDescription>
-          </div>
         </DialogHeader>
 
         {signedIn === null ? (
@@ -1080,70 +1064,93 @@ export function StoreAuthDialog({
           </p>
         ) : (
           <div className="mt-4 space-y-5">
-              {signedIn ? (
-                <>
-                  {sessionEmail ? (
-                    <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                      Conectado como <strong className="text-foreground">{sessionEmail}</strong>
-                    </p>
-                  ) : null}
-                  {statusPanel() ?? (
-                    <>
-                      <p className="text-sm text-muted-foreground">
-                        Entre com o e-mail e a senha da sua conta para ver os preços.
-                      </p>
-                      <Button type="button" className="w-full" onClick={() => void loadVinculo().then(async (status) => {
-                        if (status === "aprovado") await handleApproved();
-                      })}>
-                        Atualizar status
-                      </Button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <form onSubmit={doSignIn} className="space-y-4">
-                  {field(
-                    "store-auth-login-user",
-                    "Usuário",
-                    "loginUser",
-                    "E-mail, telefone ou CNPJ",
-                    "text",
-                    "text",
-                    "username",
-                  )}
-                  {field(
-                    "store-auth-login-password",
-                    "Senha",
-                    "senha",
-                    "Digite sua senha",
-                    "password",
-                    undefined,
-                    "current-password",
-                    true,
-                    true,
-                  )}
-                  <div className="text-right">
-                    <button
-                      type="button"
-                      onClick={handleEsqueceuSenha}
-                      className="text-sm font-medium text-primary underline-offset-4 hover:underline"
-                    >
-                      Esqueceu sua senha ou primeiro acesso?
-                    </button>
-                  </div>
-                  {feedbackBox}
-                  <Button
-                    type="submit"
-                    className="w-full bg-destructive text-destructive-foreground shadow hover:bg-destructive/90"
-                    disabled={authBusy}
-                  >
-                    {authBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                    {authBusy ? "Entrando…" : "Entrar"}
-                  </Button>
-                </form>
-              )}
+            {/* No desktop as duas frentes ficam lado a lado: à esquerda
+                quem já tem acesso (login) e à direita quem ainda não é
+                cliente (análise comercial). No celular continuam empilhadas. */}
+            <div className="grid gap-5 sm:grid-cols-2 sm:gap-0">
+              <div className="space-y-4 sm:border-r sm:border-border sm:pr-6">
+                <div className="space-y-1 text-center sm:text-left">
+                  <DialogTitle className="text-xl font-semibold text-foreground sm:text-2xl">
+                    Bem-vindo de volta
+                  </DialogTitle>
+                  <DialogDescription className="text-sm">
+                    Acesse sua conta para continuar comprando
+                    {productName ? (
+                      <>
+                        {" "}
+                        e ver os preços de <strong className="text-foreground">{productName}</strong>.
+                      </>
+                    ) : (
+                      "."
+                    )}
+                  </DialogDescription>
+                </div>
 
-              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+                {signedIn ? (
+                  <>
+                    {sessionEmail ? (
+                      <p className="rounded-lg border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                        Conectado como <strong className="text-foreground">{sessionEmail}</strong>
+                      </p>
+                    ) : null}
+                    {statusPanel() ?? (
+                      <>
+                        <p className="text-sm text-muted-foreground">
+                          Entre com o e-mail e a senha da sua conta para ver os preços.
+                        </p>
+                        <Button type="button" className="w-full" onClick={() => void loadVinculo().then(async (status) => {
+                          if (status === "aprovado") await handleApproved();
+                        })}>
+                          Atualizar status
+                        </Button>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <form onSubmit={doSignIn} className="space-y-4">
+                    {field(
+                      "store-auth-login-user",
+                      "Usuário",
+                      "loginUser",
+                      "E-mail, telefone ou CNPJ",
+                      "text",
+                      "text",
+                      "username",
+                    )}
+                    {field(
+                      "store-auth-login-password",
+                      "Senha",
+                      "senha",
+                      "Digite sua senha",
+                      "password",
+                      undefined,
+                      "current-password",
+                      true,
+                      true,
+                    )}
+                    <div className="text-right">
+                      <button
+                        type="button"
+                        onClick={handleEsqueceuSenha}
+                        className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+                      >
+                        Esqueceu sua senha ou primeiro acesso?
+                      </button>
+                    </div>
+                    {feedbackBox}
+                    <Button
+                      type="submit"
+                      className="w-full bg-destructive text-destructive-foreground shadow hover:bg-destructive/90"
+                      disabled={authBusy}
+                    >
+                      {authBusy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                      {authBusy ? "Entrando…" : "Entrar"}
+                    </Button>
+                  </form>
+                )}
+              </div>
+
+              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 sm:ml-6">
                 <div className="space-y-1">
                   <p className="text-sm font-semibold text-foreground">
                     Ainda não é nosso cliente?
@@ -1209,8 +1216,9 @@ export function StoreAuthDialog({
                   </div>
                 ) : null}
               </div>
+            </div>
 
-              {ativacao ? (
+            {ativacao ? (
                 <StoreCustomerActivation
                   companyId={companyId}
                   companyName={companyName}

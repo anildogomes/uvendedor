@@ -17,6 +17,7 @@ import {
   validateStorePassword as validatePasswordStrength,
 } from "@/lib/store-customer-activation.rules";
 import { validarDocumento } from "@/lib/store-document-validation";
+import { rateLimit, requestClientIp } from "@/lib/rate-limit.server";
 
 /** Reexporta a máscara de documento (mantém a API pública do módulo). */
 export { maskDocumento };
@@ -63,9 +64,13 @@ function publicSupabase() {
 /** Senha aleatória (usada só como placeholder quando a conta ainda não existe). */
 function randomSenha(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
+  // Aleatoriedade criptográfica: esta senha é temporária e guarda a conta
+  // até o cliente definir a dele; Math.random é previsível.
+  const bytes = new Uint8Array(24);
+  globalThis.crypto.getRandomValues(bytes);
   let out = "";
-  for (let i = 0; i < 24; i += 1) {
-    out += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < bytes.length; i += 1) {
+    out += chars[bytes[i] % chars.length];
   }
   return `Aa1${out}`;
 }
@@ -197,6 +202,26 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
       };
     }
 
+    // Limita o envio de códigos (evita bombardeio de e-mail e sondagem de
+    // documentos cadastrados).
+    const ip = await requestClientIp();
+    const limiteDoc = rateLimit(
+      `store-activation:${data.companyId}:${onlyDocumentDigits(data.cnpj)}`,
+      { limit: 3, windowMs: 10 * 60_000, blockMs: 15 * 60_000 },
+    );
+    const limiteIp = rateLimit(`store-activation-ip:${ip}`, {
+      limit: 15,
+      windowMs: 10 * 60_000,
+      blockMs: 10 * 60_000,
+    });
+    if (!limiteDoc.ok || !limiteIp.ok) {
+      return {
+        ok: false as const,
+        mensagem:
+          "Muitas solicitações de código. Aguarde alguns minutos e tente novamente.",
+      };
+    }
+
     const cliente = await buscarCliente(data.companyId, data.cnpj);
     if (!cliente) {
       return {
@@ -283,6 +308,25 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       if (erroConfirmacao) {
         return { ok: false as const, mensagem: erroConfirmacao };
       }
+    }
+
+    // Limita tentativas de código (evita força bruta sobre o OTP).
+    const ipTentativa = await requestClientIp();
+    const limiteCodigo = rateLimit(
+      `store-activation-code:${data.companyId}:${onlyDocumentDigits(data.cnpj)}`,
+      { limit: 10, windowMs: 15 * 60_000, blockMs: 30 * 60_000 },
+    );
+    const limiteCodigoIp = rateLimit(`store-activation-code-ip:${ipTentativa}`, {
+      limit: 30,
+      windowMs: 15 * 60_000,
+      blockMs: 15 * 60_000,
+    });
+    if (!limiteCodigo.ok || !limiteCodigoIp.ok) {
+      return {
+        ok: false as const,
+        mensagem:
+          "Muitas tentativas de código. Aguarde alguns minutos e peça um novo código.",
+      };
     }
 
     // Escopo multiempresa validado no servidor (nenhuma ativação para

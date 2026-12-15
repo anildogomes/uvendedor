@@ -1,6 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import {
+  rateLimit,
+  requestClientIp,
+  resetRateLimit,
+} from "@/lib/rate-limit.server";
 
 type LoginInput = {
   companyId: string;
@@ -206,6 +211,27 @@ export const signInStoreCustomer = createServerFn({ method: "POST" })
       return fail("Informe a sua senha para entrar.");
     }
 
+    // 0) Proteção contra força bruta: limita tentativas por conta e por IP.
+    const chaveConta = `store-login:${companyId}:${identifier.toLowerCase()}`;
+    const ip = await requestClientIp();
+    const limiteConta = rateLimit(chaveConta, {
+      limit: 5,
+      windowMs: 10 * 60_000,
+      blockMs: 15 * 60_000,
+    });
+    const limiteIp = rateLimit(`store-login-ip:${ip}`, {
+      limit: 50,
+      windowMs: 10 * 60_000,
+      blockMs: 10 * 60_000,
+    });
+    if (!limiteConta.ok || !limiteIp.ok) {
+      const espera = Math.max(limiteConta.retryAfterMs ?? 0, limiteIp.retryAfterMs ?? 0);
+      const minutos = Math.max(1, Math.ceil(espera / 60_000));
+      return fail(
+        `Muitas tentativas de acesso. Aguarde ${minutos} minuto(s) e tente novamente.`,
+      );
+    }
+
     // 1) Confere cliente + vinculo aprovado + senha, no escopo da loja.
     let cliente: {
       userId: string;
@@ -286,6 +312,9 @@ export const signInStoreCustomer = createServerFn({ method: "POST" })
         "Sua senha está correta, mas não foi possível abrir sua sessão agora. Use o botão Google ou fale com a distribuidora.",
       );
     }
+
+    // Login bem-sucedido: zera a contagem de tentativas daquela conta.
+    resetRateLimit(chaveConta);
 
     return {
       ok: true,

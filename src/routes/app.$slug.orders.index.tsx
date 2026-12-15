@@ -242,6 +242,13 @@ function buildWhatsAppText(r: QuoteRow): string {
 const SELECT_COLS =
   "id, number, customer_id, customer_name, customer_company, total, discount, status, origin, created_at, installments, interval_days, expected_delivery, notes, buyer_customer_profile_id, b2b_confirmed_at, commercial_terms, quote_items(id, product_name, product_sku, quantity, price, base_price, discount), customers(phone)";
 
+// Consulta de reserva: usa `*` em quotes (não exige as colunas exclusivas do
+// fluxo B2B, que podem não existir em bases mais antigas) e só as colunas
+// presentes em quote_items. Evita que a página inteira caia em erro quando
+// alguma coluna opcional não existe, mantendo a lista de orçamentos visível.
+const SAFE_SELECT_COLS =
+  "*, quote_items(id, product_name, product_sku, quantity, price), customers(phone)";
+
 function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () => void }) {
   const navigate = useNavigate();
 
@@ -428,25 +435,36 @@ function OrdersPage() {
   const load = () => {
     if (!currentCompanyId) return;
     setLoading(true);
-    supabase
-      .from("quotes")
-      .select(SELECT_COLS)
-      .eq("company_id", currentCompanyId)
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false })
-      .limit(500)
-      .then(({ data, error }) => {
-        if (error) {
+    const run = (cols: string) =>
+      supabase
+        .from("quotes")
+        .select(cols)
+        .eq("company_id", currentCompanyId)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false })
+        .limit(500);
+    run(SELECT_COLS).then(({ data, error }) => {
+      if (!error) {
+        setRows((data as unknown as QuoteRow[]) ?? []);
+        setLoading(false);
+        return;
+      }
+      // Coluna opcional ausente na base (ex.: colunas do fluxo B2B): tenta a
+      // consulta de reserva antes de mostrar erro ao usuário.
+      console.warn("[orders] consulta completa falhou, tentando consulta reduzida:", error.message);
+      run(SAFE_SELECT_COLS).then(({ data: safeData, error: safeError }) => {
+        if (safeError) {
           // Sem este tratamento a lista era zerada silenciosamente a cada
           // erro de rede/RLS, parecendo que os pedidos-sumiram.
-          console.error("[orders] falha ao carregar os pedidos:", error.message);
+          console.error("[orders] falha ao carregar os pedidos:", safeError.message);
           setLoading(false);
           toast.error("Não foi possível carregar os pedidos.");
           return;
         }
-        setRows((data as unknown as QuoteRow[]) ?? []);
+        setRows((safeData as unknown as QuoteRow[]) ?? []);
         setLoading(false);
       });
+    });
   };
 
   useEffect(load, [currentCompanyId]);

@@ -853,8 +853,11 @@ function StorePage() {
   // precedência; senão vale o preço público da loja (null = sob consulta).
   // Na loja com PREÇOS privados, quem não tem acesso aprovado não tem
   // preço nenhum — nem no card, nem no carrinho.
-  // Margem de lucro so vale para o lojista logado na loja privada.
-  const canUseMargin = privateStore && signedIn === true;
+  // Margem de lucro so vale para o lojista logado em loja privada — seja a
+  // loja do tipo "privada" (`store_type`) ou a loja com visibilidade de
+  // precos "privada" (`visibilidade_precos`), que e a Loja privada que exige
+  // vinculo aprovado do lojista.
+  const canUseMargin = (privateStore || privatePrices) && signedIn === true;
   const marginActive = canUseMargin && marginEnabled && marginPercent > 0;
 
   const persistMargin = (percent: number, enabled: boolean) => {

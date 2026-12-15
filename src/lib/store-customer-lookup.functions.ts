@@ -9,6 +9,7 @@ import {
 } from "@/lib/store-customer-lookup";
 import { validarEmpresaDaLoja } from "@/lib/store-tenant-scope.functions";
 import { validarDocumento } from "@/lib/store-document-validation";
+import { rateLimit, requestClientIp } from "@/lib/rate-limit.server";
 
 /**
  * Procura (no servidor, com service role) um cliente já cadastrado na
@@ -81,6 +82,18 @@ export const lookupStoreCustomerByCnpj = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => {
+    // A consulta devolve dados de contato do cliente a partir do documento:
+    // limita a taxa por IP para impedir varredura em massa da base.
+    const ip = await requestClientIp();
+    const limite = rateLimit(`store-lookup:${ip}`, {
+      limit: 30,
+      windowMs: 60_000,
+      blockMs: 5 * 60_000,
+    });
+    if (!limite.ok) {
+      return { found: false as const, customer: null };
+    }
+
     const digits = onlyDocumentDigits(data.cnpj);
     // Só CPF (11 dígitos) ou CNPJ (14 dígitos) são procurados, e os
     // dígitos verificadores precisam ser válidos.

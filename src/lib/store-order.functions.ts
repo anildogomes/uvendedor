@@ -232,7 +232,10 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       } as any)
       .select("id, number")
       .single();
-    if (qErr) throw new Error(qErr.message);
+    if (qErr) {
+      console.error("[submitStoreOrder] insert quotes:", qErr.message);
+      throw new Error("Não foi possível enviar o pedido. Tente novamente.");
+    }
 
     const itemsPayload = lines.map((l) => ({
       quote_id: quote.id,
@@ -243,7 +246,16 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       price: l.price,
     }));
     const { error: iErr } = await supabaseAdmin.from("quote_items").insert(itemsPayload);
-    if (iErr) throw new Error(iErr.message);
+    if (iErr) {
+      console.error("[submitStoreOrder] insert quote_items:", iErr.message);
+      // Desfaz o pedido sem itens para não deixar registro inconsistente.
+      try {
+        await supabaseAdmin.from("quotes").delete().eq("id", quote.id);
+      } catch {
+        // Falha ao limpar não deve mascarar o erro original.
+      }
+      throw new Error("Não foi possível enviar o pedido. Tente novamente.");
+    }
 
     // Audit log - registro de pedido da loja virtual
     try {

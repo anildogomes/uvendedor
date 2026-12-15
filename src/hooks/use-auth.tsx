@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -271,23 +271,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const currentMembership = memberships.find((membership) => membership.company_id === currentCompanyId) ?? null;
   const isOwner = currentMembership?.role === "OWNER";
 
+  // Evita recriar o objeto do contexto (e re-renderizar todos os consumidores)
+  // quando o AuthProvider re-renderiza sem mudança real de estado.
+  const authValue = useMemo<AuthContextValue>(
+    () => ({
+      session,
+      user: session?.user ?? null,
+      profile,
+      memberships,
+      currentCompanyId,
+      currentMembership,
+      isOwner,
+      loading,
+      authError,
+      signOut,
+      refresh,
+      switchCompany,
+    }),
+    [
+      session,
+      profile,
+      memberships,
+      currentCompanyId,
+      currentMembership,
+      isOwner,
+      loading,
+      authError,
+      signOut,
+      refresh,
+      switchCompany,
+    ],
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        session,
-        user: session?.user ?? null,
-        profile,
-        memberships,
-        currentCompanyId,
-        currentMembership,
-        isOwner,
-        loading,
-        authError,
-        signOut,
-        refresh,
-        switchCompany,
-      }}
-    >
+    <AuthContext.Provider value={authValue}>
       {children}
     </AuthContext.Provider>
   );

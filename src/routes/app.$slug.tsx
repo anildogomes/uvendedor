@@ -69,9 +69,13 @@ function AppLayout() {
   // O usuário é lojista da loja virtual (sem vínculo de equipe)? Define a
   // guarda das rotas do CRM.
   const [isLojista, setIsLojista] = useState<boolean | null>(null);
+  const sessionUserId = session?.user?.id ?? null;
 
   useEffect(() => {
-    if (!session) return;
+    if (!sessionUserId) {
+      setIsLojista(null);
+      return;
+    }
     let cancelled = false;
     void possuiVinculoLojista(supabase).then((result) => {
       if (!cancelled) setIsLojista(result);
@@ -79,7 +83,7 @@ function AppLayout() {
     return () => {
       cancelled = true;
     };
-  }, [session]);
+  }, [sessionUserId]);
 
   useEffect(() => {
     if (sidebarReady) {

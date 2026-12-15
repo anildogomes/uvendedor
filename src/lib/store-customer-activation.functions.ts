@@ -265,8 +265,8 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       email: z.string().trim().max(200).optional(),
       nome: z.string().trim().max(200).optional(),
       telefone: z.string().trim().max(60).optional(),
-      password: z.string().min(8).max(120),
-      confirmacaoSenha: z.string().min(8).max(120).optional(),
+      password: z.string().min(6).max(120),
+      confirmacaoSenha: z.string().min(6).max(120).optional(),
     }),
   )
   .handler(async ({ data }) => {

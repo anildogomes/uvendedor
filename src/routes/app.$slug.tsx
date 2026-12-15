@@ -262,7 +262,7 @@ function AppLayout() {
         {/* Sidebar */}
         <aside
           className={cn(
-            "fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar text-sidebar-foreground py-5 transition-[width,transform] duration-200 motion-reduce:transition-none md:translate-x-0",
+            "fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar text-sidebar-foreground py-5 transition-[width,transform] duration-200 motion-reduce:transition-none md:flex md:translate-x-0",
             sidebarWidth,
             mobileOpen ? "translate-x-0" : "-translate-x-full",
           )}

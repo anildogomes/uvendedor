@@ -41,10 +41,13 @@ const features = [
 
 const FeaturesGrid = memo(function FeaturesGrid() {
   return (
-    <div className="mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-8">
+    <div
+      className="landing-rise mt-8 grid max-w-lg grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-3 sm:gap-x-6 sm:gap-y-8"
+      style={{ "--d": 2 } as React.CSSProperties}
+    >
       {features.map(({ icon: Icon, title, desc }) => (
-        <div key={title} className="group flex flex-col items-center text-center">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/10 transition-transform duration-200 ease-out group-hover:-translate-y-0.5">
+        <div key={title} className="landing-feature flex flex-col items-center text-center">
+          <span className="landing-feature-icon flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/10">
             <Icon className="h-6 w-6" strokeWidth={1.75} />
           </span>
           <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
@@ -71,7 +74,7 @@ type LoginCardProps = {
 
 function LoginCard(p: LoginCardProps) {
   return (
-    <div className="w-full max-w-md rounded-2xl border border-border/80 bg-card p-8 shadow-[var(--shadow-3)]">
+    <div className="landing-card w-full max-w-md rounded-3xl border border-border/80 bg-card p-8 shadow-[var(--shadow-3)]">
       <div className="mb-6 text-center">
         <h2 className="text-2xl font-bold tracking-tight">Uvendedor</h2>
         <p className="mt-1 text-sm text-muted-foreground">Entre para acessar o painel da sua empresa</p>
@@ -79,8 +82,8 @@ function LoginCard(p: LoginCardProps) {
 
       <Tabs defaultValue="signin" className="w-full">
         <TabsList className="grid w-full grid-cols-2 rounded-full bg-muted p-1">
-          <TabsTrigger value="signin" className="rounded-full data-[state=active]:bg-background">Já tenho conta</TabsTrigger>
-          <TabsTrigger value="signup" className="rounded-full data-[state=active]:bg-background">Criar conta grátis</TabsTrigger>
+          <TabsTrigger value="signin" className="rounded-full transition-all duration-200 data-[state=active]:bg-background data-[state=active]:shadow-sm">Já tenho conta</TabsTrigger>
+          <TabsTrigger value="signup" className="rounded-full transition-all duration-200 data-[state=active]:bg-background data-[state=active]:shadow-sm">Criar conta grátis</TabsTrigger>
         </TabsList>
 
         <TabsContent value="signin" className="mt-5">
@@ -93,7 +96,7 @@ function LoginCard(p: LoginCardProps) {
               <Label htmlFor={`${p.idPrefix}-password`}>Senha</Label>
               <Input id={`${p.idPrefix}-password`} type="password" placeholder="Sua senha" value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
             </div>
-            <Button type="submit" className="w-full h-11 text-base" disabled={p.busy}>
+            <Button type="submit" className="landing-cta w-full h-11 rounded-xl text-base font-semibold" disabled={p.busy}>
               {p.busy ? "Entrando..." : "Entrar no painel"}
             </Button>
           </form>
@@ -113,7 +116,7 @@ function LoginCard(p: LoginCardProps) {
               <Label htmlFor={`${p.idPrefix}-password-2`}>Senha</Label>
               <Input id={`${p.idPrefix}-password-2`} type="password" minLength={6} placeholder="Mínimo de 6 caracteres" value={p.password} onChange={(e) => p.setPassword(e.target.value)} required />
             </div>
-            <Button type="submit" className="w-full h-11 text-base" disabled={p.busy}>
+            <Button type="submit" className="landing-cta w-full h-11 rounded-xl text-base font-semibold" disabled={p.busy}>
               {p.busy ? "Criando sua conta..." : "Criar minha conta grátis"}
             </Button>
           </form>
@@ -126,7 +129,7 @@ function LoginCard(p: LoginCardProps) {
         <div className="h-px flex-1 bg-border" />
       </div>
 
-      <Button variant="outline" className="w-full h-11 text-base" onClick={p.signInGoogle}>
+      <Button variant="outline" className="landing-cta-ghost w-full h-11 rounded-xl text-base font-medium" onClick={p.signInGoogle}>
         Continuar com Google
       </Button>
     </div>
@@ -214,20 +217,26 @@ function LandingPage() {
         {/* MOBILE hero (below md) */}
         <div className="flex min-h-[calc(100dvh-6rem)] flex-col items-center justify-center px-6 py-10 text-center md:hidden">
           <div className="flex w-full flex-col items-center">
-            <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain drop-shadow-sm" />
-            <h1 className="mt-2 text-3xl font-bold tracking-tight">Uvendedor</h1>
-            <p className="mt-2 text-sm text-muted-foreground">
+            <img
+              src={logoAsset.url}
+              alt="Uvendedor"
+              className="landing-rise h-36 w-36 object-contain drop-shadow-sm"
+            />
+            <h1 className="landing-rise mt-2 text-3xl font-bold tracking-tight" style={{ "--d": 1 } as React.CSSProperties}>
+              Uvendedor
+            </h1>
+            <p className="landing-rise mt-2 text-sm text-muted-foreground" style={{ "--d": 2 } as React.CSSProperties}>
               Vendas, estoque e resultados sob controle, em um só lugar.
             </p>
-            <p className="mt-6 max-w-sm text-sm text-muted-foreground">
+            <p className="landing-rise mt-6 max-w-sm text-sm text-muted-foreground" style={{ "--d": 3 } as React.CSSProperties}>
               Do cadastro do produto ao pedido faturado: organize seu catálogo, controle o estoque em tempo real e decida com números na mão.
             </p>
           </div>
-          <div className="mt-8 grid w-full max-w-sm grid-cols-2 gap-3">
-            <Button asChild className="h-11 text-base">
+          <div className="landing-rise mt-8 grid w-full max-w-sm grid-cols-2 gap-3" style={{ "--d": 4 } as React.CSSProperties}>
+            <Button asChild className="landing-cta h-11 rounded-xl text-base font-semibold">
               <Link to="/login">Entrar no painel</Link>
             </Button>
-            <Button asChild variant="outline" className="h-11 text-base">
+            <Button asChild variant="outline" className="landing-cta-ghost h-11 rounded-xl text-base font-medium">
               <Link to="/login">Criar conta grátis</Link>
             </Button>
           </div>
@@ -237,7 +246,7 @@ function LandingPage() {
         {/* TABLET (md to lg) — marketing card + login card side by side */}
         <div className="hidden md:block lg:hidden">
           <div className="mx-auto flex max-w-5xl flex-wrap items-start gap-6 px-6 py-10">
-            <section className="min-w-[280px] flex-1 basis-[420px] rounded-2xl border border-border/80 bg-card/70 p-6 shadow-[var(--shadow-2)] sm:p-8">
+            <section className="landing-card landing-rise min-w-[280px] flex-1 basis-[420px] rounded-3xl border border-border/80 bg-card/70 p-6 shadow-[var(--shadow-2)] sm:p-8">
               <div className="flex items-center gap-3">
                 <img src={logoAsset.url} alt="" className="h-14 w-14 object-contain" />
                 <span className="text-3xl font-bold tracking-tight">Uvendedor</span>
@@ -253,7 +262,7 @@ function LandingPage() {
               <FeaturesGrid />
             </section>
 
-            <aside className="mx-auto w-full max-w-sm shrink-0">
+            <aside className="landing-rise mx-auto w-full max-w-sm shrink-0" style={{ "--d": 2 } as React.CSSProperties}>
               <LoginCard {...loginProps} idPrefix="tablet" />
               <p className="mt-3 text-center text-xs text-muted-foreground">
                 Grátis para começar. Leva menos de 1 minuto e não pede cartão.
@@ -264,7 +273,7 @@ function LandingPage() {
 
         {/* DESKTOP (lg+) */}
         <div className="mx-auto hidden max-w-7xl gap-10 px-6 py-10 lg:grid lg:grid-cols-[1.2fr_auto_1fr] lg:gap-12 lg:py-16 lg:items-center">
-          <section className="flex flex-col">
+          <section className="landing-rise flex flex-col">
             <h1 className="text-4xl font-bold leading-tight tracking-tight text-foreground lg:text-5xl">
               Vendas, estoque e resultados<br />
               sob controle,<br />
@@ -276,14 +285,20 @@ function LandingPage() {
             <FeaturesGrid />
           </section>
 
-          <div className="flex flex-col items-center text-center lg:px-4">
+          <div
+            className="landing-rise flex flex-col items-center text-center lg:px-4"
+            style={{ "--d": 1 } as React.CSSProperties}
+          >
             <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain lg:h-40 lg:w-40" />
             <p className="mt-3 max-w-[200px] text-sm text-muted-foreground">
               Vendas, estoque e resultados sob controle, em um só lugar.
             </p>
           </div>
 
-          <aside className="flex items-start justify-center lg:justify-end">
+          <aside
+            className="landing-rise flex items-start justify-center lg:justify-end"
+            style={{ "--d": 2 } as React.CSSProperties}
+          >
             <LoginCard {...loginProps} idPrefix="desktop" />
           </aside>
         </div>
@@ -292,9 +307,9 @@ function LandingPage() {
       <footer className="relative border-t bg-background/60">
         <div className="mx-auto max-w-7xl px-6 py-5 text-center text-xs text-muted-foreground">
           <nav className="flex items-center justify-center gap-6">
-            <Link to="/" className="transition-colors duration-150 hover:text-foreground">Termos de Uso</Link>
-            <Link to="/" className="transition-colors duration-150 hover:text-foreground">Privacidade</Link>
-            <Link to="/" className="transition-colors duration-150 hover:text-foreground">Suporte</Link>
+            <Link to="/" className="landing-link transition-colors duration-150 hover:text-foreground">Termos de Uso</Link>
+            <Link to="/" className="landing-link transition-colors duration-150 hover:text-foreground">Privacidade</Link>
+            <Link to="/" className="landing-link transition-colors duration-150 hover:text-foreground">Suporte</Link>
           </nav>
           <p className="mt-2">© 2026 Uvendedor. Todos os direitos reservados.</p>
         </div>

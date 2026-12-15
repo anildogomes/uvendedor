@@ -304,8 +304,8 @@ function SearchPage() {
     const rows = (results ?? []).filter((p) => selected.has(p.id));
     if (!rows.length) return;
     const skus = rows.map((p) => p.sku).filter(Boolean);
-    const base = window.location.origin.replace("/app/", "/");
-    const storeUrl = `${base}/${slug}?skus=${encodeURIComponent(skus.join(","))}`;
+    const base = window.location.origin;
+    const storeUrl = `${base}/store/${slug}?skus=${encodeURIComponent(skus.join(","))}`;
     try {
       await navigator.clipboard.writeText(storeUrl);
       toast.success("Link copiado! Compartilhe com seus clientes.");

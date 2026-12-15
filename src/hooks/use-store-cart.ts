@@ -107,6 +107,11 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const userIdRef = useRef<string | null>(null);
+  // Modo atual em ref (síncrono para os handlers) e detecção em andamento.
+  // Sem isso, um clique durante o carregamento caía no carrinho local e o item
+  // era perdido quando a detecção concluía e recarregava o carrinho do servidor.
+  const modeRef = useRef<StoreCartMode>("loading");
+  const pendingDetectionRef = useRef<Promise<StoreCartMode> | null>(null);
   const submitStoreOrderFn = useServerFn(submitStoreOrder);
 
   const readLocalItems = useCallback((): StoreCartItem[] => storeCart.get(slug).map(toItem), [slug]);
@@ -144,51 +149,76 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
    *  - "server": lojista autenticado com vínculo APROVADO na distribuidora.
    *  - "local": visitante (sem perfil de lojista) — fluxo já existente.
    */
-  const detectMode = useCallback(async () => {
-    setLoading(true);
-    try {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const userId = sessionData?.session?.user?.id ?? null;
-      userIdRef.current = userId;
+  const detectMode = useCallback((): Promise<StoreCartMode> => {
+    // Uma detecção por vez: chamadas concorrentes reaproveitam a mesma promise
+    // (evita RPCs duplicadas e corrida entre respostas).
+    if (pendingDetectionRef.current) return pendingDetectionRef.current;
+    const run = (async (): Promise<StoreCartMode> => {
+      setLoading(true);
+      let next: StoreCartMode = "local";
+      try {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const userId = sessionData?.session?.user?.id ?? null;
+        userIdRef.current = userId;
 
-      if (!userId) {
+        if (!userId) {
+          next = "local";
+          setMode("local");
+          setItems(readLocalItems());
+          return next;
+        }
+
+        // Cache auxiliar: pintura imediata enquanto o servidor responde.
+        const cached = storeCartCache.get(slug, userId);
+        if (cached.length) setItems(cached.map(toItem));
+
+        const { data: status, error } = await supabase.rpc("b2b_relationship_status", {
+          p_company_id: companyId,
+        });
+        if (error || String(status ?? "").toLowerCase() !== "approved") {
+          next = "local";
+          setMode("local");
+          setItems(readLocalItems());
+          return next;
+        }
+
+        next = "server";
+        setMode("server");
+        await syncFromServer();
+        return next;
+      } catch {
+        next = "local";
         setMode("local");
         setItems(readLocalItems());
-        return;
+        return next;
+      } finally {
+        modeRef.current = next;
+        pendingDetectionRef.current = null;
+        setLoading(false);
       }
-
-      // Cache auxiliar: pintura imediata enquanto o servidor responde.
-      const cached = storeCartCache.get(slug, userId);
-      if (cached.length) setItems(cached.map(toItem));
-
-      const { data: status, error } = await supabase.rpc("b2b_relationship_status", {
-        p_company_id: companyId,
-      });
-      if (error || String(status ?? "").toLowerCase() !== "approved") {
-        setMode("local");
-        setItems(readLocalItems());
-        return;
-      }
-
-      setMode("server");
-      await syncFromServer();
-    } catch {
-      setMode("local");
-      setItems(readLocalItems());
-    } finally {
-      setLoading(false);
-    }
+    })();
+    pendingDetectionRef.current = run;
+    return run;
   }, [companyId, readLocalItems, slug, syncFromServer]);
+
+  /** Espera a detecção terminar antes de decidir entre carrinho local e do servidor. */
+  const ensureMode = useCallback(async (): Promise<StoreCartMode> => {
+    if (pendingDetectionRef.current) return pendingDetectionRef.current;
+    if (modeRef.current !== "loading") return modeRef.current;
+    return detectMode();
+  }, [detectMode]);
 
   useEffect(() => {
     void detectMode();
   }, [detectMode]);
 
   // Recuperação do carrinho após logout/login: o modo é reavaliado e o
-  // carrinho do servidor volta a ser carregado.
+  // carrinho do servidor volta a ser carregado. TOKEN_REFRESHED é ignorado de
+  // propósito: a renovação periódica do token não muda o vínculo do usuário e
+  // gerava consultas duplicadas.
   useEffect(() => {
     const { data: subscription } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
         void detectMode();
       }
     });
@@ -210,7 +240,8 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
   const add = useCallback(
     async (product: StoreCartProduct, qty: number): Promise<boolean> => {
       const quantity = Math.max(1, Math.floor(qty || 1));
-      if (mode === "server") {
+      const activeMode = await ensureMode();
+      if (activeMode === "server") {
         setBusy(true);
         try {
           const { error } = await supabase.rpc("b2b_cart_add_item", {
@@ -239,13 +270,14 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       setItems(readLocalItems());
       return true;
     },
-    [companyId, mode, readLocalItems, slug, syncFromServer],
+    [companyId, ensureMode, readLocalItems, slug, syncFromServer],
   );
 
   const setQty = useCallback(
     async (productId: string, qty: number) => {
       const next = Math.max(0, Math.floor(qty || 0));
-      if (mode === "server") {
+      const activeMode = await ensureMode();
+      if (activeMode === "server") {
         setBusy(true);
         try {
           const { error } = await supabase.rpc("b2b_cart_set_item_qty", {
@@ -266,12 +298,13 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       storeCart.setQty(slug, productId, next);
       setItems(readLocalItems());
     },
-    [companyId, mode, readLocalItems, slug, syncFromServer],
+    [companyId, ensureMode, readLocalItems, slug, syncFromServer],
   );
 
   const remove = useCallback(
     async (productId: string) => {
-      if (mode === "server") {
+      const activeMode = await ensureMode();
+      if (activeMode === "server") {
         setBusy(true);
         try {
           const { error } = await supabase.rpc("b2b_cart_remove_item", {
@@ -291,7 +324,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       storeCart.remove(slug, productId);
       setItems(readLocalItems());
     },
-    [companyId, mode, readLocalItems, slug, syncFromServer],
+    [companyId, ensureMode, readLocalItems, slug, syncFromServer],
   );
 
   /**
@@ -304,7 +337,8 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
     async (customer?: StoreCartCustomer): Promise<StoreCartCheckoutResult> => {
       setBusy(true);
       try {
-        if (mode === "server") {
+        const activeMode = await ensureMode();
+        if (activeMode === "server") {
           const { data, error } = await supabase.rpc("b2b_create_order", {
             p_company_id: companyId,
             p_notes: customer?.notes ?? null,
@@ -354,16 +388,17 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         setBusy(false);
       }
     },
-    [companyId, mode, readLocalItems, slug, submitStoreOrderFn, syncFromServer],
+    [companyId, ensureMode, readLocalItems, slug, submitStoreOrderFn, syncFromServer],
   );
 
   const refresh = useCallback(async () => {
-    if (mode === "server") {
+    const activeMode = await ensureMode();
+    if (activeMode === "server") {
       await syncFromServer();
       return;
     }
     setItems(readLocalItems());
-  }, [mode, readLocalItems, syncFromServer]);
+  }, [ensureMode, readLocalItems, syncFromServer]);
 
   const count = useMemo(() => items.reduce((sum, item) => sum + item.qty, 0), [items]);
   const total = useMemo(

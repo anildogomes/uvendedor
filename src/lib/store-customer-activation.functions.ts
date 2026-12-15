@@ -2,11 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import {
-  filterByCompany,
-  matchCustomerByDocument,
-  onlyDocumentDigits,
-} from "@/lib/store-customer-lookup";
+import { onlyDocumentDigits } from "@/lib/store-customer-lookup";
 import {
   findAuthUserIdByEmail,
   validarEmpresaDaLoja,
@@ -16,7 +12,6 @@ import {
   validatePasswordConfirmation,
   validateStorePassword as validatePasswordStrength,
 } from "@/lib/store-customer-activation.rules";
-import { validarDocumento } from "@/lib/store-document-validation";
 import { rateLimit, requestClientIp } from "@/lib/rate-limit.server";
 
 /** Reexporta a máscara de documento (mantém a API pública do módulo). */
@@ -26,26 +21,27 @@ export { maskDocumento };
  * ATIVAÇÃO DE CONTA DE CLIENTE JÁ CADASTRADO NA DISTRIBUIDORA
  * (loja virtual privada).
  *
- * Objetivo: quando o visitante informa um CPF/CNPJ que JÁ existe na base de
- * clientes da distribuidora, ele criará a senha da conta. Para impedir que
- * alguém crie senha apenas por conhecer o documento de outra pessoa, a
- * ativação exige CONFIRMAÇÃO DE IDENTIDADE: um código é enviado ao contato
- * (e-mail) previamente cadastrado e verificado do cliente, e a senha só é
- * gravada depois que esse código for validado.
+ * Regra de negócio: o cliente que JÁ existe na base de clientes da
+ * distribuidora informa o CPF/CNPJ, confirma/atualiza os dados de contato e
+ * CRIA A SENHA de acesso à loja privada. O cadastro comercial NÃO é
+ * duplicado: os dados informados ATUALIZAM o registro existente e o vínculo
+ * de acesso é reaproveitado; o pedido fica com status `pendente` até a
+ * distribuidora aprovar na aba "Lojistas" do CRM (a senha já serve para
+ * entrar e acompanhar o pedido).
  *
  * Regras respeitadas:
  *  - a consulta é restrita à distribuidora dona da loja (`companyId`);
- *  - nada é criado/modificado na base comercial de clientes;
+ *  - nenhum cliente novo é criado na base comercial;
  *  - não é criada uma segunda conta para o mesmo cliente na mesma
- *    distribuidora (o vínculo é reaproveitado/atualizado);
- *  - a senha só é gravada depois da prova de posse do contato.
+ *    distribuidora (o vínculo e a conta de acesso são reaproveitados);
+ *  - a conta de acesso (Auth) é única por e-mail.
  */
 
 /**
  * Cliente "público" do Supabase (chave anon/publishable), usado apenas
  * para os endpoints de autenticação que exigem o papel `anon`
- * (signInWithOtp / verifyOtp / signInWithPassword). O cliente administrativo
- * (service role) não serve para essas chamadas.
+ * (signInWithPassword). O cliente administrativo (service role) não serve
+ * para essas chamadas.
  */
 function publicSupabase() {
   const url =
@@ -61,65 +57,118 @@ function publicSupabase() {
   });
 }
 
-/** Senha aleatória (usada só como placeholder quando a conta ainda não existe). */
-function randomSenha(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  // Aleatoriedade criptográfica: esta senha é temporária e guarda a conta
-  // até o cliente definir a dele; Math.random é previsível.
-  const bytes = new Uint8Array(24);
-  globalThis.crypto.getRandomValues(bytes);
-  let out = "";
-  for (let i = 0; i < bytes.length; i += 1) {
-    out += chars[bytes[i] % chars.length];
-  }
-  return `Aa1${out}`;
-}
-
 type ClienteEncontrado = {
+  id: string | null;
   email: string | null;
   nome: string | null;
   telefone: string | null;
 };
 
 /**
- * Procura o cliente da distribuidora pelo documento. Espelha a lógica da
- * verificação de CNPJ (customers + distributor_customers), sempre filtrando
- * pela distribuidora acessada.
+ * Procura o cliente da distribuidora pelo documento. Usa a MESMA regra do
+ * botão "Verificar" da loja (base comercial paginada, documento comparado
+ * só pelos dígitos, em `customers`, `clientes`, `distributor_customers` ou
+ * no vínculo do lojista), sempre limitada à distribuidora acessada.
  */
 async function buscarCliente(
   companyId: string,
   cnpj: string,
 ): Promise<ClienteEncontrado | null> {
-  // Regra ÚNICA, a mesma usada no botão "Verificar" da loja: lê a base
-  // comercial paginada (sem o corte de 2000 linhas), compara só pelos
-  // dígitos e aceita documento em qualquer coluna, em `customers`,
-  // `clientes`, `distributor_customers` ou no vínculo do lojista.
   const { buscarClienteNaDistribuidora } = await import(
     "@/lib/store-customer-lookup.functions"
   );
   const hit = await buscarClienteNaDistribuidora(companyId, cnpj);
   if (!hit) return null;
   return {
+    id: hit.id ?? null,
     email: hit.email ?? null,
     nome: hit.nome ?? null,
     telefone: hit.telefone ?? null,
   };
 }
 
+/** Nomes possíveis das colunas de contato na base comercial. */
+const COLUNAS_NOME = ["nome", "razao_social", "nome_fantasia", "nome_cliente", "name"];
+const COLUNAS_EMAIL = ["email", "e_mail", "email_contato"];
+const COLUNAS_TELEFONE = ["telefone", "celular", "whatsapp", "fone", "phone"];
+
 /**
- * Etapa 1 — envia o código de confirmação para o contato cadastrado do
- * cliente (e-mail verificado no cadastro da distribuidora).
+ * ATUALIZA os dados de contato do cliente que já existe na base comercial da
+ * distribuidora. Nunca cria um segundo cliente: altera apenas a linha
+ * encontrada pelo documento, e somente as colunas que existem nela.
+ */
+async function atualizarDadosDoCliente(
+  customerId: string | null,
+  dados: { nome: string; email: string; telefone: string },
+): Promise<void> {
+  if (!customerId) return;
+
+  for (const tabela of ["customers", "clientes"]) {
+    let linha: Record<string, unknown> | null = null;
+    try {
+      const { data, error } = await (supabaseAdmin as any)
+        .from(tabela)
+        .select("*")
+        .eq("id", customerId)
+        .maybeSingle();
+      if (error || !data) continue;
+      linha = data as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+
+    const patch: Record<string, string> = {};
+    const aplicar = (valor: string, colunas: string[]) => {
+      if (!valor) return;
+      for (const coluna of colunas) {
+        if (!Object.prototype.hasOwnProperty.call(linha, coluna)) continue;
+        const atual = linha?.[coluna];
+        // Só grava o que realmente mudou.
+        if (typeof atual === "string" && atual.trim() === valor.trim()) return;
+        patch[coluna] = valor;
+        return;
+      }
+    };
+    aplicar(dados.nome, COLUNAS_NOME);
+    aplicar(dados.email, COLUNAS_EMAIL);
+    aplicar(dados.telefone, COLUNAS_TELEFONE);
+
+    if (Object.keys(patch).length === 0) return;
+
+    try {
+      const { error: erroPatch } = await (supabaseAdmin as any)
+        .from(tabela)
+        .update(patch)
+        .eq("id", customerId);
+      if (!erroPatch) return;
+      // Alguma coluna recusada: grava uma por uma para não perder as demais.
+      for (const [coluna, valor] of Object.entries(patch)) {
+        await (supabaseAdmin as any)
+          .from(tabela)
+          .update({ [coluna]: valor })
+          .eq("id", customerId);
+      }
+      return;
+    } catch (e) {
+      console.error(`[store] ativação: atualizar cliente (${tabela}):`, e);
+    }
+    return;
+  }
+}
+
+/**
+ * Envia (quando possível) o código de confirmação para o e-mail cadastrado.
+ * Opcional: a criação da senha não depende deste envio.
  */
 export const sendStoreActivationCode = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       companyId: z.string().trim().min(1),
       cnpj: z.string().trim().max(30),
+      email: z.string().trim().max(200).optional(),
     }),
   )
   .handler(async ({ data }) => {
-    // Escopo multiempresa validado no servidor: a ativação só acontece
-    // para uma loja virtual existente (a distribuidora visitada).
     const escopo = await validarEmpresaDaLoja(data.companyId);
     if (!escopo.ok) {
       return {
@@ -129,8 +178,6 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
       };
     }
 
-    // Limita o envio de códigos (evita bombardeio de e-mail e sondagem de
-    // documentos cadastrados).
     const ip = await requestClientIp();
     const limiteDoc = rateLimit(
       `store-activation:${data.companyId}:${onlyDocumentDigits(data.cnpj)}`,
@@ -158,12 +205,11 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
       };
     }
 
-    const email = (cliente.email ?? "").trim().toLowerCase();
+    const email = (data.email || cliente.email || "").trim().toLowerCase();
     if (!email || !email.includes("@")) {
       return {
         ok: false as const,
-        mensagem:
-          "Não encontramos um e-mail de contato validado para este cadastro. Fale com a distribuidora para regularizar seus dados.",
+        mensagem: "Informe um e-mail de contato válido para receber o código.",
       };
     }
 
@@ -172,7 +218,6 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
     if (!userId) {
       const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
         email,
-        password: randomSenha(),
         email_confirm: true,
         user_metadata: cliente.nome ? { name: cliente.nome } : undefined,
       });
@@ -186,7 +231,6 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
       userId = created.user.id;
     }
 
-    // Envia o código de confirmação para o e-mail cadastrado do cliente.
     const { error: otpError } = await publicSupabase().auth.signInWithOtp({
       email,
       options: { shouldCreateUser: false },
@@ -196,7 +240,7 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
       return {
         ok: false as const,
         mensagem:
-          "Não foi possível enviar o código de confirmação agora. Tente novamente em instantes ou fale com a distribuidora.",
+          "Não foi possível enviar o código de confirmação agora. Tente novamente em instantes.",
       };
     }
 
@@ -210,15 +254,17 @@ export const sendStoreActivationCode = createServerFn({ method: "POST" })
   });
 
 /**
- * Etapa 2 — valida o código recebido e grava a nova senha da conta.
+ * CRIA A SENHA do cliente já cadastrado (loja virtual privada) e ATUALIZA os
+ * dados de contato informados, sem duplicar cadastro nem conta de acesso.
  */
 export const completeStoreActivation = createServerFn({ method: "POST" })
   .inputValidator(
     z.object({
       companyId: z.string().trim().min(1),
       cnpj: z.string().trim().max(30),
-      email: z.string().trim().min(3),
-      codigo: z.string().trim().min(4).max(12),
+      email: z.string().trim().max(200).optional(),
+      nome: z.string().trim().max(200).optional(),
+      telefone: z.string().trim().max(60).optional(),
       password: z.string().min(8).max(120),
       confirmacaoSenha: z.string().min(8).max(120).optional(),
     }),
@@ -226,7 +272,6 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const erroSenha = validatePasswordStrength(data.password);
     if (erroSenha) return { ok: false as const, mensagem: erroSenha };
-    // Quando o navegador envia a confirmação, ela precisa ser igual.
     if (data.confirmacaoSenha !== undefined) {
       const erroConfirmacao = validatePasswordConfirmation(
         data.password,
@@ -237,27 +282,26 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       }
     }
 
-    // Limita tentativas de código (evita força bruta sobre o OTP).
-    const ipTentativa = await requestClientIp();
-    const limiteCodigo = rateLimit(
-      `store-activation-code:${data.companyId}:${onlyDocumentDigits(data.cnpj)}`,
-      { limit: 10, windowMs: 15 * 60_000, blockMs: 30 * 60_000 },
+    // Limita tentativas de criação de senha por IP e por documento.
+    const ip = await requestClientIp();
+    const limiteDoc = rateLimit(
+      `store-activation:${data.companyId}:${onlyDocumentDigits(data.cnpj)}`,
+      { limit: 8, windowMs: 15 * 60_000, blockMs: 15 * 60_000 },
     );
-    const limiteCodigoIp = rateLimit(`store-activation-code-ip:${ipTentativa}`, {
-      limit: 30,
+    const limiteIp = rateLimit(`store-activation-ip:${ip}`, {
+      limit: 20,
       windowMs: 15 * 60_000,
-      blockMs: 15 * 60_000,
+      blockMs: 10 * 60_000,
     });
-    if (!limiteCodigo.ok || !limiteCodigoIp.ok) {
+    if (!limiteDoc.ok || !limiteIp.ok) {
       return {
         ok: false as const,
         mensagem:
-          "Muitas tentativas de código. Aguarde alguns minutos e peça um novo código.",
+          "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
       };
     }
 
-    // Escopo multiempresa validado no servidor (nenhuma ativação para
-    // distribuidora diferente da loja acessada).
+    // Escopo multiempresa validado no servidor.
     const escopo = await validarEmpresaDaLoja(data.companyId);
     if (!escopo.ok) {
       return {
@@ -276,68 +320,95 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       };
     }
 
-    const email = (cliente.email ?? "").trim().toLowerCase();
-    if (!email || email !== data.email.trim().toLowerCase()) {
+    // Dados confirmados/editados pelo cliente (mantém o que já existia quando
+    // o campo vem vazio).
+    const nome = (data.nome || cliente.nome || "").trim();
+    const telefone = (data.telefone || cliente.telefone || "").trim();
+    const email = (data.email || cliente.email || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) {
       return {
         ok: false as const,
-        mensagem:
-          "O contato de confirmação não confere com o cadastro da distribuidora. Solicite a análise comercial.",
+        mensagem: "Informe um e-mail de contato válido para acessar a loja virtual.",
       };
     }
 
-    // Prova de posse do contato: valida o código enviado por e-mail.
-    // O template de e-mail pode ser de código (OTP) ou de link mágico —
-    // por isso tentamos os dois formatos antes de recusar.
-    const token = data.codigo.trim();
-    const authPublico = publicSupabase();
-    let userId: string | null = null;
-    for (const tipo of ["email", "magiclink"] as const) {
-      const { data: otpData, error: otpError } = await authPublico.auth.verifyOtp({
-        email,
-        token,
-        type: tipo,
-      });
-      if (!otpError && otpData?.user) {
-        userId = otpData.user.id;
-        break;
+    // Conta de acesso: reaproveita a existente (pelo e-mail informado ou
+    // pelo e-mail do cadastro) para NÃO duplicar usuário.
+    const emailCadastro = (cliente.email ?? "").trim().toLowerCase();
+    let userId: string | null = await findAuthUserIdByEmail(email);
+
+    if (!userId && emailCadastro && emailCadastro !== email) {
+      const idAntigo = await findAuthUserIdByEmail(emailCadastro);
+      if (idAntigo) {
+        // O cliente mudou o e-mail: atualiza a MESMA conta.
+        const { error: erroEmail } = await supabaseAdmin.auth.admin.updateUserById(
+          idAntigo,
+          { email, email_confirm: true, password: data.password },
+        );
+        if (!erroEmail) {
+          userId = idAntigo;
+        } else {
+          console.error("[store] ativação: troca de e-mail:", erroEmail.message);
+        }
       }
-      console.error(`[store] ativação: verifyOtp (${tipo}):`, otpError?.message);
     }
+
     if (!userId) {
-      return {
-        ok: false as const,
-        mensagem: "Código inválido ou expirado. Peça um novo código e tente novamente.",
-      };
+      const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+        email,
+        password: data.password,
+        email_confirm: true,
+        user_metadata: nome ? { name: nome } : undefined,
+      });
+      if (!created?.user) {
+        console.error("[store] ativação: createUser:", error?.message);
+        return {
+          ok: false as const,
+          mensagem:
+            "Não foi possível criar a sua senha agora. Tente novamente em instantes.",
+        };
+      }
+      userId = created.user.id;
+    } else {
+      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        password: data.password,
+        email,
+        email_confirm: true,
+        ...(nome ? { user_metadata: { name: nome } } : {}),
+      });
+      if (updErr) {
+        console.error("[store] ativação: updateUserById:", updErr.message);
+        return {
+          ok: false as const,
+          mensagem:
+            "Não foi possível registrar sua senha agora. Tente novamente em instantes.",
+        };
+      }
     }
 
-    // Grava a senha escolhida pelo cliente (conta já existente, sem criar
-    // uma segunda conta para o mesmo cliente na mesma distribuidora).
-    const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-      password: data.password,
-      email_confirm: true,
+    // Atualiza (nunca duplica) os dados de contato na base comercial.
+    await atualizarDadosDoCliente(cliente.id, { nome, email, telefone });
+
+    // Registra o pedido de acesso à loja virtual (reaproveita o vínculo
+    // existente). Sem prova de posse do e-mail, o acesso fica PENDENTE de
+    // aprovação da distribuidora; se já estava aprovado, continua aprovado.
+    await vincularClienteAloja(data.companyId, data.cnpj, userId, {
+      id: cliente.id,
+      nome: nome || null,
+      email,
+      telefone: telefone || null,
     });
-    if (updErr) {
-      console.error("[store] ativação: updateUserById:", updErr.message);
-      return {
-        ok: false as const,
-        mensagem: "Não foi possível registrar sua senha agora. Tente novamente em instantes.",
-      };
-    }
-
-    // Libera o acesso à loja virtual da distribuidora. Reaproveita o
-    // vínculo existente (mesmo documento + distribuidora) para não criar
-    // um segundo registro do mesmo cliente.
-    await vincularClienteAloja(data.companyId, data.cnpj, userId, cliente);
 
     // Devolve a sessão para o navegador já ficar logado.
-    const { data: sessao, error: signErr } = await authPublico.auth.signInWithPassword({
+    const { data: sessao, error: signErr } = await publicSupabase().auth.signInWithPassword({
       email,
       password: data.password,
     });
     if (signErr || !sessao?.session) {
       return {
         ok: true as const,
-        mensagem: "Senha cadastrada! Entre com a sua senha para acessar a loja.",
+        mensagem:
+          "Senha criada! Seus dados foram atualizados. Entre com a sua senha para acessar a loja.",
         accessToken: null,
         refreshToken: null,
       };
@@ -345,7 +416,8 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
 
     return {
       ok: true as const,
-      mensagem: "Senha cadastrada! Bem-vindo(a) à nossa loja virtual.",
+      mensagem:
+        "Senha criada e dados atualizados! Sua solicitação de acesso à loja foi enviada para aprovação.",
       accessToken: sessao.session.access_token ?? null,
       refreshToken: sessao.session.refresh_token ?? null,
     };
@@ -366,9 +438,6 @@ async function vincularClienteAloja(
   const email = (cliente.email ?? "").trim().toLowerCase();
 
   try {
-    // Procura o vínculo existente pelo MESMO documento ou pelo MESMO
-    // usuário (para não gerar duplicata: há unicidade
-    // (distribuidor_id, usuario_id) na tabela).
     const { data: existentes } = await (supabaseAdmin as any)
       .from("distribuidor_lojistas")
       .select("*")
@@ -378,10 +447,7 @@ async function vincularClienteAloja(
 
     let linha = Array.isArray(existentes) ? existentes[0] : undefined;
 
-    // Segunda chance: o documento pode estar gravado com máscara
-    // (00.000.000/0000-00). Compara pelos dígitos antes de decidir, para
-    // ATUALIZAR o vínculo existente em vez de criar um segundo registro
-    // do mesmo cliente.
+    // Segunda chance: o documento pode estar gravado com máscara.
     if (!linha) {
       const { data: todos } = await (supabaseAdmin as any)
         .from("distribuidor_lojistas")
@@ -395,8 +461,11 @@ async function vincularClienteAloja(
       );
     }
 
-    // Colunas reais de `distribuidor_lojistas`: distribuidor_id, usuario_id,
-    // nome_loja, razao_social, nome_fantasia, cnpj, telefone, status.
+    // Mantém o status aprovado quando já estava aprovado; senão, deixa o
+    // pedido pendente para a distribuidora aprovar na aba "Lojistas".
+    const statusAtual = String(linha?.status ?? "").toLowerCase();
+    const status = statusAtual === "aprovado" ? "aprovado" : "pendente";
+
     if (linha?.id) {
       await (supabaseAdmin as any)
         .from("distribuidor_lojistas")
@@ -405,7 +474,7 @@ async function vincularClienteAloja(
           nome_loja: cliente.nome || linha.nome_loja || null,
           cnpj: digits,
           telefone: cliente.telefone || linha.telefone || null,
-          status: "aprovado",
+          status,
           updated_at: new Date().toISOString(),
         })
         .eq("id", linha.id);
@@ -416,7 +485,7 @@ async function vincularClienteAloja(
         nome_loja: cliente.nome || null,
         cnpj: digits,
         telefone: cliente.telefone || null,
-        status: "aprovado",
+        status,
       });
     }
   } catch (e) {
@@ -424,10 +493,16 @@ async function vincularClienteAloja(
   }
 
   try {
-    // `acessos_loja` tem unicidade (empresa_id, cnpj) e o gatilho aceita
-    // 11 (CPF) ou 14 (CNPJ) dígitos. O espelho é feito nos dois casos para
-    // que clientes pessoa física também visualizem os preços privados.
     if (digits.length === 14 || digits.length === 11) {
+      // Mantém o espelho já aprovado; senão grava como pendente.
+      const { data: atual } = await (supabaseAdmin as any)
+        .from("acessos_loja")
+        .select("status")
+        .eq("empresa_id", companyId)
+        .eq("cnpj", digits)
+        .maybeSingle();
+      const jaAprovado = String(atual?.status ?? "").toLowerCase() === "aprovado";
+
       await (supabaseAdmin as any)
         .from("acessos_loja")
         .upsert(
@@ -438,16 +513,13 @@ async function vincularClienteAloja(
             nome_contato: cliente.nome || "Cliente",
             email: email || "",
             telefone: cliente.telefone || null,
-            status: "aprovado",
+            status: jaAprovado ? "aprovado" : "pendente",
           },
           { onConflict: "empresa_id,cnpj" },
         );
     }
   } catch (e) {
     console.error("[store] ativação: espelho em acessos_loja:", e);
-    // Fallback: repete o espelho apenas com as colunas mínimas da tabela
-    // (empresa_id, user_id, cnpj e status), para o caso de a base não ter
-    // as colunas de contato informadas acima.
     try {
       await (supabaseAdmin as any)
         .from("acessos_loja")
@@ -456,7 +528,7 @@ async function vincularClienteAloja(
             empresa_id: companyId,
             user_id: userId,
             cnpj: digits,
-            status: "aprovado",
+            status: "pendente",
           },
           { onConflict: "empresa_id,cnpj" },
         );

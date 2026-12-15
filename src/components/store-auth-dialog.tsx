@@ -181,6 +181,7 @@ export function StoreAuthDialog({
     cnpj: string;
     nome: string | null;
     email: string | null;
+    telefone?: string | null;
   } | null>(null);
   const lookupCustomer = useServerFn(lookupStoreCustomerByCnpj);
   /**
@@ -404,6 +405,7 @@ export function StoreAuthDialog({
         cnpj: form.cnpj,
         nome: hit?.nome ?? null,
         email: hit?.email ?? null,
+        telefone: hit?.telefone ?? null,
       });
       // A partir de agora a tela é a de ativação (senha + código).
       setVerificacao(null);
@@ -1226,6 +1228,7 @@ export function StoreAuthDialog({
                   cnpj={ativacao.cnpj}
                   nome={ativacao.nome}
                   email={ativacao.email}
+                  telefone={ativacao.telefone ?? null}
                   onBack={() => setAtivacao(null)}
                   onSuccess={async () => {
                     // Senha criada: a sessão já foi aberta no navegador.
@@ -1235,8 +1238,7 @@ export function StoreAuthDialog({
                     setSignupStage("cnpj");
                     setFeedback({
                       tipo: "ok",
-                      texto:
-                        "Senha cadastrada! Seu acesso à loja virtual já está liberado.",
+                      texto: `Senha criada e dados atualizados! Sua solicitação de acesso foi enviada para aprovação da ${companyName}.`,
                     });
                     const status = await loadVinculo();
                     if (status === "aprovado") {

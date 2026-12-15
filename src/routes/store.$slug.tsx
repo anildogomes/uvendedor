@@ -57,7 +57,10 @@ export const Route = createFileRoute("/store/$slug")({
     const search = (location?.search ?? {}) as Record<string, unknown>;
     const shareQuery = typeof search?.q === "string" ? search.q.trim() : "";
     const shareBrand = typeof search?.brand === "string" ? search.brand : "__all";
-    const shareStock = search?.stock === "all" ? "all" : "available";
+    // Padrão fixo da loja virtual: sempre carrega com
+    // estoque disponível (grade + referência A-Z), ignorando o parâmetro
+    // `stock` da URL.
+    const shareStock = "available";
     const { data: companyRow } = await supabase
       .from("companies")
       .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_show_brand_showcase, store_search_filter, og_image_url, og_title, og_description" as any)
@@ -159,7 +162,7 @@ export const Route = createFileRoute("/store/$slug")({
   ): { q: string; brand: string; stock: string; produto?: string } => ({
     q: typeof search.q === "string" ? search.q : "",
     brand: typeof search.brand === "string" ? search.brand : "__all",
-    stock: typeof search.stock === "string" ? search.stock : "available",
+    stock: "available",
     // Produto que originou o pedido de preço: permite voltar ao MESMO
     // produto depois do login (retorno do OAuth / cadastro).
     produto: typeof search.produto === "string" ? search.produto : undefined,
@@ -336,7 +339,7 @@ function StorePage() {
   // Padrão da loja ao carregar: estoque disponível (só muda se o link
   // compartilhado trouxer `stock=all`).
   const [stockFilter, setStockFilter] = useState<"available" | "all">(
-    shareStock === "all" ? "all" : "available",
+    "available",
   );
   const [brand, setBrand] = useState<string>(shareBrand || "__all");
   const [hidePrice, setHidePrice] = useState(false);

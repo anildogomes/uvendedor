@@ -51,7 +51,7 @@ export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: Stor
             onCheckouted={() => setOpen(false)}
           />
           <Button asChild variant="outline" className="mt-4 w-full">
-            <Link to="/store/$slug/carrinho" params={{ slug }} search={{ q: "", brand: "__all", stock: "all" }}>
+            <Link to="/store/$slug/carrinho" params={{ slug }} search={{ q: "", brand: "__all", stock: "available" }}>
               Ver carrinho completo
             </Link>
           </Button>

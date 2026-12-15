@@ -370,6 +370,23 @@ export function StoreAuthDialog({
         }));
       }
       setVerificacao({ resultado: hit ? "existente" : "novo", customer: hit ?? null });
+      if (hit) {
+        // Cliente já cadastrado: abre NA HORA os campos editáveis e a
+        // criação de senha, sem depender de um clique extra em "Continuar".
+        setAtivacao({
+          cnpj: form.cnpj,
+          nome: hit.nome ?? null,
+          email: hit.email ?? null,
+          telefone: hit.telefone ?? null,
+        });
+        setTimeout(() => {
+          document
+            .getElementById("store-activation-panel")
+            ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 80);
+      } else {
+        setAtivacao(null);
+      }
     } catch (e) {
       console.error("[store] verificação de cadastro por CNPJ:", e);
       setVerificacao(null);
@@ -1188,66 +1205,72 @@ export function StoreAuthDialog({
                   {lookupBusy ? "Verificando…" : "Verificar"}
                 </Button>
                 {verificacao ? (
-                  <div
-                    className={
-                      verificacao.resultado === "existente"
-                        ? "flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm text-amber-800"
-                        : "flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground"
-                    }
-                  >
-                    {verificacao.resultado === "existente" ? (
-                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    ) : (
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    )}
-                    <div className="space-y-2">
-                      <span>
-                        {verificacao.resultado === "existente"
-                          ? "Identificamos que você já possui cadastro em nossa distribuidora! Para acessar sua conta, basta cadastrar sua senha."
-                          : "Não encontramos seu cadastro em nossa base. Você poderá solicitar uma análise comercial para se tornar nosso cliente."}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="w-full"
-                        onClick={handleContinuar}
-                      >
-                        Continuar
-                      </Button>
+                  verificacao.resultado === "existente" ? (
+                    <div className="space-y-3">
+                      <div className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                        <span>
+                          Identificamos que você já possui cadastro em nossa distribuidora!
+                          Confira ou corrija os seus dados abaixo e crie a senha de acesso à loja
+                          virtual.
+                        </span>
+                      </div>
+                      <div id="store-activation-panel">
+                        {ativacao ? (
+                          <StoreCustomerActivation
+                            companyId={companyId}
+                            companyName={companyName}
+                            cnpj={ativacao.cnpj}
+                            nome={ativacao.nome}
+                            email={ativacao.email}
+                            telefone={ativacao.telefone ?? null}
+                            onBack={() => {
+                              setAtivacao(null);
+                              setVerificacao(null);
+                            }}
+                            onSuccess={async () => {
+                              // Senha criada: a sessão já foi aberta no navegador.
+                              setAtivacao(null);
+                              setVerificacao(null);
+                              setExistingCustomer(null);
+                              setSignupStage("cnpj");
+                              setFeedback({
+                                tipo: "ok",
+                                texto: `Senha criada e dados atualizados! Sua solicitação de acesso foi enviada para aprovação da ${companyName}.`,
+                              });
+                              const status = await loadVinculo();
+                              if (status === "aprovado") {
+                                toast.success("Bem-vindo de volta!");
+                                await handleApproved();
+                              }
+                            }}
+                          />
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-foreground">
+                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                      <div className="space-y-2">
+                        <span>
+                          Não encontramos seu cadastro em nossa base. Você poderá solicitar uma
+                          análise comercial para se tornar nosso cliente.
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="w-full"
+                          onClick={handleContinuar}
+                        >
+                          Continuar
+                        </Button>
+                      </div>
+                    </div>
+                  )
                 ) : null}
               </div>
             </div>
-
-            {ativacao ? (
-                <StoreCustomerActivation
-                  companyId={companyId}
-                  companyName={companyName}
-                  cnpj={ativacao.cnpj}
-                  nome={ativacao.nome}
-                  email={ativacao.email}
-                  telefone={ativacao.telefone ?? null}
-                  onBack={() => setAtivacao(null)}
-                  onSuccess={async () => {
-                    // Senha criada: a sessão já foi aberta no navegador.
-                    // Recarrega o vínculo para liberar os preços da loja.
-                    setAtivacao(null);
-                    setExistingCustomer(null);
-                    setSignupStage("cnpj");
-                    setFeedback({
-                      tipo: "ok",
-                      texto: `Senha criada e dados atualizados! Sua solicitação de acesso foi enviada para aprovação da ${companyName}.`,
-                    });
-                    const status = await loadVinculo();
-                    if (status === "aprovado") {
-                      toast.success("Bem-vindo de volta!");
-                      await handleApproved();
-                    }
-                  }}
-                />
-              ) : null}
 
               {!ativacao && signupStage === "solicitacao" ? (
                 <div className="space-y-3">

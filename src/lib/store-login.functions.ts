@@ -169,7 +169,7 @@ async function localizarClienteAprovado(
       password,
     });
     if (sessao?.session) {
-      return { userId, email, passwordOk: true };
+      return { userId, email, passwordOk: true, hasPassword: true };
     }
   }
 

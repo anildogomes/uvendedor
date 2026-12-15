@@ -13,6 +13,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import type { Database } from "@/integrations/supabase/types";
 
 export type PedidoDados = {
   nome?: string;
@@ -69,7 +70,7 @@ async function atualizarComFallback(
 ): Promise<{ message: string } | null> {
   let atual = { ...patch };
   for (let tentativa = 0; tentativa < 6; tentativa += 1) {
-    const { error } = await supabaseAdmin.from(tabela).update(atual).eq("id", id);
+    const { error } = await supabaseAdmin.from(tabela).update(atual as Database["public"]["Tables"]["customers"]["Update"]).eq("id", id);
     if (!error) return null;
     const coluna = /column "?\w+"? does not exist/i.exec(error.message);
     if (!coluna) return error;
@@ -246,7 +247,7 @@ async function garantirCliente(
     if (Object.keys(atual).length > 0) {
       const { error } = await supabaseAdmin
         .from("customers")
-        .update(atual)
+        .update(atual as Database["public"]["Tables"]["customers"]["Update"])
         .eq("id", customerId);
       if (error && !isMissingRelation(error)) {
         return { ok: false, mensagem: error.message };
@@ -308,7 +309,7 @@ async function vincularCliente(
     if (jaVinculado?.id) {
       // Reaproveita o vínculo: garante que a conta do lojista (e-mail)
       // e a situação "ativa" fiquem registradas para o mesmo cliente.
-      const patch: Record<string, any> = { status: "active" };
+      const patch: Database["public"]["Tables"]["distributor_customers"]["Update"] = { status: "approved" };
       if (usuarioId && !jaVinculado.customer_id) patch.customer_id = usuarioId;
       await supabaseAdmin
         .from("distributor_customers")
@@ -316,11 +317,12 @@ async function vincularCliente(
         .eq("id", jaVinculado.id);
       return;
     }
+    if (!usuarioId) return;
     await supabaseAdmin.from("distributor_customers").insert({
       company_id: companyId,
       linked_customer_id: customerId,
-      customer_id: usuarioId ?? null,
-      status: "active",
+      customer_id: usuarioId,
+      status: "approved",
     });
   } catch {
     /* Tabela de vínculo ausente: o cliente já está cadastrado. */
@@ -348,7 +350,7 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
-        documentoDaLinha = digitos(linha?.cnpj ?? linha?.documento ?? "");
+        documentoDaLinha = digitos(linha?.cnpj ?? "");
         if (erroLeitura && !isMissingRelation(erroLeitura)) {
           return { ok: false, mensagem: erroLeitura.message };
         }
@@ -375,7 +377,7 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
           .select("*")
           .eq("id", data.id)
           .maybeSingle();
-        documentoDaLinha = digitos(vinculo?.cnpj ?? vinculo?.documento ?? "");
+        documentoDaLinha = digitos(vinculo?.cnpj ?? "");
         if (erroLeitura && !isMissingRelation(erroLeitura)) {
           return { ok: false, mensagem: erroLeitura.message };
         }
@@ -395,19 +397,19 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
         if (erro && !isMissingRelation(erro)) return { ok: false, mensagem: erro.message };
 
         // E-mail/responsável podem viver no perfil do lojista (auth).
-        if ((d.email !== undefined || d.responsavel !== undefined) && vinculo?.user_id) {
+        if ((d.email !== undefined || d.responsavel !== undefined) && vinculo?.usuario_id) {
           try {
             const { data: perfil } = await supabaseAdmin
               .from("profiles")
               .select("*")
-              .eq("id", vinculo.user_id)
+              .eq("id", vinculo.usuario_id)
               .maybeSingle();
             if (perfil) {
-              const patchPerfil: Record<string, any> = {};
-              if (d.email !== undefined) patchPerfil.email = d.email || null;
-              if (d.responsavel !== undefined) patchPerfil.nome = d.responsavel || null;
+              const patchPerfil: Database["public"]["Tables"]["profiles"]["Update"] = {};
+              if (d.email !== undefined) patchPerfil.email = d.email || "";
+              if (d.responsavel !== undefined) patchPerfil.name = d.responsavel || "";
               if (Object.keys(patchPerfil).length > 0) {
-                await supabaseAdmin.from("profiles").update(patchPerfil).eq("id", vinculo.user_id);
+                await supabaseAdmin.from("profiles").update(patchPerfil).eq("id", vinculo.usuario_id);
               }
             }
           } catch {

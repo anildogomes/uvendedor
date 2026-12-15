@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 /**
@@ -103,7 +104,9 @@ export async function findAuthUserIdByEmail(email: string): Promise<string | nul
  * Server fn exposta ao front: valida o escopo da loja antes de qualquer
  * operação sensível.
  */
-export const conferirEscopoDaLoja = createServerFn({ method: "GET" }).handler(
+export const conferirEscopoDaLoja = createServerFn({ method: "GET" })
+.inputValidator(z.object({ companyId: z.string() }))
+.handler(
   async ({ data }: { data: { companyId: string } }) => {
     const escopo = await validarEmpresaDaLoja(data.companyId);
     return escopo.ok

@@ -75,22 +75,6 @@ export const STORE_PAGE_SIZE = 60;
 const LEGACY_SELECT =
   "id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku";
 
-function normalizeToken(value: string | null | undefined): string {
-  return String(value ?? "")
-    .trim()
-    .toLocaleLowerCase("pt-BR");
-}
-
-/** Remove acentos/pontuação, para busca tolerante no fallback legado. */
-function legacySearchMatch(row: any, term: string): boolean {
-  const needle = normalizeToken(term);
-  if (!needle) return true;
-  const haystack = [row?.name, row?.brand, row?.category, row?.sku, row?.description]
-    .map((v) => normalizeToken(String(v ?? "")))
-    .join(" ");
-  return haystack.includes(needle);
-}
-
 /**
  * Lê uma página do catálogo usando a RPC mascarada.
  *
@@ -148,7 +132,7 @@ async function fetchLegacyPage(
 ): Promise<StoreProductPage> {
   let query = client
     .from("store_catalog_public")
-    .select(LEGACY_SELECT)
+    .select(LEGACY_SELECT, { count: "exact" })
     .eq("company_id", companyId)
     .order("sku", { ascending: true })
     .order("id", { ascending: true });
@@ -157,6 +141,8 @@ async function fetchLegacyPage(
   if (options.category) query = query.eq("category", options.category);
   if (options.ids?.length) query = query.in("id", options.ids);
 
+  if (options.onlyStock !== false) query = query.gt("stock", 0);
+
   const terms = String(options.search ?? "")
     .split(/\s+/)
     .map((t) => t.trim())
@@ -164,23 +150,17 @@ async function fetchLegacyPage(
   // Mesmo critério do CRM: TODAS as palavras digitadas precisam casar. Um
   // `.or()` por palavra, encadeados (E lógico), já no banco — antes a busca
   // filtrava depois do range e a página podia vir vazia.
-  for (const term of terms) {
-    const orFilter = buildSearchOrFilter([term]);
-    if (orFilter) query = query.or(orFilter);
-  }
+  const orFilter = buildSearchOrFilter(terms);
+  if (orFilter) query = query.or(orFilter);
 
-  const { data, error } = await query.range(offset, offset + limit - 1);
+  const { data, error, count } = await query.range(offset, offset + limit - 1);
   if (error) {
     console.error("[store] obter_produtos_loja_pagina indisponível:", error);
     return { products: [], total: null, masked: false };
   }
 
-  let rows = (data ?? []) as MaskedStoreProduct[];
-  const total = rows.length ? offset + rows.length : 0;
-
-  if (terms.length) {
-    rows = rows.filter((row) => terms.every((term) => legacySearchMatch(row, term)));
-  }
+  const rows = (data ?? []) as MaskedStoreProduct[];
+  const total = count ?? (rows.length ? offset + rows.length : 0);
 
   const mask = options.maskLegacyPrices === true;
   return {

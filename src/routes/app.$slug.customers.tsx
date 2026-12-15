@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
 import { Plus, Upload, Loader2, Users, Trash2, Search, Pencil, ArrowLeft, History } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { PERMISSIONS, usePermission } from "@/hooks/use-permission";
@@ -356,7 +355,9 @@ function CustomersPage() {
     void runSearch(search);
   }
 
-  function downloadTemplate() {
+  async function downloadTemplate() {
+    // A biblioteca de planilhas é grande e só é carregada quando necessária.
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.aoa_to_sheet([
       ["customer_type", "name", "trade_name", "email", "phone", "document", "state_registration", "contact_person", "zip_code", "address", "address_number", "address_complement", "neighborhood", "city", "state", "seller_name", "notes"],
       ["PJ", "Empresa Exemplo LTDA", "Exemplo", "contato@exemplo.com", "(11) 99999-9999", "00.000.000/0001-00", "ISENTO", "João Silva", "01000-000", "Av. Paulista", "1000", "Sala 10", "Bela Vista", "São Paulo", "SP", "Maria Vendedora", ""],
@@ -372,6 +373,7 @@ function CustomersPage() {
     if (!file || !currentCompanyId) return;
     try {
       const buf = await file.arrayBuffer();
+      const XLSX = await import("xlsx");
       const wb = XLSX.read(buf);
       const ws = wb.Sheets[wb.SheetNames[0]];
       const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: "", raw: false });

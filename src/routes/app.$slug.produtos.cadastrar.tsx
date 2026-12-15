@@ -3,7 +3,6 @@ import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-r
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import * as XLSX from "xlsx";
 import {
   Plus, Upload, ImagePlus, X, Loader2, FileSpreadsheet, ChevronRight, ChevronLeft, Check, ArrowLeft,
   UploadCloud, FileDown, Sparkles, ListChecks, Rocket, CheckCircle2, AlertTriangle, Trash2, PlusCircle, RefreshCw,
@@ -546,6 +545,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const readFile = async (file: File): Promise<{ json: Record<string, any>[]; hs: string[] } | null> => {
     try {
       const buf = await file.arrayBuffer();
+      const XLSX = await import("xlsx");
       const wb = XLSX.read(buf, { type: "array" });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       const json = XLSX.utils.sheet_to_json<Record<string, any>>(sheet, { defval: "" });

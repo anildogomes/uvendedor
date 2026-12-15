@@ -3,7 +3,6 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Check, Plus, Search, Trash2, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import jsPDF from "jspdf";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -473,7 +472,9 @@ function NewQuotePage() {
     return lines.join("\n");
   };
 
-  const downloadPdf = () => {
+  const downloadPdf = async () => {
+    // jsPDF só é baixado quando o usuário realmente exporta o orçamento.
+    const { jsPDF } = await import("jspdf");
     const doc = new jsPDF();
     const text = buildSummaryText().replace(/\*/g, "");
     doc.setFontSize(11);
@@ -481,9 +482,9 @@ function NewQuotePage() {
     doc.save(`orcamento${nextNumber ? "-" + nextNumber : ""}.pdf`);
   };
 
-  const sendWhatsapp = () => {
+  const sendWhatsapp = async () => {
     if (!customer) return toast.error("Selecione um cliente.");
-    downloadPdf();
+    await downloadPdf();
     const phone = (customer.phone ?? "").replace(/\D/g, "");
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(buildSummaryText())}`;
     window.open(url, "_blank", "noopener");

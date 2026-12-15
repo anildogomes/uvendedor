@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
-import Cropper from "react-easy-crop";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import type { Area } from "react-easy-crop";
+
+// O recortador (react-easy-crop) só é carregado quando o diálogo é usado.
+const Cropper = lazy(() => import("react-easy-crop"));
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -69,7 +71,14 @@ export function ImageCropDialog({
         </DialogHeader>
         <div className="relative h-72 w-full overflow-hidden rounded-lg bg-muted">
           {src && (
-            <Cropper
+            <Suspense
+              fallback={
+                <div className="absolute inset-0 flex items-center justify-center text-xs text-muted-foreground">
+                  Carregando ajuste...
+                </div>
+              }
+            >
+              <Cropper
               image={src}
               crop={crop}
               zoom={zoom}
@@ -78,7 +87,8 @@ export function ImageCropDialog({
               onZoomChange={setZoom}
               onCropComplete={onCropComplete}
               mediaProps={{ onError: () => { setSrc(""); setArea(null); setError("Não foi possível abrir esta foto neste navegador. Selecione outra imagem JPG ou PNG."); } }}
-            />
+              />
+            </Suspense>
           )}
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

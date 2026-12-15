@@ -3,7 +3,23 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 
 function createAppQueryClient(): QueryClient {
-  return new QueryClient();
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        // Dados de negócio mudam pouco entre navegações: evita refetch
+        // imediato ao voltar para uma tela já visitada.
+        staleTime: 30_000,
+        gcTime: 5 * 60_000,
+        retry: 1,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+        structuralSharing: true,
+      },
+      mutations: {
+        retry: 0,
+      },
+    },
+  });
 }
 
 function createAppRouter() {
@@ -13,7 +29,11 @@ function createAppRouter() {
       queryClient: createAppQueryClient(),
     },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    // Pré-carrega a rota e o chunk JS quando o usuário demonstra intenção
+    // (hover/foco no link), deixando a navegação quase instantânea.
+    defaultPreload: "intent",
+    defaultPreloadDelay: 80,
+    defaultPreloadStaleTime: 30_000,
   });
 }
 

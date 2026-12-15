@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CheckCircle2, Rocket, TrendingUp, BarChart3, Package, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +39,7 @@ const features = [
   { icon: Users, title: "Gestão completa", desc: "Centralize processos e toda sua operação." },
 ];
 
-function FeaturesGrid() {
+const FeaturesGrid = memo(function FeaturesGrid() {
   return (
     <div className="mt-8 grid grid-cols-3 gap-x-6 gap-y-8 max-w-lg">
       {features.map(({ icon: Icon, title, desc }) => (
@@ -53,7 +53,7 @@ function FeaturesGrid() {
       ))}
     </div>
   );
-}
+});
 
 type LoginCardProps = {
   busy: boolean;

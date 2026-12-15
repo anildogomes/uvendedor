@@ -43,9 +43,11 @@ function FeaturesGrid() {
   return (
     <div className="mt-8 grid grid-cols-3 gap-x-6 gap-y-8 max-w-lg">
       {features.map(({ icon: Icon, title, desc }) => (
-        <div key={title} className="flex flex-col items-center text-center">
-          <Icon className="h-7 w-7 text-primary" strokeWidth={1.75} />
-          <p className="mt-2 text-sm font-semibold text-foreground">{title}</p>
+        <div key={title} className="group flex flex-col items-center text-center">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-inset ring-primary/10 transition-transform duration-200 ease-out group-hover:-translate-y-0.5">
+            <Icon className="h-6 w-6" strokeWidth={1.75} />
+          </span>
+          <p className="mt-3 text-sm font-semibold text-foreground">{title}</p>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">{desc}</p>
         </div>
       ))}
@@ -69,7 +71,7 @@ type LoginCardProps = {
 
 function LoginCard(p: LoginCardProps) {
   return (
-    <div className="w-full max-w-md rounded-xl border bg-card p-8 shadow-sm">
+    <div className="w-full max-w-md rounded-2xl border border-border/80 bg-card p-8 shadow-[var(--shadow-3)]">
       <div className="mb-6 text-center">
         <h2 className="text-2xl font-bold tracking-tight">Uvendedor</h2>
         <p className="mt-1 text-sm text-muted-foreground">Acesse o painel da sua empresa</p>
@@ -203,12 +205,16 @@ function LandingPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-gradient-to-b from-muted/40 to-background">
-      <main className="flex-1">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-gradient-to-b from-muted/50 via-background to-background">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-[460px] bg-[radial-gradient(60%_100%_at_50%_0%,color-mix(in_oklch,var(--primary)_14%,transparent),transparent)]"
+      />
+      <main className="relative flex-1">
         {/* MOBILE hero (below md) */}
         <div className="flex min-h-[calc(100vh-6rem)] flex-col items-center px-6 pt-12 pb-6 text-center md:hidden">
           <div className="flex flex-1 flex-col items-center">
-            <img src={logoAsset.url} alt="Uvendedor" className="h-40 w-40 object-contain" />
+            <img src={logoAsset.url} alt="Uvendedor" className="h-36 w-36 object-contain drop-shadow-sm" />
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Uvendedor</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               Vendas, estoque e crescimento em um só lugar.
@@ -231,7 +237,7 @@ function LandingPage() {
         {/* TABLET (md to lg) — marketing card + login card side by side */}
         <div className="hidden md:block lg:hidden">
           <div className="mx-auto flex max-w-5xl items-start gap-6 px-6 py-10">
-            <section className="flex-1 rounded-2xl border bg-card/60 p-8 shadow-sm">
+            <section className="flex-1 rounded-2xl border border-border/80 bg-card/70 p-8 shadow-[var(--shadow-2)]">
               <div className="flex items-center gap-3">
                 <img src={logoAsset.url} alt="" className="h-14 w-14 object-contain" />
                 <span className="text-3xl font-bold tracking-tight">Uvendedor</span>
@@ -283,12 +289,12 @@ function LandingPage() {
         </div>
       </main>
 
-      <footer className="border-t bg-background/60">
+      <footer className="relative border-t bg-background/60">
         <div className="mx-auto max-w-7xl px-6 py-5 text-center text-xs text-muted-foreground">
           <nav className="flex items-center justify-center gap-6">
-            <Link to="/" className="hover:text-foreground">Termos de Uso</Link>
-            <Link to="/" className="hover:text-foreground">Privacidade</Link>
-            <Link to="/" className="hover:text-foreground">Suporte</Link>
+            <Link to="/" className="transition-colors duration-150 hover:text-foreground">Termos de Uso</Link>
+            <Link to="/" className="transition-colors duration-150 hover:text-foreground">Privacidade</Link>
+            <Link to="/" className="transition-colors duration-150 hover:text-foreground">Suporte</Link>
           </nav>
           <p className="mt-2">© 2026 Uvendedor. Todos os direitos reservados.</p>
         </div>

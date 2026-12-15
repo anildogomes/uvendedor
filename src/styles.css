@@ -959,3 +959,194 @@ iframe[src*="lovable.dev/badge"] {
     white-space: nowrap !important;
   }
 }
+
+/* ==========================================================================
+ * UI/UX polish
+ * Camada global de profundidade, foco, movimento e legibilidade.
+ * Mantém a identidade da paleta e os efeitos existentes (blur, dock, cards).
+ * ========================================================================== */
+:root {
+  --ease-standard: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --shadow-1: 0 1px 2px oklch(0.24 0.035 162 / 0.06);
+  --shadow-2: 0 2px 4px oklch(0.24 0.035 162 / 0.05), 0 8px 20px -8px oklch(0.24 0.035 162 / 0.14);
+  --shadow-3: 0 2px 6px oklch(0.24 0.035 162 / 0.07), 0 16px 40px -16px oklch(0.24 0.035 162 / 0.24);
+}
+
+.dark {
+  --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4);
+  --shadow-2: 0 2px 6px oklch(0 0 0 / 0.35), 0 10px 26px -10px oklch(0 0 0 / 0.55);
+  --shadow-3: 0 4px 10px oklch(0 0 0 / 0.45), 0 20px 44px -18px oklch(0 0 0 / 0.7);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--primary) 24%, transparent);
+  color: var(--foreground);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* Rolagem discreta e consistente */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 20%, transparent) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--foreground) 20%, transparent);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--foreground) 34%, transparent);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Foco visível uniforme na navegação por teclado */
+:where(a, button, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in oklch, var(--ring) 80%, transparent);
+  outline-offset: 2px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: color-mix(in oklch, var(--muted-foreground) 80%, transparent);
+}
+
+/* Superfícies internas: cartões brancos e elevados sobre o fundo */
+.ios9-page [class*="bg-card"] {
+  background-color: var(--card);
+}
+
+.ios9-page [class*="shadow"] {
+  box-shadow: var(--shadow-1);
+}
+
+.ios9-page [class*="shadow-md"] {
+  box-shadow: var(--shadow-2);
+}
+
+.ios9-page .shadow-lg,
+.ios9-page .shadow-xl,
+.ios9-page .shadow-2xl {
+  box-shadow: var(--shadow-3);
+}
+
+.ios9-page header,
+.ios9-page footer {
+  transition: background-color 200ms var(--ease-standard), box-shadow 200ms var(--ease-standard);
+}
+
+/* Campos com retorno de hover e foco mais claros */
+.ios9-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):hover:not(:disabled),
+.ios9-page textarea:hover:not(:disabled),
+.ios9-page select:hover:not(:disabled),
+[data-slot="dialog-content"] input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled),
+[data-slot="popover-content"] input:not([type="checkbox"]):not([type="radio"]):hover:not(:disabled) {
+  border-color: color-mix(in oklch, var(--foreground) 24%, var(--ios9-separator));
+}
+
+.ios9-page input:disabled,
+.ios9-page textarea:disabled,
+.ios9-page select:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* Tabelas: leitura e varredura mais confortáveis */
+.ios9-page thead th {
+  letter-spacing: 0.01em;
+}
+
+.ios9-page tbody tr {
+  transition: background-color 140ms var(--ease-standard);
+}
+
+.ios9-page tbody tr:hover {
+  background: color-mix(in oklch, var(--primary) 6%, var(--background));
+}
+
+.ios9-page tbody tr:focus-within {
+  background: color-mix(in oklch, var(--primary) 5%, var(--background));
+}
+
+/* Abas com transição suave no indicador */
+.ios9-page [role="tab"] {
+  transition: color 150ms var(--ease-standard), border-color 150ms var(--ease-standard), background-color 150ms var(--ease-standard);
+}
+
+.ios9-page [role="tab"]:hover {
+  color: var(--foreground);
+}
+
+/* Estados vazios e blocos de aviso: respiro e centralização consistentes */
+.ui-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 2.5rem 1.25rem;
+  border: 1px dashed color-mix(in oklch, var(--foreground) 16%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklch, var(--muted) 45%, transparent);
+  text-align: center;
+  color: var(--muted-foreground);
+}
+
+/* Esqueleto de carregamento com brilho suave */
+@keyframes ui-skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.ui-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in oklch, var(--primary) 9%, var(--muted));
+}
+
+.ui-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in oklch, var(--card) 75%, transparent),
+    transparent
+  );
+  animation: ui-skeleton-shimmer 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-skeleton::after {
+    animation: none;
+  }
+}
+

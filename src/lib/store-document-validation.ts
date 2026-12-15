@@ -95,6 +95,20 @@ export function ehCnpj(valor: string): boolean {
 }
 
 /**
+ * Aplica a máscara de CNPJ (00.000.000/0000-00) durante a digitação.
+ * Equivalente à máscara de 14 dígitos de `mascaraDocumento`, exposta com nome
+ * próprio para os formulários que só aceitam CNPJ.
+ */
+export function formatarCnpj(valor: string | null | undefined): string {
+  const d = normalizarDocumento(String(valor ?? "")).slice(0, 14);
+  if (d.length <= 2) return d;
+  if (d.length <= 5) return `${d.slice(0, 2)}.${d.slice(2)}`;
+  if (d.length <= 8) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5)}`;
+  if (d.length <= 12) return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8)}`;
+  return `${d.slice(0, 2)}.${d.slice(2, 5)}.${d.slice(5, 8)}/${d.slice(8, 12)}-${d.slice(12)}`;
+}
+
+/**
  * Máscara automática do documento, conforme a quantidade de dígitos
  * digitados: até 11 dígitos usa a máscara de CPF; a partir do 12º, a de
  * CNPJ (mesma regra da tela de login da loja virtual).

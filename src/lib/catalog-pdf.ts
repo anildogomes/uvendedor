@@ -1,5 +1,6 @@
 import jsPDF from "jspdf";
 import { drawBrandHeader, loadImageDataUrl } from "./pdf-header";
+import { brl as brlNumberFormat } from "./format";
 
 export type CatalogProduct = {
   id: string;
@@ -20,7 +21,7 @@ type PriceList = {
   adjustment_percent: number | null;
 };
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 /**
  * Aplica o percentual da lista de preços sobre o preço base.

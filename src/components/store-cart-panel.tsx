@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { StoreCartApi } from "@/hooks/use-store-cart";
+import { formatBrl } from "@/lib/format";
 
-const BRL = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const BRL = formatBrl;
 
 type StoreCartPanelProps = {
   cart: StoreCartApi;

@@ -4,6 +4,7 @@ import { ArrowLeft, RotateCcw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { brl as brlNumberFormat } from "@/lib/format";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +36,7 @@ interface TrashRow {
   quote_items?: { id: string }[];
 }
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 const STATUS_LABELS: Record<string, string> = {
   DRAFT: "Rascunho",

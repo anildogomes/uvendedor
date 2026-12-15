@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Package, Plus, Minus, Trash2, BellRing, ShoppingCart, Eye, Clock, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { brl as brlNumberFormat } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/ui/number-input";
@@ -94,7 +95,7 @@ export type ProductCardData = {
 
 export type ProductCardMode = "quote" | "cart" | "manage";
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 // Preço ausente (não publicado pela distribuidora) nunca vira "R$ 0,00".
 function formatPrice(value: number | string | null | undefined): string {

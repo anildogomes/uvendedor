@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { fetchProductCosts } from "@/lib/product-costs";
 import { SectionHeader, ShortcutList } from "@/components/section-shortcut-list";
 import { type FinanceOrder, receivablesByMonth, salesByMonth, summarizeFinance } from "@/lib/finance-report";
+import { brl as brlNumberFormat } from "@/lib/format";
 
 export const Route = createFileRoute("/app/$slug/finance/")({
   head: () => ({ meta: [
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/app/$slug/finance/")({
 });
 
 type Period = "month" | "quarter" | "year" | "all" | "custom";
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 const monthLabel = (month: string) => new Date(`${month}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
 const dateLabel = (date: string) => new Date(date).toLocaleDateString("pt-BR");
 

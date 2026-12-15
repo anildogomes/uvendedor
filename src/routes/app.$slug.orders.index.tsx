@@ -25,6 +25,7 @@ import { OrderPdfPreview } from "@/components/order-pdf-preview";
 import { computeDueDates } from "@/lib/due-dates";
 import { B2B_STATUS_META, b2bNextStatus, b2bStatusLabel } from "@/lib/b2b-orders";
 import { approveQuote } from "@/lib/quote-approval.functions";
+import { brl as brlNumberFormat } from "@/lib/format";
 
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -96,7 +97,7 @@ interface QuoteRow {
   customers?: { phone: string | null } | null;
 }
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 // Pedidos B2B seguem o fluxo comercial próprio (recebido -> ... -> concluído)
 // e ficam "abertos" até a conclusão; concluídos/cancelados são encerrados.

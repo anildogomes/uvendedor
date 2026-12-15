@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { ProductCard } from "@/components/product-card";
 import { createQuote } from "@/lib/quotes.functions";
 import { quoteDraft } from "@/lib/cart-storage";
+import { brl as brlNumberFormat } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { sharedProductSearch } from "@/lib/product-search.functions";
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/app/$slug/orders/new")({
   component: NewQuotePage,
 });
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 const roundLocalPrice = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 interface Customer {

@@ -18,6 +18,7 @@ import { useProductsRealtime } from "@/hooks/use-products-realtime";
 import { sharedProductSearch } from "@/lib/product-search.functions";
 import { getQuoteEditDetails, getQuoteProductPrices } from "@/lib/commercial-options.functions";
 import { cn } from "@/lib/utils";
+import { brl as brlNumberFormat } from "@/lib/format";
 
 
 export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
@@ -25,7 +26,7 @@ export const Route = createFileRoute("/app/$slug/orders/$orderId/edit")({
   component: EditQuotePage,
 });
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 interface Product { id: string; name: string; sku: string | null; price: number | string; brand?: string | null; category?: string | null; stock?: number | null; image_url?: string | null }
 interface PriceList { id: string; name: string; is_default: boolean; adjustment_type: string; adjustment_percent: number | string }

@@ -1,3 +1,5 @@
+import { cnpjValido, normalizarDocumento } from "@/lib/store-document-validation";
+
 /**
  * HELPERS DE SERVIDOR PARA A CONTA DO LOJISTA (loja virtual privada).
  *
@@ -14,25 +16,12 @@
  * (`email_confirm: true`), autenticam e devolvem a sessão pronta.
  */
 
-/** Remove tudo que não for dígito. */
-export const onlyDigits = (value: string): string => value.replace(/\D/g, "");
+/** Remove tudo que não for dígito (mesma regra de `normalizarDocumento`). */
+export const onlyDigits = (value: string): string => normalizarDocumento(value);
 
 /** CNPJ válido (14 dígitos + dígitos verificadores). */
 export function isValidCnpjDigits(cnpj: string): boolean {
-  const digits = onlyDigits(cnpj);
-  if (digits.length !== 14) return false;
-  if (/^(\d)\1{13}$/.test(digits)) return false;
-
-  const calc = (base: string, weights: number[]) => {
-    let sum = 0;
-    for (let i = 0; i < base.length; i += 1) sum += Number(base[i]) * weights[i];
-    const rest = sum % 11;
-    return rest < 2 ? 0 : 11 - rest;
-  };
-
-  const d1 = calc(digits.slice(0, 12), [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  const d2 = calc(digits.slice(0, 13), [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
-  return Number(digits[12]) === d1 && Number(digits[13]) === d2;
+  return cnpjValido(cnpj);
 }
 
 /** Procura o id de um usuário do Auth pelo e-mail (service role). */

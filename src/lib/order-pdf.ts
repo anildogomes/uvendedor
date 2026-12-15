@@ -1,6 +1,7 @@
 import jsPDF from "jspdf";
 import { drawBrandHeader, loadImageDataUrl, type PdfCompany } from "./pdf-header";
 import { computeDueDates, formatDueDate } from "./due-dates";
+import { brl as brlNumberFormat } from "./format";
 
 export interface OrderPdfItem {
   product_name?: string | null;
@@ -25,7 +26,7 @@ export interface OrderPdfRow {
   quote_items?: OrderPdfItem[];
 }
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 const CLOSED_STATUSES = new Set(["CONVERTED", "REJECTED", "CANCELED"]);
 
 function formatDate(s: string | null): string {

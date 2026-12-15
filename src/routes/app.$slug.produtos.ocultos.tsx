@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { AccessDenied } from "@/components/access-denied";
+import { brl as brlNumberFormat } from "@/lib/format";
 
 export const Route = createFileRoute("/app/$slug/produtos/ocultos")({
   head: () => ({ meta: [
@@ -31,7 +32,7 @@ type HiddenProduct = {
   image_url: string | null;
 };
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 function OcultosPage() {
   const { slug } = useParams({ from: "/app/$slug/produtos/ocultos" });

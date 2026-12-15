@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { ImageCropDialog } from "@/components/image-crop-dialog";
 import { uploadProductImage, removeProductImage } from "@/lib/product-image.functions";
 import { PRODUCT_IMAGE_ACCEPT, readImageDataUrl, validateProductImage } from "@/lib/product-image-processing";
+import { brl as brlNumberFormat } from "@/lib/format";
 
 const productSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120, "Nome muito longo"),
@@ -91,7 +92,7 @@ interface Conversion {
   original_sku: string;
 }
 
-const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const brl = brlNumberFormat;
 
 function ProductDetailPage() {
   const { slug, productId } = useParams({ from: "/app/$slug/produtos/$productId" });

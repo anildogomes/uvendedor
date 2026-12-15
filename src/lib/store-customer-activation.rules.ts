@@ -4,6 +4,8 @@
  * tela de ativação, para que a validação seja sempre a mesma nos dois lados.
  */
 
+import { normalizarDocumento } from "@/lib/store-document-validation";
+
 /** Texto exibido ao cliente com os requisitos mínimos de senha. */
 export const PASSWORD_REQUIREMENTS =
   "Use pelo menos 8 caracteres, com letras e números.";
@@ -48,7 +50,7 @@ export function validatePasswordConfirmation(
 
 /** Máscara parcial do documento (ex.: 680.285.690/0001-07 -> ***.285.690/****-07). */
 export function maskDocumentoParcial(documento: string): string {
-  const d = String(documento ?? "").replace(/\D/g, "");
+  const d = normalizarDocumento(documento);
   if (d.length === 14) {
     return `***.***.***/****-${d.slice(12)}`;
   }

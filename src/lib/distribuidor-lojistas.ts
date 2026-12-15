@@ -14,6 +14,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { callRpc as rpc, isMissingRpc } from "@/lib/supabase-rpc";
 
 export type LojistaVinculoStatus = "pendente" | "aprovado" | "bloqueado";
 
@@ -44,27 +45,8 @@ export type DistribuidorLojistaRow = {
 
 type RpcClient = SupabaseClient<any, any, any> | any;
 
-const rpc = (client: RpcClient, fn: string, args: Record<string, unknown>) =>
-  (client.rpc as unknown as (f: string, a: Record<string, unknown>) => Promise<{ data: any; error: any }>)(
-    fn,
-    args,
-  );
-
 const isStatus = (value: unknown): value is LojistaVinculoStatus =>
   value === "pendente" || value === "aprovado" || value === "bloqueado";
-
-/** A RPC não existe (migration ausente) — nesse caso o front-end segue neutro. */
-const isMissingRpc = (error: any): boolean => {
-  const message = String(error?.message ?? "").toLowerCase();
-  return (
-    message.includes("does not exist") ||
-    message.includes("não existe") ||
-    message.includes("could not find the function") ||
-    message.includes("schema cache") ||
-    error?.code === "42883" ||
-    error?.code === "PGRST202"
-  );
-};
 
 export const isLojistaVinculoRpcMissing = (error: any): boolean => isMissingRpc(error);
 

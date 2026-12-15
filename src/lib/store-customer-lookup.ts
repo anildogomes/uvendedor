@@ -12,6 +12,8 @@
  * fluxo segue normalmente.
  */
 
+import { normalizarDocumento } from "@/lib/store-document-validation";
+
 export type StoreCustomerHit = {
   /** Id do cliente encontrado (quando a linha tem id). */
   id?: string | null;
@@ -29,8 +31,8 @@ export type StoreCustomerHit = {
   estado?: string | null;
 };
 
-export const onlyDocumentDigits = (value: string): string =>
-  String(value ?? "").replace(/\D/g, "");
+/** Mantém apenas os dígitos do documento (CPF/CNPJ). */
+export const onlyDocumentDigits = (value: string): string => normalizarDocumento(value);
 
 const CNPJ_FIELDS = ["cnpj", "cnpj_cpf", "cnpjcpf", "documento", "document", "doc", "cpf"];
 const EMAIL_FIELDS = ["email", "e_mail", "contato_email", "email_contato"];

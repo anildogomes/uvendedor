@@ -1,6 +1,6 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus, LogIn } from "lucide-react";
+import { Search, Loader2, ChevronLeft, ChevronRight, EyeOff, Eye, X, LayoutGrid, List, Wrench, Filter, Lock, UserPlus, LogIn, DollarSign } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useProductsRealtime } from "@/hooks/use-products-realtime";
@@ -38,6 +38,8 @@ import { storePriceAccessState, storePriceVisibility } from "@/lib/store-price-v
 import { PRICE_VISIBILITY_PRIVATE } from "@/lib/store-price-visibility-mode";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -343,6 +345,29 @@ function StorePage() {
   );
   const [brand, setBrand] = useState<string>(shareBrand || "__all");
   const [hidePrice, setHidePrice] = useState(false);
+  // Margem de lucro do lojista (loja privada, apos o login): percentual
+  // aplicado sobre o preco do distribuidor para exibir o preco de revenda.
+  // Fica salva no navegador, por loja.
+  const [marginPercent, setMarginPercent] = useState(0);
+  const [marginEnabled, setMarginEnabled] = useState(false);
+  const [marginDraft, setMarginDraft] = useState("0");
+  const [marginDialogOpen, setMarginDialogOpen] = useState(false);
+  const marginStorageKey = `uvendedor:store-margin:${company.id}`;
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(marginStorageKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { percent?: number; enabled?: boolean };
+      const pct = Number(parsed?.percent);
+      if (Number.isFinite(pct) && pct > 0) {
+        setMarginPercent(pct);
+        setMarginDraft(String(pct));
+        setMarginEnabled(parsed?.enabled !== false);
+      }
+    } catch {
+      // Armazenamento indisponivel: segue sem margem salva.
+    }
+  }, [marginStorageKey]);
   // Preço protegido: preenchido pelo BACKEND (RPC SECURITY DEFINER) e apenas
   // quando existe sessão de lojista com vínculo aprovado na distribuidora.
   // O navegador nunca recebe o preço de tabela de outro lojista.
@@ -828,9 +853,44 @@ function StorePage() {
   // precedência; senão vale o preço público da loja (null = sob consulta).
   // Na loja com PREÇOS privados, quem não tem acesso aprovado não tem
   // preço nenhum — nem no card, nem no carrinho.
+  // Margem de lucro so vale para o lojista logado na loja privada.
+  const canUseMargin = privateStore && signedIn === true;
+  const marginActive = canUseMargin && marginEnabled && marginPercent > 0;
+
+  const persistMargin = (percent: number, enabled: boolean) => {
+    setMarginPercent(percent);
+    setMarginEnabled(enabled);
+    try {
+      window.localStorage.setItem(
+        marginStorageKey,
+        JSON.stringify({ percent, enabled }),
+      );
+    } catch {
+      // Sem armazenamento: a margem vale so nesta sessao.
+    }
+  };
+
+  const applyMargin = () => {
+    const parsed = Number(marginDraft.replace(",", "."));
+    const pct = Number.isFinite(parsed) ? Math.min(1000, Math.max(0, parsed)) : 0;
+    persistMargin(pct, pct > 0);
+    setMarginDraft(pct > 0 ? String(pct) : "0");
+    setMarginDialogOpen(false);
+    if (pct > 0) {
+      toast.success(`Margem de ${pct}% aplicada aos preços.`);
+    } else {
+      toast.info("Margem removida — preço padrão do distribuidor.");
+    }
+  };
+
   const priceFor = (p: StoreProduct): number | null => {
     if (privatePrices && effectiveAccess !== "aprovado") return null;
-    return protectedPrices[p.id] ?? (p.price == null ? null : Number(p.price));
+    const base = protectedPrices[p.id] ?? (p.price == null ? null : Number(p.price));
+    if (base == null) return null;
+    // Com a margem ativa, mostra o preco de revenda (ex.: 100 + 60% = 160).
+    // Desligada, mostra o preco padrao do distribuidor.
+    if (!marginActive) return base;
+    return Math.round(base * (1 + marginPercent / 100) * 100) / 100;
   };
 
   // A loja pública (`visibilidade_precos = 'publica'`) mostra o preço
@@ -1334,6 +1394,28 @@ function StorePage() {
                   </Sheet>
                 </div>
                 <div className="order-3 flex shrink-0 items-center gap-2 text-black sm:gap-3">
+                  {canUseMargin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMarginDraft(String(marginPercent || ""));
+                        setMarginDialogOpen(true);
+                      }}
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-transparent text-xs transition-all ${
+                        marginActive
+                          ? "bg-primary text-white"
+                          : "bg-transparent text-black hover:opacity-70"
+                      }`}
+                      aria-label="Definir margem de lucro"
+                      title={
+                        marginActive
+                          ? `Preço com margem de ${marginPercent}% — clique para alterar`
+                          : "Definir margem de lucro"
+                      }
+                    >
+                      <DollarSign className="h-5 w-5 stroke-[1.75]" aria-hidden />
+                    </button>
+                  )}
                   
                   <button
                     type="button"
@@ -1599,6 +1681,88 @@ function StorePage() {
         accessStatus={myAccess}
         onAccessChanged={refreshMyStoreAccess}
       />
+
+      {/* Margem de lucro do lojista (loja privada, apos o login): informa o
+          percentual que quer ganhar sobre o preco do distribuidor e alterna
+          entre o preco padrao e o preco com a margem. */}
+      <Dialog open={marginDialogOpen} onOpenChange={setMarginDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Margem de lucro</DialogTitle>
+            <DialogDescription>
+              Informe a porcentagem que você quer ganhar sobre o preço do
+              distribuidor. Ela é aplicada aos preços mostrados nesta loja.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="store-margin-percent" className="text-sm font-medium">
+                Porcentagem de lucro (%)
+              </label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="store-margin-percent"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={1000}
+                  step="1"
+                  value={marginDraft}
+                  onChange={(e) => setMarginDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      applyMargin();
+                    }
+                  }}
+                  placeholder="Ex.: 60"
+                  className="max-w-[140px]"
+                />
+                <span className="text-sm text-muted-foreground">%</span>
+              </div>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+              <p className="text-muted-foreground">Exemplo com um produto de R$ 100,00:</p>
+              <p className="mt-1 font-semibold text-foreground">
+                R$ 100,00 →{" "}
+                {(100 * (1 + Math.max(0, Number(marginDraft.replace(",", ".")) || 0) / 100))
+                  .toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
+              </p>
+            </div>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div>
+                <p className="text-sm font-medium">Mostrar preço com margem</p>
+                <p className="text-xs text-muted-foreground">
+                  {marginPercent > 0
+                    ? "Desligado: mostra o preço padrão do distribuidor."
+                    : "Aplique uma porcentagem para ativar a margem."}
+                </p>
+              </div>
+              <Switch
+                checked={marginEnabled && marginPercent > 0}
+                disabled={marginPercent <= 0}
+                onCheckedChange={(checked) => persistMargin(marginPercent, checked)}
+                aria-label="Mostrar preço com margem"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" onClick={applyMargin}>
+                Aplicar margem
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  persistMargin(0, false);
+                  setMarginDraft("0");
+                }}
+              >
+                Limpar
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <ImageLightbox
         open={!!lightboxProduct}

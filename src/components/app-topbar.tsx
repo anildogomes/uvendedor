@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LifeBuoy, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Sparkles, Store, Users, Wallet } from "lucide-react";
+import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Store, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -13,11 +13,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/use-auth";
 import { performLogout } from "@/lib/logout";
 import { isCustomerFormOpen, requestOpenNewCustomer, subscribeCustomerFormState } from "@/lib/customer-form-bridge";
-import { NotificationDot, NotificationIcon, useNotifications } from "@/components/notification-center";
+import { NotificationIcon, useNotifications } from "@/components/notification-center";
 import { cn } from "@/lib/utils";
 import logoAsset from "@/assets/logo.png.asset.json";
 
@@ -53,7 +52,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { memberships, profile, user } = useAuth();
-  const { items: notifications, unread, markAllRead } = useNotifications();
+  const { items: notifications, unread } = useNotifications();
   const [qrOpen, setQrOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
@@ -179,103 +178,17 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-20 hidden h-16 items-center gap-2 border-b border-border bg-background px-3 sm:gap-3 sm:px-6 xl:flex">
-        <div className="hidden min-w-0 flex-1 xl:block">
-          <Link to="/app/$slug/dashboard" params={{ slug }} className="inline-flex items-center gap-2" aria-label="uVendedor">
-            <img src={logoAsset.url} alt="uVendedor" className="h-10 w-10 shrink-0 rounded-lg object-contain" />
-            <span className="text-base font-semibold">uVendedor</span>
-          </Link>
-        </div>
-
-        <div className="flex shrink-0 items-center justify-center gap-1 rounded-2xl bg-muted/30 p-1">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button asChild variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isDashboardActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Buscar" title="Buscar" aria-current={isDashboardActive ? "page" : undefined}>
-                <Link to="/app/$slug/dashboard" params={{ slug }} className="flex flex-col items-center justify-center gap-1">
-                  <span className={cn("grid h-8 w-8 place-items-center rounded-full", isDashboardActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}><Search className="h-4 w-4" /></span>
-                  <span className="leading-none">Buscar</span>
-                </Link>
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Buscar</TooltipContent>
-          </Tooltip>
-
-          <DropdownMenu onOpenChange={setQuickAccessOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isQuickAccessActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Navegar" title="Navegar" aria-current={isQuickAccessActive ? "page" : undefined}>
-                <span className={cn("grid h-8 w-8 place-items-center rounded-full", isQuickAccessActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}><LayoutGrid className="h-4 w-4" /></span>
-                <span className="leading-none">Navegar</span>
-              </Button>
-            </DropdownMenuTrigger>
-            {navigationMenu}
-          </DropdownMenu>
-
-          <DropdownMenu onOpenChange={setCreateOpen}>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className={cn("h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold", isCreateActive ? "bg-primary/10 text-primary" : "text-foreground hover:bg-muted")} aria-label="Criar" title="Criar" aria-current={isCreateActive ? "page" : undefined}>
-                <span className={cn("grid h-8 w-8 place-items-center rounded-full", isCreateActive ? "bg-primary text-primary-foreground" : "bg-foreground text-background")}><Plus className="h-4 w-4" /></span>
-                <span className="leading-none">Criar</span>
-              </Button>
-            </DropdownMenuTrigger>
-            {createMenu}
-          </DropdownMenu>
-        </div>
-
-        <div className="ml-auto flex shrink-0 items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="sm" className="hidden h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted sm:inline-flex" aria-label="Abrir menu do Meu Site" title="Abrir menu do Meu Site">
-                <Store className="h-4 w-4" /> Meu Site
-              </Button>
-            </DropdownMenuTrigger>
-            {storeMenu}
-          </DropdownMenu>
-
-          <DropdownMenu onOpenChange={(open) => { if (open) markAllRead(); }}>
-            <DropdownMenuTrigger asChild>
-              <span className="relative inline-flex">
-                <Button variant="ghost" className="h-auto min-h-12 w-14 shrink-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-foreground hover:bg-muted" aria-label="Conta" title="Conta">
-                  <span className="relative inline-flex">
-                    <Avatar className="h-8 w-8 rounded-full">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
-                      <AvatarFallback className="rounded-full bg-foreground text-[10px] font-semibold text-background">{initials}</AvatarFallback>
-                    </Avatar>
-                    <NotificationDot count={unread} />
-                  </span>
-                  <span className="leading-none">Conta</span>
-                </Button>
-              </span>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={10} className="w-72">
-              <div className="flex items-center gap-2.5 px-2 py-2">
-                <Avatar className="h-9 w-9 rounded-full">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Usuário"} />}
-                  <AvatarFallback className="rounded-full bg-muted text-xs font-semibold">{initials}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0"><p className="truncate text-sm font-medium">{profile?.name ?? "Usuário"}</p><p className="truncate text-xs text-muted-foreground">{profile?.email}</p></div>
-              </div>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setNotificationsOpen(true); }} className="relative">
-                <Bell className="mr-2 h-4 w-4 text-muted-foreground" /><span>Notificações</span>
-                {unread > 0 && <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">{unread > 99 ? "99+" : unread}</span>}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel className="text-xs text-muted-foreground">Empresa atual</DropdownMenuLabel>
-              <DropdownMenuItem className="flex items-center gap-2"><LayoutGrid className="h-4 w-4 text-muted-foreground" /><span className="truncate">{company?.name ?? "Empresa"}</span><span className="ml-auto rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{isOwner ? "Gestor" : "Vendedor"}</span></DropdownMenuItem>
-              {memberships.length > 1 && <>
-                <DropdownMenuLabel className="text-xs text-muted-foreground">Trocar empresa</DropdownMenuLabel>
-                {memberships.filter((item) => item.company && item.company.slug !== slug).map((item) => <DropdownMenuItem key={item.id} onClick={() => navigate({ to: "/app/$slug/dashboard", params: { slug: item.company!.slug } })} className="flex items-center gap-2"><LayoutGrid className="h-4 w-4 text-muted-foreground" /><span className="truncate">{item.company!.name}</span></DropdownMenuItem>)}
-              </>}
-              <DropdownMenuItem onClick={() => navigate({ to: "/select-company" })}><Users className="mr-2 h-4 w-4" /> Adicionar contas</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {isOwner && <><DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}><Sparkles className="mr-2 h-4 w-4" /> Assinatura e faturas</DropdownMenuItem><DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}><Sparkles className="mr-2 h-4 w-4" /> Mudar de plano</DropdownMenuItem></>}
-              <DropdownMenuItem onClick={() => navigate({ to: "/app/$slug/settings", params: { slug } })}><Settings className="mr-2 h-4 w-4" /> Configurações</DropdownMenuItem>
-              <DropdownMenuItem><LifeBuoy className="mr-2 h-4 w-4" /> Ajuda e suporte</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => performLogout()}><LogOut className="mr-2 h-4 w-4" /> Sair</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+      {/* Cabeçalho do modo PC: a navegação, o logo e a conta já ficam na barra
+          lateral, então aqui fica apenas o atalho "Meu Site". */}
+      <header className="sticky top-0 z-20 hidden h-16 items-center justify-end border-b border-border bg-background px-6 xl:flex">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm" className="h-10 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted" aria-label="Abrir menu do Meu Site" title="Abrir menu do Meu Site">
+              <Store className="h-4 w-4" /> Meu Site
+            </Button>
+          </DropdownMenuTrigger>
+          {storeMenu}
+        </DropdownMenu>
       </header>
 
       <header className="sticky top-0 z-30 flex items-center justify-between gap-3 bg-gradient-to-b from-emerald-500/45 via-emerald-500/15 to-background/90 px-5 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-foreground backdrop-blur-xl xl:hidden">

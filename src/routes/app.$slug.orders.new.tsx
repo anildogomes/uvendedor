@@ -441,6 +441,13 @@ function NewQuotePage() {
       });
       toast.success(`Orçamento #${res.number} criado.`);
       if (currentCompanyId) quoteDraft.clear(currentCompanyId);
+      // No celular/tablet a página de Vendas abre no menu de atalhos; sinalizamos
+      // para ela abrir direto a lista de orçamentos, já mostrando o novo item.
+      try {
+        sessionStorage.setItem("uv:orders-open-list", "1");
+      } catch {
+        /* armazenamento indisponível: segue o fluxo normal */
+      }
       navigate({ to: "/app/$slug/orders", params: { slug } });
     } catch (e) {
       toast.error((e as Error).message);

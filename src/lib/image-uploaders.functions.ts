@@ -36,11 +36,18 @@ async function fetchAllRows(
 ): Promise<UploadRow[]> {
   const rows: UploadRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
+    // Ignora registros anônimos (user_id nulo): o trigger do banco em `products`
+    // grava uma linha `product.image.upload` sem usuário e sem metadata quando o
+    // servidor atualiza `image_url`; ela nasce ANTES do registro completo do
+    // envio e, se fosse considerada, "consumiria" a primeira imagem do produto
+    // com um usuário nulo, fazendo o envio real (com o nome do usuário) sumir
+    // do painel "Quem está inserindo imagens".
     const { data, error } = await build(
       supabaseAdmin
         .from("audit_log")
         .select("user_id, user_name, entity_id, created_at, metadata")
         .eq("action", "product.image.upload")
+        .not("user_id", "is", null)
         .order("created_at", { ascending: true })
         .range(offset, offset + PAGE - 1),
     );
@@ -102,7 +109,7 @@ export const fetchImageUploadEvents = createServerFn({ method: "GET" })
     // Ordem cronológica global (lotes podem vir fora de ordem entre si).
     firstRows.sort((a, b) => a.created_at.localeCompare(b.created_at));
 
-    const events: ImageUploadEvent[] = firstRows.map((row) => ({
+    const events: ImageUploadEvent[] = firstRows.filter((row) => Boolean(row.user_id)).map((row) => ({
       user_id: row.user_id,
       user_name: row.user_name,
       entity_id: row.entity_id,

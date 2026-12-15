@@ -20,6 +20,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StoreProduct } from "@/lib/store-pagination";
+import { buildSearchOrFilter } from "@/lib/store-search-query";
 import {
   PRICE_VISIBILITY_PUBLIC,
   PRICE_VISIBILITY_PRIVATE,
@@ -156,6 +157,18 @@ async function fetchLegacyPage(
   if (options.category) query = query.eq("category", options.category);
   if (options.ids?.length) query = query.in("id", options.ids);
 
+  const terms = String(options.search ?? "")
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  // Mesmo critério do CRM: TODAS as palavras digitadas precisam casar. Um
+  // `.or()` por palavra, encadeados (E lógico), já no banco — antes a busca
+  // filtrava depois do range e a página podia vir vazia.
+  for (const term of terms) {
+    const orFilter = buildSearchOrFilter([term]);
+    if (orFilter) query = query.or(orFilter);
+  }
+
   const { data, error } = await query.range(offset, offset + limit - 1);
   if (error) {
     console.error("[store] obter_produtos_loja_pagina indisponível:", error);
@@ -165,10 +178,6 @@ async function fetchLegacyPage(
   let rows = (data ?? []) as MaskedStoreProduct[];
   const total = rows.length ? offset + rows.length : 0;
 
-  const terms = String(options.search ?? "")
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter(Boolean);
   if (terms.length) {
     rows = rows.filter((row) => terms.every((term) => legacySearchMatch(row, term)));
   }

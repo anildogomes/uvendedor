@@ -1324,7 +1324,7 @@ function StorePage() {
             </div>
           </aside>
           <div className="min-w-0 flex-1">
-            <div className="flex flex-col items-center">
+            <div className="flex flex-col">
           <div className="w-full text-center">
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl" style={primary ? { color: primary } : undefined}>
               O que você procura?
@@ -1334,7 +1334,7 @@ function StorePage() {
             </p>
           </div>
 
-          <div className="mt-6 w-full max-w-2xl px-2 sm:mt-8 sm:px-0">
+          <div className="mx-auto mt-6 w-full max-w-2xl px-2 sm:mt-8 sm:px-0">
             <label htmlFor="store-search" className="sr-only">Buscar produtos</label>
             <div className="space-y-2">
               <div role="search" className="group flex h-[60px] w-full min-w-0 flex-nowrap items-center gap-2 rounded-full border-[1.5px] border-black bg-white px-5 shadow-none transition-all focus-within:ring-1 focus-within:ring-black sm:gap-3">
@@ -1449,7 +1449,7 @@ function StorePage() {
 
           </div>
 
-          <div className="mt-10 w-full max-w-5xl">
+          <div className="mt-10 w-full">
             {catalogLoading ? (
               <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" /> Carregando o catálogo...
@@ -1483,7 +1483,7 @@ function StorePage() {
                       ))}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 auto-rows-fr sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))] xl:grid-cols-[repeat(5,minmax(0,1fr))]">
+                    <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 auto-rows-fr sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))] 2xl:grid-cols-[repeat(5,minmax(0,1fr))]">
                       {results.map((p) => renderCard(p))}
                     </div>
                   )}
@@ -1596,7 +1596,7 @@ function StorePage() {
                       <h3 className="mb-3 min-w-0 truncate text-lg font-semibold sm:text-xl" style={primary ? { color: primary } : undefined}>
                         Todos os produtos
                       </h3>
-                      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 auto-rows-fr sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(4,minmax(0,1fr))] xl:grid-cols-[repeat(5,minmax(0,1fr))]">
+                      <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2 auto-rows-fr sm:grid-cols-[repeat(3,minmax(0,1fr))] sm:gap-3 lg:grid-cols-[repeat(3,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))] 2xl:grid-cols-[repeat(5,minmax(0,1fr))]">
                         {catalogItems.map((p) => renderCard(p))}
                       </div>
                       {catalogTotal != null && catalogProducts.length < catalogTotal && (

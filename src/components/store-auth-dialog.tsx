@@ -1126,10 +1126,11 @@ export function StoreAuthDialog({
           </p>
         ) : (
           <div className="mt-4 space-y-5">
-            {/* No desktop as duas frentes ficam lado a lado: à esquerda
-                quem já tem acesso (login) e à direita quem ainda não é
-                cliente (análise comercial). No celular continuam empilhadas. */}
-            <div className="grid gap-5 sm:grid-cols-2 sm:gap-0">
+            {statusPanel() ?? (
+              productName ? (
+                membersOnlyAlert()
+              ) : (
+                <div className="grid gap-5 sm:grid-cols-2 sm:gap-0">
               <div className="space-y-4 sm:border-r sm:border-border sm:pr-6">
                 <div className="space-y-1 text-center sm:text-left">
                   <DialogTitle className="text-xl font-semibold text-foreground sm:text-2xl">

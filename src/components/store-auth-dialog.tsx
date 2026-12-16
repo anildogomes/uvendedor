@@ -1315,6 +1315,8 @@ export function StoreAuthDialog({
                 ) : null}
               </div>
             </div>
+              )
+            )}
 
               {!ativacao && signupStage === "solicitacao" ? (
                 <div className="space-y-3">

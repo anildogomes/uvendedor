@@ -100,18 +100,13 @@ function whatsappLink(
   if (!digitos) return null;
   const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
   const nomeLoja = loja.trim() || "nossa loja virtual";
-  // Nome de quem fez o pedido (responsável informado no cadastro). Quando
-  // não houver, cai no nome da loja/empresa para a mensagem nunca sair sem
-  // identificar o solicitante.
+  // Nome de quem fez o pedido (responsável informado no cadastro) vai na
+  // saudação. Quando não houver, cai no nome da loja/empresa para a mensagem
+  // nunca sair sem identificar o solicitante.
   const nomeSolicitante =
     String(solicitante ?? "").trim() || String(empresa ?? "").trim() || "sua empresa";
-  const nomeEmpresa = String(empresa ?? "").trim();
-  const identificacao =
-    nomeEmpresa && nomeEmpresa !== nomeSolicitante
-      ? `${nomeSolicitante}, da empresa ${nomeEmpresa}`
-      : nomeSolicitante;
   const mensagem = encodeURIComponent(
-    `Olá, lojista que fez pedido!\n\nRecebemos uma solicitação de acesso à loja virtual da "${nomeLoja}" em nome de ${identificacao}.\n\nGostaríamos de confirmar se essa solicitação foi realizada por vocês.\n\nCaso tenha sido, ficaremos felizes em dar continuidade ao processo de acesso. Se tiver alguma dúvida, estamos à disposição!`,
+    `Olá, ${nomeSolicitante}!\n\nRecebemos uma solicitação de acesso à loja virtual da "${nomeLoja}" em nome da sua empresa.\n\nGostaríamos de confirmar se essa solicitação foi realizada por vocês.\n\nCaso tenha sido, ficaremos felizes em dar continuidade ao processo de acesso. Se tiver alguma dúvida, estamos à disposição!`,
   );
   return `https://wa.me/${numero}?text=${mensagem}`;
 }

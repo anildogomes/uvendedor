@@ -1059,13 +1059,14 @@ export function StoreAuthDialog({
   const membersOnlyAlert = () => {
     const status = combineStatus(vinculo, legacyStatus);
     if (status === "aprovado" || status === "bloqueado") return null;
+
     return (
       <div className="space-y-3 text-center">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-yellow-100 text-yellow-600">
           <Crown className="h-6 w-6" aria-hidden />
         </div>
         <p className="text-base font-semibold text-foreground">Este é um conteúdo exclusivo para membros!</p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-gray-900">
           Cadastre-se para se tornar um membro e ganhe acesso imediato
         </p>
         <Button
@@ -1083,7 +1084,7 @@ export function StoreAuthDialog({
         </Button>
         <button
           type="button"
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="text-sm font-medium text-gray-900 underline underline-offset-4 hover:underline"
           onClick={() => {
             const el = document.getElementById("store-auth-login-user");
             if (el) {

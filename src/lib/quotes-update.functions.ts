@@ -66,6 +66,8 @@ export const updateQuote = createServerFn({ method: "POST" })
     const { data: products, error: productsError } = await supabaseAdmin.from("products")
       .select("id,name,sku,price").eq("company_id", existingQuote.company_id).in("id", productIds as string[]);
     if (productsError) throw new Error("Não foi possível validar os produtos.");
+    const missing = productIds.filter((id) => !(products ?? []).some((p) => p.id === id));
+    if (missing.length > 0) throw new Error("Um ou mais itens selecionados não estão mais disponíveis no catálogo.");
     const priced = priceQuoteItems(data.items, products ?? [], priceList, {
       canApplyDiscounts,
       existingLines: existingLines ?? [],

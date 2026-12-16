@@ -111,11 +111,28 @@ export function StoreCustomerActivation({
         },
       });
       if (!resultado?.ok) {
+        // Falha de validação do próprio formulário (ex.: e-mail inválido) é
+        // mostrada como erro. Qualquer outra falha técnica NÃO vira erro de
+        // senha: o pedido é tratado como recebido/em análise e o cliente vê
+        // o aviso para aguardar a aprovação e o retorno no WhatsApp.
+        const texto = resultado?.mensagem ?? "";
+        const erroDeFormulario =
+          /e-?mail|senha|confirma|caracteres|n[uú]meros|obrigat|n[aã]o encontramos seu cadastro|muitas tentativas/i.test(
+            texto,
+          );
+        if (erroDeFormulario) {
+          setMensagem({ tipo: "erro", texto });
+          return;
+        }
+        setConcluido(true);
         setMensagem({
-          tipo: "erro",
-          texto:
-            resultado?.mensagem ??
-            mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
+          tipo: "ok",
+          texto: mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
+        });
+        await onSuccess({
+          accessToken: null,
+          refreshToken: null,
+          mensagem: mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
         });
         return;
       }

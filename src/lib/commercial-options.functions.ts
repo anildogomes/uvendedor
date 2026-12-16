@@ -84,7 +84,7 @@ export const getQuoteEditDetails = createServerFn({ method: "POST" })
         ? supabaseAdmin.from("customers").select("id,price_list_id").eq("id", quote.customer_id).eq("company_id", quote.company_id).maybeSingle()
         : Promise.resolve({ data: null }),
       supabaseAdmin.from("price_lists").select("id,name,is_default,adjustment_type,adjustment_percent").eq("company_id", quote.company_id).order("is_default", { ascending: false }),
-      supabaseAdmin.from("quote_items").select("product_id,product_name,product_sku,quantity,price").eq("quote_id", quote.id).order("created_at", { ascending: true }),
+      supabaseAdmin.from("quote_items").select("product_id,product_name,product_sku,quantity,price").eq("quote_id", quote.id),
     ]);
     if (listsError || linesError) throw new Error("Não foi possível carregar os itens do orçamento.");
     const selectedPriceList = resolveQuotePriceList(lists ?? [], {

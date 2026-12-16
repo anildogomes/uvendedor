@@ -87,16 +87,16 @@ function fmtDateTime(value: string | null): string {
 
 /**
  * Link de WhatsApp para o lojista, com o número que ele informou no
- * pedido de acesso. A distribuidora usa para tirar dúvidas sobre o
- * pedido (CNPJ, dados da loja) sem precisar sair do CRM.
+ * pedido de acesso. A distribuidora usa para confirmar com a empresa se
+ * a solicitação de acesso partiu mesmo dela, sem precisar sair do CRM.
  */
-function whatsappLink(telefone: string | null, nome: string, loja: string): string | null {
+function whatsappLink(telefone: string | null, loja: string): string | null {
   const digitos = String(telefone ?? "").replace(/\D/g, "");
   if (!digitos) return null;
   const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
   const nomeLoja = loja.trim() || "nossa loja virtual";
   const mensagem = encodeURIComponent(
-    `Olá, ${nome}! Seja bem-vindo(a) à ${nomeLoja}! Agradecemos o seu interesse em acessar a nossa loja virtual. Confirmamos o recebimento do seu pedido de acesso à loja. Podemos falar sobre alguma dúvida?`,
+    `Olá, lojista que fez pedido!\n\nRecebemos uma solicitação de acesso à loja virtual da "${nomeLoja}" em nome da sua empresa.\n\nGostaríamos de confirmar se essa solicitação foi realizada por vocês.\n\nCaso tenha sido, ficaremos felizes em dar continuidade ao processo de acesso. Se tiver alguma dúvida, estamos à disposição!`,
   );
   return `https://wa.me/${numero}?text=${mensagem}`;
 }
@@ -512,7 +512,7 @@ export function DistribuidorLojistasTable({
             const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
             const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
             const contatoNome = row.usuario_nome || titulo;
-            const linkWhatsapp = whatsappLink(row.telefone, contatoNome, lojaNome);
+            const linkWhatsapp = whatsappLink(row.telefone, lojaNome);
             return (
               <li key={row.id} className="rounded-xl border bg-card p-4 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -560,10 +560,10 @@ export function DistribuidorLojistasTable({
                           href={linkWhatsapp}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`Enviar boas-vindas para ${contatoNome} no WhatsApp`}
+                          title={`Confirmar pedido de ${contatoNome} pelo WhatsApp`}
                         >
                           <MessageCircle className="h-4 w-4" />
-                          WhatsApp
+                          Confirmar pedido
                         </a>
                       </Button>
                     ) : null}

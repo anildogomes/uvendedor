@@ -36,8 +36,12 @@ export type StoreCustomerActivationProps = {
   email?: string | null;
   /** Telefone de contato cadastrado. */
   telefone?: string | null;
-  /** Chamado quando a senha é criada com sucesso. */
-  onSuccess: (acesso?: { accessToken: string | null; refreshToken: string | null }) => void | Promise<void>;
+  /** Chamado quando o pedido é concluído (mensagem final para o visitante). */
+  onSuccess: (acesso?: {
+    accessToken: string | null;
+    refreshToken: string | null;
+    mensagem?: string;
+  }) => void | Promise<void>;
   /** Volta para a etapa anterior (verificação de CNPJ). */
   onBack: () => void;
 };
@@ -65,6 +69,12 @@ export function StoreCustomerActivation({
   const [concluido, setConcluido] = useState(false);
 
   const documentoMascarado = maskDocumentoParcial(cnpj);
+
+  /** Mensagem de retorno: pedido recebido, aguardar aprovação e WhatsApp. */
+  const mensagemAguardandoAprovacao = (whatsapp?: string | null) =>
+    `Seu cadastro foi recebido pela ${companyName}. Aguarde a aprovação da distribuidora e o retorno ${
+      whatsapp ? `pelo WhatsApp ${whatsapp} informado` : "pelo WhatsApp informado"
+    }.`;
 
   /** Valida a senha e envia: atualiza os dados, cria a senha e o acesso. */
   const handleCriarSenha = async (event: FormEvent) => {
@@ -103,7 +113,9 @@ export function StoreCustomerActivation({
       if (!resultado?.ok) {
         setMensagem({
           tipo: "erro",
-          texto: resultado?.mensagem ?? "Não foi possível criar a sua senha agora.",
+          texto:
+            resultado?.mensagem ??
+            mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
         });
         return;
       }
@@ -118,16 +130,21 @@ export function StoreCustomerActivation({
         }
       }
       setConcluido(true);
-      setMensagem({ tipo: "ok", texto: resultado.mensagem ?? "Senha criada com sucesso!" });
+      setMensagem({
+        tipo: "ok",
+        texto:
+          resultado.mensagem ?? mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
+      });
       await onSuccess({
         accessToken: resultado.accessToken ?? null,
         refreshToken: resultado.refreshToken ?? null,
+        mensagem: resultado.mensagem ?? undefined,
       });
     } catch (e) {
       console.error("[store] ativação: criar senha:", e);
       setMensagem({
-        tipo: "erro",
-        texto: "Não foi possível criar a sua senha agora. Tente novamente em instantes.",
+        tipo: "ok",
+        texto: mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
       });
     } finally {
       setBusy(false);

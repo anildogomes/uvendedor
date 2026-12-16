@@ -1282,15 +1282,18 @@ export function StoreAuthDialog({
                               setAtivacao(null);
                               setVerificacao(null);
                             }}
-                            onSuccess={async () => {
-                              // Senha criada: a sessão já foi aberta no navegador.
+                            onSuccess={async (acesso) => {
+                              // Pedido registrado: a sessão já foi aberta no navegador
+                              // (quando possível) e o acesso fica pendente de aprovação.
                               setAtivacao(null);
                               setVerificacao(null);
                               setExistingCustomer(null);
                               setSignupStage("cnpj");
                               setFeedback({
                                 tipo: "ok",
-                                texto: `Senha criada e dados atualizados! Sua solicitação de acesso foi enviada para aprovação da ${companyName}.`,
+                                texto:
+                                  acesso?.mensagem ??
+                                  `Seu cadastro foi recebido pela ${companyName}. Aguarde a aprovação e o retorno pelo WhatsApp informado.`,
                               });
                               const status = await loadVinculo();
                               if (status === "aprovado") {
@@ -1323,6 +1326,9 @@ export function StoreAuthDialog({
                     </div>
                   )
                 ) : null}
+                {/* No modo só-cadastro a coluna de login fica oculta, então o
+                    retorno do pedido (aprovado/pendente/erro) aparece aqui. */}
+                {signupOnly ? feedbackBox : null}
               </div>
             </div>
               )

@@ -27,8 +27,8 @@ export function StoreMembersOnlyDialog({
   companyName: string;
   logoUrl?: string | null;
   primaryColor?: string | null;
-  /** Chamado ao escolher cadastro ou login (revela o formulário). */
-  onContinue: () => void;
+  /** Chamado ao escolher cadastro ("signup") ou login ("signin"). */
+  onContinue: (mode: "signin" | "signup") => void;
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -69,7 +69,7 @@ export function StoreMembersOnlyDialog({
           <Button
             type="button"
             className="w-full rounded-full bg-emerald-600 py-6 text-sm font-bold uppercase tracking-wide text-white hover:bg-emerald-700"
-            onClick={onContinue}
+            onClick={() => onContinue("signup")}
           >
             Cadastrar agora
           </Button>
@@ -77,7 +77,7 @@ export function StoreMembersOnlyDialog({
           <button
             type="button"
             className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
-            onClick={onContinue}
+            onClick={() => onContinue("signin")}
           >
             Já possui uma conta?{" "}
             <span className="font-semibold text-primary underline">Faça Login</span>

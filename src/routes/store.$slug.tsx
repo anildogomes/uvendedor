@@ -1694,7 +1694,13 @@ function StorePage() {
         companyName={displayName}
         logoUrl={company.logo_url}
         primaryColor={primary}
-        onContinue={() => setMembersOnlyDismissed(true)}
+        onContinue={(mode) => {
+          // Abre o MESMO card de acesso do botão "Faça seu login" do
+          // cabeçalho (StoreAuthDialog), já na aba escolhida.
+          setMembersOnlyDismissed(true);
+          setPriceAccessOpen(false);
+          openAuthDialog(mode);
+        }}
       />
 
       <StorePriceAccessDialog

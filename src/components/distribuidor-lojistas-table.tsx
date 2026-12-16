@@ -652,7 +652,10 @@ export function DistribuidorLojistasTable({
                       row={row}
                       onSaved={() => void load()}
                     />
-                    {linkWhatsapp ? (
+                    {/* "Confirmar pedido" e "Autorizar" são ações do pedido
+                        ainda pendente. Depois de autorizado (e o lojista já
+                        consegue entrar na loja), os botões somem do card. */}
+                    {row.status === "pendente" && linkWhatsapp ? (
                       <Button asChild size="sm" variant="outline">
                         <a
                           href={linkWhatsapp}

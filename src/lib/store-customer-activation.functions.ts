@@ -333,87 +333,83 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
     }
 
     // Conta de acesso: reaproveita a existente (pelo e-mail informado ou
-    // pelo e-mail do cadastro) para NÃO duplicar usuário.
+    // pelo e-mail do cadastro) para NÃO duplicar usuário. Qualquer falha
+    // nesta etapa NÃO invalida o pedido: os dados de contato são atualizados,
+    // o vínculo fica pendente na aba "Lojistas" e o cliente recebe o retorno
+    // de aprovação pelo WhatsApp informado.
     const emailCadastro = (cliente.email ?? "").trim().toLowerCase();
-    let userId: string | null = await findAuthUserIdByEmail(email);
-
-    if (!userId && emailCadastro && emailCadastro !== email) {
-      const idAntigo = await findAuthUserIdByEmail(emailCadastro);
-      if (idAntigo) {
-        // O cliente mudou o e-mail: atualiza a MESMA conta.
-        const { error: erroEmail } = await supabaseAdmin.auth.admin.updateUserById(
-          idAntigo,
-          { email, email_confirm: true, password: data.password },
-        );
-        if (!erroEmail) {
-          userId = idAntigo;
-        } else {
-          console.error("[store] ativação: troca de e-mail:", erroEmail.message);
-        }
-      }
+    let userId: string | null = null;
+    try {
+      userId = await findAuthUserIdByEmail(email);
+    } catch (e) {
+      console.error("[store] ativação: busca de conta por e-mail:", e);
     }
 
-    if (!userId) {
-      const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
-        email,
-        password: data.password,
-        email_confirm: true,
-        user_metadata: nome ? { name: nome } : undefined,
-      });
-      if (created?.user) {
-        userId = created.user.id;
-      } else {
-        // A conta já existia no Auth (e-mail cadastrado antes, às vezes com
-        // o mesmo e-mail do cliente): em vez de falhar, reaproveita a conta
-        // e define a senha nela.
-        const msg = String(error?.message ?? "").toLowerCase();
-        const jaExiste =
-          msg.includes("already") || msg.includes("registered") || msg.includes("exists");
-        const idExistente = jaExiste ? await findAuthUserIdByEmail(email) : null;
-        if (!idExistente) {
-          console.error("[store] ativação: createUser:", error?.message);
-          return {
-            ok: false as const,
-            mensagem:
-              "Não foi possível criar a sua senha agora. Tente novamente em instantes.",
-          };
-        }
-        const { error: erroSenhaExistente } = await supabaseAdmin.auth.admin.updateUserById(
-          idExistente,
-          {
-            password: data.password,
-            email_confirm: true,
-            ...(nome ? { user_metadata: { name: nome } } : {}),
-          },
-        );
-        if (erroSenhaExistente) {
-          console.error(
-            "[store] ativação: senha em conta existente:",
-            erroSenhaExistente.message,
+    try {
+      if (!userId && emailCadastro && emailCadastro !== email) {
+        const idAntigo = await findAuthUserIdByEmail(emailCadastro);
+        if (idAntigo) {
+          // O cliente mudou o e-mail: atualiza a MESMA conta.
+          const { error: erroEmail } = await supabaseAdmin.auth.admin.updateUserById(
+            idAntigo,
+            { email, email_confirm: true, password: data.password },
           );
-          return {
-            ok: false as const,
-            mensagem:
-              "Não foi possível registrar sua senha agora. Tente novamente em instantes.",
-          };
+          if (erroEmail) {
+            console.error("[store] ativação: troca de e-mail:", erroEmail.message);
+          }
+          userId = idAntigo;
         }
-        userId = idExistente;
       }
-    } else {
-      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
-        password: data.password,
-        email,
-        email_confirm: true,
-        ...(nome ? { user_metadata: { name: nome } } : {}),
-      });
-      if (updErr) {
-        console.error("[store] ativação: updateUserById:", updErr.message);
-        return {
-          ok: false as const,
-          mensagem:
-            "Não foi possível registrar sua senha agora. Tente novamente em instantes.",
-        };
+    } catch (e) {
+      console.error("[store] ativação: troca de e-mail:", e);
+    }
+
+    try {
+      if (!userId) {
+        const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
+          email,
+          password: data.password,
+          email_confirm: true,
+          user_metadata: nome ? { name: nome } : undefined,
+        });
+        if (created?.user) {
+          userId = created.user.id;
+        } else {
+          // A conta pode já existir: reaproveita e define a senha nela.
+          const idExistente = await findAuthUserIdByEmail(email);
+          if (idExistente) {
+            const { error: erroSenhaExistente } = await supabaseAdmin.auth.admin.updateUserById(
+              idExistente,
+              {
+                password: data.password,
+                email_confirm: true,
+                ...(nome ? { user_metadata: { name: nome } } : {}),
+              },
+            );
+            if (erroSenhaExistente) {
+              console.error(
+                "[store] ativação: senha em conta existente:",
+                erroSenhaExistente.message,
+              );
+            }
+            userId = idExistente;
+          } else {
+            console.error("[store] ativação: createUser:", error?.message);
+          }
+        }
+      } else {
+        const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+          password: data.password,
+          email,
+          email_confirm: true,
+          ...(nome ? { user_metadata: { name: nome } } : {}),
+        });
+        if (updErr) {
+          console.error("[store] ativação: updateUserById:", updErr.message);
+        }
       }
+    } catch (e) {
+      console.error("[store] ativação: conta de acesso:", e);
     }
 
     // Atualiza (nunca duplica) os dados de contato na base comercial.
@@ -451,7 +447,7 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
         user_name: `Loja Virtual – ${nome || cliente.nome || "Cliente"}`,
         action: "store.access_request",
         entity_type: "lojista",
-        entity_id: userId,
+        entity_id: userId ?? null,
         entity_name: nome || cliente.nome || email,
         metadata: {
           customer: nome || cliente.nome || null,
@@ -464,27 +460,31 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       console.error("[store] ativação: audit_log do pedido:", auditErr);
     }
 
-    const mensagemSucesso = `Seu cadastro foi recebido pela ${nomeDistribuidora}. Aguarde o retorno pelo WhatsApp ${telefone ? `${telefone} ` : ""}cadastrado.`;
+    const mensagemSucesso = `Seu cadastro foi recebido pela ${nomeDistribuidora}. Aguarde a aprovação e o retorno ${telefone ? `pelo WhatsApp ${telefone} informado` : "pelo WhatsApp informado"}.`;
 
-    // Devolve a sessão para o navegador já ficar logado.
-    const { data: sessao, error: signErr } = await publicSupabase().auth.signInWithPassword({
-      email,
-      password: data.password,
-    });
-    if (signErr || !sessao?.session) {
-      return {
-        ok: true as const,
-        mensagem: mensagemSucesso,
-        accessToken: null,
-        refreshToken: null,
-      };
+    // Devolve a sessão para o navegador já ficar logado (quando possível).
+    try {
+      const { data: sessao, error: signErr } = await publicSupabase().auth.signInWithPassword({
+        email,
+        password: data.password,
+      });
+      if (!signErr && sessao?.session) {
+        return {
+          ok: true as const,
+          mensagem: mensagemSucesso,
+          accessToken: sessao.session.access_token ?? null,
+          refreshToken: sessao.session.refresh_token ?? null,
+        };
+      }
+    } catch (e) {
+      console.error("[store] ativação: sessão após cadastro:", e);
     }
 
     return {
       ok: true as const,
       mensagem: mensagemSucesso,
-      accessToken: sessao.session.access_token ?? null,
-      refreshToken: sessao.session.refresh_token ?? null,
+      accessToken: null,
+      refreshToken: null,
     };
   });
 
@@ -496,18 +496,21 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
 async function vincularClienteAloja(
   companyId: string,
   cnpj: string,
-  userId: string,
+  userId: string | null,
   cliente: ClienteEncontrado,
 ): Promise<void> {
   const digits = onlyDocumentDigits(cnpj);
   const email = (cliente.email ?? "").trim().toLowerCase();
 
   try {
+    const filtro = userId
+      ? `cnpj.eq.${digits},usuario_id.eq.${userId}`
+      : `cnpj.eq.${digits}`;
     const { data: existentes } = await (supabaseAdmin as any)
       .from("distribuidor_lojistas")
       .select("*")
       .eq("distribuidor_id", companyId)
-      .or(`cnpj.eq.${digits},usuario_id.eq.${userId}`)
+      .or(filtro)
       .limit(1);
 
     let linha = Array.isArray(existentes) ? existentes[0] : undefined;
@@ -521,7 +524,7 @@ async function vincularClienteAloja(
         .limit(2000);
       linha = (Array.isArray(todos) ? todos : []).find(
         (l: any) =>
-          l?.usuario_id === userId ||
+          (userId && l?.usuario_id === userId) ||
           (l?.cnpj && onlyDocumentDigits(String(l.cnpj)) === digits),
       );
     }
@@ -535,7 +538,7 @@ async function vincularClienteAloja(
       await (supabaseAdmin as any)
         .from("distribuidor_lojistas")
         .update({
-          usuario_id: userId,
+          ...(userId ? { usuario_id: userId } : {}),
           nome_loja: cliente.nome || linha.nome_loja || null,
           cnpj: digits,
           telefone: cliente.telefone || linha.telefone || null,
@@ -546,7 +549,7 @@ async function vincularClienteAloja(
     } else {
       await (supabaseAdmin as any).from("distribuidor_lojistas").insert({
         distribuidor_id: companyId,
-        usuario_id: userId,
+        ...(userId ? { usuario_id: userId } : {}),
         nome_loja: cliente.nome || null,
         cnpj: digits,
         telefone: cliente.telefone || null,
@@ -573,7 +576,7 @@ async function vincularClienteAloja(
         .upsert(
           {
             empresa_id: companyId,
-            user_id: userId,
+            ...(userId ? { user_id: userId } : {}),
             cnpj: digits,
             nome_contato: cliente.nome || "Cliente",
             email: email || "",
@@ -591,7 +594,7 @@ async function vincularClienteAloja(
         .upsert(
           {
             empresa_id: companyId,
-            user_id: userId,
+            ...(userId ? { user_id: userId } : {}),
             cnpj: digits,
             status: "pendente",
           },

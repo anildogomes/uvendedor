@@ -12,6 +12,7 @@ import { StoreCustomerIdentity } from "@/components/store-customer-identity";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
 import { StorePriceAccessDialog } from "@/components/store-price-access-dialog";
 import { StoreAuthDialog } from "@/components/store-auth-dialog";
+import { StoreMembersOnlyDialog } from "@/components/store-members-only-dialog";
 import {
   fetchMyLojistaVinculo,
   type LojistaVinculoStatus,
@@ -308,6 +309,17 @@ function StorePage() {
   const [priceAccessOpen, setPriceAccessOpen] = useState(false);
   // Produto que originou a abertura do modal (o login retorna a ele).
   const [priceAccessProduct, setPriceAccessProduct] = useState<StoreProduct | null>(null);
+  // Alerta "conteúdo exclusivo para membros" exibido antes do modal de acesso
+  // a preços quando o visitante ainda não tem vínculo aprovado na loja.
+  const [membersOnlyDismissed, setMembersOnlyDismissed] = useState(false);
+  useEffect(() => {
+    if (!priceAccessOpen) setMembersOnlyDismissed(false);
+  }, [priceAccessOpen]);
+  const membersOnlyOpen =
+    priceAccessOpen &&
+    !membersOnlyDismissed &&
+    myAccess !== "aprovado" &&
+    myAccess !== "bloqueado";
   // Carregamento incremental ("Carregar mais").
   const [loadingMore, setLoadingMore] = useState(false);
   // Loja com PREÇOS privados (`visibilidade_precos = 'privada'`): o catálogo
@@ -1671,8 +1683,22 @@ function StorePage() {
           entra/cria conta, solicita o acesso pelo CNPJ ou acompanha o
           status do pedido. Ao enviar o pedido, a página recarrega o
           catálogo (o banco só libera o preço de quem tem acesso). */}
+      <StoreMembersOnlyDialog
+        open={membersOnlyOpen}
+        onOpenChange={(o) => {
+          if (!o) {
+            setMembersOnlyDismissed(true);
+            setPriceAccessOpen(false);
+          }
+        }}
+        companyName={displayName}
+        logoUrl={company.logo_url}
+        primaryColor={primary}
+        onContinue={() => setMembersOnlyDismissed(true)}
+      />
+
       <StorePriceAccessDialog
-        open={priceAccessOpen}
+        open={priceAccessOpen && !membersOnlyOpen}
         onOpenChange={setPriceAccessOpen}
         companyId={company.id}
         companyName={displayName}

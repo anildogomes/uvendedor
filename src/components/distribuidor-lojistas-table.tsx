@@ -90,13 +90,28 @@ function fmtDateTime(value: string | null): string {
  * pedido de acesso. A distribuidora usa para confirmar com a empresa se
  * a solicitação de acesso partiu mesmo dela, sem precisar sair do CRM.
  */
-function whatsappLink(telefone: string | null, loja: string): string | null {
+function whatsappLink(
+  telefone: string | null,
+  loja: string,
+  solicitante?: string | null,
+  empresa?: string | null,
+): string | null {
   const digitos = String(telefone ?? "").replace(/\D/g, "");
   if (!digitos) return null;
   const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
   const nomeLoja = loja.trim() || "nossa loja virtual";
+  // Nome de quem fez o pedido (responsável informado no cadastro). Quando
+  // não houver, cai no nome da loja/empresa para a mensagem nunca sair sem
+  // identificar o solicitante.
+  const nomeSolicitante =
+    String(solicitante ?? "").trim() || String(empresa ?? "").trim() || "sua empresa";
+  const nomeEmpresa = String(empresa ?? "").trim();
+  const identificacao =
+    nomeEmpresa && nomeEmpresa !== nomeSolicitante
+      ? `${nomeSolicitante}, da empresa ${nomeEmpresa}`
+      : nomeSolicitante;
   const mensagem = encodeURIComponent(
-    `Olá, lojista que fez pedido!\n\nRecebemos uma solicitação de acesso à loja virtual da "${nomeLoja}" em nome da sua empresa.\n\nGostaríamos de confirmar se essa solicitação foi realizada por vocês.\n\nCaso tenha sido, ficaremos felizes em dar continuidade ao processo de acesso. Se tiver alguma dúvida, estamos à disposição!`,
+    `Olá, lojista que fez pedido!\n\nRecebemos uma solicitação de acesso à loja virtual da "${nomeLoja}" em nome de ${identificacao}.\n\nGostaríamos de confirmar se essa solicitação foi realizada por vocês.\n\nCaso tenha sido, ficaremos felizes em dar continuidade ao processo de acesso. Se tiver alguma dúvida, estamos à disposição!`,
   );
   return `https://wa.me/${numero}?text=${mensagem}`;
 }
@@ -512,7 +527,12 @@ export function DistribuidorLojistasTable({
             const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
             const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
             const contatoNome = row.usuario_nome || titulo;
-            const linkWhatsapp = whatsappLink(row.telefone, lojaNome);
+            const linkWhatsapp = whatsappLink(
+              row.telefone,
+              lojaNome,
+              row.usuario_nome || row.nome_loja || row.nome_fantasia,
+              row.razao_social || row.nome_fantasia || row.nome_loja,
+            );
             return (
               <li key={row.id} className="rounded-xl border bg-card p-4 shadow-sm">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

@@ -15,10 +15,13 @@ import { DistribuidorLojistasTable } from "@/components/distribuidor-lojistas-ta
 export function LojistasTab({
   companyId,
   lojaNome = "",
+  lojaSlug = "",
 }: {
   companyId: string;
   /** Nome da loja virtual escolhida pela distribuidora. */
   lojaNome?: string;
+  /** Slug da loja virtual (endereço /store/<slug>), usado no link de acesso. */
+  lojaSlug?: string;
 }) {
   return (
     <div className="space-y-5">
@@ -36,7 +39,11 @@ export function LojistasTab({
           </div>
         </div>
 
-        <DistribuidorLojistasTable companyId={companyId} lojaNome={lojaNome} />
+        <DistribuidorLojistasTable
+          companyId={companyId}
+          lojaNome={lojaNome}
+          lojaSlug={lojaSlug}
+        />
       </section>
     </div>
   );

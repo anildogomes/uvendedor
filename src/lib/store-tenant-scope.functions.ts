@@ -83,21 +83,40 @@ export async function findAuthUserIdByEmail(email: string): Promise<string | nul
   if (!alvo) return null;
 
   try {
-    const { data, error } = await (supabaseAdmin as any).auth.admin.listUsers({
-      page: 1,
-      perPage: 1000,
-    });
-    if (error) throw error;
+    // A listagem do Auth é paginada: percorre TODAS as páginas (antes só a
+    // primeira era lida e contas antigas não eram encontradas, o que fazia
+    // o createUser falhar com "e-mail já registrado").
+    for (let page = 1; page <= 20; page += 1) {
+      const { data, error } = await (supabaseAdmin as any).auth.admin.listUsers({
+        page,
+        perPage: 1000,
+      });
+      if (error) throw error;
 
-    const lista = Array.isArray(data?.users) ? data.users : [];
-    const achado = lista.find(
-      (u: any) => String(u?.email ?? "").trim().toLowerCase() === alvo,
-    );
-    return achado?.id ?? null;
+      const lista = Array.isArray(data?.users) ? data.users : [];
+      const achado = lista.find(
+        (u: any) => String(u?.email ?? "").trim().toLowerCase() === alvo,
+      );
+      if (achado?.id) return achado.id;
+      if (lista.length < 1000) break;
+    }
   } catch (e) {
     console.error("[store] ativação: busca de usuário por e-mail:", e);
-    return null;
   }
+
+  // RESERVA: o perfil local guarda o mesmo id da conta do Auth e é
+  // consultado quando a listagem do Auth não devolve o usuário.
+  try {
+    const { data, error } = await (supabaseAdmin as any)
+      .from("profiles")
+      .select("id,email")
+      .ilike("email", alvo)
+      .limit(1);
+    if (!error && Array.isArray(data) && data[0]?.id) return String(data[0].id);
+  } catch {
+    // ignora
+  }
+  return null;
 }
 
 /**

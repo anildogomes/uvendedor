@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { Cake, Store } from "lucide-react";
+import { Cake, Store, UserPlus } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 
 /** Destinos possíveis de uma notificação (rotas do app). */
-export type NotificationTarget = "/app/$slug/quotes" | "/app/$slug/customers";
+export type NotificationTarget =
+  | "/app/$slug/quotes"
+  | "/app/$slug/customers"
+  | "/app/$slug/storefront";
 
 export type AppNotification = {
   id: string;
-  kind: "pedido" | "aniversario";
+  kind: "pedido" | "aniversario" | "acesso";
   title: string;
   description?: string | null;
   at: string;
   to: NotificationTarget;
+  /** Aba aberta ao clicar (ex.: "lojistas" na tela Personalizar loja). */
+  hash?: string;
 };
 
 const SEEN_KEY = "uvendedor.notificationsSeenAt";
@@ -50,9 +55,9 @@ export function useNotifications() {
     const [ordersRes, customersRes, contactsRes] = await Promise.all([
       supabase
         .from("audit_log")
-        .select("id, entity_name, created_at, metadata")
+        .select("id, action, entity_name, created_at, metadata")
         .eq("company_id", currentCompanyId)
-        .eq("action", "order.submit")
+        .in("action", ["order.submit", "store.access_request"])
         .order("created_at", { ascending: false })
         .limit(20),
       supabase
@@ -76,6 +81,21 @@ export function useNotifications() {
 
     for (const row of (ordersRes.data ?? []) as Array<Record<string, any>>) {
       const meta = (row.metadata ?? {}) as Record<string, any>;
+      if (row.action === "store.access_request") {
+        out.push({
+          id: `access-${row.id}`,
+          kind: "acesso",
+          title: "Solicitação de acesso de lojista",
+          description:
+            [meta.customer, meta.cnpj, meta.telefone].filter(Boolean).join(" · ") ||
+            row.entity_name ||
+            null,
+          at: row.created_at ?? nowIso,
+          to: "/app/$slug/storefront",
+          hash: "lojistas",
+        });
+        continue;
+      }
       out.push({
         id: `order-${row.id}`,
         kind: "pedido",
@@ -146,9 +166,7 @@ export function NotificationDot({ count }: { count: number }) {
 }
 
 export function NotificationIcon({ kind }: { kind: AppNotification["kind"] }) {
-  return kind === "pedido" ? (
-    <Store className="h-4 w-4 text-primary" />
-  ) : (
-    <Cake className="h-4 w-4 text-primary" />
-  );
+  if (kind === "pedido") return <Store className="h-4 w-4 text-primary" />;
+  if (kind === "acesso") return <UserPlus className="h-4 w-4 text-primary" />;
+  return <Cake className="h-4 w-4 text-primary" />;
 }

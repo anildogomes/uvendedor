@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, CheckCircle2, Clock, Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, Crown, Eye, EyeOff, Loader2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
@@ -1054,6 +1054,48 @@ export function StoreAuthDialog({
       );
     }
     return null;
+  };
+
+  const membersOnlyAlert = () => {
+    const status = combineStatus(vinculo, legacyStatus);
+    if (status === "aprovado" || status === "bloqueado") return null;
+    return (
+      <div className="space-y-3 text-center">
+        <div className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-yellow-100 text-yellow-600">
+          <Crown className="h-6 w-6" aria-hidden />
+        </div>
+        <p className="text-base font-semibold text-foreground">Este é um conteúdo exclusivo para membros!</p>
+        <p className="text-sm text-muted-foreground">
+          Cadastre-se para se tornar um membro e ganhe acesso imediato
+        </p>
+        <Button
+          type="button"
+          className="w-full bg-emerald-600 text-white hover:bg-emerald-700"
+          onClick={() => {
+            const el = document.getElementById("store-auth-cnpj");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+              el.focus();
+            }
+          }}
+        >
+          CADASTRAR AGORA
+        </Button>
+        <button
+          type="button"
+          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          onClick={() => {
+            const el = document.getElementById("store-auth-login-user");
+            if (el) {
+              el.scrollIntoView({ behavior: "smooth", block: "center" });
+              el.focus();
+            }
+          }}
+        >
+          Já possui uma conta? Faça Login
+        </button>
+      </div>
+    );
   };
 
   return (

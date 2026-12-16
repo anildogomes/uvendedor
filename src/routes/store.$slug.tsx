@@ -330,6 +330,8 @@ function StorePage() {
   // própria página da loja (produto/categoria preservados).
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [authDialogTab, setAuthDialogTab] = useState<"signin" | "signup">("signin");
+  /** Abre o card de acesso só na parte de CNPJ ("Cadastrar agora"). */
+  const [authDialogSignupOnly, setAuthDialogSignupOnly] = useState(false);
   // Produto que originou a abertura do modal (usado no texto do modal).
   const [authDialogProduct, setAuthDialogProduct] = useState<StoreProduct | null>(null);
   // Status do vínculo do lojista com a distribuidora (`distribuidor_lojistas`):
@@ -975,6 +977,7 @@ function StorePage() {
       // visitante continua no produto compartilhado).
       setAuthDialogProduct(product);
       setAuthDialogTab("signin");
+      setAuthDialogSignupOnly(false);
       setAuthDialogOpen(true);
       return;
     }
@@ -998,8 +1001,9 @@ function StorePage() {
 
   // Abre o modal de autenticação white-label da loja (nunca navega para
   // o /login institucional: o lojista permanece na página da loja).
-  const openAuthDialog = (tab: "signin" | "signup" = "signin") => {
+  const openAuthDialog = (tab: "signin" | "signup" = "signin", signupOnly = false) => {
     setAuthDialogTab(tab);
+    setAuthDialogSignupOnly(signupOnly);
     setAuthDialogOpen(true);
   };
 
@@ -1649,6 +1653,7 @@ function StorePage() {
         logoUrl={company.logo_url}
         primaryColor={primary}
         initialTab={authDialogTab}
+        signupOnly={authDialogSignupOnly}
         productName={authDialogProduct?.name ?? null}
         onApproved={rehydratePrices}
       />
@@ -1699,7 +1704,7 @@ function StorePage() {
           // cabeçalho (StoreAuthDialog), já na aba escolhida.
           setMembersOnlyDismissed(true);
           setPriceAccessOpen(false);
-          openAuthDialog(mode);
+          openAuthDialog(mode, mode === "signup");
         }}
       />
 

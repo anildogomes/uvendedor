@@ -98,6 +98,13 @@ export type StoreAuthDialogProps = {
   initialTab?: "signin" | "signup";
   /** Produto que originou a abertura (apenas para contexto no texto). */
   productName?: string | null;
+  /**
+   * Modo "só cadastro": mostra apenas o quadro "Preencha seu CNPJ e solicite
+   * uma análise comercial" (campo de CNPJ + Verificar) sem a coluna de login.
+   * É usado quando o visitante escolhe "Cadastrar agora" no alerta de
+   * conteúdo exclusivo para membros.
+   */
+  signupOnly?: boolean;
   /** Chamado quando o lojista entra e o preço deve ser reidratado na vitrine. */
   onApproved?: () => void | Promise<void>;
 };
@@ -128,6 +135,7 @@ export function StoreAuthDialog({
   primaryColor,
   initialTab = "signin",
   productName,
+  signupOnly = false,
   onApproved,
 }: StoreAuthDialogProps) {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
@@ -1128,11 +1136,11 @@ export function StoreAuthDialog({
         ) : (
           <div className="mt-4 space-y-5">
             {statusPanel() ?? (
-              productName ? (
+              !signupOnly && productName ? (
                 membersOnlyAlert()
               ) : (
-                <div className="grid gap-5 sm:grid-cols-2 sm:gap-0">
-              <div className="space-y-4 sm:border-r sm:border-border sm:pr-6">
+                <div className={signupOnly ? "grid gap-5" : "grid gap-5 sm:grid-cols-2 sm:gap-0"}>
+              <div className={signupOnly ? "hidden" : "space-y-4 sm:border-r sm:border-border sm:pr-6"}>
                 <div className="space-y-1 text-center sm:text-left">
                   <DialogTitle className="text-xl font-semibold text-foreground sm:text-2xl">
                     Bem-vindo de volta
@@ -1214,11 +1222,13 @@ export function StoreAuthDialog({
                 )}
               </div>
 
-              <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 sm:ml-6">
+              <div className={cn("space-y-3 rounded-xl border border-border bg-muted/30 p-4", !signupOnly && "sm:ml-6")}>
                 <div className="space-y-1">
-                  <p className="text-sm font-semibold text-foreground">
-                    Ainda não é nosso cliente?
-                  </p>
+                  {signupOnly ? null : (
+                    <p className="text-sm font-semibold text-foreground">
+                      Ainda não é nosso cliente?
+                    </p>
+                  )}
                   <p className="text-sm text-muted-foreground">
                     Preencha seu CNPJ e solicite uma análise comercial. A {companyName} analisa o
                     pedido e, assim que aprovar o seu acesso, os preços aparecem nesta mesma página.

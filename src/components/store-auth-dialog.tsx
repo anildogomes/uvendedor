@@ -1236,7 +1236,7 @@ export function StoreAuthDialog({
                 </div>
                 {field(
                   "store-auth-cnpj",
-                  "CPF ou CNPJ",
+                  "CNPJ",
                   "cnpj",
                   "00.000.000/0000-00",
                   "text",

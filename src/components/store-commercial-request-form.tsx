@@ -229,7 +229,7 @@ export function StoreCommercialRequestForm({
         </div>
       </div>
 
-      {campo("store-commercial-cnpj", "CPF ou CNPJ", "cnpj", "00.000.000/0000-00")}
+      {campo("store-commercial-cnpj", "CNPJ", "cnpj", "00.000.000/0000-00")}
       {campo(
         "store-commercial-razao",
         dados.tipoPessoa === "juridica" ? "Razão Social" : "Nome completo",

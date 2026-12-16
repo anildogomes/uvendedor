@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Store,
+  Trash2,
   UserRound,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,7 +22,22 @@ import {
   type DistribuidorLojistaRow,
   type LojistaVinculoStatus,
 } from "@/lib/distribuidor-lojistas";
-import { listarPedidosAcessoServer, decidirPedidoAcessoServer } from "@/lib/lojistas-queue.functions";
+import {
+  listarPedidosAcessoServer,
+  decidirPedidoAcessoServer,
+  excluirPedidoAcessoServer,
+} from "@/lib/lojistas-queue.functions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import {
   decidirSolicitacao,
   listarSolicitacoesUnificadas,
@@ -356,6 +372,40 @@ export function DistribuidorLojistasTable({
     await load();
   };
 
+  /**
+   * Exclui o lojista de vez: apaga o vínculo com a distribuidora e o
+   * espelho do CNPJ. Ele volta a ser um visitante sem acesso e precisará
+   * refazer o cadastramento (e a aprovação) para ver os preços de novo.
+   */
+  const exclude = async (row: SolicitacaoUnificadaRow) => {
+    setActingId(row.id);
+    try {
+      const resultado = await excluirPedidoAcessoServer({
+        data: {
+          companyId,
+          id: row.id,
+          origem: row.origem,
+          cnpj: row.cnpj ?? null,
+        },
+      });
+      if (!resultado?.ok) {
+        toast.error(resultado?.mensagem ?? "Não foi possível excluir o lojista agora.");
+        setActingId(null);
+        return;
+      }
+      const nome = row.nome_loja || row.usuario_nome || "o lojista";
+      toast.success(
+        `${nome} foi excluído. Para voltar a ter acesso, precisará fazer o cadastro novamente.`,
+      );
+      await load();
+    } catch (e) {
+      console.error("[crm] exclusão do lojista:", e);
+      toast.error("Não foi possível excluir o lojista agora.");
+    } finally {
+      setActingId(null);
+    }
+  };
+
   const counts = useMemo(() => {
     const base = { pendente: 0, aprovado: 0, bloqueado: 0, all: rows.length };
     for (const row of rows) {
@@ -568,6 +618,46 @@ export function DistribuidorLojistasTable({
                         Reativar acesso
                       </Button>
                     ) : null}
+                    <AlertDialog>
+                      <AlertDialogTrigger asChild>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          disabled={actingId === row.id}
+                          title={`Excluir ${titulo}`}
+                        >
+                          {actingId === row.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-4 w-4" />
+                          )}
+                          Excluir
+                        </Button>
+                      </AlertDialogTrigger>
+                      <AlertDialogContent>
+                        <AlertDialogHeader>
+                          <AlertDialogTitle>Excluir {titulo}?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                            O vínculo deste lojista com a loja virtual será apagado, junto com o
+                            registro de acesso por CNPJ desta distribuidora. A conta de e-mail e o
+                            cadastro de cliente continuam existindo, mas para voltar a ver os preços
+                            ele precisará fazer o cadastro de acesso novamente e aguardar a sua
+                            aprovação. Esta ação não pode ser desfeita.
+                          </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                          <AlertDialogAction
+                            onClick={() => void exclude(row)}
+                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          >
+                            Excluir lojista
+                          </AlertDialogAction>
+                        </AlertDialogFooter>
+                      </AlertDialogContent>
+                    </AlertDialog>
                   </div>
                 </div>
               </li>

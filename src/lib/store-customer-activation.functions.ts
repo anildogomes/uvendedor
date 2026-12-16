@@ -360,15 +360,45 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
         email_confirm: true,
         user_metadata: nome ? { name: nome } : undefined,
       });
-      if (!created?.user) {
-        console.error("[store] ativação: createUser:", error?.message);
-        return {
-          ok: false as const,
-          mensagem:
-            "Não foi possível criar a sua senha agora. Tente novamente em instantes.",
-        };
+      if (created?.user) {
+        userId = created.user.id;
+      } else {
+        // A conta já existia no Auth (e-mail cadastrado antes, às vezes com
+        // o mesmo e-mail do cliente): em vez de falhar, reaproveita a conta
+        // e define a senha nela.
+        const msg = String(error?.message ?? "").toLowerCase();
+        const jaExiste =
+          msg.includes("already") || msg.includes("registered") || msg.includes("exists");
+        const idExistente = jaExiste ? await findAuthUserIdByEmail(email) : null;
+        if (!idExistente) {
+          console.error("[store] ativação: createUser:", error?.message);
+          return {
+            ok: false as const,
+            mensagem:
+              "Não foi possível criar a sua senha agora. Tente novamente em instantes.",
+          };
+        }
+        const { error: erroSenhaExistente } = await supabaseAdmin.auth.admin.updateUserById(
+          idExistente,
+          {
+            password: data.password,
+            email_confirm: true,
+            ...(nome ? { user_metadata: { name: nome } } : {}),
+          },
+        );
+        if (erroSenhaExistente) {
+          console.error(
+            "[store] ativação: senha em conta existente:",
+            erroSenhaExistente.message,
+          );
+          return {
+            ok: false as const,
+            mensagem:
+              "Não foi possível registrar sua senha agora. Tente novamente em instantes.",
+          };
+        }
+        userId = idExistente;
       }
-      userId = created.user.id;
     } else {
       const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
         password: data.password,
@@ -389,6 +419,19 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
     // Atualiza (nunca duplica) os dados de contato na base comercial.
     await atualizarDadosDoCliente(cliente.id, { nome, email, telefone });
 
+    // Nome da distribuidora para as mensagens e para o aviso no CRM.
+    let nomeDistribuidora = "distribuidora";
+    try {
+      const { data: empresa } = await (supabaseAdmin as any)
+        .from("companies")
+        .select("name")
+        .eq("id", data.companyId)
+        .maybeSingle();
+      if (empresa?.name) nomeDistribuidora = String(empresa.name);
+    } catch {
+      // mantém o nome genérico
+    }
+
     // Registra o pedido de acesso à loja virtual (reaproveita o vínculo
     // existente). Sem prova de posse do e-mail, o acesso fica PENDENTE de
     // aprovação da distribuidora; se já estava aprovado, continua aprovado.
@@ -399,6 +442,30 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
       telefone: telefone || null,
     });
 
+    // AVISO NO CRM (sino do cabeçalho): o pedido de acesso aparece
+    // imediatamente nas notificações e leva para a aba "Lojistas".
+    try {
+      await (supabaseAdmin as any).from("audit_log").insert({
+        company_id: data.companyId,
+        user_id: userId,
+        user_name: `Loja Virtual – ${nome || cliente.nome || "Cliente"}`,
+        action: "store.access_request",
+        entity_type: "lojista",
+        entity_id: userId,
+        entity_name: nome || cliente.nome || email,
+        metadata: {
+          customer: nome || cliente.nome || null,
+          email,
+          telefone: telefone || null,
+          cnpj: onlyDocumentDigits(data.cnpj),
+        },
+      });
+    } catch (auditErr) {
+      console.error("[store] ativação: audit_log do pedido:", auditErr);
+    }
+
+    const mensagemSucesso = `Seu cadastro foi recebido pela ${nomeDistribuidora}. Aguarde o retorno pelo WhatsApp ${telefone ? `${telefone} ` : ""}cadastrado.`;
+
     // Devolve a sessão para o navegador já ficar logado.
     const { data: sessao, error: signErr } = await publicSupabase().auth.signInWithPassword({
       email,
@@ -407,8 +474,7 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
     if (signErr || !sessao?.session) {
       return {
         ok: true as const,
-        mensagem:
-          "Senha criada! Seus dados foram atualizados. Entre com a sua senha para acessar a loja.",
+        mensagem: mensagemSucesso,
         accessToken: null,
         refreshToken: null,
       };
@@ -416,8 +482,7 @@ export const completeStoreActivation = createServerFn({ method: "POST" })
 
     return {
       ok: true as const,
-      mensagem:
-        "Senha criada e dados atualizados! Sua solicitação de acesso à loja foi enviada para aprovação.",
+      mensagem: mensagemSucesso,
       accessToken: sessao.session.access_token ?? null,
       refreshToken: sessao.session.refresh_token ?? null,
     };

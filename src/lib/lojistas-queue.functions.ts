@@ -295,3 +295,121 @@ export const decidirPedidoAcessoServer = createServerFn({ method: "POST" })
       return { ok: false, mensagem: "Não foi possível registrar a decisão agora." };
     }
   });
+
+/**
+ * EXCLUSÃO DO LOJISTA (vínculo apagado de vez).
+ *
+ * Diferente de "Pausar acesso" (que só muda o status e permite reativar),
+ * excluir remove o vínculo em `distribuidor_lojistas` e o espelho por CNPJ
+ * (`acessos_loja` / `acessos_loja_cnpj_links`) desta distribuidora. Sem o
+ * vínculo e sem o espelho, o lojista volta a ser um visitante sem acesso e
+ * precisa refazer todo o processo de cadastramento (e a aprovação) para
+ * voltar a ver os preços.
+ *
+ * Não apaga a conta do usuário (Auth) nem o cadastro de cliente da
+ * distribuidora: apenas o acesso à loja virtual.
+ */
+const deleteSchema = z.object({
+  companyId: z.string().uuid(),
+  id: z.string().trim().min(1),
+  origem: z.enum(["vinculo", "cnpj"]),
+  cnpj: z.string().trim().nullable().optional(),
+});
+
+export const excluirPedidoAcessoServer = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => deleteSchema.parse(d))
+  .handler(async ({ data }: { data: z.infer<typeof deleteSchema> }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (!supabaseAdmin) return { ok: false, mensagem: "Servidor indisponível." };
+
+    const onlyDigits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
+
+    try {
+      // Candidatos de CNPJ (com máscara e só dígitos): a mesma pessoa pode
+      // estar gravada com máscara em uma tabela e sem em outra.
+      const cnpjs = new Set<string>();
+      const guardarCnpj = (value: unknown) => {
+        const bruto = String(value ?? "").trim();
+        if (!bruto) return;
+        cnpjs.add(bruto);
+        const digitos = onlyDigits(bruto);
+        if (digitos) cnpjs.add(digitos);
+      };
+      guardarCnpj(data.cnpj);
+
+      if (data.origem === "vinculo") {
+        const { data: vinculo, error: erroLeitura } = await (supabaseAdmin as any)
+          .from("distribuidor_lojistas")
+          .select("id,cnpj")
+          .eq("id", data.id)
+          .eq("distribuidor_id", data.companyId)
+          .maybeSingle();
+        if (erroLeitura && !isMissingRelation(erroLeitura)) {
+          return { ok: false, mensagem: erroLeitura.message };
+        }
+        if (!vinculo) return { ok: false, mensagem: "Lojista não encontrado." };
+        guardarCnpj(vinculo.cnpj);
+
+        const { error: erroDelete } = await (supabaseAdmin as any)
+          .from("distribuidor_lojistas")
+          .delete()
+          .eq("id", data.id)
+          .eq("distribuidor_id", data.companyId);
+        if (erroDelete && !isMissingRelation(erroDelete)) {
+          return { ok: false, mensagem: erroDelete.message };
+        }
+      } else {
+        const { data: linha, error: erroLeitura } = await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .select("id,cnpj")
+          .eq("id", data.id)
+          .eq("empresa_id", data.companyId)
+          .maybeSingle();
+        if (erroLeitura && !isMissingRelation(erroLeitura)) {
+          return { ok: false, mensagem: erroLeitura.message };
+        }
+        if (!linha) return { ok: false, mensagem: "Lojista não encontrado." };
+        guardarCnpj(linha.cnpj);
+
+        const { error: erroDelete } = await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .delete()
+          .eq("id", data.id)
+          .eq("empresa_id", data.companyId);
+        if (erroDelete && !isMissingRelation(erroDelete)) {
+          return { ok: false, mensagem: erroDelete.message };
+        }
+      }
+
+      // Exclusão completa: apaga também o espelho por CNPJ e qualquer outro
+      // vínculo do mesmo CNPJ nesta distribuidora, para que o lojista
+      // realmente volte à estaca zero do cadastramento.
+      const listaCnpjs = Array.from(cnpjs);
+      if (listaCnpjs.length > 0) {
+        await (supabaseAdmin as any)
+          .from("distribuidor_lojistas")
+          .delete()
+          .eq("distribuidor_id", data.companyId)
+          .in("cnpj", listaCnpjs);
+        await (supabaseAdmin as any)
+          .from("acessos_loja")
+          .delete()
+          .eq("empresa_id", data.companyId)
+          .in("cnpj", listaCnpjs);
+        try {
+          await (supabaseAdmin as any)
+            .from("acessos_loja_cnpj_links")
+            .delete()
+            .eq("empresa_id", data.companyId)
+            .in("cnpj", listaCnpjs);
+        } catch {
+          /* tabela de links ausente: nada a limpar */
+        }
+      }
+
+      return { ok: true };
+    } catch (e) {
+      console.error("[crm] exclusão do lojista:", e);
+      return { ok: false, mensagem: "Não foi possível excluir o lojista agora." };
+    }
+  });

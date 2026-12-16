@@ -1136,7 +1136,7 @@ export function StoreAuthDialog({
         ) : (
           <div className="mt-4 space-y-5">
             {statusPanel() ?? (
-              !signupOnly && productName ? (
+              !signupOnly && productName && initialTab !== "signin" ? (
                 membersOnlyAlert()
               ) : (
                 <div className={signupOnly ? "grid gap-5" : "grid gap-5 sm:grid-cols-2 sm:gap-0"}>
@@ -1182,9 +1182,9 @@ export function StoreAuthDialog({
                   <form onSubmit={doSignIn} className="space-y-4">
                     {field(
                       "store-auth-login-user",
-                      "Usuário",
+                      "E-mail ou CNPJ",
                       "loginUser",
-                      "E-mail, telefone ou CNPJ",
+                      "Digite seu e-mail ou CNPJ",
                       "text",
                       "text",
                       "username",
@@ -1206,7 +1206,7 @@ export function StoreAuthDialog({
                         onClick={handleEsqueceuSenha}
                         className="text-sm font-medium text-primary underline-offset-4 hover:underline"
                       >
-                        Esqueceu sua senha ou primeiro acesso?
+                        Esqueceu sua senha?
                       </button>
                     </div>
                     {feedbackBox}

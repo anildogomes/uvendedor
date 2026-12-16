@@ -111,6 +111,31 @@ function whatsappLink(
   return `https://wa.me/${numero}?text=${mensagem}`;
 }
 
+/**
+ * Aviso de ACESSO LIBERADO enviado ao WhatsApp do lojista no momento em que
+ * a distribuidora clica em "Autorizar". A mensagem termina com o link da
+ * loja virtual para o lojista já entrar e ver os preços.
+ */
+function whatsappLinkLiberado(
+  telefone: string | null,
+  loja: string,
+  solicitante?: string | null,
+  empresa?: string | null,
+  linkLoja?: string | null,
+): string | null {
+  const digitos = String(telefone ?? "").replace(/\D/g, "");
+  if (!digitos) return null;
+  const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
+  const nomeLoja = loja.trim() || "nossa loja virtual";
+  const nomeSolicitante =
+    String(solicitante ?? "").trim() || String(empresa ?? "").trim() || "lojista";
+  const link = String(linkLoja ?? "").trim();
+  const mensagem = encodeURIComponent(
+    `Olá, ${nomeSolicitante}!\n\nBoas notícias: o seu acesso à loja virtual da "${nomeLoja}" foi liberado!\n\nVocê já pode acessar a loja, ver os preços e fazer seus pedidos pelo link abaixo:\n${link}`,
+  );
+  return `https://wa.me/${numero}?text=${mensagem}`;
+}
+
 function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
   if (!busca) return true;
   const alvo = busca.toLowerCase();
@@ -136,10 +161,13 @@ function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
 export function DistribuidorLojistasTable({
   companyId,
   lojaNome = "",
+  lojaSlug = "",
 }: {
   companyId: string;
   /** Nome da loja virtual escolhida pela distribuidora, usado na mensagem. */
   lojaNome?: string;
+  /** Slug da loja virtual (endereço /store/<slug>), usado no link enviado. */
+  lojaSlug?: string;
 }) {
   const [rows, setRows] = useState<SolicitacaoUnificadaRow[]>([]);
   const [statusFilter, setStatusFilter] = useState<FiltroStatus>("pendente");
@@ -306,7 +334,37 @@ export function DistribuidorLojistasTable({
     return () => clearInterval(timer);
   }, [companyId, load]);
 
-  const decide = async (row: SolicitacaoUnificadaRow, status: SolicitacaoStatus) => {
+  const storeLink = (() => {
+    const slug = String(lojaSlug ?? "").trim();
+    if (!slug) return null;
+    const origem = typeof window !== "undefined" ? window.location.origin : "https://uvendedor.com";
+    return `${origem}/store/${slug}`;
+  })();
+
+  const abrirWhatsapp = (url: string | null, janela?: Window | null) => {
+    if (!url) {
+      if (janela && !janela.closed) janela.close();
+      return;
+    }
+    if (janela && !janela.closed) {
+      janela.location.href = url;
+      return;
+    }
+    const aberta =
+      typeof window !== "undefined" ? window.open(url, "_blank", "noopener,noreferrer") : null;
+    if (!aberta) {
+      toast.success("Acesso liberado! Envie o aviso pelo WhatsApp.", {
+        description: "O navegador bloqueou a abertura automática do WhatsApp.",
+        action: { label: "Abrir WhatsApp", onClick: () => window.open(url, "_blank") },
+      });
+    }
+  };
+
+  const decide = async (
+    row: SolicitacaoUnificadaRow,
+    status: SolicitacaoStatus,
+    opcoes?: { whatsapp?: string | null; janela?: Window | null },
+  ) => {
     setActingId(row.id);
     // 1) Decisão pelo SERVIDOR (grava direto na tabela): é o caminho que
     //    funciona mesmo sem a RPC `loja_decidir_solicitacao` — antes o
@@ -336,6 +394,7 @@ export function DistribuidorLojistasTable({
       });
       setActingId(null);
       if (!result.ok) {
+        if (opcoes?.janela && !opcoes.janela.closed) opcoes.janela.close();
         toast.error(result.mensagem ?? "Não foi possível registrar a decisão.");
         return;
       }
@@ -372,6 +431,13 @@ export function DistribuidorLojistasTable({
     }
 
     const nome = row.nome_loja || row.usuario_nome || "o lojista";
+    // Ao autorizar um pedido pendente, o aviso de acesso liberado vai para o
+    // WhatsApp do lojista solicitante (com o link da loja virtual no final).
+    if (status === "aprovado" && row.status === "pendente") {
+      abrirWhatsapp(opcoes?.whatsapp ?? null, opcoes?.janela ?? null);
+    } else if (opcoes?.janela && !opcoes.janela.closed) {
+      opcoes.janela.close();
+    }
     toast.success(
       status === "aprovado"
         ? `Acesso autorizado para ${nome}.`
@@ -380,6 +446,23 @@ export function DistribuidorLojistasTable({
           : `Pedido recusado para ${nome}.`,
     );
     await load();
+  };
+
+  /**
+   * Botão "Autorizar": libera o acesso na hora e abre o WhatsApp do lojista
+   * com o aviso de acesso liberado + link da loja. A janela é aberta ainda no
+   * clique (antes da chamada ao servidor) para não ser barrada pelo navegador.
+   */
+  const authorize = (row: SolicitacaoUnificadaRow) => {
+    const link = whatsappLinkLiberado(
+      row.telefone,
+      lojaNome,
+      row.usuario_nome || row.nome_loja || row.nome_fantasia,
+      row.razao_social || row.nome_fantasia || row.nome_loja,
+      storeLink,
+    );
+    const janela = link && typeof window !== "undefined" ? window.open("", "_blank") : null;
+    void decide(row, "aprovado", { whatsapp: link, janela });
   };
 
   /**
@@ -588,7 +671,7 @@ export function DistribuidorLojistasTable({
                           type="button"
                           size="sm"
                           disabled={actingId === row.id}
-                          onClick={() => void decide(row, "aprovado")}
+                          onClick={() => authorize(row)}
                         >
                           {actingId === row.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />

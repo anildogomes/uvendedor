@@ -97,26 +97,30 @@ export const getQuoteEditDetails = createServerFn({ method: "POST" })
     }
 
     const productIds = (lines ?? []).map((line) => line.product_id);
-    if (productIds.some((id) => !id)) throw new Error("Há um item sem produto vinculado; o proprietário precisa revisar o orçamento.");
     const { data: products, error: productsError } = await supabaseAdmin.from("products")
-      .select("id,name,sku,price").eq("company_id", quote.company_id).in("id", productIds as string[]);
+      .select("id,name,sku,price").eq("company_id", quote.company_id).in("id", productIds.filter((id): id is string => !!id));
     if (productsError) throw new Error("Não foi possível validar os produtos do orçamento.");
     const catalog = new Map((products ?? []).map((product) => [product.id, product]));
-    const items = (lines ?? []).map((line) => {
-      const product = line.product_id ? catalog.get(line.product_id) : null;
-      if (!product) throw new Error("Um produto do orçamento não está mais disponível no catálogo.");
-      const basePrice = adjustedQuoteUnitPrice(product.price, selectedPriceList);
-      const discountPct = existingDiscountPercent(basePrice, line.price);
-      return {
-        product_id: product.id,
-        product_name: product.name,
-        product_sku: product.sku,
-        quantity: Number(line.quantity),
-        base_price: basePrice,
-        discount_pct: discountPct,
-        price: roundMoney(basePrice * (1 - discountPct / 100)),
-      };
-    });
+    const items = (lines ?? [])
+      .map((line) => {
+        const product = line.product_id ? catalog.get(line.product_id) : null;
+        if (!product) return null;
+        const basePrice = adjustedQuoteUnitPrice(product.price, selectedPriceList);
+        const discountPct = existingDiscountPercent(basePrice, line.price);
+        return {
+          product_id: product.id,
+          product_name: product.name,
+          product_sku: product.sku,
+          quantity: Number(line.quantity),
+          base_price: basePrice,
+          discount_pct: discountPct,
+          price: roundMoney(basePrice * (1 - discountPct / 100)),
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+    if (items.length === 0 && (lines ?? []).length > 0) {
+      throw new Error("Nenhum item do orçamento está disponível no catálogo atual. Remova os itens indisponíveis ou restaure os produtos.");
+    }
 
     let paymentRules = null;
     if (isOwner) {

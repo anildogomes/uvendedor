@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { ChevronsUpDown, RotateCcw } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronDown, ChevronsUpDown, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,6 +19,12 @@ export interface DashboardSearchFilterProps {
   loading?: boolean;
   expanded?: boolean;
   compact?: boolean;
+  /** Visual do gatilho compacto: pílula (padrão) ou item da barra de ferramentas. */
+  triggerVariant?: "pill" | "toolbar";
+  /** Ícone à esquerda do texto no gatilho compacto. */
+  triggerIcon?: ReactNode;
+  /** Oculta o alternador marcas/categorias dentro do seletor (gatilho dedicado). */
+  hideModeToggle?: boolean;
   onModeChange: (mode: SelectionMode) => void;
   onBrandsChange: (brands: string[]) => void;
   onCategoriesChange: (categoryIds: string[]) => void;
@@ -36,6 +42,9 @@ export function DashboardSearchFilter({
   loading = false,
   expanded = false,
   compact = false,
+  triggerVariant = "pill",
+  triggerIcon,
+  hideModeToggle = false,
   onModeChange,
   onBrandsChange,
   onCategoriesChange,
@@ -66,6 +75,7 @@ export function DashboardSearchFilter({
 
   const selector = (
     <div className="min-w-0 space-y-2">
+      {!hideModeToggle && (
       <div className="grid grid-cols-2 rounded-lg border border-black/[0.08] bg-white p-0.5" role="radiogroup" aria-label="Navegar por marcas ou categorias">
         {(["brands", "categories"] as const).map((option) => (
           <button
@@ -91,6 +101,7 @@ export function DashboardSearchFilter({
           </button>
         ))}
       </div>
+      )}
 
       <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
         <div className="max-h-[200px] min-h-0 overflow-y-auto overscroll-contain">
@@ -169,18 +180,31 @@ export function DashboardSearchFilter({
   );
 
   if (compact) {
+    const toolbarTrigger = triggerVariant === "toolbar";
     return (
       <Popover open={open} onOpenChange={setOpen}>
         <div className="flex min-w-0 shrink-0 items-center gap-1">
           <PopoverTrigger asChild>
             <button
               type="button"
-              className="flex h-8 min-w-0 max-w-[9.5rem] items-center justify-center gap-1.5 rounded-full border border-black/10 bg-[#F3F4F6] px-2.5 text-[10px] font-semibold text-[#334155] outline-none transition hover:bg-[#E5E7EB] focus-visible:ring-2 focus-visible:ring-emerald-600/30"
+              className={cn(
+                "flex shrink-0 items-center gap-1.5 outline-none transition focus-visible:ring-2 focus-visible:ring-emerald-600/30",
+                toolbarTrigger
+                  ? "h-8 rounded-lg px-2 text-[12px] font-medium text-[#334155] hover:bg-[#F1F5F9]"
+                  : "h-8 min-w-0 max-w-[9.5rem] justify-center rounded-full border border-black/10 bg-[#F3F4F6] px-2.5 text-[10px] font-semibold text-[#334155] hover:bg-[#E5E7EB]",
+              )}
               aria-label={`Selecionar ${compactLabel}`}
             >
+              {toolbarTrigger && triggerIcon && (
+                <span className="shrink-0 text-[#64748B]" aria-hidden="true">{triggerIcon}</span>
+              )}
               <span className="truncate">{compactLabel}</span>
-              <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {activeCount > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white">{activeCount}</span>}
+              {toolbarTrigger ? (
+                <ChevronDown className="h-3 w-3 shrink-0 text-[#94A3B8]" aria-hidden="true" />
+              ) : (
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              )}
+              {activeCount > 0 && <span className={cn("grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white", toolbarTrigger && "text-[9px]")}>{activeCount}</span>}
             </button>
           </PopoverTrigger>
         </div>

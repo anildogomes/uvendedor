@@ -20,6 +20,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { StoreProduct } from "@/lib/store-pagination";
+import { readStoreMetaCache, writeStoreMetaCache } from "@/lib/store-browser-cache";
 
 export type StoreSection = {
   id: string;
@@ -83,8 +84,28 @@ const CATALOG_MAX_PRODUCTS = 5000;
 /**
  * Carrega apenas os metadados da vitrine (seções, marcas, categorias e
  * marcas ocultas). Nenhum preço é lido aqui.
+ *
+ * No navegador usa cache de localStorage (15 minutos): marcas, categorias e
+ * seções mudam pouco e não precisam ser baixadas de novo a cada visita.
  */
 export async function loadStoreCatalogMeta(
+  client: SupabaseClient<any>,
+  companyId: string,
+): Promise<StoreCatalogMeta> {
+  const cached = readStoreMetaCache<StoreCatalogMeta>(companyId);
+  if (cached && Array.isArray(cached.categories)) return cached;
+
+  const meta = await fetchStoreCatalogMeta(client, companyId);
+
+  // Só guarda quando veio algo útil (evita fixar uma resposta vazia de erro).
+  if (meta.brands.length || meta.categories.length || meta.sections.length) {
+    writeStoreMetaCache(companyId, meta);
+  }
+  return meta;
+}
+
+/** Consulta os metadados da vitrine no banco (sem cache). */
+async function fetchStoreCatalogMeta(
   client: SupabaseClient<any>,
   companyId: string,
 ): Promise<StoreCatalogMeta> {

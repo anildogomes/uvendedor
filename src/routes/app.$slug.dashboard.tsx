@@ -738,6 +738,9 @@ function SearchPage() {
               </div>
             }             tools={
             <>
+              {/* Lista de preços: no mobile/tablet fica dentro do ícone de filtros,
+                  acima do campo Visualização. Aqui só no desktop (>= xl). */}
+              <div className="hidden xl:inline-flex">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button
@@ -784,6 +787,7 @@ function SearchPage() {
                   })}
                 </PopoverContent>
               </Popover>
+              </div>
               <Button
                 type="button"
                 variant="ghost"

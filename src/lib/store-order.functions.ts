@@ -199,11 +199,35 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
           sku: (p.sku as string | null) ?? null,
           price: unitPrice,
           qty: l.qty,
+          unpriced: p.price == null,
         };
       }),
     );
 
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
+
+    // Valor mínimo do pedido conforme a regra padrão da distribuidora
+    // (Financeiro → Regras de Pagamento). Itens sem preço publicado não
+    // permitem aferir o total, então não bloqueiam o envio.
+    let minOrderValue = 0;
+    try {
+      const { data: rules } = await supabaseAdmin
+        .from("payment_rules")
+        .select("min_installment_value")
+        .eq("company_id", company.id)
+        .maybeSingle();
+      minOrderValue = Number(rules?.min_installment_value) || 0;
+    } catch {
+      minOrderValue = 0;
+    }
+    const hasUnpricedLines = lines.some((l) => l.unpriced) && !isApprovedBuyer;
+    if (minOrderValue > 0 && !hasUnpricedLines && total < minOrderValue) {
+      const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+      const missing = minOrderValue - total;
+      throw new Error(
+        `O valor mínimo do pedido é ${brl.format(minOrderValue)}. Faltam ${brl.format(missing)} em produtos para concluir.`,
+      );
+    }
     const notesParts = [
       "Pedido da loja virtual",
       `Cliente: ${data.customer.name}`,

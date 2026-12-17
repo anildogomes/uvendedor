@@ -836,36 +836,6 @@ function OrdersPage() {
           </div>
           <div className="hidden items-center gap-2 lg:flex">
             <Button
-              variant="outline"
-              asChild
-              className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm"
-            >
-              <Link to="/app/$slug/customers" params={{ slug }}>
-                <Users className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">Clientes</span>
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              asChild
-              className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm"
-            >
-              <Link to="/app/$slug/atendimentos" params={{ slug }}>
-                <CalendarClock className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">Agendamentos</span>
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              asChild
-              className="lg:h-11 lg:rounded-full lg:border-black/10 lg:bg-white/80 lg:px-5 lg:shadow-sm"
-            >
-              <Link to="/app/$slug/lixeira" params={{ slug }}>
-                <Trash2 className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">Lixeira</span>
-              </Link>
-            </Button>
-            <Button
               asChild
               className="lg:h-11 lg:rounded-full lg:bg-[#0a84ff] lg:px-6 lg:shadow-[0_8px_20px_rgba(10,132,255,0.35)] lg:hover:bg-[#0071e3]"
             >

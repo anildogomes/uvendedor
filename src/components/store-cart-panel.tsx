@@ -137,10 +137,20 @@ export function StoreCartPanel({
   const installmentValue =
     installmentsNum > 1 && !cart.hasUnpriced && cart.total > 0 ? cart.total / installmentsNum : null;
   const totalTermDays = installmentsNum * intervalNum;
-  const maxIntervalForRules =
+  // Para 2x ou mais o intervalo entre parcelas precisa respeitar duas regras do
+  // CRM: o "Limite máximo de intervalos" e o "Prazo máximo parcelamentos"
+  // dividido pelo número de parcelas. Vale sempre o menor dos dois.
+  const maxIntervalByRule =
+    paymentRules && paymentRules.max_interval_days > 0 ? paymentRules.max_interval_days : null;
+  const maxIntervalByTerm =
     paymentRules && installmentsNum > 1 && paymentRules.max_term_days > 0
       ? Math.max(1, Math.floor(paymentRules.max_term_days / installmentsNum))
       : null;
+  const maxIntervalForRules = (() => {
+    if (installmentsNum <= 1) return null;
+    const limits = [maxIntervalByRule, maxIntervalByTerm].filter((v): v is number => v != null);
+    return limits.length ? Math.min(...limits) : null;
+  })();
 
   // Limites máximos aceitos nos campos, conforme as regras da distribuidora.
   const maxInstallmentsLimit = (() => {
@@ -328,7 +338,8 @@ export function StoreCartPanel({
             {paymentRules &&
               (paymentRules.min_installment_value > 0 ||
                 paymentRules.max_term_days > 0 ||
-                paymentRules.single_payment_max_days > 0) && (
+                paymentRules.single_payment_max_days > 0 ||
+                paymentRules.max_interval_days > 0) && (
                 <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {paymentRules.min_installment_value > 0 && (
                     <li>
@@ -352,6 +363,15 @@ export function StoreCartPanel({
                       <span className="font-medium text-foreground">
                         {paymentRules.max_term_days} dias
                       </span>
+                    </li>
+                  )}
+                  {paymentRules.max_interval_days > 0 && (
+                    <li>
+                      Parcelamento (2x ou mais): intervalo máximo de{" "}
+                      <span className="font-medium text-foreground">
+                        {paymentRules.max_interval_days} dias
+                      </span>{" "}
+                      entre parcelas
                     </li>
                   )}
                 </ul>
@@ -488,8 +508,12 @@ export function StoreCartPanel({
             )}
             {maxIntervalForRules != null && (
               <p className="mt-1 text-[11px] text-muted-foreground">
-                Intervalo máximo de {maxIntervalForRules} dias para {installmentsNum}x (prazo total de{" "}
-                {paymentRules?.max_term_days} dias).
+                Intervalo máximo de {maxIntervalForRules} dias para {installmentsNum}x
+                {maxIntervalByRule != null && maxIntervalByTerm != null
+                  ? ` (limite de intervalos da distribuidora: ${maxIntervalByRule} dias; prazo total de ${paymentRules?.max_term_days} dias).`
+                  : maxIntervalByTerm != null
+                    ? ` (prazo total de ${paymentRules?.max_term_days} dias).`
+                    : " (limite de intervalos da distribuidora)."}
               </p>
             )}
             {installmentsNum === 1 &&

@@ -16,6 +16,11 @@ import {
   Pencil,
   UserX,
   UserCheck,
+  LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ChevronsUpDown,
+  Menu,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/protected-route";
 import { useAuth } from "@/hooks/use-auth";
@@ -31,6 +36,14 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import logoAsset from "@/assets/logo.png.asset.json";
 import AdminStorageMonitor from "@/components/admin-storage-monitor";
 import AdminCompanyUsage from "@/components/admin-company-usage";
 import { useServerFn } from "@tanstack/react-start";
@@ -87,8 +100,47 @@ interface Membership {
   status: string;
 }
 
+const ADMIN_SIDEBAR_KEY = "uvendedor.adminSidebarExpanded";
+
 function AdminPage() {
   const { profile, signOut } = useAuth();
+  const [section, setSection] = useState<"visao-geral" | "revenda">("visao-geral");
+  const [expanded, setExpanded] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarReady, setSidebarReady] = useState(false);
+  const sidebarExpanded = expanded || mobileOpen;
+  const initials = (profile?.name ?? profile?.email ?? "?")
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+  const avatarUrl = profile?.avatar_url ?? null;
+
+  useEffect(() => {
+    setExpanded(window.localStorage.getItem(ADMIN_SIDEBAR_KEY) !== "0");
+    setSidebarReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (sidebarReady) {
+      window.localStorage.setItem(ADMIN_SIDEBAR_KEY, expanded ? "1" : "0");
+    }
+  }, [expanded, sidebarReady]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen]);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
@@ -248,31 +300,137 @@ function AdminPage() {
   };
 
   return (
-    <div className="min-h-screen bg-muted/30">
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Shield className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-[11px] font-medium uppercase tracking-wider text-primary">Admin SaaS</p>
-              <h1 className="text-sm font-semibold leading-tight">Uvendedor — Gestão de Contas</h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="hidden text-xs text-muted-foreground sm:inline">{profile?.email}</span>
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={signOut}>
+    <TooltipProvider>
+    <div className="flex min-h-screen bg-muted/30">
+      {/* Barra lateral — mesmo padrão do CRM das distribuidoras */}
+      <aside
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar py-5 text-sidebar-foreground transition-[width,transform] duration-200 motion-reduce:transition-none md:translate-x-0",
+          expanded ? "w-60" : "w-60 md:w-20",
+          mobileOpen ? "translate-x-0 shadow-xl md:shadow-none" : "-translate-x-full",
+        )}
+        aria-label="Navegação principal"
+      >
+        <div className={cn("flex shrink-0 items-center px-4", sidebarExpanded ? "justify-between" : "justify-center px-0")}>
+          {sidebarExpanded ? (
+            <>
+              <Link to="/admin" className="flex min-w-0 items-center gap-2">
+                <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-lg bg-background p-1 object-contain" />
+                <span className="truncate text-base font-semibold">uVendedor</span>
+              </Link>
+              <Tooltip delayDuration={150}>
+                <TooltipTrigger asChild>
+                  <Button variant="ghost"
+                    onClick={() => { if (mobileOpen) setMobileOpen(false); else setExpanded(false); }}
+                    aria-label="Fechar barra lateral"
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-md p-0 text-sidebar-foreground/85 transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
+                  >
+                    <PanelLeftClose className="h-5 w-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="right">Fechar barra lateral</TooltipContent>
+              </Tooltip>
+            </>
+          ) : (
+            <Tooltip delayDuration={150}>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" onClick={() => setExpanded(true)} aria-label="Abrir barra lateral"
+                  className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-lg p-0 transition hover:bg-sidebar-accent"
+                >
+                  <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 object-contain transition group-hover:opacity-0" />
+                  <PanelLeftOpen className="absolute h-5 w-5 text-sidebar-foreground/85 opacity-0 transition group-hover:opacity-100" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">Abrir barra lateral</TooltipContent>
+            </Tooltip>
+          )}
+        </div>
 
-              <LogOut className="h-4 w-4" /> Sair
-            </Button>
+        <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sidebarExpanded ? "pl-3" : "px-3")}>
+          <AdminNavRow expanded={sidebarExpanded} icon={LayoutDashboard} label="Visão Geral" active={section === "visao-geral"}
+            onSelect={() => { setSection("visao-geral"); setMobileOpen(false); }} />
+          <AdminNavRow expanded={sidebarExpanded} icon={Store} label="Revenda" active={section === "revenda"}
+            onSelect={() => { setSection("revenda"); setMobileOpen(false); }} />
+        </nav>
+
+        <div className={cn("flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-4", sidebarExpanded ? "mx-4" : "mx-3")}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              {sidebarExpanded ? (
+                <Button variant="ghost" className="flex h-auto w-full items-center justify-start gap-2.5 rounded-lg px-0 py-2 text-left transition hover:bg-sidebar-accent">
+                  <Avatar className="h-9 w-9 shrink-0">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS"} />}
+                    <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium leading-tight text-sidebar-foreground">{profile?.name ?? "Gestor do SaaS"}</p>
+                    <p className="truncate text-xs leading-tight text-sidebar-foreground/85">Gestor do SaaS</p>
+                  </div>
+                  <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-sidebar-foreground/85" />
+                </Button>
+              ) : (
+                <Button variant="ghost" aria-label="Conta" className="flex h-auto w-full justify-center px-0 py-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                  <Avatar className="h-9 w-9 shrink-0">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS"} />}
+                    <AvatarFallback className="bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">{initials}</AvatarFallback>
+                  </Avatar>
+                </Button>
+              )}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" sideOffset={8} collisionPadding={8} className="max-h-[80vh] w-[calc(100vw-1rem)] max-w-xs overflow-y-auto sm:w-64">
+              <div className="flex items-center gap-2.5 px-2 py-2">
+                <Avatar className="h-10 w-10 shrink-0">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS"} />}
+                  <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">{initials}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium leading-tight">{profile?.name ?? "Gestor do SaaS"}</p>
+                  <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
+                </div>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Shield className="h-3.5 w-3.5" /> Gestor do SaaS
+              </DropdownMenuLabel>
+              <DropdownMenuItem onClick={signOut}>
+                <LogOut className="mr-2 h-4 w-4" /> Sair
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-30 bg-foreground/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
+      )}
+
+      <div className={cn("flex min-w-0 max-w-full flex-1 flex-col overflow-x-clip transition-[padding] duration-200", expanded ? "md:pl-60" : "md:pl-20")}>
+      <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur md:hidden">
+        <div className="flex items-center gap-3 px-4 py-2.5">
+          <Button variant="ghost" size="sm" className="h-9 w-9 shrink-0 p-0" onClick={() => setMobileOpen(true)} aria-label="Abrir menu">
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="flex min-w-0 items-center gap-2">
+            <img src={logoAsset.url} alt="Uvendedor" className="h-8 w-8 shrink-0 rounded-md bg-background object-contain" />
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium uppercase tracking-wider text-primary">Admin SaaS</p>
+              <h1 className="truncate text-sm font-semibold leading-tight">{section === "revenda" ? "Revenda" : "Visão Geral"}</h1>
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+        {section === "revenda" ? (
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">Revenda</h2>
+            <p className="text-sm text-muted-foreground">Em breve.</p>
+          </div>
+        ) : (
+        <>
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Contas dos clientes</h2>
+          <p className="hidden text-[11px] font-medium uppercase tracking-wider text-primary md:block">Admin SaaS</p>
+          <h2 className="text-2xl font-bold tracking-tight">Visão Geral</h2>
           <p className="text-sm text-muted-foreground">
             Gerencie os clientes que possuem conta no SaaS: dados de acesso, papel, empresa vinculada e status.
           </p>
@@ -570,7 +728,11 @@ function AdminPage() {
             <AdminCompanyUsage />
           </TabsContent>
         </Tabs>
+        </>
+        )}
       </main>
+      </div>
+      </div>
 
       <EditAccountDialog
         account={editing}
@@ -631,7 +793,44 @@ function AdminPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </TooltipProvider>
+  );
+}
+
+function AdminNavRow({
+  icon: Icon, label, active, expanded, onSelect,
+}: {
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  label: string;
+  active?: boolean;
+  expanded: boolean;
+  onSelect: () => void;
+}) {
+  const row = (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex h-11 w-full items-center gap-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring motion-reduce:transition-none",
+        expanded ? "rounded-l-full pl-5 pr-4" : "justify-center rounded-lg",
+        active
+          ? "bg-sidebar-primary text-sidebar-primary-foreground"
+          : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+      )}
+    >
+      <Icon className="size-5 shrink-0" strokeWidth={1.8} />
+      {expanded && <span className="truncate">{label}</span>}
+    </button>
+  );
+
+  if (expanded) return row;
+  return (
+    <Tooltip delayDuration={150}>
+      <TooltipTrigger asChild>{row}</TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

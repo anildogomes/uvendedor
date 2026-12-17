@@ -537,14 +537,19 @@ function SearchPage() {
     setResults(null);
   };
 
-  // Limpa apenas os filtros do painel (lista de preços, estoque, ordenação, marcas e categorias)
+  // "Limpar tudo": zera a busca digitada e todos os filtros escolhidos na barra
+  // de ferramentas (lista de preços, estoque, ordenação, marcas e categorias).
   const resetFilters = () => {
+    setQuery("");
+    setDebounced("");
+    setResults(null);
     setPriceList(null);
     setAvailability("available");
     setSortBy("sku_asc");
     setSelectedBrands([]);
     setSelectedCategoryIds([]);
     setBrand(null);
+    setSearchMode("brands");
     setSearchFilter({ mode: "brands", value: null });
   };
 
@@ -809,7 +814,7 @@ function SearchPage() {
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             resultCount={sortedProducts?.length ?? 0}
-            canReset={Boolean(priceList || availability !== "available" || sortBy !== "sku_asc" || selectedBrands.length > 0 || selectedCategoryIds.length > 0)}
+            canReset={Boolean(query.trim() || priceList || availability !== "available" || sortBy !== "sku_asc" || selectedBrands.length > 0 || selectedCategoryIds.length > 0)}
             searchMode={searchMode}
             categories={categories.data ?? []}
             assignments={categoryAssignments.data ?? []}

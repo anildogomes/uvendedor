@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
+
+import { supabase } from "@/integrations/supabase/client";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,16 +40,53 @@ export function StoreCartPanel({
   const [phone, setPhone] = useState("");
   const [company, setCompany] = useState("");
   const [notes, setNotes] = useState("");
+  // Lojista autenticado na loja (mesmo sem vínculo aprovado): os dados dele já
+  // são conhecidos, então o carrinho pede apenas as observações.
+  const [sessionName, setSessionName] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const readSession = async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const user = data?.session?.user;
+        if (!active) return;
+        if (!user) {
+          setSessionName(null);
+          return;
+        }
+        const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+        const fullName =
+          (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+          (typeof meta.name === "string" && meta.name.trim()) ||
+          (typeof meta.razao_social === "string" && meta.razao_social.trim()) ||
+          (typeof meta.nome_fantasia === "string" && meta.nome_fantasia.trim()) ||
+          (user.email ?? "Cliente");
+        setSessionName(fullName);
+      } catch {
+        if (active) setSessionName(null);
+      }
+    };
+    void readSession();
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") void readSession();
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const isServer = cart.mode === "server";
+  const signedIn = Boolean(sessionName);
   const hasItems = cart.items.length > 0;
   const blocked = cart.items.some((item) => item.unavailable);
 
   const handleCheckout = async () => {
     const result = await cart.checkout({
-      name: isServer ? undefined : name,
-      phone: isServer ? null : phone,
-      company: isServer ? null : company,
+      name: isServer ? undefined : signedIn ? sessionName ?? undefined : name,
+      phone: isServer ? null : signedIn ? null : phone,
+      company: isServer ? null : signedIn ? null : company,
       notes: notes.trim() ? notes.trim() : null,
     });
     if (!result.ok) return;
@@ -165,7 +204,7 @@ export function StoreCartPanel({
             )}
           </div>
 
-          {showCustomerForm && !isServer && (
+          {showCustomerForm && !isServer && !signedIn && (
             <div className="mt-4 space-y-2">
               <div>
                 <Label htmlFor="cart-name">Nome *</Label>

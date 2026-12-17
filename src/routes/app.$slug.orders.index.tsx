@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import {
+  ArrowLeft,
   Check,
   ChevronDown,
   ChevronRight,
@@ -394,14 +395,16 @@ function OrdersPage() {
   const [previewRow, setPreviewRow] = useState<QuoteRow | null>(null);
   const [mobileSalesMenuOpen, setMobileSalesMenuOpen] = useState(false);
   // Em celular/tablet a lista só aparece depois de tocar em "Orçamentos".
-  // Ao voltar da criação de um orçamento, abrimos a lista direto para o novo
-  // orçamento ficar visível (no PC a lista já é exibida sempre).
+  // No PC a página abre no mesmo padrão de acessos em cards das páginas de
+  // Produtos e Financeiro; a lista aparece ao escolher "Orçamentos" ou "Pedidos".
   const [mobileListOpen, setMobileListOpen] = useState(false);
+  const [pcMenu, setPcMenu] = useState(true);
   useEffect(() => {
     try {
       if (sessionStorage.getItem("uv:orders-open-list") === "1") {
         sessionStorage.removeItem("uv:orders-open-list");
         setTab("open");
+        setPcMenu(false);
         setMobileListOpen(true);
       }
     } catch {
@@ -582,6 +585,77 @@ function OrdersPage() {
     setOriginFilter("all");
   };
 
+  // Cards de acesso do PC (mesmo padrão visual de Produtos e Financeiro).
+  const pcCardClass =
+    "group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]";
+  const openSalesList = (t: TabKey) => {
+    setTab(t);
+    setPcMenu(false);
+    setMobileListOpen(true);
+  };
+  const salesMenu: {
+    key: string;
+    icon: typeof Plus;
+    title: string;
+    desc: string;
+    iconCls: string;
+    to?:
+      | "/app/$slug/orders/new"
+      | "/app/$slug/customers"
+      | "/app/$slug/atendimentos"
+      | "/app/$slug/lixeira";
+    onClick?: () => void;
+  }[] = [
+    {
+      key: "new",
+      icon: Plus,
+      title: "Novo orçamento",
+      desc: "Cadastre um orçamento manualmente para um cliente.",
+      iconCls: "bg-[#0a84ff]/12 text-[#0064d8]",
+      to: "/app/$slug/orders/new",
+    },
+    {
+      key: "open",
+      icon: Clock,
+      title: "Orçamentos",
+      desc: "Orçamentos em aberto e pedidos aguardando aprovação.",
+      iconCls: "bg-[#30d158]/14 text-[#16803b]",
+      onClick: () => openSalesList("open"),
+    },
+    {
+      key: "closed",
+      icon: Check,
+      title: "Pedidos",
+      desc: "Pedidos fechados, concluídos ou cancelados.",
+      iconCls: "bg-[#5e5ce6]/14 text-[#4338ca]",
+      onClick: () => openSalesList("closed"),
+    },
+    {
+      key: "customers",
+      icon: Users,
+      title: "Clientes",
+      desc: "Cadastro, histórico e dados dos seus clientes.",
+      iconCls: "bg-[#bf5af2]/14 text-[#8944ab]",
+      to: "/app/$slug/customers",
+    },
+    {
+      key: "schedule",
+      icon: CalendarClock,
+      title: "Agendamentos",
+      desc: "Visitas, retornos e compromissos da equipe.",
+      iconCls: "bg-[#ff9f0a]/14 text-[#b25f00]",
+      to: "/app/$slug/atendimentos",
+    },
+    {
+      key: "trash",
+      icon: Trash2,
+      title: "Lixeira",
+      desc: "Pedidos excluídos que ainda podem ser recuperados.",
+      iconCls: "bg-[#ff453a]/12 text-[#d70015]",
+      to: "/app/$slug/lixeira",
+    },
+  ];
+
   const toggleExpand = (id: string) => setExpanded((e) => ({ ...e, [id]: !e[id] }));
 
   const handleWhatsApp = (r: QuoteRow) => {
@@ -670,12 +744,76 @@ function OrdersPage() {
         </div>
       )}
 
+      {/* PC: menu de acessos em cards no mesmo padrão de Produtos e Financeiro */}
+      <div
+        className={cn(
+          "mx-auto hidden w-full max-w-5xl px-4 pb-10 pt-5 sm:px-6 lg:block",
+          !pcMenu && "lg:hidden",
+        )}
+      >
+        <header className="mb-6 flex items-start gap-3">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-primary/10 text-primary shadow-sm">
+            <ClipboardList className="h-5 w-5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-semibold leading-tight tracking-[-0.02em]">Vendas</h1>
+          </div>
+        </header>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {salesMenu.map((item) => {
+            const inner = (
+              <>
+                <div
+                  className={cn(
+                    "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
+                    item.iconCls,
+                  )}
+                >
+                  <item.icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="font-semibold">{item.title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {item.desc}
+                  </p>
+                </div>
+              </>
+            );
+            return item.to ? (
+              <Link key={item.key} to={item.to} params={{ slug }} className={pcCardClass}>
+                {inner}
+              </Link>
+            ) : (
+              <button
+                key={item.key}
+                type="button"
+                onClick={item.onClick}
+                className={pcCardClass}
+              >
+                {inner}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div
         className={cn(
           "mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-8 lg:max-w-7xl lg:px-10 lg:py-12",
           mobileSalesMenuOpen && "hidden lg:block",
+          pcMenu && "lg:hidden",
         )}
       >
+        {!pcMenu && (
+          <button
+            type="button"
+            onClick={() => setPcMenu(true)}
+            aria-label="Voltar para Vendas"
+            className="mb-4 hidden items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
+          >
+            <ArrowLeft className="h-4 w-4" /> Vendas
+          </button>
+        )}
         {/* Cabeçalho */}
         <header
           className={cn(
@@ -688,8 +826,11 @@ function OrdersPage() {
               <ClipboardList className="h-5 w-5 lg:h-6 lg:w-6" />
             </div>
             <div className="min-w-0">
-              <h1 className="mt-0.5 text-[1.9rem] font-bold leading-tight tracking-[-0.045em] sm:text-3xl lg:text-[36px]">
-                Vendas
+              <h1 className="mt-0.5 text-[1.9rem] font-bold leading-tight tracking-[-0.045em] sm:text-3xl lg:text-[30px] lg:font-semibold lg:tracking-[-0.02em]">
+                <span className="lg:hidden">Vendas</span>
+                <span className="hidden lg:inline">
+                  {tab === "open" ? "Orçamentos" : "Pedidos"}
+                </span>
               </h1>
             </div>
           </div>
@@ -790,7 +931,7 @@ function OrdersPage() {
           />
         </div>
 
-        <div className={cn(!mobileListOpen && "hidden lg:block")}>
+        <div className={cn(!mobileListOpen && "hidden lg:block", pcMenu && "lg:hidden")}>
           <div className="mt-5 flex items-center gap-3 lg:hidden">
             <button
               type="button"

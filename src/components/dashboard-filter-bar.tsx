@@ -1,4 +1,4 @@
-import { ArrowUpDown, Boxes, LayoutGrid, List, Package, RotateCcw, Tag, Warehouse } from "lucide-react";
+import { ArrowUpDown, Boxes, ChartColumnIncreasing, LayoutGrid, List, Package, RotateCcw, Tag } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
 import { SORT_OPTIONS } from "@/components/filter-panel-primitives";
@@ -163,7 +163,7 @@ export function DashboardFilterBar({
             "w-auto shrink-0 justify-start gap-1.5 border-0 bg-transparent p-2 shadow-none focus:ring-0 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:shrink-0 [&>svg]:text-[#94A3B8]",
           )}
         >
-          <Warehouse className={barIconClass} strokeWidth={2} aria-hidden="true" />
+          <ChartColumnIncreasing className={barIconClass} strokeWidth={2} aria-hidden="true" />
           <span className="text-[12px] font-medium text-[#334155]">Estoque</span>
         </SelectTrigger>
         <SelectContent>

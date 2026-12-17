@@ -814,17 +814,19 @@ function OrdersPage() {
               </h1>
             </div>
           </div>
-          <div className="hidden items-center gap-2 lg:flex">
-            <Button
-              asChild
-              className="lg:h-11 lg:rounded-full lg:bg-[#0a84ff] lg:px-6 lg:shadow-[0_8px_20px_rgba(10,132,255,0.35)] lg:hover:bg-[#0071e3]"
-            >
-              <Link to="/app/$slug/orders/new" params={{ slug }}>
-                <Plus className="h-4 w-4 sm:mr-1" />
-                <span className="hidden sm:inline">Novo orçamento</span>
-              </Link>
-            </Button>
-          </div>
+          {tab === "open" && (
+            <div className="hidden items-center gap-2 lg:flex">
+              <Button
+                asChild
+                className="lg:h-11 lg:rounded-full lg:bg-[#0a84ff] lg:px-6 lg:shadow-[0_8px_20px_rgba(10,132,255,0.35)] lg:hover:bg-[#0071e3]"
+              >
+                <Link to="/app/$slug/orders/new" params={{ slug }}>
+                  <Plus className="h-4 w-4 sm:mr-1" />
+                  <span className="hidden sm:inline">Novo orçamento</span>
+                </Link>
+              </Button>
+            </div>
+          )}
         </header>
 
         <SettingsStyleShortcuts

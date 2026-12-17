@@ -546,8 +546,10 @@ function SearchPage() {
     setPriceList(null);
     setAvailability("available");
     setSortBy("sku_asc");
+    setViewMode("grid");
     setSelectedBrands([]);
     setSelectedCategoryIds([]);
+    setSelectedCategoryId(null);
     setBrand(null);
     setSearchMode("brands");
     setSearchFilter({ mode: "brands", value: null });
@@ -814,7 +816,7 @@ function SearchPage() {
             viewMode={viewMode}
             onViewModeChange={setViewMode}
             resultCount={sortedProducts?.length ?? 0}
-            canReset={Boolean(query.trim() || priceList || availability !== "available" || sortBy !== "sku_asc" || selectedBrands.length > 0 || selectedCategoryIds.length > 0)}
+            canReset={Boolean(query.trim() || priceList || availability !== "available" || sortBy !== "sku_asc" || viewMode !== "grid" || selectedBrands.length > 0 || selectedCategoryIds.length > 0)}
             searchMode={searchMode}
             categories={categories.data ?? []}
             assignments={categoryAssignments.data ?? []}

@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { StoreCartApi } from "@/hooks/use-store-cart";
 import { formatBrl } from "@/lib/format";
+import { getStorePaymentRules, type StorePaymentRules } from "@/lib/store-payment-rules.functions";
 
 const BRL = formatBrl;
 
@@ -43,6 +44,22 @@ export function StoreCartPanel({
   // Lojista autenticado na loja (mesmo sem vínculo aprovado): os dados dele já
   // são conhecidos, então o carrinho pede apenas as observações.
   const [sessionName, setSessionName] = useState<string | null>(null);
+  // Condições de pagamento padrão da distribuidora (CRM → Regras de Pagamento).
+  const [paymentRules, setPaymentRules] = useState<StorePaymentRules | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getStorePaymentRules({ data: { slug } })
+      .then((rules) => {
+        if (active) setPaymentRules(rules);
+      })
+      .catch(() => {
+        if (active) setPaymentRules(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
 
   useEffect(() => {
     let active = true;
@@ -203,6 +220,44 @@ export function StoreCartPanel({
               </p>
             )}
           </div>
+
+          {paymentRules &&
+            (paymentRules.min_installment_value > 0 ||
+              paymentRules.max_term_days > 0 ||
+              paymentRules.single_payment_max_days > 0) && (
+              <div className="mt-4 rounded-lg border bg-muted/40 p-3">
+                <p className="text-sm font-semibold">Condições de pagamento</p>
+                <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
+                  {paymentRules.min_installment_value > 0 && (
+                    <li>
+                      Valor mínimo por parcela:{" "}
+                      <span className="font-medium text-foreground">
+                        {BRL(paymentRules.min_installment_value)}
+                      </span>
+                    </li>
+                  )}
+                  {paymentRules.single_payment_max_days > 0 && (
+                    <li>
+                      Pagamento à vista (1x): prazo de até{" "}
+                      <span className="font-medium text-foreground">
+                        {paymentRules.single_payment_max_days} dias
+                      </span>
+                    </li>
+                  )}
+                  {paymentRules.max_term_days > 0 && (
+                    <li>
+                      Parcelamento: prazo total de até{" "}
+                      <span className="font-medium text-foreground">
+                        {paymentRules.max_term_days} dias
+                      </span>
+                    </li>
+                  )}
+                </ul>
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  As condições finais são confirmadas pela distribuidora no pedido.
+                </p>
+              </div>
+            )}
 
           {showCustomerForm && !isServer && !signedIn && (
             <div className="mt-4 space-y-2">

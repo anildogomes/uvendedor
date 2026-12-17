@@ -8,8 +8,10 @@ function createAppQueryClient(): QueryClient {
       queries: {
         // Dados de negócio mudam pouco entre navegações: evita refetch
         // imediato ao voltar para uma tela já visitada.
-        staleTime: 30_000,
-        gcTime: 5 * 60_000,
+        // Listas de produtos e categorias mudam pouco: 5 minutos de cache
+        // evitam refazer a mesma consulta ao trocar de aba ou de tela.
+        staleTime: 5 * 60_000,
+        gcTime: 15 * 60_000,
         retry: 1,
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
@@ -33,7 +35,7 @@ function createAppRouter() {
     // (hover/foco no link), deixando a navegação quase instantânea.
     defaultPreload: "intent",
     defaultPreloadDelay: 80,
-    defaultPreloadStaleTime: 30_000,
+    defaultPreloadStaleTime: 5 * 60_000,
   });
 }
 

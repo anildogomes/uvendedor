@@ -1,7 +1,7 @@
-import { ArrowUpDown, Boxes, LayoutGrid, List, Package, RotateCcw, Tag } from "lucide-react";
+import { ArrowUpDown, Boxes, LayoutGrid, List, Package, PackageCheck, RotateCcw, Tag } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
-import { SegmentedControl, SORT_OPTIONS } from "@/components/filter-panel-primitives";
+import { SORT_OPTIONS } from "@/components/filter-panel-primitives";
 import type { ProductCategory } from "@/lib/product-categories";
 import { cn } from "@/lib/utils";
 
@@ -123,33 +123,54 @@ export function DashboardFilterBar({
 
       <span className={barDividerClass} aria-hidden="true" />
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="whitespace-nowrap text-[12px] font-medium text-[#334155]">Visualização</span>
-        <SegmentedControl
-          ariaLabel="Visualização"
-          value={viewMode}
-          onChange={onViewModeChange}
-          options={[
-            { value: "grid", label: "Grade", icon: <LayoutGrid className="h-3 w-3" strokeWidth={2} aria-hidden="true" /> },
-            { value: "list", label: "Lista", icon: <List className="h-3 w-3" strokeWidth={2} aria-hidden="true" /> },
-          ]}
-        />
-      </div>
+      <Select value={viewMode} onValueChange={(value) => onViewModeChange(value as "grid" | "list")}>
+        <SelectTrigger
+          aria-label={`Visualização (${viewMode === "list" ? "Lista" : "Grade"})`}
+          className={cn(
+            barItemClass,
+            "w-auto shrink-0 justify-start gap-1.5 border-0 bg-transparent p-2 shadow-none focus:ring-0 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:shrink-0 [&>svg]:text-[#94A3B8]",
+          )}
+        >
+          <LayoutGrid className={barIconClass} strokeWidth={2} aria-hidden="true" />
+          <span className="text-[12px] font-medium text-[#334155]">Visualização</span>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="grid">
+            <span className="inline-flex items-center gap-1.5">
+              <LayoutGrid className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={2} aria-hidden="true" />
+              Grade
+            </span>
+          </SelectItem>
+          <SelectItem value="list">
+            <span className="inline-flex items-center gap-1.5">
+              <List className="h-3.5 w-3.5 text-[#64748B]" strokeWidth={2} aria-hidden="true" />
+              Lista
+            </span>
+          </SelectItem>
+        </SelectContent>
+      </Select>
 
       <span className={barDividerClass} aria-hidden="true" />
 
-      <div className="flex shrink-0 items-center gap-1.5">
-        <span className="whitespace-nowrap text-[12px] font-medium text-[#334155]">Estoque</span>
-        <SegmentedControl
-          ariaLabel="Estoque"
-          value={availability}
-          onChange={onAvailabilityChange}
-          options={[
-            { value: "available", label: "Disponível" },
-            { value: "all", label: "Todos" },
-          ]}
-        />
-      </div>
+      <Select
+        value={availability}
+        onValueChange={(value) => onAvailabilityChange(value as "available" | "all")}
+      >
+        <SelectTrigger
+          aria-label={`Estoque (${availability === "available" ? "Disponível" : "Todos"})`}
+          className={cn(
+            barItemClass,
+            "w-auto shrink-0 justify-start gap-1.5 border-0 bg-transparent p-2 shadow-none focus:ring-0 [&>svg]:h-3 [&>svg]:w-3 [&>svg]:shrink-0 [&>svg]:text-[#94A3B8]",
+          )}
+        >
+          <PackageCheck className={barIconClass} strokeWidth={2} aria-hidden="true" />
+          <span className="text-[12px] font-medium text-[#334155]">Estoque</span>
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="available">Disponível</SelectItem>
+          <SelectItem value="all">Todos</SelectItem>
+        </SelectContent>
+      </Select>
 
       <div className="ml-auto flex shrink-0 items-center gap-2 pl-1">
         <span className={barDividerClass} aria-hidden="true" />

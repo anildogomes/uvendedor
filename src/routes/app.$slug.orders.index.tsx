@@ -255,12 +255,6 @@ function SalesSectionMenu({ slug, onOpenList }: { slug: string; onOpenList: () =
 
   const items = [
     {
-      label: "Novo orçamento",
-      icon: Plus,
-      color: "bg-[#0a84ff]/12 text-[#0064d8]",
-      onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }),
-    },
-    {
       label: "Lista de pedidos",
       icon: ClipboardList,
       color: "bg-[#30d158]/14 text-[#16803b]",
@@ -337,12 +331,6 @@ function SettingsStyleShortcuts({
 }) {
   const navigate = useNavigate();
   const rows: ShortcutItem[] = [
-    {
-      label: "Novo orçamento",
-      icon: Plus,
-      color: "bg-[#0a84ff]",
-      onClick: () => navigate({ to: "/app/$slug/orders/new", params: { slug } }),
-    },
     { label: "Orçamentos", icon: Clock, color: "bg-[#30d158]", onClick: () => onOpenTab("open") },
     { label: "Pedidos", icon: Check, color: "bg-[#5e5ce6]", onClick: () => onOpenTab("closed") },
     {
@@ -606,14 +594,6 @@ function OrdersPage() {
       | "/app/$slug/lixeira";
     onClick?: () => void;
   }[] = [
-    {
-      key: "new",
-      icon: Plus,
-      title: "Novo orçamento",
-      desc: "Cadastre um orçamento manualmente para um cliente.",
-      iconCls: "bg-[#0a84ff]/12 text-[#0064d8]",
-      to: "/app/$slug/orders/new",
-    },
     {
       key: "open",
       icon: Clock,

@@ -21,6 +21,43 @@ export type AppNotification = {
 };
 
 const SEEN_KEY = "uvendedor.notificationsSeenAt";
+const DISMISSED_KEY = "uvendedor.notificationsDismissed";
+
+/** Data local (AAAA-MM-DD) para diferenciar aniversários de um mesmo dia. */
+function localDateKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Chave usada para guardar o aviso descartado. Aniversários valem só no dia. */
+function dismissKey(item: AppNotification): string {
+  return item.kind === "aniversario" ? `${item.id}@${localDateKey()}` : item.id;
+}
+
+function readDismissed(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(DISMISSED_KEY);
+    const list = raw ? (JSON.parse(raw) as unknown) : [];
+    if (!Array.isArray(list)) return [];
+    const today = localDateKey();
+    return list
+      .filter((key): key is string => typeof key === "string")
+      // Aniversários de outros dias não precisam continuar guardados.
+      .filter((key) => !key.includes("@") || key.endsWith(`@${today}`));
+  } catch {
+    return [];
+  }
+}
+
+function writeDismissed(keys: string[]) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DISMISSED_KEY, JSON.stringify(keys.slice(-200)));
+  } catch {
+    /* sem armazenamento local: o descarte vale só nesta sessão */
+  }
+}
 
 function isTodayISO(iso: string | null): boolean {
   if (!iso) return false;
@@ -43,6 +80,7 @@ export function useNotifications() {
   const { currentCompanyId } = useAuth();
   const [items, setItems] = useState<AppNotification[]>([]);
   const [seenAt, setSeenAt] = useState<string>(readSeenAt);
+  const [dismissed, setDismissed] = useState<string[]>(readDismissed);
 
   const load = useCallback(async () => {
     if (!currentCompanyId) {
@@ -141,7 +179,9 @@ export function useNotifications() {
     return () => window.clearInterval(timer);
   }, [load]);
 
-  const unread = items.filter((item) => {
+  const visible = items.filter((item) => !dismissed.includes(dismissKey(item)));
+
+  const unread = visible.filter((item) => {
     if (!seenAt) return true;
     return new Date(item.at).getTime() > new Date(seenAt).getTime();
   }).length;
@@ -152,7 +192,30 @@ export function useNotifications() {
     if (typeof window !== "undefined") window.localStorage.setItem(SEEN_KEY, now);
   }, []);
 
-  return { items, unread, markAllRead, reload: load };
+  /** Descarta um aviso (some do painel e do contador de não lidos). */
+  const dismiss = useCallback((id: string) => {
+    setDismissed((prev) => {
+      const current = items.find((item) => item.id === id);
+      const key = current ? dismissKey(current) : id;
+      if (prev.includes(key)) return prev;
+      const next = [...prev, key];
+      writeDismissed(next);
+      return next;
+    });
+  }, [items]);
+
+  /** Apaga todos os avisos visíveis e marca como lidos. */
+  const dismissAll = useCallback(() => {
+    const keys = items.map(dismissKey);
+    setDismissed((prev) => {
+      const next = Array.from(new Set([...prev, ...keys]));
+      writeDismissed(next);
+      return next;
+    });
+    markAllRead();
+  }, [items, markAllRead]);
+
+  return { items: visible, unread, markAllRead, dismiss, dismissAll, reload: load };
 }
 
 /** Bolinha vermelha de não lidos (estilo app da loja). */

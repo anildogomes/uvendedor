@@ -77,8 +77,9 @@ describe("Cenário 5 — validações de documento", () => {
 describe("Cenário 5 — validações de senha", () => {
   it("exige os requisitos mínimos de segurança", () => {
     expect(validateStorePassword("abc")).toBeTruthy();
-    expect(validateStorePassword("12345678")).toBeTruthy();
-    expect(validateStorePassword("abcdefgh")).toBeTruthy();
+    expect(validateStorePassword("12345")).toBeTruthy();
+    expect(validateStorePassword("12345678")).toBeNull();
+    expect(validateStorePassword("abcdefgh")).toBeNull();
     expect(validateStorePassword("abc12345")).toBeNull();
     expect(validatePasswordStrength("abc12345")).toBeNull();
     expect(PASSWORD_REQUIREMENTS).toBeTruthy();

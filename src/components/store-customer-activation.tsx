@@ -205,7 +205,7 @@ export function StoreCustomerActivation({
             id="store-activation-senha"
             type="password"
             autoComplete="new-password"
-            placeholder="Mínimo de 6 caracteres, com letra e número"
+            placeholder="Mínimo de 6 caracteres"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
           />

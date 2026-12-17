@@ -28,6 +28,11 @@ import {
   excluirPedidoAcessoServer,
 } from "@/lib/lojistas-queue.functions";
 import {
+  listarRedefinicoesSenhaServer,
+  gerarLinkNovaSenhaServer,
+  type RedefinicaoSenhaRow,
+} from "@/lib/store-password-reset.functions";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -136,6 +141,47 @@ function whatsappLinkLiberado(
   return `https://wa.me/${numero}?text=${mensagem}`;
 }
 
+/**
+ * WhatsApp de confirmação do pedido de NOVA SENHA: pergunta ao lojista se
+ * ele realmente pediu a redefinição antes de a distribuidora enviar o link.
+ */
+function whatsappLinkConfirmarSenha(
+  telefone: string | null,
+  loja: string,
+  nome?: string | null,
+): string | null {
+  const digitos = String(telefone ?? "").replace(/\D/g, "");
+  if (!digitos) return null;
+  const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
+  const nomeLoja = loja.trim() || "nossa loja virtual";
+  const nomeLojista = String(nome ?? "").trim() || "lojista";
+  const mensagem = encodeURIComponent(
+    `Olá, ${nomeLojista}!\n\nRecebemos um pedido de redefinição de senha de acesso à loja virtual da "${nomeLoja}".\n\nVocê solicitou essa redefinição de senha? Responda esta mensagem para confirmarmos e enviarmos o link de nova senha.`,
+  );
+  return `https://wa.me/${numero}?text=${mensagem}`;
+}
+
+/**
+ * WhatsApp com o LINK DE NOVA SENHA gerado pela distribuidora no botão
+ * "Nova senha" do card de pedido de redefinição.
+ */
+function whatsappLinkNovaSenha(
+  telefone: string | null,
+  loja: string,
+  nome: string | null | undefined,
+  link: string,
+): string | null {
+  const digitos = String(telefone ?? "").replace(/\D/g, "");
+  if (!digitos) return null;
+  const numero = digitos.length <= 11 ? `55${digitos}` : digitos;
+  const nomeLoja = loja.trim() || "nossa loja virtual";
+  const nomeLojista = String(nome ?? "").trim() || "lojista";
+  const mensagem = encodeURIComponent(
+    `Olá, ${nomeLojista}!\n\nAqui está o link para você criar uma nova senha de acesso à loja virtual da "${nomeLoja}":\n${link}\n\nO link é pessoal e tem validade limitada. Se não foi você quem pediu, avise a distribuidora.`,
+  );
+  return `https://wa.me/${numero}?text=${mensagem}`;
+}
+
 function matches(row: SolicitacaoUnificadaRow, busca: string): boolean {
   if (!busca) return true;
   const alvo = busca.toLowerCase();
@@ -176,6 +222,19 @@ export function DistribuidorLojistasTable({
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [actingId, setActingId] = useState<string | null>(null);
+  /** Pedidos de NOVA SENHA vindos de "Esqueceu sua senha?" na loja virtual. */
+  const [redefinicoes, setRedefinicoes] = useState<RedefinicaoSenhaRow[]>([]);
+  const [resetBusyId, setResetBusyId] = useState<string | null>(null);
+
+  const loadRedefinicoes = useCallback(async () => {
+    if (!companyId) return;
+    try {
+      const resposta = await listarRedefinicoesSenhaServer({ data: { companyId } });
+      setRedefinicoes(resposta?.rows ?? []);
+    } catch (e) {
+      console.error("[crm] pedidos de nova senha:", e);
+    }
+  }, [companyId]);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
@@ -297,7 +356,8 @@ export function DistribuidorLojistasTable({
 
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadRedefinicoes();
+  }, [load, loadRedefinicoes]);
 
   // Atualização automática: um pedido novo (loja virtual privada) precisa
   // aparecer na lista sem que o gestor precise recarregar a página.
@@ -499,15 +559,78 @@ export function DistribuidorLojistasTable({
     }
   };
 
+  /**
+   * Botão "Nova senha" do card de pedido de redefinição: gera o link de
+   * redefinição (Supabase Auth recovery) e abre o WhatsApp do lojista com o
+   * link para criar a nova senha.
+   */
+  const gerarNovaSenha = async (row: RedefinicaoSenhaRow) => {
+    setResetBusyId(row.id);
+    const janela =
+      typeof window !== "undefined" && row.telefone ? window.open("", "_blank") : null;
+    try {
+      const origem =
+        typeof window !== "undefined" ? window.location.origin : "https://uvendedor.com";
+      const resposta = await gerarLinkNovaSenhaServer({
+        data: {
+          companyId,
+          id: row.id,
+          origin: origem,
+          slugFallback: lojaSlug || row.slug || null,
+        },
+      });
+      if (!resposta?.ok || !resposta.link) {
+        if (janela && !janela.closed) janela.close();
+        toast.error(resposta?.mensagem ?? "Não foi possível gerar o link de nova senha agora.");
+        return;
+      }
+      const link = whatsappLinkNovaSenha(
+        row.telefone,
+        lojaNome,
+        row.nome || row.identificador,
+        resposta.link,
+      );
+      const nome = row.nome || row.identificador;
+      if (!link) {
+        if (janela && !janela.closed) janela.close();
+        try {
+          await navigator.clipboard?.writeText(resposta.link);
+        } catch {
+          /* sem permissão de área de transferência */
+        }
+        toast.success(`Link de nova senha gerado para ${nome}.`, {
+          description:
+            "Este lojista não tem telefone cadastrado: o link foi copiado, cole no WhatsApp e envie.",
+        });
+      } else {
+        abrirWhatsapp(link, janela);
+        toast.success(`Link de nova senha enviado para ${nome} pelo WhatsApp.`);
+      }
+      await loadRedefinicoes();
+      await load();
+    } catch (e) {
+      console.error("[crm] link de nova senha:", e);
+      if (janela && !janela.closed) janela.close();
+      toast.error("Não foi possível gerar o link de nova senha agora.");
+    } finally {
+      setResetBusyId(null);
+    }
+  };
+
   const counts = useMemo(() => {
-    const base = { pendente: 0, aprovado: 0, bloqueado: 0, all: rows.length };
+    const base = {
+      pendente: redefinicoes.length,
+      aprovado: 0,
+      bloqueado: 0,
+      all: rows.length + redefinicoes.length,
+    };
     for (const row of rows) {
       if (row.status === "pendente") base.pendente += 1;
       else if (row.status === "aprovado") base.aprovado += 1;
       else if (row.status === "bloqueado") base.bloqueado += 1;
     }
     return base;
-  }, [rows]);
+  }, [rows, redefinicoes]);
 
   const visible = useMemo(
     () =>
@@ -517,6 +640,21 @@ export function DistribuidorLojistasTable({
           matches(row, debouncedSearch),
       ),
     [rows, statusFilter, debouncedSearch],
+  );
+
+  /** Pedidos de nova senha aparecem em "Pendentes" (e em "Todos"). */
+  const redefinicoesVisiveis = useMemo(
+    () =>
+      (statusFilter === "pendente" || statusFilter === "all") 
+        ? redefinicoes.filter((row) => {
+            if (!debouncedSearch) return true;
+            const alvo = debouncedSearch.toLowerCase();
+            return [row.nome, row.email, row.cnpj, row.telefone, row.identificador]
+              .filter(Boolean)
+              .some((value) => String(value).toLowerCase().includes(alvo));
+          })
+        : [],
+    [redefinicoes, statusFilter, debouncedSearch],
   );
 
   return (
@@ -587,7 +725,7 @@ export function DistribuidorLojistasTable({
         <div className="flex items-center gap-2 rounded-xl border bg-card p-6 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando lojistas…
         </div>
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 && redefinicoesVisiveis.length === 0 ? (
         <div className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">
           {debouncedSearch
             ? "Nenhum lojista encontrado para esta busca."
@@ -600,7 +738,79 @@ export function DistribuidorLojistasTable({
                   : "Nenhum lojista cadastrado."}
         </div>
       ) : (
-        <ul className="grid gap-3">
+        <>
+          {redefinicoesVisiveis.length > 0 && (
+            <ul className="grid gap-3">
+              {redefinicoesVisiveis.map((row) => {
+                const nome = row.nome || row.identificador || "Lojista";
+                const confirmarLink = whatsappLinkConfirmarSenha(
+                  row.telefone,
+                  lojaNome,
+                  row.nome || row.identificador,
+                );
+                const ocupado = resetBusyId === row.id;
+                return (
+                  <li key={`senha-${row.id}`} className="rounded-xl border bg-card p-4 shadow-sm">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                            <Store className="h-3.5 w-3.5" />
+                          </span>
+                          <p className="truncate font-medium">Nova senha — {nome}</p>
+                          <span className="inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">
+                            Pendente
+                          </span>
+                        </div>
+                        <dl className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-xs text-muted-foreground">
+                          {row.email && <div className="truncate">{row.email}</div>}
+                          {row.telefone && <div>{row.telefone}</div>}
+                          {row.cnpj && <div>CNPJ {row.cnpj}</div>}
+                          <div>Pedido de nova senha em {fmtDateTime(row.criado_em)}</div>
+                        </dl>
+                      </div>
+
+                      <div className="flex shrink-0 flex-wrap gap-1.5">
+                        {confirmarLink ? (
+                          <Button asChild size="sm" variant="outline">
+                            <a
+                              href={confirmarLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Confirmar pedido de nova senha de ${nome} pelo WhatsApp`}
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                              Confirmar pedido
+                            </a>
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={ocupado}
+                          onClick={() => void gerarNovaSenha(row)}
+                          title={
+                            confirmarLink
+                              ? `Enviar link de nova senha para ${nome} pelo WhatsApp`
+                              : `Gerar link de nova senha para ${nome}`
+                          }
+                        >
+                          {ocupado ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4" />
+                          )}
+                          Nova senha
+                        </Button>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {visible.length > 0 && (
+            <ul className="grid gap-3">
           {visible.map((row) => {
             const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
             const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
@@ -764,7 +974,9 @@ export function DistribuidorLojistasTable({
               </li>
             );
           })}
-        </ul>
+            </ul>
+          )}
+        </>
       )}
     </div>
   );

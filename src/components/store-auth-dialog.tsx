@@ -26,6 +26,7 @@ import { submitStoreAccessRequest } from "@/lib/store-access-request";
 import { submitStoreAccessRequestServer } from "@/lib/store-access-request.functions";
 import { lookupStoreCustomerByCnpj } from "@/lib/store-customer-lookup.functions";
 import { signInStoreCustomer } from "@/lib/store-login.functions";
+import { solicitarRedefinicaoSenhaServer } from "@/lib/store-password-reset.functions";
 import { StoreExistingCustomerAlert } from "@/components/store-existing-customer-alert";
 import { StoreCustomerActivation } from "@/components/store-customer-activation";
 import { StoreCommercialRequestForm } from "@/components/store-commercial-request-form";
@@ -131,6 +132,7 @@ export function StoreAuthDialog({
   onOpenChange,
   companyId,
   companyName,
+  slug,
   logoUrl,
   primaryColor,
   initialTab = "signin",
@@ -197,6 +199,9 @@ export function StoreAuthDialog({
    * contorna o bloqueio de "login por e-mail" do Auth.
    */
   const signInServer = useServerFn(signInStoreCustomer);
+  /** Pedido de redefinição de senha ("Esqueceu sua senha?") no servidor. */
+  const solicitarRedefinicao = useServerFn(solicitarRedefinicaoSenhaServer);
+  const [resetBusy, setResetBusy] = useState(false);
   const [form, setForm] = useState({
     razaoSocial: "",
     nomeFantasia: "",
@@ -331,22 +336,81 @@ export function StoreAuthDialog({
   };
 
   /**
-   * Link "Esqueceu sua senha ou primeiro acesso?": nesta etapa o evento
-   * apenas orienta o visitante e leva o foco para o quadro "Ainda não é
-   * nosso cliente?" (onde fica o primeiro acesso). A recuperação de senha
-   * em si entra na próxima etapa.
+   * Link "Esqueceu sua senha?": registra o PEDIDO DE NOVA SENHA para o
+   * lojista identificado no campo de login (e-mail ou CNPJ). O pedido cai
+   * automaticamente na aba "Lojistas" do CRM, em "Pendentes", com os
+   * botões "Confirmar pedido" e "Nova senha" — a distribuidora confirma
+   * pelo WhatsApp se o lojista pediu a redefinição e envia o link.
    */
-  const handleEsqueceuSenha = () => {
-    setSignupStage("cnpj");
-    setFeedback({
-      tipo: "info",
-      texto:
-        "Primeiro acesso? Informe o seu CPF ou CNPJ no quadro abaixo e solicite a análise comercial. Para recuperar uma senha já cadastrada, fale com a distribuidora.",
-    });
-    const campo = document.getElementById("store-auth-cnpj");
-    if (campo) {
-      campo.scrollIntoView({ behavior: "smooth", block: "center" });
-      campo.focus();
+  const handleEsqueceuSenha = async () => {
+    if (resetBusy) return;
+    const usuario = (
+      form.loginUser ||
+      form.email ||
+      cnpjDigits(form.cnpj) ||
+      cnpjDigits(readCnpjSalvo())
+    ).trim();
+    if (!usuario) {
+      setFeedback({
+        tipo: "erro",
+        texto:
+          "Informe o seu e-mail ou CNPJ no campo de login acima para pedir a redefinição da senha.",
+      });
+      const campoLogin = document.getElementById("store-auth-login-user");
+      campoLogin?.focus();
+      return;
+    }
+    setResetBusy(true);
+    setFeedback(null);
+    try {
+      const ehEmail = usuario.includes("@");
+      const digitos = ehEmail ? "" : cnpjDigits(usuario);
+      let email = ehEmail ? usuario : "";
+      let nome: string | null = null;
+      let telefone: string | null = null;
+      if (!ehEmail && digitos.length >= 11) {
+        try {
+          const resultado = await lookupCustomer({ data: { companyId, cnpj: digitos } });
+          if (resultado?.found && resultado.customer) {
+            email = email || resultado.customer.email || "";
+            nome = resultado.customer.nome ?? null;
+            telefone = resultado.customer.telefone ?? null;
+          }
+        } catch {
+          /* segue com o identificador informado */
+        }
+      }
+      const resposta = await solicitarRedefinicao({
+        data: {
+          companyId,
+          identificador: usuario,
+          email: email || null,
+          telefone: telefone || null,
+          nome: nome || null,
+          cnpj: digitos || null,
+          slug: slug || null,
+        },
+      });
+      if (!resposta?.ok) {
+        setFeedback({
+          tipo: "erro",
+          texto: resposta?.mensagem ?? "Não foi possível registrar o pedido de nova senha agora.",
+        });
+        return;
+      }
+      setFeedback({
+        tipo: "info",
+        texto:
+          "Pedido de nova senha enviado! A distribuidora vai confirmar sua solicitação pelo WhatsApp e enviar o link para você criar uma nova senha.",
+      });
+    } catch (e) {
+      console.error("[store] pedido de nova senha:", e);
+      setFeedback({
+        tipo: "erro",
+        texto: "Não foi possível registrar o pedido de nova senha agora. Tente novamente em instantes.",
+      });
+    } finally {
+      setResetBusy(false);
     }
   };
 

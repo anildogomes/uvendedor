@@ -856,31 +856,6 @@ function OrdersPage() {
           }}
         />
 
-        {/* PC: seletor compacto no lugar dos boxes */}
-        <div className="mt-6 hidden w-fit items-center gap-1 rounded-full bg-[#f2f2f7] p-1 lg:mt-8 lg:flex">
-          {(
-            [
-              { k: "open", label: `Orçamentos (${open.length})` },
-              { k: "closed", label: `Pedidos (${closed.length})` },
-            ] as { k: TabKey; label: string }[]
-          ).map((t) => (
-            <button
-              key={t.k}
-              type="button"
-              onClick={() => setTab(t.k)}
-              aria-pressed={tab === t.k}
-              className={cn(
-                "rounded-full px-5 py-2 text-sm font-medium transition-colors",
-                tab === t.k
-                  ? "bg-white text-black shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
         {/* Resumo — cada cartão também funciona como aba (somente celular/tablet) */}
         <div className="hidden">
           <StatCard

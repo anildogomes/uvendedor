@@ -390,9 +390,10 @@ export function DistribuidorLojistasTable({
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       void load();
+      void loadRedefinicoes();
     }, 20000);
     return () => clearInterval(timer);
-  }, [companyId, load]);
+  }, [companyId, load, loadRedefinicoes]);
 
   const storeLink = (() => {
     const slug = String(lojaSlug ?? "").trim();
@@ -617,44 +618,92 @@ export function DistribuidorLojistasTable({
     }
   };
 
-  const counts = useMemo(() => {
-    const base = {
-      pendente: redefinicoes.length,
-      aprovado: 0,
-      bloqueado: 0,
-      all: rows.length + redefinicoes.length,
-    };
+  /**
+   * Liga cada pedido de nova senha ao card do lojista correspondente na fila
+   * (mesmo CNPJ, e-mail ou usuário). Assim o pedido de redefinição aparece
+   * dentro do card do lojista, com o botão "Confirmar pedido" junto das ações
+   * de acesso (ao lado de "Autorizar"), em vez de um card solto.
+   */
+  const redefinicoesPorRowId = useMemo(() => {
+    const mapa = new Map<string, RedefinicaoSenhaRow>();
+    const vinculadas = new Set<string>();
+    const digitos = (v: unknown) => String(v ?? "").replace(/\D/g, "");
     for (const row of rows) {
-      if (row.status === "pendente") base.pendente += 1;
-      else if (row.status === "aprovado") base.aprovado += 1;
-      else if (row.status === "bloqueado") base.bloqueado += 1;
+      const cnpjRow = digitos(row.cnpj);
+      const emailRow = String(row.usuario_email ?? "").trim().toLowerCase();
+      if (!cnpjRow && !emailRow && !row.usuario_id) continue;
+      const achada = redefinicoes.find((red) => {
+        if (vinculadas.has(red.id)) return false;
+        const cnpjRed = digitos(red.cnpj);
+        const emailRed = String(red.email ?? "").trim().toLowerCase();
+        const identRed = String(red.identificador ?? "").trim().toLowerCase();
+        if (cnpjRow && cnpjRed && cnpjRow === cnpjRed) return true;
+        if (emailRow && (emailRed === emailRow || identRed === emailRow)) return true;
+        if (row.usuario_id && red.usuario_id && row.usuario_id === red.usuario_id) return true;
+        return false;
+      });
+      if (achada) {
+        mapa.set(row.id, achada);
+        vinculadas.add(achada.id);
+      }
     }
-    return base;
+    return { mapa, vinculadas };
   }, [rows, redefinicoes]);
+
+  const counts = useMemo(() => {
+    const pendentes = new Set<string>();
+    let aprovado = 0;
+    let bloqueado = 0;
+    for (const row of rows) {
+      if (row.status === "pendente") pendentes.add(`row-${row.id}`);
+      else if (row.status === "aprovado") aprovado += 1;
+      else if (row.status === "bloqueado") bloqueado += 1;
+      // Pedido de nova senha traz o lojista também para "Pendentes".
+      if (row.status !== "pendente" && redefinicoesPorRowId.mapa.has(row.id)) {
+        pendentes.add(`row-${row.id}`);
+      }
+    }
+    let soltas = 0;
+    for (const red of redefinicoes) {
+      if (redefinicoesPorRowId.vinculadas.has(red.id)) continue;
+      soltas += 1;
+      pendentes.add(`reset-${red.id}`);
+    }
+    return {
+      pendente: pendentes.size,
+      aprovado,
+      bloqueado,
+      all: rows.length + soltas,
+    };
+  }, [rows, redefinicoes, redefinicoesPorRowId]);
 
   const visible = useMemo(
     () =>
-      rows.filter(
-        (row) =>
-          (statusFilter === "all" || row.status === statusFilter) &&
-          matches(row, debouncedSearch),
-      ),
-    [rows, statusFilter, debouncedSearch],
+      rows.filter((row) => {
+        const atendeFiltro =
+          statusFilter === "all" ||
+          row.status === statusFilter ||
+          (statusFilter === "pendente" && redefinicoesPorRowId.mapa.has(row.id));
+        return atendeFiltro && matches(row, debouncedSearch);
+      }),
+    [rows, statusFilter, debouncedSearch, redefinicoesPorRowId],
   );
 
-  /** Pedidos de nova senha aparecem em "Pendentes" (e em "Todos"). */
+  /** Pedidos de nova senha sem lojista na fila aparecem em "Pendentes" (e "Todos"). */
   const redefinicoesVisiveis = useMemo(
     () =>
-      (statusFilter === "pendente" || statusFilter === "all") 
-        ? redefinicoes.filter((row) => {
-            if (!debouncedSearch) return true;
-            const alvo = debouncedSearch.toLowerCase();
-            return [row.nome, row.email, row.cnpj, row.telefone, row.identificador]
-              .filter(Boolean)
-              .some((value) => String(value).toLowerCase().includes(alvo));
-          })
+      (statusFilter === "pendente" || statusFilter === "all")
+        ? redefinicoes
+            .filter((row) => !redefinicoesPorRowId.vinculadas.has(row.id))
+            .filter((row) => {
+              if (!debouncedSearch) return true;
+              const alvo = debouncedSearch.toLowerCase();
+              return [row.nome, row.email, row.cnpj, row.telefone, row.identificador]
+                .filter(Boolean)
+                .some((value) => String(value).toLowerCase().includes(alvo));
+            })
         : [],
-    [redefinicoes, statusFilter, debouncedSearch],
+    [redefinicoes, statusFilter, debouncedSearch, redefinicoesPorRowId],
   );
 
   return (
@@ -815,6 +864,14 @@ export function DistribuidorLojistasTable({
             const titulo = row.nome_loja || row.nome_fantasia || row.usuario_nome || "Lojista sem nome";
             const subtitulo = row.razao_social && row.razao_social !== titulo ? row.razao_social : null;
             const contatoNome = row.usuario_nome || titulo;
+            const redefinicao = redefinicoesPorRowId.mapa.get(row.id) ?? null;
+            const linkConfirmarSenha = redefinicao
+              ? whatsappLinkConfirmarSenha(
+                  redefinicao.telefone || row.telefone,
+                  lojaNome,
+                  redefinicao.nome || row.usuario_nome || titulo,
+                )
+              : null;
             const linkWhatsapp = whatsappLink(
               row.telefone,
               lojaNome,
@@ -838,6 +895,11 @@ export function DistribuidorLojistasTable({
                       >
                         {STATUS_LABEL[row.status] ?? SOLICITACAO_STATUS_LABEL[row.status] ?? row.status}
                       </span>
+                      {redefinicao && (
+                        <span className="inline-flex rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700">
+                          Nova senha pendente
+                        </span>
+                      )}
                     </div>
                     {subtitulo && (
                       <p className="truncate text-xs text-muted-foreground">{subtitulo}</p>
@@ -878,6 +940,45 @@ export function DistribuidorLojistasTable({
                         </a>
                       </Button>
                     ) : null}
+                    {/* Pedido de nova senha do lojista: "Confirmar pedido" fica
+                        ao lado de "Autorizar" e pergunta ao lojista, pelo
+                        WhatsApp, se ele realmente pediu a redefinição; "Nova
+                        senha" envia o link para ele criar a nova senha. */}
+                    {redefinicao && (
+                      <>
+                        {linkConfirmarSenha ? (
+                          <Button asChild size="sm" variant="outline">
+                            <a
+                              href={linkConfirmarSenha}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Confirmar pedido de nova senha de ${titulo} pelo WhatsApp`}
+                            >
+                              <MessageCircle className="h-4 w-4" />
+                              Confirmar pedido
+                            </a>
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={resetBusyId === redefinicao.id}
+                          onClick={() => void gerarNovaSenha(redefinicao)}
+                          title={
+                            linkConfirmarSenha
+                              ? `Enviar link de nova senha para ${titulo} pelo WhatsApp`
+                              : `Gerar link de nova senha para ${titulo}`
+                          }
+                        >
+                          {resetBusyId === redefinicao.id ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="h-4 w-4" />
+                          )}
+                          Nova senha
+                        </Button>
+                      </>
+                    )}
                     {row.status === "pendente" ? (
                       <>
                         <Button

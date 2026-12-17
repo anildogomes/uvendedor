@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdminStorageMonitor from "@/components/admin-storage-monitor";
+import AdminCompanyUsage from "@/components/admin-company-usage";
 import { useServerFn } from "@tanstack/react-start";
 import { listSubscribers, updateSubscriber, deleteSubscriber, PLANS } from "@/lib/subscribers.functions";
 import {
@@ -289,6 +290,7 @@ function AdminPage() {
             <TabsTrigger value="contas">Contas</TabsTrigger>
             <TabsTrigger value="assinantes">Empresas assinantes</TabsTrigger>
             <TabsTrigger value="monitoramento">Monitoramento</TabsTrigger>
+            <TabsTrigger value="distribuidoras">Distribuidoras</TabsTrigger>
           </TabsList>
 
           {/* ================= CONTAS ================= */}
@@ -561,6 +563,11 @@ function AdminPage() {
           {/* ================= MONITORAMENTO ================= */}
           <TabsContent value="monitoramento">
             <AdminStorageMonitor />
+          </TabsContent>
+
+          {/* ================= DISTRIBUIDORAS ================= */}
+          <TabsContent value="distribuidoras">
+            <AdminCompanyUsage />
           </TabsContent>
         </Tabs>
       </main>

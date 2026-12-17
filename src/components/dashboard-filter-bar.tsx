@@ -1,4 +1,4 @@
-import { ArrowUpDown, Boxes, ChartColumnIncreasing, LayoutGrid, List, Package, RotateCcw, Tag } from "lucide-react";
+import { ArrowUpDown, ChartColumnIncreasing, LayoutGrid, List, Package, RotateCcw, Tag } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { DashboardSearchFilter } from "@/components/dashboard-search-filter";
 import { SORT_OPTIONS } from "@/components/filter-panel-primitives";
@@ -88,7 +88,7 @@ export function DashboardFilterBar({
       <DashboardSearchFilter
         {...sharedSelectorProps}
         mode="categories"
-        triggerIcon={<Boxes className={barIconClass} strokeWidth={2} />}
+        triggerIcon={<List className={barIconClass} strokeWidth={2} />}
       />
 
       <span className={barDividerClass} aria-hidden="true" />

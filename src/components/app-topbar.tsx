@@ -127,9 +127,6 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           <ExternalLink className="h-4 w-4" /> Abrir link
         </a>
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={(event) => { event.preventDefault(); void shareStore(); }} className="flex items-center gap-2">
-        <Share2 className="h-4 w-4" /> Compartilhar
-      </DropdownMenuItem>
       <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
         <QrCode className="h-4 w-4" /> QR Code
       </DropdownMenuItem>

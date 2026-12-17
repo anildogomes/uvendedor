@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { StoreCartApi } from "@/hooks/use-store-cart";
 import { formatBrl } from "@/lib/format";
-import { validatePayment } from "@/lib/payment-rules";
+import { validatePayment, buildPaymentSchedule, formatDueDate } from "@/lib/payment-rules";
 import { getStorePaymentRules, type StorePaymentRules } from "@/lib/store-payment-rules.functions";
 
 const BRL = formatBrl;
@@ -449,6 +449,40 @@ export function StoreCartPanel({
                 )}
               </p>
             )}
+
+            {(() => {
+              if (cart.hasUnpriced || cart.total <= 0 || paymentError) return null;
+              const schedule = buildPaymentSchedule(cart.total, installmentsNum, intervalNum);
+              if (!schedule.length) return null;
+              return (
+                <div className="mt-3">
+                  <p className="text-xs font-semibold text-foreground">Vencimentos previstos</p>
+                  <ul className="mt-1 space-y-1">
+                    {schedule.map((entry) => (
+                      <li
+                        key={entry.index}
+                        className="flex items-center justify-between gap-2 rounded border bg-background px-2 py-1 text-xs"
+                      >
+                        <span className="text-muted-foreground">
+                          {installmentsNum > 1
+                            ? `${entry.index}ª parcela`
+                            : "Parcela única"}{" "}
+                          · venc. {" "}
+                          <span className="font-medium text-foreground">
+                            {formatDueDate(entry.dueDate)}
+                          </span>
+                        </span>
+                        <span className="font-medium text-foreground">{BRL(entry.value)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    Datas e valores estimados a partir do total do carrinho; a distribuidora confirma
+                    no pedido.
+                  </p>
+                </div>
+              );
+            })()}
 
             {maxInstallments != null && paymentRules && (
               <p className="mt-1 text-[11px] text-muted-foreground">

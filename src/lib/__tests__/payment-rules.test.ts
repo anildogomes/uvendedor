@@ -1,6 +1,6 @@
 // Testes das regras de pagamento.
 import { describe, expect, it } from "vitest";
-import { validatePayment } from "../payment-rules";
+import { validatePayment, buildPaymentSchedule } from "../payment-rules";
 
 const rules = { min_installment_value: 100, max_term_days: 90, single_payment_max_days: 30 };
 
@@ -43,5 +43,38 @@ describe("regras de pagamento", () => {
     const result = validatePayment(rules, { total: 500, installments: 20, interval_days: 15 });
     expect(result).toBeTruthy();
     expect(result).toMatch(/Máximo de 5x/);
+  });
+});
+
+describe("quadro de vencimentos", () => {
+  const base = new Date(2026, 0, 10); // 10/01/2026
+
+  it("gera as parcelas com vencimentos a cada intervalo de dias", () => {
+    const schedule = buildPaymentSchedule(600, 3, 30, base);
+    expect(schedule).toHaveLength(3);
+    expect(schedule.map((e) => e.value)).toEqual([200, 200, 200]);
+    expect(schedule[0].dueDate.getDate()).toBe(9); // 10/01 + 30 dias = 09/02
+    expect(schedule[0].dueDate.getMonth()).toBe(1);
+    expect(schedule[2].dueDate.getDate()).toBe(10); // 10/04
+    expect(schedule[2].dueDate.getMonth()).toBe(3);
+  });
+
+  it("coloca a sobra de centavos na última parcela", () => {
+    const schedule = buildPaymentSchedule(100, 3, 30, base);
+    expect(schedule.map((e) => e.value)).toEqual([33.33, 33.33, 33.34]);
+    const sum = schedule.reduce((acc, e) => acc + e.value, 0);
+    expect(Number(sum.toFixed(2))).toBe(100);
+  });
+
+  it("para 1x usa o intervalo como prazo de vencimento", () => {
+    const schedule = buildPaymentSchedule(250, 1, 15, base);
+    expect(schedule).toHaveLength(1);
+    expect(schedule[0].value).toBe(250);
+    expect(schedule[0].dueDate.getDate()).toBe(25);
+    expect(schedule[0].dueDate.getMonth()).toBe(0);
+  });
+
+  it("não gera quadro sem total", () => {
+    expect(buildPaymentSchedule(0, 3, 30, base)).toEqual([]);
   });
 });

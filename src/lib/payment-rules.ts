@@ -38,6 +38,53 @@ export function validatePayment(rules: PaymentRulesRow | null, input: PaymentInp
   return null;
 }
 
+export interface PaymentScheduleEntry {
+  /** Número da parcela (1 = primeira). */
+  index: number;
+  /** Data de vencimento (somente dia, no fuso local de quem visualiza). */
+  dueDate: Date;
+  /** Valor da parcela em reais. */
+  value: number;
+}
+
+/**
+ * Monta o quadro de vencimentos previstos para o pedido: a 1ª parcela vence
+ * depois de `intervalDays` dias e as demais a cada `intervalDays` dias
+ * (para 1x, `intervalDays` é o prazo de vencimento). O arredondamento de
+ * centavos fica na última parcela, para a soma fechar exatamente no total.
+ */
+export function buildPaymentSchedule(
+  total: number,
+  installments: number,
+  intervalDays: number,
+  base: Date = new Date(),
+): PaymentScheduleEntry[] {
+  const count = Math.max(1, Math.floor(Number(installments) || 1));
+  const interval = Math.max(0, Math.floor(Number(intervalDays) || 0));
+  const totalCents = Math.round((Number(total) || 0) * 100);
+  if (totalCents <= 0) return [];
+
+  const baseCents = Math.floor(totalCents / count);
+  const start = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+  const entries: PaymentScheduleEntry[] = [];
+  let accumulated = 0;
+  for (let i = 1; i <= count; i++) {
+    const dueDate = new Date(start);
+    dueDate.setDate(dueDate.getDate() + interval * i);
+    const cents = i === count ? totalCents - accumulated : baseCents;
+    accumulated += cents;
+    entries.push({ index: i, dueDate, value: cents / 100 });
+  }
+  return entries;
+}
+
+/** Data de vencimento no formato dd/mm/aaaa. */
+export function formatDueDate(date: Date): string {
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(
+    date,
+  );
+}
+
 /**
  * Texto legível das condições de pagamento pretendidas pelo lojista,
  * anexado às observações do pedido para a distribuidora conferir.

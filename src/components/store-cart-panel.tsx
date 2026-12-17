@@ -500,39 +500,11 @@ export function StoreCartPanel({
               );
             })()}
 
-            {maxInstallments != null && paymentRules && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Máximo de {maxInstallments}x para este pedido (valor mínimo por parcela de{" "}
-                {BRL(paymentRules.min_installment_value)}).
-              </p>
-            )}
-            {maxIntervalForRules != null && (
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Intervalo máximo de {maxIntervalForRules} dias para {installmentsNum}x
-                {maxIntervalByRule != null && maxIntervalByTerm != null
-                  ? ` (limite de intervalos da distribuidora: ${maxIntervalByRule} dias; prazo total de ${paymentRules?.max_term_days} dias).`
-                  : maxIntervalByTerm != null
-                    ? ` (prazo total de ${paymentRules?.max_term_days} dias).`
-                    : " (limite de intervalos da distribuidora)."}
-              </p>
-            )}
-            {installmentsNum === 1 &&
-              paymentRules &&
-              paymentRules.single_payment_max_days > 0 && (
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  Para pagamento único (1x), o vencimento é de até {" "}
-                  {paymentRules.single_payment_max_days} dias.
-                </p>
-              )}
-
             {paymentError && (
               <p className="mt-2 text-xs font-medium text-destructive" role="alert">
                 {paymentError}
               </p>
             )}
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              As condições finais são confirmadas pela distribuidora no pedido.
-            </p>
           </div>
 
           {showCustomerForm && !isServer && !signedIn && (

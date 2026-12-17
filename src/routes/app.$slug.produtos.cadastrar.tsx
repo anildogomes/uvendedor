@@ -418,9 +418,7 @@ const TARGET_FIELDS: TargetField[] = [
   { key: "sku", label: "SKU *", required: true },
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
-  { key: "internal_code", label: "Outro código interno" },
   { key: "stock", label: "Estoque" },
-  { key: "cost_price", label: "Valor de compra" },
 ];
 
 function guessMap(headers: string[]): Record<TargetKey, string> {
@@ -500,8 +498,8 @@ function Stepper({ current }: { current: 1 | 2 | 3 | 4 }) {
 }
 
 function downloadTemplate() {
-  const headers = ["nome", "sku", "preco", "custo", "marca", "categoria", "estoque", "descricao", "imagem"];
-  const sample = ["Camiseta Básica", "SKU-001", "49,90", "30,00", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
+  const headers = ["nome", "sku", "preco", "marca", "categoria", "estoque", "descricao", "imagem"];
+  const sample = ["Camiseta Básica", "SKU-001", "49,90", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
   const csv = headers.join(",") + "\n" + sample.join(",") + "\n";
   const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

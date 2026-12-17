@@ -128,7 +128,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
         </a>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setQrOpen(true); }} className="flex items-center gap-2">
-        <QrCode className="h-4 w-4" /> QR Code
+        <Share2 className="h-4 w-4" /> Compartilhar
       </DropdownMenuItem>
       <DropdownMenuItem asChild>
         <Link to="/app/$slug/storefront" params={{ slug }} className="flex items-center gap-2">

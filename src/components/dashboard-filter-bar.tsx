@@ -42,6 +42,8 @@ const barItemClass =
 /**
  * Barra horizontal de ferramentas do dashboard.
  * Reúne categorias, marcas, ordenação, visualização, estoque, contador de
+ * (barra de ferramentas usada apenas no desktop; no mobile/tablet os mesmos
+ * filtros ficam no ícone de filtro dentro da barra de busca)
  * resultados e o botão "Limpar tudo" numa única linha compacta abaixo da busca.
  */
 export function DashboardFilterBar({

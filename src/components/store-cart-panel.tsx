@@ -142,6 +142,39 @@ export function StoreCartPanel({
       ? Math.max(1, Math.floor(paymentRules.max_term_days / installmentsNum))
       : null;
 
+  // Limites máximos aceitos nos campos, conforme as regras da distribuidora.
+  const maxInstallmentsLimit = (() => {
+    const limits: number[] = [];
+    if (maxInstallments != null) limits.push(maxInstallments);
+    if (paymentRules && paymentRules.max_term_days > 0) limits.push(paymentRules.max_term_days);
+    return limits.length ? Math.max(1, Math.min(...limits)) : null;
+  })();
+  const maxIntervalLimit = (() => {
+    if (!paymentRules) return null;
+    if (installmentsNum <= 1) {
+      return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : null;
+    }
+    return maxIntervalForRules;
+  })();
+
+  // Ajusta os valores já digitados quando o limite diminui (mudança do total,
+  // do nº de parcelas ou das regras carregadas).
+  useEffect(() => {
+    if (maxInstallmentsLimit == null || !Number.isFinite(rawInstallments)) return;
+    if (rawInstallments > maxInstallmentsLimit) {
+      setInstallmentsInput(String(maxInstallmentsLimit));
+    } else if (rawInstallments < 1 && installmentsInput.trim() !== "") {
+      setInstallmentsInput("1");
+    }
+  }, [maxInstallmentsLimit, rawInstallments, installmentsInput]);
+
+  useEffect(() => {
+    if (maxIntervalLimit == null || !Number.isFinite(rawInterval)) return;
+    if (rawInterval > maxIntervalLimit) {
+      setIntervalInput(String(maxIntervalLimit));
+    }
+  }, [maxIntervalLimit, rawInterval]);
+
   useEffect(() => {
     if (!belowMinimum) setMinAlert(false);
   }, [belowMinimum]);
@@ -329,31 +362,73 @@ export function StoreCartPanel({
                 <Label htmlFor="cart-installments" className="text-xs">
                   Parcelas desejadas
                 </Label>
-                <Input
-                  id="cart-installments"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  step={1}
-                  value={installmentsInput}
-                  disabled={cart.busy}
-                  onChange={(e) => setInstallmentsInput(e.target.value)}
-                />
+                <div className="relative">
+                  <Input
+                    id="cart-installments"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={maxInstallmentsLimit ?? undefined}
+                    step={1}
+                    placeholder="1"
+                    value={installmentsInput}
+                    disabled={cart.busy}
+                    className={maxInstallmentsLimit != null ? "pr-16" : undefined}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v.trim() === "") {
+                        setInstallmentsInput("");
+                        return;
+                      }
+                      const n = Number(v);
+                      if (!Number.isFinite(n)) return;
+                      let next = Math.max(1, Math.floor(n));
+                      if (maxInstallmentsLimit != null) next = Math.min(next, maxInstallmentsLimit);
+                      setInstallmentsInput(String(next));
+                    }}
+                  />
+                  {maxInstallmentsLimit != null && (
+                    <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[11px] text-muted-foreground">
+                      máx. {maxInstallmentsLimit}
+                    </span>
+                  )}
+                </div>
               </div>
               <div>
                 <Label htmlFor="cart-interval" className="text-xs">
                   {installmentsNum > 1 ? "Intervalo entre parcelas (dias)" : "Vencimento (dias)"}
                 </Label>
-                <Input
-                  id="cart-interval"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  step={1}
-                  value={intervalInput}
-                  disabled={cart.busy}
-                  onChange={(e) => setIntervalInput(e.target.value)}
-                />
+                <div className="relative">
+                  <Input
+                    id="cart-interval"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={maxIntervalLimit ?? undefined}
+                    step={1}
+                    placeholder={installmentsNum > 1 ? "30" : "0"}
+                    value={intervalInput}
+                    disabled={cart.busy}
+                    className={maxIntervalLimit != null ? "pr-16" : undefined}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v.trim() === "") {
+                        setIntervalInput("");
+                        return;
+                      }
+                      const n = Number(v);
+                      if (!Number.isFinite(n)) return;
+                      let next = Math.max(0, Math.floor(n));
+                      if (maxIntervalLimit != null) next = Math.min(next, maxIntervalLimit);
+                      setIntervalInput(String(next));
+                    }}
+                  />
+                  {maxIntervalLimit != null && (
+                    <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[11px] text-muted-foreground">
+                      máx. {maxIntervalLimit}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

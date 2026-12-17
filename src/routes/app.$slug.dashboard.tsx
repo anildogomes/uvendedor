@@ -725,12 +725,6 @@ function SearchPage() {
         <main className="min-w-0">
           <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
             <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-            <details className="mt-4 rounded-2xl border border-border/60 bg-card/70 p-3">
-              <summary className="cursor-pointer text-sm font-semibold text-foreground">
-                Miniaturas das imagens (economia de dados)
-              </summary>
-              <ThumbnailManager companyId={currentCompanyId ?? null} />
-            </details>
             <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
           </div>
           <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">

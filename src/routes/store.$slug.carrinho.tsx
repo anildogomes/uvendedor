@@ -167,21 +167,26 @@ function StoreCartPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-10">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Meu carrinho</h2>
-          {cart.count > 0 && (
-            <span className="rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">
-              {cart.count} {cart.count === 1 ? "item" : "itens"}
-            </span>
-          )}
-        </div>
+      {/* No computador o carrinho fica num painel estreito, encostado à
+          direita — como uma gaveta lateral — em vez de ocupar a tela inteira.
+          No celular continua ocupando a largura toda, do jeito de sempre. */}
+      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-10 lg:mx-0 lg:ml-auto lg:max-w-[26rem] lg:px-0 lg:py-8 lg:pr-6">
+        <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">Meu carrinho</h2>
+            {cart.count > 0 && (
+              <span className="rounded-full bg-muted px-3 py-1 text-sm text-muted-foreground">
+                {cart.count} {cart.count === 1 ? "item" : "itens"}
+              </span>
+            )}
+          </div>
 
-        <StoreCartPanel
-          cart={cart}
-          slug={company.slug}
-          onCheckouted={(result) => setConfirmation({ open: true, number: result.number ?? null })}
-        />
+          <StoreCartPanel
+            cart={cart}
+            slug={company.slug}
+            onCheckouted={(result) => setConfirmation({ open: true, number: result.number ?? null })}
+          />
+        </div>
       </main>
 
       <AlertDialog

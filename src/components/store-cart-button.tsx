@@ -40,7 +40,7 @@ export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: Stor
           )}
         </button>
       </SheetTrigger>
-      <SheetContent className="flex w-full flex-col gap-4 sm:max-w-md">
+      <SheetContent className="flex w-full flex-col gap-4 sm:w-[min(26rem,100vw)] sm:max-w-[26rem]">
         <SheetHeader>
           <SheetTitle>Seu carrinho</SheetTitle>
         </SheetHeader>

@@ -1,10 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import {
-  maskDocumentoParcial,
-  validateStorePassword,
-} from "@/lib/store-customer-activation.rules";
-import { AlertCircle, CheckCircle2, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { validateStorePassword } from "@/lib/store-customer-activation.rules";
+import { AlertCircle, CheckCircle2, Loader2, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,8 +64,6 @@ export function StoreCustomerActivation({
   const [mensagem, setMensagem] = useState<{ tipo: "erro" | "ok"; texto: string } | null>(null);
   /** Conta já ativada nesta tela: impede criar uma segunda conta/senha. */
   const [concluido, setConcluido] = useState(false);
-
-  const documentoMascarado = maskDocumentoParcial(cnpj);
 
   /** Mensagem de retorno: pedido recebido, aguardar aprovação e WhatsApp. */
   const mensagemAguardandoAprovacao = (whatsapp?: string | null) =>
@@ -170,22 +165,7 @@ export function StoreCustomerActivation({
 
   return (
     <div className="space-y-4 rounded-xl border border-border bg-muted/30 p-4">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-primary" aria-hidden />
-          <p className="text-sm font-semibold text-foreground">Ative seu acesso</p>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Você já é cliente da {companyName}. Confira os seus dados abaixo — se quiser, corrija o
-          que precisar — e crie a senha para acessar a nossa loja virtual.
-        </p>
-      </div>
-
       <form onSubmit={handleCriarSenha} className="space-y-3">
-        <div className="space-y-1 rounded-lg border border-border bg-background px-3 py-2 text-xs text-muted-foreground">
-          Documento do cadastro: <span className="text-foreground">{documentoMascarado}</span>
-        </div>
-
         <div className="space-y-1.5">
           <Label htmlFor="store-activation-nome">Nome / Razão social</Label>
           <Input
@@ -263,10 +243,6 @@ export function StoreCustomerActivation({
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Lock className="h-4 w-4" aria-hidden />}
           {busy ? "Salvando…" : "Criar senha e acessar"}
         </Button>
-        <p className="text-xs text-muted-foreground">
-          Os dados informados atualizam o seu cadastro já existente na {companyName}. Sua conta de
-          acesso é única — nada é duplicado.
-        </p>
       </form>
 
       <button

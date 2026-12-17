@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Loader2, Minus, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 
@@ -10,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { StoreCartApi } from "@/hooks/use-store-cart";
 import { formatBrl } from "@/lib/format";
+import { validatePayment } from "@/lib/payment-rules";
 import { getStorePaymentRules, type StorePaymentRules } from "@/lib/store-payment-rules.functions";
 
 const BRL = formatBrl;
@@ -46,6 +48,10 @@ export function StoreCartPanel({
   const [sessionName, setSessionName] = useState<string | null>(null);
   // Condições de pagamento padrão da distribuidora (CRM → Regras de Pagamento).
   const [paymentRules, setPaymentRules] = useState<StorePaymentRules | null>(null);
+  // Condições pretendidas pelo lojista: nº de parcelas e intervalo entre elas (dias).
+  const [installmentsInput, setInstallmentsInput] = useState("1");
+  const [intervalInput, setIntervalInput] = useState("30");
+  const [minAlert, setMinAlert] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -106,12 +112,59 @@ export function StoreCartPanel({
       : 0;
   const belowMinimum = shortfall > 0;
 
+  const rawInstallments = Number(installmentsInput);
+  const rawInterval = Number(intervalInput);
+  const installmentsNum =
+    Number.isFinite(rawInstallments) && rawInstallments >= 1 ? Math.floor(rawInstallments) : 1;
+  const intervalNum = Number.isFinite(rawInterval) && rawInterval >= 0 ? Math.floor(rawInterval) : 0;
+  const maxInstallments =
+    paymentRules && paymentRules.min_installment_value > 0 && cart.total > 0
+      ? Math.max(1, Math.floor(cart.total / paymentRules.min_installment_value))
+      : null;
+  // Convenção do CRM: para 1x o intervalo é o prazo de vencimento (regra
+  // "Pagamento 1x"); para Nx é o intervalo entre parcelas (regra "Prazo máximo
+  // parcelamentos"). A mesma validação usada no CRM é aplicada aqui.
+  const paymentError = (() => {
+    if (!Number.isFinite(rawInstallments) || rawInstallments < 1) return "Informe pelo menos 1 parcela.";
+    if (!Number.isFinite(rawInterval) || rawInterval < 0) return "Informe o intervalo em dias (0 ou mais).";
+    if (!paymentRules) return null;
+    return validatePayment(paymentRules, {
+      total: cart.hasUnpriced ? 0 : cart.total,
+      installments: installmentsNum,
+      interval_days: intervalNum,
+    });
+  })();
+  const installmentValue =
+    installmentsNum > 1 && !cart.hasUnpriced && cart.total > 0 ? cart.total / installmentsNum : null;
+  const totalTermDays = installmentsNum * intervalNum;
+  const maxIntervalForRules =
+    paymentRules && installmentsNum > 1 && paymentRules.max_term_days > 0
+      ? Math.max(1, Math.floor(paymentRules.max_term_days / installmentsNum))
+      : null;
+
+  useEffect(() => {
+    if (!belowMinimum) setMinAlert(false);
+  }, [belowMinimum]);
+
   const handleCheckout = async () => {
+    if (belowMinimum) {
+      setMinAlert(true);
+      toast.error(
+        `Faltam ${BRL(shortfall)} para atingir o valor mínimo do pedido (${BRL(minOrderValue)}).`,
+      );
+      return;
+    }
+    if (paymentError) {
+      toast.error(paymentError);
+      return;
+    }
     const result = await cart.checkout({
       name: isServer ? undefined : signedIn ? sessionName ?? undefined : name,
       phone: isServer ? null : signedIn ? null : phone,
       company: isServer ? null : signedIn ? null : company,
       notes: notes.trim() ? notes.trim() : null,
+      installments: installmentsNum,
+      interval_days: intervalNum,
     });
     if (!result.ok) return;
     setName("");
@@ -237,12 +290,12 @@ export function StoreCartPanel({
             )}
           </div>
 
-          {paymentRules &&
-            (paymentRules.min_installment_value > 0 ||
-              paymentRules.max_term_days > 0 ||
-              paymentRules.single_payment_max_days > 0) && (
-              <div className="mt-4 rounded-lg border bg-muted/40 p-3">
-                <p className="text-sm font-semibold">Condições de pagamento</p>
+          <div className="mt-4 rounded-lg border bg-muted/40 p-3">
+            <p className="text-sm font-semibold">Condições de pagamento</p>
+            {paymentRules &&
+              (paymentRules.min_installment_value > 0 ||
+                paymentRules.max_term_days > 0 ||
+                paymentRules.single_payment_max_days > 0) && (
                 <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
                   {paymentRules.min_installment_value > 0 && (
                     <li>
@@ -269,11 +322,89 @@ export function StoreCartPanel({
                     </li>
                   )}
                 </ul>
-                <p className="mt-2 text-[11px] text-muted-foreground">
-                  As condições finais são confirmadas pela distribuidora no pedido.
-                </p>
+              )}
+
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <div>
+                <Label htmlFor="cart-installments" className="text-xs">
+                  Parcelas desejadas
+                </Label>
+                <Input
+                  id="cart-installments"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  value={installmentsInput}
+                  disabled={cart.busy}
+                  onChange={(e) => setInstallmentsInput(e.target.value)}
+                />
               </div>
+              <div>
+                <Label htmlFor="cart-interval" className="text-xs">
+                  {installmentsNum > 1 ? "Intervalo entre parcelas (dias)" : "Vencimento (dias)"}
+                </Label>
+                <Input
+                  id="cart-interval"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  step={1}
+                  value={intervalInput}
+                  disabled={cart.busy}
+                  onChange={(e) => setIntervalInput(e.target.value)}
+                />
+              </div>
+            </div>
+
+            {(installmentValue != null || installmentsNum > 1) && !cart.hasUnpriced && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                {installmentsNum > 1 ? (
+                  <>
+                    <span className="font-medium text-foreground">{installmentsNum}x</span>
+                    {installmentValue != null && (
+                      <>
+                        {" "}de <span className="font-medium text-foreground">{BRL(installmentValue)}</span>
+                      </>
+                    )}{" "}
+                    a cada {intervalNum} dias (prazo total de {totalTermDays} dias).
+                  </>
+                ) : (
+                  <>Pagamento único com vencimento em {intervalNum} dias.</>
+                )}
+              </p>
             )}
+
+            {maxInstallments != null && paymentRules && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Máximo de {maxInstallments}x para este pedido (valor mínimo por parcela de{" "}
+                {BRL(paymentRules.min_installment_value)}).
+              </p>
+            )}
+            {maxIntervalForRules != null && (
+              <p className="mt-1 text-[11px] text-muted-foreground">
+                Intervalo máximo de {maxIntervalForRules} dias para {installmentsNum}x (prazo total de{" "}
+                {paymentRules?.max_term_days} dias).
+              </p>
+            )}
+            {installmentsNum === 1 &&
+              paymentRules &&
+              paymentRules.single_payment_max_days > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Para pagamento único (1x), o vencimento é de até {" "}
+                  {paymentRules.single_payment_max_days} dias.
+                </p>
+              )}
+
+            {paymentError && (
+              <p className="mt-2 text-xs font-medium text-destructive" role="alert">
+                {paymentError}
+              </p>
+            )}
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              As condições finais são confirmadas pela distribuidora no pedido.
+            </p>
+          </div>
 
           {showCustomerForm && !isServer && !signedIn && (
             <div className="mt-4 space-y-2">
@@ -323,12 +454,21 @@ export function StoreCartPanel({
           <Button
             className="mt-4 w-full"
             onClick={() => void handleCheckout()}
-            disabled={cart.busy || blocked || belowMinimum}
+            disabled={cart.busy || blocked}
           >
             {cart.busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {isServer ? "Finalizar pedido" : "Concluir pedido"}
           </Button>
-          {belowMinimum && (
+          {belowMinimum && minAlert && (
+            <div
+              role="alert"
+              className="mt-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs font-medium text-destructive"
+            >
+              Não é possível concluir o pedido: faltam {BRL(shortfall)} para atingir o valor mínimo de{" "}
+              {BRL(minOrderValue)}.
+            </div>
+          )}
+          {belowMinimum && !minAlert && (
             <p className="mt-2 text-xs text-amber-700">
               Adicione mais {BRL(shortfall)} em produtos para atingir o valor mínimo do pedido (
               {BRL(minOrderValue)}).

@@ -37,3 +37,20 @@ export function validatePayment(rules: PaymentRulesRow | null, input: PaymentInp
 
   return null;
 }
+
+/**
+ * Texto legível das condições de pagamento pretendidas pelo lojista,
+ * anexado às observações do pedido para a distribuidora conferir.
+ */
+export function describePaymentRequest(input: PaymentInput, total: number | null): string {
+  const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const installments = Math.max(1, Math.floor(Number(input.installments) || 1));
+  const interval = Math.max(0, Math.floor(Number(input.interval_days) || 0));
+  const terms =
+    installments > 1
+      ? `${installments}x a cada ${interval} dias`
+      : `1x com vencimento em ${interval} dias`;
+  const valuePart =
+    total != null && total > 0 ? ` (parcela de ${brl.format(total / installments)})` : "";
+  return `Condições de pagamento solicitadas: ${terms}${valuePart}`;
+}

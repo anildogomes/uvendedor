@@ -175,7 +175,7 @@ function SearchPage() {
   });
   const categoryById = useMemo(() => new Map((categories.data ?? []).map((category) => [category.id, category])), [categories.data]);
   const effectiveCategoryIds = useMemo(() => {
-    if (searchMode !== "categories" || selectedCategoryIds.length === 0) return new Set<string>();
+    if (selectedCategoryIds.length === 0) return new Set<string>();
     const ids = new Set<string>(selectedCategoryIds);
     let changed = true;
     while (changed) {
@@ -537,11 +537,15 @@ function SearchPage() {
     setResults(null);
   };
 
-  // Limpa apenas os filtros do painel (lista de preços, estoque, visualização e ordenação)
+  // Limpa apenas os filtros do painel (lista de preços, estoque, ordenação, marcas e categorias)
   const resetFilters = () => {
     setPriceList(null);
     setAvailability("available");
     setSortBy("sku_asc");
+    setSelectedBrands([]);
+    setSelectedCategoryIds([]);
+    setBrand(null);
+    setSearchFilter({ mode: "brands", value: null });
   };
 
   // Ao digitar: busca somente marcas distintas entre os produtos que correspondem ao termo.
@@ -804,7 +808,8 @@ function SearchPage() {
             onSortByChange={setSortBy}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
-            onReset={resetFilters}
+            resultCount={sortedProducts?.length ?? 0}
+            canReset={Boolean(priceList || availability !== "available" || sortBy !== "sku_asc" || selectedBrands.length > 0 || selectedCategoryIds.length > 0)}
             searchMode={searchMode}
             categories={categories.data ?? []}
             assignments={categoryAssignments.data ?? []}
@@ -818,9 +823,6 @@ function SearchPage() {
           />
           {hasActiveSearchOrFilters && (
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
-            <span className="text-xs font-semibold text-[#334155]">
-              {sortedProducts?.length ?? 0} resultados
-            </span>
             <div className="flex items-center gap-1.5 sm:gap-2">
               <ShareButton
                 products={sortedProducts ?? []}

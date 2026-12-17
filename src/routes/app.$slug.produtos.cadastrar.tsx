@@ -588,10 +588,6 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
 
 
-  const parsedPreview = useMemo(() => {
-    return rows.slice(0, 5).map((r) => buildPayload(r, mapping));
-  }, [rows, mapping]);
-
   const prepareConfirm = async (
     inputRows: Record<string, any>[],
     map: Record<TargetKey, string>,
@@ -996,51 +992,6 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         )}
 
 
-        <div className="rounded-xl border border-border">
-          <div className="border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">Pré-visualização (5 primeiras linhas)</div>
-          <div className="max-h-64 overflow-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-muted/50">
-                <tr>
-                  {TARGET_FIELDS.map((f) => <th key={f.key} className="px-3 py-2 text-left font-medium">{f.label}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {parsedPreview.map((r: Record<string, any>, i: number) => (
-                  <tr key={i} className="border-t border-border">
-                    {TARGET_FIELDS.map((f) => (
-                      <td key={f.key} className="px-3 py-2 align-top">
-                        {String((r as any)[f.key] ?? "") || <span className="text-muted-foreground">—</span>}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border bg-muted/30 p-4">
-          <p className="text-sm font-medium">Como a importação vai funcionar</p>
-          <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-            <li className="flex gap-2">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>Produtos com SKU novo serão <strong className="text-foreground">criados</strong>.</span>
-            </li>
-            <li className="flex gap-2">
-              <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span>Produtos com SKU existente serão <strong className="text-foreground">atualizados</strong> (preço, estoque, marca, etc.). Estoque 0 ou negativo vira <strong className="text-foreground">Esgotado</strong>.</span>
-            </li>
-            <li className="flex gap-2">
-              <Trash2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
-              <span>Produtos que <strong className="text-foreground">não aparecem na planilha</strong> serão <strong className="text-destructive">excluídos</strong> do CRM e da loja virtual.</span>
-            </li>
-            <li className="flex gap-2">
-              <ImagePlus className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
-              <span>As <strong className="text-foreground">imagens dos produtos nunca são alteradas</strong> pela importação.</span>
-            </li>
-          </ul>
-        </div>
 
 
 

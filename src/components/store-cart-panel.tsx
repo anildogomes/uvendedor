@@ -476,10 +476,6 @@ export function StoreCartPanel({
                       </li>
                     ))}
                   </ul>
-                  <p className="mt-1 text-[11px] text-muted-foreground">
-                    Datas e valores estimados a partir do total do carrinho; a distribuidora confirma
-                    no pedido.
-                  </p>
                 </div>
               );
             })()}

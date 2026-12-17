@@ -40,9 +40,6 @@ const barSelectClass =
  * da busca, ao lado dos botões de catálogo e seleção.
  */
 export function DashboardFilterBar({
-  priceList,
-  onPriceListChange,
-  priceListOptions,
   availability,
   onAvailabilityChange,
   sortBy,
@@ -63,23 +60,6 @@ export function DashboardFilterBar({
 }: DashboardFilterBarProps) {
   return (
     <div aria-label="Filtros" className="hidden min-w-0 flex-wrap items-center gap-x-3 gap-y-2 xl:flex">
-      <div className="flex min-w-0 items-center gap-1.5">
-        <span className={barLabelClass}>Lista de preços</span>
-        <Select value={priceList ?? "__none"} onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}>
-          <SelectTrigger aria-label="Lista de preços" className={barSelectClass}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__none">Padrão</SelectItem>
-            {priceListOptions.map((option) => (
-              <SelectItem key={option.id} value={option.id}>
-                {option.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
       <div className="flex min-w-0 items-center gap-1.5">
         <span className={barLabelClass}>Visualização</span>
         <SegmentedControl

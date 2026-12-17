@@ -8,7 +8,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -741,6 +741,52 @@ function SearchPage() {
               >
                 {hidePrice ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
               </Button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className={cn(
+                      "relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-transparent p-0 transition-colors hover:bg-transparent hover:opacity-70 focus-visible:ring-2 focus-visible:ring-primary/30",
+                      priceList ? "text-primary" : "text-muted-foreground",
+                    )}
+                    aria-label="Lista de preços"
+                    title={priceList
+                      ? `Lista de preços: ${priceListOptions.find((option) => option.id === priceList)?.name ?? "Padrão"}`
+                      : "Lista de preços"}
+                  >
+                    <DollarSign className="h-5 w-5" aria-hidden="true" />
+                    {priceList && (
+                      <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
+                    )}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-60 rounded-2xl p-1.5">
+                  <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    Lista de preços
+                  </p>
+                  {[{ id: "__none", name: "Padrão" }, ...priceListOptions].map((option) => {
+                    const active = (priceList ?? "__none") === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() => setPriceList(option.id === "__none" ? null : option.id)}
+                        className={cn(
+                          "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition",
+                          active
+                            ? "bg-primary/10 font-semibold text-primary"
+                            : "text-[#334155] hover:bg-[#F1F5F9]",
+                        )}
+                      >
+                        <span className="min-w-0 truncate">{option.name}</span>
+                        {active && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </PopoverContent>
+              </Popover>
             </>
 } />
 

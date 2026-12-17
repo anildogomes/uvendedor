@@ -98,6 +98,13 @@ export function StoreCartPanel({
   const signedIn = Boolean(sessionName);
   const hasItems = cart.items.length > 0;
   const blocked = cart.items.some((item) => item.unavailable);
+  // Valor mínimo do pedido conforme a regra padrão da distribuidora.
+  const minOrderValue = paymentRules?.min_installment_value ?? 0;
+  const shortfall =
+    minOrderValue > 0 && !cart.hasUnpriced && cart.total < minOrderValue
+      ? minOrderValue - cart.total
+      : 0;
+  const belowMinimum = shortfall > 0;
 
   const handleCheckout = async () => {
     const result = await cart.checkout({
@@ -214,6 +221,15 @@ export function StoreCartPanel({
                 ? "Valores revalidados pela distribuidora no momento da finalização."
                 : "Os valores são revalidados pela distribuidora no momento do envio."}
             </p>
+            {belowMinimum && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
+                <p>
+                  Faltam{" "}
+                  <span className="font-semibold">{BRL(shortfall)}</span> para atingir o valor mínimo do
+                  pedido de <span className="font-semibold">{BRL(minOrderValue)}</span>.
+                </p>
+              </div>
+            )}
             {cart.hasUnpriced && (
               <p className="text-xs text-muted-foreground">
                 Parte dos itens não tem preço publicado. Ao finalizar, nossa equipe confirma os valores.
@@ -307,11 +323,17 @@ export function StoreCartPanel({
           <Button
             className="mt-4 w-full"
             onClick={() => void handleCheckout()}
-            disabled={cart.busy || blocked}
+            disabled={cart.busy || blocked || belowMinimum}
           >
             {cart.busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {isServer ? "Finalizar pedido" : "Concluir pedido"}
           </Button>
+          {belowMinimum && (
+            <p className="mt-2 text-xs text-amber-700">
+              Adicione mais {BRL(shortfall)} em produtos para atingir o valor mínimo do pedido (
+              {BRL(minOrderValue)}).
+            </p>
+          )}
           {blocked && (
             <p className="mt-2 text-xs text-destructive">
               Remova os itens indisponíveis para finalizar o pedido.

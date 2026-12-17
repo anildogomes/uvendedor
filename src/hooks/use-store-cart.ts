@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { storeCart, storeCartCache, type StoreCartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
+import { getStorePaymentRules } from "@/lib/store-payment-rules.functions";
 
 /**
  * ETAPA 5 — Carrinho persistente por distribuidora.
@@ -339,6 +340,26 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       try {
         const activeMode = await ensureMode();
         if (activeMode === "server") {
+          // Valor mínimo do pedido conforme a regra padrão da distribuidora.
+          // A checagem usa os preços oficiais do carrinho do servidor.
+          const rules = await getStorePaymentRules({ data: { slug } }).catch(() => null);
+          const minOrderValue = rules?.min_installment_value ?? 0;
+          if (minOrderValue > 0) {
+            const current = await readServerItems();
+            const hasUnpriced = current.some((item) => item.price == null);
+            const currentTotal = current.reduce(
+              (sum, item) => sum + (item.price == null ? 0 : item.price * item.qty),
+              0,
+            );
+            if (!hasUnpriced && currentTotal < minOrderValue) {
+              const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+              throw new Error(
+                `O valor mínimo do pedido é ${brl.format(minOrderValue)}. Faltam ${brl.format(
+                  minOrderValue - currentTotal,
+                )} em produtos para concluir.`,
+              );
+            }
+          }
           const { data, error } = await supabase.rpc("b2b_create_order", {
             p_company_id: companyId,
             p_notes: customer?.notes ?? null,
@@ -388,7 +409,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         setBusy(false);
       }
     },
-    [companyId, ensureMode, readLocalItems, slug, submitStoreOrderFn, syncFromServer],
+    [companyId, ensureMode, readLocalItems, readServerItems, slug, submitStoreOrderFn, syncFromServer],
   );
 
   const refresh = useCallback(async () => {

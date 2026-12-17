@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate, useParams } from "@tanstack/react-r
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { toast } from "sonner";
 import {
-  AlertTriangle, Building2, Camera, ChevronRight, Image as ImageIcon, Loader2,
+  Activity, AlertTriangle, Building2, Camera, ChevronRight, Image as ImageIcon, Loader2,
   MessageCircle, Save, Shield, Trash2, Upload, User, Users, X,
 } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
@@ -92,7 +92,7 @@ const EMPTY_COMPANY: CompanyForm = {
 const SECTION_META: { id: Section; label: string; icon: typeof User; hint: string }[] = [
   { id: "perfil", label: "Perfil", icon: User, hint: "Seus dados e sua foto" },
   { id: "empresa", label: "Empresa", icon: Building2, hint: "Dados fiscais e loja" },
-  { id: "usuarios", label: "Usuários", icon: Users, hint: "Equipe e permissões" },
+  { id: "usuarios", label: "Usuários", icon: Users, hint: "Equipe, permissões e auditoria" },
   { id: "seguranca", label: "Segurança", icon: Shield, hint: "Zona de perigo" },
 ];
 
@@ -537,22 +537,36 @@ function SettingsPage() {
         <section className="overflow-hidden rounded-lg border bg-card">
           <div className="border-b px-4 py-3">
             <h2 className="text-base font-semibold">Usuários e equipe</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">Membros, cargos, permissões e convites da empresa.</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Escolha o que deseja acessar: a equipe da empresa ou a auditoria de ações.</p>
           </div>
-          <div className="p-4">
+          <div className="grid gap-3 p-4 sm:grid-cols-2">
             <Link
               to="/app/$slug/team"
               params={{ slug }}
-              className="flex items-center gap-3 rounded-lg border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
+              className="flex items-start gap-3 rounded-lg border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
             >
               <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
                 <Users className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-medium">Ir para Usuários</p>
-                <p className="text-xs text-muted-foreground">Membros, cargos, lista de permissões e convites pendentes.</p>
+                <p className="font-medium">Usuários</p>
+                <p className="text-xs text-muted-foreground">Gerencie membros, cargos, lista de permissões e convites.</p>
               </div>
-              <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+              <ChevronRight className="mt-2 h-5 w-5 shrink-0 text-muted-foreground" />
+            </Link>
+            <Link
+              to="/app/$slug/auditoria"
+              params={{ slug }}
+              className="flex items-start gap-3 rounded-lg border bg-background p-4 transition hover:border-primary/50 hover:bg-accent/40"
+            >
+              <div className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
+                <Activity className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-medium">Auditoria</p>
+                <p className="text-xs text-muted-foreground">Veja quanto cada pessoa produziu e o que fez no sistema.</p>
+              </div>
+              <ChevronRight className="mt-2 h-5 w-5 shrink-0 text-muted-foreground" />
             </Link>
           </div>
         </section>

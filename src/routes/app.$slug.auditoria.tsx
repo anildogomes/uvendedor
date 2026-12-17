@@ -206,7 +206,7 @@ function AuditPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <Button asChild variant="ghost" size="sm" className="gap-2">
-        <Link to="/app/$slug/team" params={{ slug }}><ArrowLeft className="h-4 w-4" /> Usuários</Link>
+        <Link to="/app/$slug/settings" params={{ slug }} search={{ secao: "usuarios" }}><ArrowLeft className="h-4 w-4" /> Voltar</Link>
       </Button>
       <header className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div>

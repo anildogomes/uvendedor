@@ -18,7 +18,15 @@ import {
 import { cn } from "@/lib/utils";
 import { getCompanyLegalDetails } from "@/lib/commercial-options.functions";
 
+const SECTION_IDS: Section[] = ["perfil", "empresa", "usuarios", "seguranca"];
+
 export const Route = createFileRoute("/app/$slug/settings")({
+  validateSearch: (search: Record<string, unknown>): { secao?: Section } => {
+    const value = search.secao;
+    return typeof value === "string" && (SECTION_IDS as string[]).includes(value)
+      ? { secao: value as Section }
+      : {};
+  },
   head: () => ({ meta: [
     { title: "Configurações — Uvendedor" },
     { name: "description", content: "Gerencie os dados da empresa e as configurações do Uvendedor." },
@@ -101,7 +109,12 @@ function SettingsPage() {
   const navigate = useNavigate();
   const { currentCompanyId, isOwner, profile, user, refresh } = useAuth();
   const legalDetails = useServerFn(getCompanyLegalDetails);
-  const [section, setSection] = useState<Section>("perfil");
+  const search = Route.useSearch();
+  const [section, setSection] = useState<Section>(search.secao ?? "perfil");
+
+  useEffect(() => {
+    if (search.secao) setSection(search.secao);
+  }, [search.secao]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);

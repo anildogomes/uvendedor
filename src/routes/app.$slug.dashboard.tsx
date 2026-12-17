@@ -805,6 +805,9 @@ function SearchPage() {
         </div>
 
         <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 sm:px-2">
+          {/* Barra de ferramentas apenas no desktop (>= xl). No mobile/tablet os
+              mesmos filtros ficam no ícone de filtro dentro da barra de busca. */}
+          <div className="hidden w-full min-w-0 xl:block">
           <DashboardFilterBar
             priceList={priceList}
             onPriceListChange={setPriceList}
@@ -828,6 +831,7 @@ function SearchPage() {
             onBrandsChange={(brands) => { setSelected(new Set()); setSelectedBrands(brands); setBrand(brands.length === 1 ? brands[0] : null); setSearchFilter({ mode: "brands", value: brands.length === 1 ? brands[0] : null }); }}
             onCategoriesChange={(categoryIds) => { setSelected(new Set()); setSelectedCategoryIds(categoryIds); }}
           />
+          </div>
           {hasActiveSearchOrFilters && (
           <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
             <div className="flex items-center gap-1.5 sm:gap-2">

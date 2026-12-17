@@ -37,6 +37,7 @@ import { isRestrictedStore, readStoreAccessMode } from "@/lib/store-access-mode"
 import { isPrivateStore, readStoreType } from "@/lib/store-type";
 import { storePriceAccessState, storePriceVisibility } from "@/lib/store-price-visibility";
 import { PRICE_VISIBILITY_PRIVATE } from "@/lib/store-price-visibility-mode";
+import { readStoreDataCache, writeStoreDataCache } from "@/lib/store-browser-cache";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -64,11 +65,24 @@ export const Route = createFileRoute("/store/$slug")({
     // estoque disponível (grade + referência A-Z), ignorando o parâmetro
     // `stock` da URL.
     const shareStock = "available";
-    const { data: companyRow } = await supabase
-      .from("companies")
-      .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_show_brand_showcase, store_search_filter, og_image_url, og_title, og_description" as any)
-      .eq("slug", params.slug)
-      .maybeSingle();
+    // Cache do navegador (10 min): os dados da loja (nome, logo, cores, modo
+    // de acesso, tipo e visibilidade de preços) mudam pouco. Em visitas e
+    // navegações seguintes a loja reaproveita o que já está guardado no
+    // navegador em vez de repetir as consultas ao banco.
+    const cachedStore = readStoreDataCache<{
+      company: any;
+      accessMode: string;
+      storeType: string;
+      priceVisibility: string;
+    }>(params.slug);
+    const cachedCompany = cachedStore?.company ?? null;
+    const { data: companyRow } = cachedCompany
+      ? { data: cachedCompany as any }
+      : await supabase
+          .from("companies")
+          .select("id, name, slug, logo_url, whatsapp_number, primary_color, accent_color, store_display_name, show_prices, store_default_stock_filter, store_enabled, store_maintenance_message, store_show_stock, store_show_brand_showcase, store_search_filter, og_image_url, og_title, og_description" as any)
+          .eq("slug", params.slug)
+          .maybeSingle();
     const company = companyRow as unknown as {
       id: string; name: string; slug: string;
       logo_url: string | null; whatsapp_number: string | null;
@@ -85,19 +99,35 @@ export const Route = createFileRoute("/store/$slug")({
     // `20261208130000_store_access_mode.sql` ainda nao foi aplicada no banco
     // (a coluna `companies.store_access_mode` nao existe), a loja segue com
     // acesso livre em vez de quebrar a pagina.
-    const access = await readStoreAccessMode(supabase, company.id);
+    const access = cachedStore
+      ? ({ mode: cachedStore.accessMode } as Awaited<ReturnType<typeof readStoreAccessMode>>)
+      : await readStoreAccessMode(supabase, company.id);
     company.store_access_mode = access.mode;
 
     // Tipo da loja virtual (pública x privada), lido de forma tolerante:
     // se a migration ainda nao foi aplicada, a loja segue pública.
-    const type = await readStoreType(supabase, company.id);
+    const type = cachedStore
+      ? ({ type: cachedStore.storeType } as Awaited<ReturnType<typeof readStoreType>>)
+      : await readStoreType(supabase, company.id);
     company.store_type = type.type;
 
     // Modo de visibilidade dos preços da loja (tolerante à migration
     // ausente): 'publica' mostra o preço normalmente; 'privada' só o libera
     // para quem tem acesso aprovado (a máscara é aplicada NO BANCO).
-    const priceVisibility = await readStorePriceVisibility(supabase, company.id);
+    const priceVisibility = cachedStore
+      ? (cachedStore.priceVisibility as Awaited<ReturnType<typeof readStorePriceVisibility>>)
+      : await readStorePriceVisibility(supabase, company.id);
     const maskPrices = priceVisibility === PRICE_VISIBILITY_PRIVATE;
+
+    // Guarda os dados da loja no navegador para as próximas visitas.
+    if (!cachedStore) {
+      writeStoreDataCache(params.slug, {
+        company,
+        accessMode: company.store_access_mode,
+        storeType: company.store_type,
+        priceVisibility,
+      });
+    }
 
     // Metadados da vitrine (seções, marcas, categorias, marcas ocultas).
     // Nenhum preço é lido aqui.
@@ -675,51 +705,13 @@ function StorePage() {
     return () => { cancelled = true; };
   }, [company.id, featured, results, priceRefreshKey, privateStore]);
 
+  // As marcas ocultas já vêm dos metadados da vitrine (cache do navegador).
+  // Não abrimos mais canal realtime na tabela administrativa `brand_logos`
+  // nem lemos essa tabela a cada visita da loja: isso consumia egress e
+  // conectava cada visitante ao painel administrativo.
   useEffect(() => {
-    const channel = supabase
-      .channel(`store-brand-logos:${company.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "brand_logos",
-          filter: `company_id=eq.${company.id}`,
-        },
-        () => {
-          const requestId = ++brandLogosRequestRef.current;
-          void supabase
-            .from("brand_logos")
-            .select("brand_name, hidden_from_store")
-            .eq("company_id", company.id)
-            .order("brand_name")
-            .then(({ data, error }) => {
-              if (requestId !== brandLogosRequestRef.current) return;
-              if (error) {
-                console.error("[StorePage] Erro ao sincronizar marcas ocultas:", error);
-                return;
-              }
-
-              const nextHidden = new Set<string>();
-              for (const row of data ?? []) {
-                const r = row as any;
-                if (typeof r.brand_name !== "string") continue;
-                const key = normalizeBrandName(r.brand_name.trim().replace(/\s+/g, " "));
-                if (!key) continue;
-                if (r.hidden_from_store === true) {
-                  nextHidden.add(key);
-                }
-              }
-              setHiddenFromStore(nextHidden);
-            });
-        },
-      )
-      .subscribe();
-
-    return () => {
-      brandLogosRequestRef.current += 1;
-      void supabase.removeChannel(channel);
-    };
+    brandLogosRequestRef.current += 1;
+    return;
   }, [company.id]);
 
   useEffect(() => {
@@ -762,21 +754,24 @@ function StorePage() {
       return;
     }
 
+    // Marcas: filtra a lista de marcas já carregada da vitrine (facets) em
+    // vez de varrer a view `store_catalog_public` inteira a cada tecla —
+    // nada de baixar milhares de linhas só para montar as opções do filtro.
     const tokens = debounced.split(/\s+/).filter(Boolean);
-    let req = supabase
-      .from("store_catalog_public")
-      .select(filterField)
-      .eq("company_id", company.id)
-      .not(filterField, "is", null)
-      .not(filterField, "eq", "");
-
-    const orFilter = buildSearchOrFilter(tokens);
-    if (orFilter) req = req.or(orFilter);
-
-    void req.then(({ data }) => {
+    const want = tokens.map((t) => normalizeBrandName(t)).filter(Boolean);
+    void Promise.resolve().then(() => {
       if (cancelled) return;
-      const rows = (data ?? []) as unknown as Array<Record<string, string | null>>;
-      const brands = Array.from(new Set(rows.map((r) => r[filterField]).filter((v): v is string => !!v))).sort((a, b) => a.localeCompare(b));
+      const brands = Array.from(
+        new Set(
+          allBrands
+            .filter((b) => !hiddenFromStore.has(normalizeBrandName(b)))
+            .filter((b) => {
+              if (!want.length) return true;
+              const key = normalizeBrandName(b);
+              return want.every((token) => key.includes(token));
+            }),
+        ),
+      ).sort((a, b) => a.localeCompare(b, "pt-BR"));
       setBrandOptions(brands);
     });
 

@@ -204,7 +204,11 @@ export function DashboardSearchFilter({
               ) : (
                 <ChevronsUpDown className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               )}
-              {activeCount > 0 && <span className={cn("grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white", toolbarTrigger && "text-[9px]")}>{activeCount}</span>}
+              {!toolbarTrigger && activeCount > 0 && (
+                <span className="grid h-4 min-w-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white">
+                  {activeCount}
+                </span>
+              )}
             </button>
           </PopoverTrigger>
         </div>

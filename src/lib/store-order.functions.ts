@@ -221,11 +221,12 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       min_installment_value: number | string | null;
       max_term_days: number | string | null;
       single_payment_max_days: number | string | null;
+      max_interval_days?: number | string | null;
     } | null = null;
     try {
       const { data: rules } = await supabaseAdmin
         .from("payment_rules")
-        .select("min_installment_value, max_term_days, single_payment_max_days")
+        .select("min_installment_value, max_term_days, single_payment_max_days, max_interval_days")
         .eq("company_id", company.id)
         .maybeSingle();
       paymentRules = rules ?? null;

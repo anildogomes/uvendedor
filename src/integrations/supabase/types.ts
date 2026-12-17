@@ -1580,6 +1580,7 @@ export type Database = {
           created_at: string
           id: string
           max_term_days: number
+          max_interval_days: number
           min_installment_value: number
           single_payment_max_days: number
           updated_at: string
@@ -1590,6 +1591,7 @@ export type Database = {
           created_at?: string
           id?: string
           max_term_days?: number
+          max_interval_days?: number
           min_installment_value?: number
           single_payment_max_days?: number
           updated_at?: string
@@ -1599,6 +1601,7 @@ export type Database = {
           created_at?: string
           id?: string
           max_term_days?: number
+          max_interval_days?: number
           min_installment_value?: number
           single_payment_max_days?: number
           updated_at?: string

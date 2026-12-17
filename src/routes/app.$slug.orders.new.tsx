@@ -102,6 +102,7 @@ function NewQuotePage() {
     min_installment_value: number;
     max_term_days: number;
     single_payment_max_days: number;
+    max_interval_days: number;
   } | null>(null);
 
 
@@ -189,6 +190,7 @@ function NewQuotePage() {
           min_installment_value: Number(result.paymentRules.min_installment_value) || 0,
           max_term_days: Number(result.paymentRules.max_term_days) || 0,
           single_payment_max_days: Number(result.paymentRules.single_payment_max_days) || 0,
+          max_interval_days: Number((result.paymentRules as { max_interval_days?: number }).max_interval_days) || 0,
         } : null);
       })
       .catch(() => {
@@ -283,16 +285,21 @@ function NewQuotePage() {
     return Math.max(1, Math.floor(total / paymentRules.min_installment_value));
   }, [paymentRules, total]);
 
-  // Intervalo máximo permitido conforme regras (1x usa single_payment_max_days; 2x+ usa max_term/installments)
+  // Intervalo máximo permitido conforme regras (1x usa single_payment_max_days;
+  // 2x+ usa o menor entre max_interval_days e max_term/installments)
   const maxIntervalDays = useMemo(() => {
     if (!paymentRules) return 365;
     if (installments === 1) {
       return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : 365;
     }
+    const caps: number[] = [];
     if (paymentRules.max_term_days > 0) {
-      return Math.max(1, Math.floor(paymentRules.max_term_days / installments));
+      caps.push(Math.max(1, Math.floor(paymentRules.max_term_days / installments)));
     }
-    return 365;
+    if (paymentRules.max_interval_days > 0) {
+      caps.push(paymentRules.max_interval_days);
+    }
+    return caps.length > 0 ? Math.min(...caps) : 365;
   }, [paymentRules, installments]);
 
   // Mantém intervalo sempre dentro do limite quando muda nº de parcelas

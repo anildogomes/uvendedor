@@ -43,7 +43,7 @@ export const getQuotePricing = createServerFn({ method: "POST" })
     let paymentRules = null;
     if (isOwner) {
       const { data: rules, error } = await supabaseAdmin.from("payment_rules")
-        .select("min_installment_value,max_term_days,single_payment_max_days").eq("company_id", data.companyId).maybeSingle();
+        .select("min_installment_value,max_term_days,single_payment_max_days,max_interval_days").eq("company_id", data.companyId).maybeSingle();
       if (error) throw new Error("Não foi possível carregar as condições de pagamento.");
       paymentRules = rules;
     }
@@ -125,7 +125,7 @@ export const getQuoteEditDetails = createServerFn({ method: "POST" })
     let paymentRules = null;
     if (isOwner) {
       const { data: rules, error } = await supabaseAdmin.from("payment_rules")
-        .select("min_installment_value,max_term_days,single_payment_max_days").eq("company_id", quote.company_id).maybeSingle();
+        .select("min_installment_value,max_term_days,single_payment_max_days,max_interval_days").eq("company_id", quote.company_id).maybeSingle();
       if (error) throw new Error("Não foi possível carregar as condições de pagamento.");
       paymentRules = rules;
     }

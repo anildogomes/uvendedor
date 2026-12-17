@@ -136,6 +136,8 @@ export function DashboardFilterBar({
         />
       </div>
 
+      <span className={barDividerClass} aria-hidden="true" />
+
       <div className="flex shrink-0 items-center gap-1.5">
         <span className="whitespace-nowrap text-[12px] font-medium text-[#334155]">Estoque</span>
         <SegmentedControl

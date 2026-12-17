@@ -43,6 +43,14 @@ const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
 // Paginação da busca do painel: nunca carrega todos os produtos de uma vez.
 const DASHBOARD_PAGE_SIZE = 24;
 const BRAND_CACHE_TTL_MS = 5 * 60 * 1000;
+// Cache curto (5 min) da primeira página da busca do painel: ao trocar de
+// tela e voltar, a mesma consulta não é refeita no banco.
+const DASHBOARD_QUERY_TTL_MS = 5 * 60 * 1000;
+const dashboardPageCache = new Map<string, { rows: Product[]; hasMore: boolean; expiresAt: number }>();
+
+function clearDashboardPageCache() {
+  dashboardPageCache.clear();
+}
 
 type BrandCacheEntry = {
   brands: string[];
@@ -174,6 +182,7 @@ function SearchPage() {
 
   const categoryAssignments = useQuery({
     queryKey: ["category-assignments", currentCompanyId],
+    staleTime: DASHBOARD_QUERY_TTL_MS,
     queryFn: () => fetchAllRows<{ id: string; product_id: string; category_id: string }>(() =>
       supabase.from("product_category_assignments").select("id, product_id, category_id").eq("company_id", currentCompanyId ?? ""),
     ),
@@ -418,6 +427,7 @@ function SearchPage() {
   };
 
   const productsRevision = useProductsRealtime(currentCompanyId, (payloads) => {
+    if (payloads.length) clearDashboardPageCache();
     if (currentCompanyId) {
       const brandChanged = payloads.some((payload) => {
         const oldBrand = payload.old?.brand;
@@ -638,6 +648,22 @@ function SearchPage() {
       return;
     }
     let cancelled = false;
+
+    // Cache de 5 min apenas para a busca sem filtro de categoria (que depende
+    // de uma lista grande de ids e não cabe numa chave leve).
+    const cacheKey = selectedCategoryIds.length === 0
+      ? [currentCompanyId, debounced, [...selectedBrands].sort().join("|"), availability].join("\u0001")
+      : null;
+    if (cacheKey) {
+      const cached = dashboardPageCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        setResults(cached.rows);
+        setHasMore(cached.hasMore);
+        setLoading(false);
+        return;
+      }
+    }
+
     setLoading(true);
     
     (async () => {
@@ -646,8 +672,13 @@ function SearchPage() {
 
         if (cancelled) return;
         if (error || !data) { setResults([]); setHasMore(false); setLoading(false); return; }
-        setResults(data as Product[]);
-        setHasMore(data.length === DASHBOARD_PAGE_SIZE);
+        const rows = data as Product[];
+        const more = rows.length === DASHBOARD_PAGE_SIZE;
+        if (cacheKey) {
+          dashboardPageCache.set(cacheKey, { rows, hasMore: more, expiresAt: Date.now() + DASHBOARD_QUERY_TTL_MS });
+        }
+        setResults(rows);
+        setHasMore(more);
         setLoading(false);
       } catch {
         if (!cancelled) { setResults([]); setLoading(false); }

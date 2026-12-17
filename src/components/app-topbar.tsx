@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Store, Users, Wallet } from "lucide-react";
+import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Store, Trash2, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -52,7 +52,7 @@ export function AppTopbar({ slug }: AppTopbarProps) {
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const { memberships, profile, user } = useAuth();
-  const { items: notifications, unread } = useNotifications();
+  const { items: notifications, unread, dismiss, dismissAll } = useNotifications();
   const [qrOpen, setQrOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [quickAccessOpen, setQuickAccessOpen] = useState(false);
@@ -260,9 +260,9 @@ export function AppTopbar({ slug }: AppTopbarProps) {
 
       <Dialog open={notificationsOpen} onOpenChange={setNotificationsOpen}>
         <DialogContent className="max-w-md rounded-2xl p-0">
-          <DialogHeader className="border-b px-5 py-4"><DialogTitle className="flex items-center gap-2"><Bell className="h-5 w-5 text-primary" />Notificações{unread > 0 && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">{unread > 99 ? "99+" : unread} novas</span>}</DialogTitle></DialogHeader>
+          <DialogHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b px-5 py-4"><DialogTitle className="flex items-center gap-2"><Bell className="h-5 w-5 text-primary" />Notificações{unread > 0 && <span className="rounded-full bg-destructive px-2 py-0.5 text-[10px] font-bold text-destructive-foreground">{unread > 99 ? "99+" : unread} novas</span>}</DialogTitle>{notifications.length > 0 && <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1.5 rounded-full border border-border bg-muted/40 px-3 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => dismissAll()} aria-label="Apagar todas as notificações" title="Apagar todas as notificações"><Trash2 className="h-3.5 w-3.5" /> Limpar todas</Button>}</DialogHeader>
           <div className="max-h-[60vh] overflow-y-auto">
-            {notifications.length === 0 ? <div className="px-6 py-10 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" /><p className="text-sm font-medium">Tudo em dia</p><p className="mt-1 text-xs text-muted-foreground">Não há pedidos da loja virtual ou aniversariantes para mostrar.</p></div> : <div className="divide-y">{notifications.map((notification) => <button key={notification.id} type="button" onClick={() => { setNotificationsOpen(false); navigate({ to: notification.to, params: { slug }, ...(notification.hash ? { hash: notification.hash } : {}) }); }} className="flex w-full items-start gap-3 px-5 py-4 text-left transition hover:bg-muted/60"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><NotificationIcon kind={notification.kind} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{notification.title}</span>{notification.description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{notification.description}</span>}</span></button>)}</div>}
+            {notifications.length === 0 ? <div className="px-6 py-10 text-center"><Bell className="mx-auto mb-3 h-8 w-8 text-muted-foreground/50" /><p className="text-sm font-medium">Tudo em dia</p><p className="mt-1 text-xs text-muted-foreground">Não há pedidos da loja virtual ou aniversariantes para mostrar.</p></div> : <div className="divide-y">{notifications.map((notification) => <div key={notification.id} className="group flex w-full items-start gap-2 px-3 transition hover:bg-muted/60"><button type="button" onClick={() => { setNotificationsOpen(false); navigate({ to: notification.to, params: { slug }, ...(notification.hash ? { hash: notification.hash } : {}) }); }} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-2 py-4 text-left"><span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-primary"><NotificationIcon kind={notification.kind} /></span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{notification.title}</span>{notification.description && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{notification.description}</span>}</span></button><Button variant="ghost" size="icon" className="mt-3.5 h-8 w-8 shrink-0 rounded-full p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => dismiss(notification.id)} aria-label={`Apagar notificação: ${notification.title}`} title="Apagar notificação"><Trash2 className="h-4 w-4" /></Button></div>)}</div>}
           </div>
         </DialogContent>
       </Dialog>

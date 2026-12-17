@@ -69,6 +69,7 @@ function EditQuotePage() {
     min_installment_value: number;
     max_term_days: number;
     single_payment_max_days: number;
+    max_interval_days: number;
   } | null>(null);
 
   useEffect(() => {
@@ -91,6 +92,7 @@ function EditQuotePage() {
         min_installment_value: Number(result.paymentRules.min_installment_value) || 0,
         max_term_days: Number(result.paymentRules.max_term_days) || 0,
         single_payment_max_days: Number(result.paymentRules.single_payment_max_days) || 0,
+        max_interval_days: Number((result.paymentRules as { max_interval_days?: number }).max_interval_days) || 0,
       } : null);
       setCart(result.items.map((item) => ({
         product_id: item.product_id,
@@ -176,10 +178,14 @@ function EditQuotePage() {
     if (installments === 1) {
       return paymentRules.single_payment_max_days > 0 ? paymentRules.single_payment_max_days : 365;
     }
+    const caps: number[] = [];
     if (paymentRules.max_term_days > 0) {
-      return Math.max(1, Math.floor(paymentRules.max_term_days / installments));
+      caps.push(Math.max(1, Math.floor(paymentRules.max_term_days / installments)));
     }
-    return 365;
+    if (paymentRules.max_interval_days > 0) {
+      caps.push(paymentRules.max_interval_days);
+    }
+    return caps.length > 0 ? Math.min(...caps) : 365;
   }, [paymentRules, installments]);
 
   useEffect(() => {
@@ -197,6 +203,7 @@ function EditQuotePage() {
     if (paymentRules.min_installment_value > 0) tips.push(`Mínimo por parcela: ${brl.format(paymentRules.min_installment_value)}`);
     if (installments === 1 && paymentRules.single_payment_max_days > 0) tips.push(`Prazo máx. à vista: ${paymentRules.single_payment_max_days} dias`);
     if (installments > 1 && paymentRules.max_term_days > 0) tips.push(`Prazo total máx.: ${paymentRules.max_term_days} dias`);
+    if (installments > 1 && paymentRules.max_interval_days > 0) tips.push(`Intervalo máx.: ${paymentRules.max_interval_days} dias`);
     return tips.length ? tips.join(" • ") : null;
   }, [paymentRules, installments]);
 

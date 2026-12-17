@@ -66,7 +66,7 @@ export const createQuote = createServerFn({ method: "POST" })
     const total = roundMoney(Math.max(0, priced.subtotal - discount));
 
     const { data: rules, error: rulesError } = await supabaseAdmin.from("payment_rules")
-      .select("min_installment_value,max_term_days,single_payment_max_days").eq("company_id", data.company_id).maybeSingle();
+      .select("min_installment_value,max_term_days,single_payment_max_days,max_interval_days").eq("company_id", data.company_id).maybeSingle();
     if (rulesError) throw new Error("Não foi possível validar as condições de pagamento.");
     const paymentError = validatePayment(rules, { total, installments: data.installments, interval_days: data.interval_days });
     if (paymentError) {

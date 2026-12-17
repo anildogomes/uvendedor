@@ -5,6 +5,7 @@ export type StorePaymentRules = {
   min_installment_value: number;
   max_term_days: number;
   single_payment_max_days: number;
+  max_interval_days: number;
 };
 
 /**
@@ -25,7 +26,7 @@ export const getStorePaymentRules = createServerFn({ method: "POST" })
 
     const { data: rules, error } = await supabaseAdmin
       .from("payment_rules")
-      .select("min_installment_value, max_term_days, single_payment_max_days")
+      .select("min_installment_value, max_term_days, single_payment_max_days, max_interval_days")
       .eq("company_id", company.id)
       .maybeSingle();
     if (error || !rules) return null;
@@ -34,5 +35,6 @@ export const getStorePaymentRules = createServerFn({ method: "POST" })
       min_installment_value: Number(rules.min_installment_value) || 0,
       max_term_days: Number(rules.max_term_days) || 0,
       single_payment_max_days: Number(rules.single_payment_max_days) || 0,
+      max_interval_days: Number(rules.max_interval_days) || 0,
     };
   });

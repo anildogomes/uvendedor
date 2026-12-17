@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Receipt, ArrowLeft, DollarSign, CalendarDays, CalendarClock, Save } from "lucide-react";
+import { Receipt, ArrowLeft, DollarSign, CalendarDays, CalendarClock, CalendarRange, Save } from "lucide-react";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ interface RulesForm {
   min_installment_value: string;
   max_term_days: string;
   single_payment_max_days: string;
+  max_interval_days: string;
 }
 
 function PaymentRulesPage() {
@@ -27,6 +28,7 @@ function PaymentRulesPage() {
     min_installment_value: "",
     max_term_days: "",
     single_payment_max_days: "",
+    max_interval_days: "",
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -40,7 +42,7 @@ function PaymentRulesPage() {
     setLoading(true);
     supabase
       .from("payment_rules")
-      .select("min_installment_value, max_term_days, single_payment_max_days")
+      .select("min_installment_value, max_term_days, single_payment_max_days, max_interval_days")
       .eq("company_id", currentCompanyId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -55,6 +57,7 @@ function PaymentRulesPage() {
             min_installment_value: String(data.min_installment_value ?? ""),
             max_term_days: String(data.max_term_days ?? ""),
             single_payment_max_days: String(data.single_payment_max_days ?? ""),
+            max_interval_days: String(data.max_interval_days ?? ""),
           });
         }
         setLoading(false);
@@ -73,6 +76,7 @@ function PaymentRulesPage() {
       min_installment_value: Number(form.min_installment_value) || 0,
       max_term_days: Number(form.max_term_days) || 0,
       single_payment_max_days: Number(form.single_payment_max_days) || 0,
+      max_interval_days: Number(form.max_interval_days) || 0,
     };
     const { error } = await supabase
       .from("payment_rules")
@@ -104,6 +108,14 @@ function PaymentRulesPage() {
       icon: CalendarClock,
       title: "Pagamento 1x",
       desc: "Dia máximo para gerar boleto em pagamento único.",
+      suffix: "dias",
+      step: "1",
+    },
+    {
+      key: "max_interval_days" as const,
+      icon: CalendarRange,
+      title: "Limite máximo de intervalos",
+      desc: "Máximo de dias entre parcelas em pagamentos acima de 1x.",
       suffix: "dias",
       step: "1",
     },
@@ -141,7 +153,7 @@ function PaymentRulesPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(({ key, icon: Icon, title, desc, prefix, suffix, step }) => (
           <div key={key} className="rounded-xl border border-border bg-background p-4">
             <div className="mb-3 flex items-center gap-3">

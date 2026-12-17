@@ -30,6 +30,8 @@ export type StoreCartItem = {
   name: string;
   sku: string | null;
   image_url: string | null;
+  /** Miniatura WebP (até 400px) — é o que o carrinho pinta na tela. */
+  image_thumbnail_url?: string | null;
   /** Preço unitário unitário (informativo) resolvido no servidor. */
   price: number | null;
   qty: number;
@@ -45,6 +47,7 @@ export type StoreCartProduct = {
   name: string;
   sku?: string | null;
   image_url?: string | null;
+  image_thumbnail_url?: string | null;
   price?: number | null;
 };
 
@@ -88,6 +91,7 @@ function toItem(line: StoreCartLine): StoreCartItem {
     name: line.name,
     sku: line.sku ?? null,
     image_url: line.image_url ?? null,
+    image_thumbnail_url: line.image_thumbnail_url ?? null,
     price: line.price == null ? null : Number(line.price),
     qty: Number(line.qty ?? 0),
     stock: null,
@@ -102,6 +106,7 @@ function toLine(item: StoreCartItem): StoreCartLine {
     sku: item.sku,
     price: item.price,
     image_url: item.image_url,
+    image_thumbnail_url: item.image_thumbnail_url ?? null,
     qty: item.qty,
   };
 }
@@ -131,6 +136,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       name: String(row.name ?? ""),
       sku: (row.sku as string | null) ?? null,
       image_url: (row.image_url as string | null) ?? null,
+      image_thumbnail_url: (row.image_thumbnail_url as string | null) ?? null,
       price: row.unit_price == null ? null : Number(row.unit_price),
       qty: Number(row.quantity ?? 0),
       stock: row.stock == null ? null : Number(row.stock),
@@ -271,6 +277,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         sku: product.sku ?? null,
         price: product.price ?? null,
         image_url: product.image_url ?? null,
+        image_thumbnail_url: product.image_thumbnail_url ?? null,
         qty: quantity,
       });
       setItems(readLocalItems());

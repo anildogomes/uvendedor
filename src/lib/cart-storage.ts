@@ -7,6 +7,7 @@ export type CartLine = {
   sku?: string | null;
   price: number;
   image_url?: string | null;
+  image_thumbnail_url?: string | null;
   qty: number;
 };
 
@@ -22,6 +23,7 @@ export type StoreCartLine = {
   sku?: string | null;
   price: number | null;
   image_url?: string | null;
+  image_thumbnail_url?: string | null;
   qty: number;
 };
 

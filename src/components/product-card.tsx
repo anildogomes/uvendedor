@@ -42,6 +42,8 @@ function ProductImage({ src, fallbackSrc, alt, contain = false }: { src: string;
     <img
       src={failed && lastGoodRef.current ? lastGoodRef.current : current}
       alt={alt}
+      width={400}
+      height={400}
       loading="lazy"
       decoding="async"
       className={cn(

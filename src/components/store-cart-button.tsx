@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
 import { ShoppingCart } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { StoreCartPanel } from "@/components/store-cart-panel";
 import type { StoreCartApi } from "@/hooks/use-store-cart";
@@ -50,11 +48,6 @@ export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: Stor
             slug={slug}
             onCheckouted={() => setOpen(false)}
           />
-          <Button asChild variant="outline" className="mt-4 w-full">
-            <Link to="/store/$slug/carrinho" params={{ slug }} search={{ q: "", brand: "__all", stock: "available" }}>
-              Ver carrinho completo
-            </Link>
-          </Button>
         </div>
       </SheetContent>
     </Sheet>

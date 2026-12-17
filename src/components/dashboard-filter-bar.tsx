@@ -124,7 +124,7 @@ export function DashboardFilterBar({
       <span className={barDividerClass} aria-hidden="true" />
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <span className="sr-only">Visualização</span>
+        <span className="whitespace-nowrap text-[12px] font-medium text-[#334155]">Visualização</span>
         <SegmentedControl
           ariaLabel="Visualização"
           value={viewMode}
@@ -137,7 +137,7 @@ export function DashboardFilterBar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <span className="sr-only">Estoque</span>
+        <span className="whitespace-nowrap text-[12px] font-medium text-[#334155]">Estoque</span>
         <SegmentedControl
           ariaLabel="Estoque"
           value={availability}

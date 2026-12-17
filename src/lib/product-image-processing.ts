@@ -73,19 +73,65 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality: number):
   });
 }
 
+// Dimensões e qualidades das duas versões geradas no navegador antes do upload.
+// A miniatura é o que trafega nas listagens/grades/carrinho (alvo de até 40 KB);
+// a imagem de detalhe só é carregada na página de detalhe do produto.
+export const THUMB_MAX_WIDTH = 400;
+export const THUMB_MAX_BYTES = 40 * 1024;
+export const DETAIL_MAX_SIZE = 1200;
+
+export function drawScaled(
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  maxWidth: number,
+): HTMLCanvasElement {
+  const scale = Math.min(1, maxWidth / Math.max(1, sourceWidth));
+  const width = Math.max(1, Math.round(sourceWidth * scale));
+  const height = Math.max(1, Math.round(sourceHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Não foi possível processar a imagem neste navegador.");
+  context.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
+/** Gera WebP dentro do limite de bytes, reduzindo a qualidade e depois a largura se preciso. */
+export async function encodeWebpWithinBudget(
+  source: CanvasImageSource,
+  sourceWidth: number,
+  sourceHeight: number,
+  maxWidth: number,
+  initialQuality: number,
+  maxBytes: number,
+): Promise<Blob> {
+  let width = maxWidth;
+  for (let round = 0; round < 4; round++) {
+    const canvas = drawScaled(source, sourceWidth, sourceHeight, width);
+    for (let q = initialQuality; q >= 0.3; q -= 0.1) {
+      const blob = await canvasToBlob(canvas, "image/webp", Number(q.toFixed(2)));
+      if (blob.type !== "image/webp") {
+        throw new Error("Este navegador não conseguiu gerar a miniatura WebP.");
+      }
+      if (blob.size <= maxBytes) return blob;
+    }
+    width = Math.max(80, Math.round(width * 0.8));
+  }
+  throw new Error("Não foi possível gerar a miniatura dentro do tamanho máximo.");
+}
+
 async function createThumbnail(original: Blob): Promise<Blob> {
   const image = await loadImage(original);
-  const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 320;
-  const context = canvas.getContext("2d");
-  if (!context) throw new Error("Não foi possível processar a miniatura neste navegador.");
-  context.drawImage(image, 0, 0, 320, 320);
-  const thumbnail = await canvasToBlob(canvas, "image/webp", 0.82);
-  if (thumbnail.type !== "image/webp") {
-    throw new Error("Este navegador não conseguiu gerar a miniatura WebP.");
-  }
-  return thumbnail;
+  return encodeWebpWithinBudget(
+    image,
+    image.naturalWidth || image.width,
+    image.naturalHeight || image.height,
+    THUMB_MAX_WIDTH,
+    0.7,
+    THUMB_MAX_BYTES,
+  );
 }
 
 export async function cropProductImage(src: string, area: Area): Promise<ProductImageBlob> {
@@ -96,15 +142,17 @@ export async function cropProductImage(src: string, area: Area): Promise<Product
     img.onerror = () => { clearTimeout(timer); reject(new Error("Não foi possível abrir a imagem neste navegador. Tente outra foto JPG ou PNG.")); };
     img.src = src;
   });
+  const side = Math.min(DETAIL_MAX_SIZE, Math.max(1, Math.round(Math.max(area.width, area.height))));
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 800;
+  canvas.width = canvas.height = side;
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Não foi possível processar a imagem neste navegador.");
-  context.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, 800, 800);
+  context.drawImage(image, area.x, area.y, area.width, area.height, 0, 0, side, side);
 
-  const original = await canvasToBlob(canvas, "image/jpeg", 0.9);
-  if (original.type !== "image/jpeg") {
-    throw new Error("Não foi possível salvar o recorte original neste navegador.");
+  // Imagem de detalhe: WebP até 1200px (qualidade 80%).
+  const original = await canvasToBlob(canvas, "image/webp", 0.8);
+  if (original.type !== "image/webp") {
+    throw new Error("Não foi possível salvar a imagem de detalhe neste navegador.");
   }
   const thumbnail = await createThumbnail(original);
   return Object.assign(original, { thumbnail });

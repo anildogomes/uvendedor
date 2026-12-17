@@ -1172,7 +1172,7 @@ function StorePage() {
       onAdd={(qty) => {
         void cart
           .add(
-            { id: p.id, name: p.name, sku: p.sku, image_url: p.image_url, price: priceFor(p) },
+            { id: p.id, name: p.name, sku: p.sku, image_url: p.image_url, image_thumbnail_url: p.image_thumbnail_url, price: priceFor(p) },
             qty,
           )
           .then((ok) => {

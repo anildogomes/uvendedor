@@ -3,6 +3,11 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
 import {
+  encodeWebpWithinBudget,
+  THUMB_MAX_BYTES,
+  THUMB_MAX_WIDTH,
+} from "@/lib/product-image-processing";
+import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
@@ -35,17 +40,15 @@ async function buildThumbBase64(url: string): Promise<string> {
   if (!res.ok) throw new ThumbError("http", `Download falhou (HTTP ${res.status}).`);
   try {
     const bmp = await createImageBitmap(await res.blob());
-    const scale = Math.min(1, 320 / Math.max(bmp.width, bmp.height));
-    const w = Math.max(1, Math.round(bmp.width * scale));
-    const h = Math.max(1, Math.round(bmp.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w; canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Canvas indisponível");
-    ctx.drawImage(bmp, 0, 0, w, h);
+    const blob = await encodeWebpWithinBudget(
+      bmp,
+      bmp.width,
+      bmp.height,
+      THUMB_MAX_WIDTH,
+      0.7,
+      THUMB_MAX_BYTES,
+    );
     bmp.close();
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.8));
-    if (!blob || blob.type !== "image/webp") throw new Error("Navegador não gerou WebP");
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let bin = "";
     for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -60,7 +63,7 @@ type Stats = {
   productsWithThumb: number; pendingUrls: number; pendingProducts: number;
 };
 
-export function ThumbnailManager({ companyId, companyName }: { companyId: string | null; companyName: string }) {
+export function ThumbnailManager({ companyId, companyName = "" }: { companyId: string | null; companyName?: string }) {
   const statsFn = useServerFn(getThumbnailDetailedStats);
   const listFn = useServerFn(listPendingThumbnailUrls);
   const saveFn = useServerFn(saveProductThumbnail);
@@ -145,17 +148,17 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
     const exec = async () => {
       runningRef.current = true; pauseRef.current = false; setRunning(true);
       if (opts.fresh) cursorRef.current = null;
-      log(opts.retry ? "Reprocessando falhas" : opts.maxBatches === 1 ? "Piloto iniciado (1 lote de até 20 URLs)" : opts.fresh ? "Processamento em massa iniciado" : "Processamento retomado");
+      log(opts.retry ? "Reprocessando falhas" : opts.maxBatches === 1 ? "Piloto iniciado (1 lote de até 50 URLs)" : opts.fresh ? "Processamento em massa iniciado" : "Processamento retomado");
       try {
         let retryQueue = opts.retry ? (await loadFailures()).map((f) => f.image_url) : [];
         for (let b = 0; b < opts.maxBatches && !pauseRef.current; b++) {
           let urls: string[] = [];
           if (opts.retry) {
-            urls = retryQueue.slice(0, 20); retryQueue = retryQueue.slice(20);
+            urls = retryQueue.slice(0, 50); retryQueue = retryQueue.slice(50);
           } else {
             let exhausted = false;
             while (!urls.length && !exhausted) {
-              const r = await listFn({ data: { companyId, afterId: cursorRef.current, limit: 20 } });
+              const r = await listFn({ data: { companyId, afterId: cursorRef.current, limit: 50 } });
               cursorRef.current = r.cursor; urls = r.urls; exhausted = r.exhausted;
             }
           }
@@ -191,7 +194,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
 
   return (
     <div className="space-y-4 rounded-xl border border-border bg-background p-4">
-      <p className="text-sm text-muted-foreground">Empresa: <strong className="text-foreground">{companyName}</strong>. Gera miniaturas WebP (até 320px) para imagens do bucket product-images. As imagens originais nunca são alteradas.</p>
+      <p className="text-sm text-muted-foreground">Empresa: <strong className="text-foreground">{companyName}</strong>. Gera miniaturas WebP (máx. 400px de largura, qualidade inicial 70%, alvo de até 40 KB) para imagens do bucket product-images, em lotes de 50. As imagens originais nunca são alteradas.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {cell("Produtos com imagem original", fmt(stats?.productsWithImage))}
         {cell("URLs originais únicas", fmt(stats?.uniqueUrls))}
@@ -208,7 +211,7 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
         <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} /></div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" disabled={running} onClick={() => run({ fresh: true, maxBatches: 1 })}>Piloto (1 lote, até 20 URLs únicas)</Button>
+        <Button type="button" variant="outline" disabled={running} onClick={() => run({ fresh: true, maxBatches: 1 })}>Piloto (1 lote, até 50 URLs únicas)</Button>
         <Button type="button" disabled={running} onClick={() => setConfirm("start")}>Iniciar</Button>
         <Button type="button" variant="outline" disabled={!running} onClick={() => { pauseRef.current = true; }}>Pausar</Button>
         <Button type="button" variant="outline" disabled={running} onClick={() => setConfirm("resume")}>Retomar</Button>
@@ -243,9 +246,9 @@ export function ThumbnailManager({ companyId, companyName }: { companyId: string
             <DialogTitle>Confirmar processamento em massa</DialogTitle>
             <DialogDescription>
               {confirm === "start"
-                ? "Iniciar percorre TODOS os produtos pendentes desta empresa desde o começo, em lotes de 20 URLs únicas, até terminar ou você pausar."
-                : "Retomar continua do ponto atual desta sessão, em lotes de 20 URLs únicas, até terminar ou você pausar."}
-              {" "}Isso gera muitos downloads de imagens originais. Para testar, use o Piloto (apenas 1 lote de até 20 URLs únicas).
+                ? "Iniciar percorre TODOS os produtos pendentes desta empresa desde o começo, em lotes de 50 URLs únicas, até terminar ou você pausar."
+                : "Retomar continua do ponto atual desta sessão, em lotes de 50 URLs únicas, até terminar ou você pausar."}
+              {" "}Isso gera muitos downloads de imagens originais. Para testar, use o Piloto (apenas 1 lote de até 50 URLs únicas).
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

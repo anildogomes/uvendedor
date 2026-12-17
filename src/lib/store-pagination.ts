@@ -2,7 +2,7 @@ export type StoreProduct = {
   id: string; name: string; brand: string | null; category: string | null;
   /** `null` = preço não publicado pela distribuidora (exibido como "Sob consulta"). */
   description: string | null; price: number | null; stock: number | null;
-  image_url: string | null; sku: string | null;
+  image_url: string | null; image_thumbnail_url?: string | null; sku: string | null;
 };
 
 export type StoreCompany = {

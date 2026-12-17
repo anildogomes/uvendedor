@@ -233,12 +233,14 @@ export function StoreCartPanel({
           <ul className="space-y-3">
             {cart.items.map((item) => (
               <li key={item.product_id} className="flex gap-3 rounded-lg border p-2">
-                {item.image_url ? (
+                {item.image_thumbnail_url || item.image_url ? (
                   <img
-                    src={item.image_url}
-                    alt={item.name}
+                    src={item.image_thumbnail_url || item.image_url}
+                    width={400}
+                    height={400}
                     loading="lazy"
                     decoding="async"
+                    alt={item.name}
                     className="h-14 w-14 shrink-0 rounded object-cover"
                   />
                 ) : (

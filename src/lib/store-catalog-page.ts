@@ -69,7 +69,8 @@ export type StoreProductPageOptions = {
 };
 
 /** Tamanho padrão de cada página do catálogo carregada no navegador. */
-export const STORE_PAGE_SIZE = 60;
+// Paginação do catálogo virtual: 24 itens por página (menos egress por rolagem).
+export const STORE_PAGE_SIZE = 24;
 
 /** Colunas lidas da view legada (fallback). */
 const LEGACY_SELECT =

@@ -40,6 +40,8 @@ import { categoriesQuery } from "@/lib/product-categories-query";
 import { fetchAllRows } from "@/lib/fetch-all-rows";
 
 const FILTERS_STORAGE_KEY = "uv:dashboard:filters";
+// Paginação da busca do painel: nunca carrega todos os produtos de uma vez.
+const DASHBOARD_PAGE_SIZE = 24;
 const BRAND_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type BrandCacheEntry = {
@@ -138,6 +140,8 @@ function SearchPage() {
   const [detailId, setDetailId] = useState<string | null>(null);
   const [pendingLine, setPendingLine] = useState<CartLine | null>(null);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [searchMode, setSearchMode] = useState<"brands" | "categories">("brands");
   const [searchFilter, setSearchFilter] = useState<SearchFilter>({ mode: "brands", value: null });
   const [brand, setBrand] = useState<string | null>(null);
@@ -452,7 +456,7 @@ function SearchPage() {
 
   // debounce
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 300);
+    const t = setTimeout(() => setDebounced(query.trim()), 500);
     return () => clearTimeout(t);
   }, [query]);
 
@@ -536,6 +540,7 @@ function SearchPage() {
     setSelectedLineId(null);
     setCategoryViewMode("all");
     setResults(null);
+    setHasMore(false);
   };
 
   // "Limpar tudo": zera a busca digitada e todos os filtros escolhidos na barra
@@ -554,6 +559,7 @@ function SearchPage() {
     setBrand(null);
     setSearchMode("brands");
     setSearchFilter({ mode: "brands", value: null });
+    setHasMore(false);
   };
 
   // Ao digitar: busca somente marcas distintas entre os produtos que correspondem ao termo.
@@ -574,6 +580,56 @@ function SearchPage() {
     return () => { cancelled = true; };
   }, [debounced, currentCompanyId]);
 
+  // Monta a consulta paginada (24 itens) usada pela busca e pelo "Carregar mais".
+  const buildProductsQuery = (offset: number) => {
+    let req = supabase
+      .from("crm_categorized_products")
+      .select("id, name, sku, brand, category, category_names, description, price, stock, image_url, image_thumbnail_url")
+      .eq("company_id", currentCompanyId ?? "")
+      .eq("hidden" as any, false);
+
+    if (debounced) {
+      const tokens = debounced.split(/\s+/).filter(Boolean);
+      for (const t of tokens) {
+        const safe = t.replace(/[,()]/g, " ");
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
+    }
+
+    if (selectedBrands.length > 0) {
+      const values = selectedBrands.map((value) => `"${value.replace(/"/g, "")}"`).join(",");
+      req = req.or(`brand.in.(${values})`);
+    }
+    if (selectedProductIds.length > 0) {
+      req = req.in("id", selectedProductIds);
+    }
+    if (availability === "available") {
+      req = req.gt("stock", 0);
+    }
+
+    return req.order("sku").range(offset, offset + DASHBOARD_PAGE_SIZE - 1);
+  };
+
+  // Carrega a próxima página de resultados (24 itens) sem refazer a busca do zero.
+  const loadMoreProducts = async () => {
+    if (!currentCompanyId || loadingMore || !results) return;
+    setLoadingMore(true);
+    try {
+      const { data, error } = await buildProductsQuery(results.length);
+      if (error || !data) {
+        setLoadingMore(false);
+        return;
+      }
+      const more = data as Product[];
+      setResults((prev) => [...(prev ?? []), ...more]);
+      setHasMore(more.length === DASHBOARD_PAGE_SIZE);
+    } catch {
+      toast.error("Não foi possível carregar mais produtos.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   // Busca principal: texto E marca selecionada
   useEffect(() => {
     if (!currentCompanyId) return;
@@ -586,41 +642,12 @@ function SearchPage() {
     
     (async () => {
       try {
-        let req = supabase
-          .from("crm_categorized_products")
-          .select("id, name, sku, brand, category, category_names, description, price, stock, image_url, image_thumbnail_url")
-          .eq("company_id", currentCompanyId)
-          .eq("hidden" as any, false);
-
-        // Filtro por termo
-        if (debounced) {
-          const tokens = debounced.split(/\s+/).filter(Boolean);
-          for (const t of tokens) {
-            const safe = t.replace(/[,()]/g, " ");
-            req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
-          }
-        }
-
-        // Filtros OR de marcas e categorias, preservando a empresa autenticada.
-        if (selectedBrands.length > 0) {
-          const values = selectedBrands.map((value) => `"${value.replace(/"/g, "")}"`).join(",");
-          req = req.or(`brand.in.(${values})`);
-        }
-        if (selectedProductIds.length > 0) {
-          req = req.in("id", selectedProductIds);
-        }
-
-        // Filtro disponibilidade
-        if (availability === "available") {
-          req = req.gt("stock", 0);
-        }
-
-        req = req.order("sku");
-        const { data, error } = await req;
+        const { data, error } = await buildProductsQuery(0);
 
         if (cancelled) return;
-        if (error || !data) { setResults([]); setLoading(false); return; }
+        if (error || !data) { setResults([]); setHasMore(false); setLoading(false); return; }
         setResults(data as Product[]);
+        setHasMore(data.length === DASHBOARD_PAGE_SIZE);
         setLoading(false);
       } catch {
         if (!cancelled) { setResults([]); setLoading(false); }
@@ -1026,6 +1053,25 @@ function SearchPage() {
                 </div>
               ))}
             </div>
+            {hasMore && (
+              <div className="mt-6 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void loadMoreProducts()}
+                  disabled={loadingMore}
+                >
+                  {loadingMore ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Carregando...
+                    </>
+                  ) : (
+                    "Carregar mais"
+                  )}
+                </Button>
+              </div>
+            )}
           </>
         ) : (
           <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-12 text-center">

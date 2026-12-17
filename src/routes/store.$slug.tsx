@@ -723,7 +723,7 @@ function StorePage() {
   }, [company.id]);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebounced(query.trim()), 300);
+    const t = setTimeout(() => setDebounced(query.trim()), 500);
     return () => clearTimeout(t);
   }, [query]);
 

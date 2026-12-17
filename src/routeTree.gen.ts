@@ -25,6 +25,7 @@ import { Route as PortalCadastroRouteImport } from './routes/portal.cadastro'
 import { Route as PortalCarrinhosRouteImport } from './routes/portal.carrinhos'
 import { Route as PortalDistribuidorasRouteImport } from './routes/portal.distribuidoras'
 import { Route as PortalPedidosRouteImport } from './routes/portal.pedidos'
+import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
 import { Route as StoreSlugRouteImport } from './routes/store.$slug'
 import { Route as AppSlugAcessoRapidoRouteImport } from './routes/app.$slug.acesso-rapido'
 import { Route as AppSlugAtendimentosRouteImport } from './routes/app.$slug.atendimentos'
@@ -107,6 +108,11 @@ const PortalRoute = PortalRouteImport.update({
 const SelectCompanyRoute = SelectCompanyRouteImport.update({
   id: '/select-company',
   path: '/select-company',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+  id: '/redefinir-senha',
+  path: '/redefinir-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppSlugRoute = AppSlugRouteImport.update({
@@ -320,6 +326,7 @@ export interface FileRoutesByFullPath {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/meus-pedidos': typeof MeusPedidosRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/onboarding': typeof OnboardingRoute
   '/portal': typeof PortalRouteWithChildren
   '/select-company': typeof SelectCompanyRoute
@@ -371,6 +378,7 @@ export interface FileRoutesByTo {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/meus-pedidos': typeof MeusPedidosRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/onboarding': typeof OnboardingRoute
   '/select-company': typeof SelectCompanyRoute
   '/app/$slug': typeof AppSlugRouteWithChildren
@@ -422,6 +430,7 @@ export interface FileRoutesById {
   '/invite': typeof InviteRoute
   '/login': typeof LoginRoute
   '/meus-pedidos': typeof MeusPedidosRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
   '/onboarding': typeof OnboardingRoute
   '/portal': typeof PortalRouteWithChildren
   '/select-company': typeof SelectCompanyRoute
@@ -475,6 +484,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/meus-pedidos'
+    | '/redefinir-senha'
     | '/onboarding'
     | '/portal'
     | '/select-company'
@@ -526,6 +536,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/meus-pedidos'
+    | '/redefinir-senha'
     | '/onboarding'
     | '/select-company'
     | '/app/$slug'
@@ -576,6 +587,7 @@ export interface FileRouteTypes {
     | '/invite'
     | '/login'
     | '/meus-pedidos'
+    | '/redefinir-senha'
     | '/onboarding'
     | '/portal'
     | '/select-company'
@@ -630,6 +642,7 @@ export interface RootRouteChildren {
   MeusPedidosRoute: typeof MeusPedidosRoute
   OnboardingRoute: typeof OnboardingRoute
   PortalRoute: typeof PortalRouteWithChildren
+  RedefinirSenhaRoute: typeof RedefinirSenhaRoute
   SelectCompanyRoute: typeof SelectCompanyRoute
   AppSlugRoute: typeof AppSlugRouteWithChildren
   StoreSlugRoute: typeof StoreSlugRouteWithChildren
@@ -707,6 +720,13 @@ declare module '@tanstack/react-router' {
       path: '/select-company'
       fullPath: '/select-company'
       preLoaderRoute: typeof SelectCompanyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/redefinir-senha': {
+      id: '/redefinir-senha'
+      path: '/redefinir-senha'
+      fullPath: '/redefinir-senha'
+      preLoaderRoute: typeof RedefinirSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/$slug': {
@@ -1103,6 +1123,7 @@ const rootRouteChildren: RootRouteChildren = {
   MeusPedidosRoute: MeusPedidosRoute,
   OnboardingRoute: OnboardingRoute,
   PortalRoute: PortalRouteWithChildren,
+  RedefinirSenhaRoute: RedefinirSenhaRoute,
   SelectCompanyRoute: SelectCompanyRoute,
   AppSlugRoute: AppSlugRouteWithChildren,
   StoreSlugRoute: StoreSlugRouteWithChildren,

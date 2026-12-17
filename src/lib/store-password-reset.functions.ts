@@ -256,9 +256,11 @@ export const gerarLinkNovaSenhaServer = createServerFn({ method: "POST" })
 
       const slug = String(pedido.slug ?? data.slugFallback ?? "").trim();
       const origem = data.origin.replace(/\/$/, "");
-      const redirectTo = slug
-        ? `${origem}/store/${slug}/nova-senha`
-        : `${origem}/store/${slug}`;
+      // Página PRÓPRIA de nova senha (rota de primeiro nível). O link é montado
+      // direto para ela com o token_hash: assim o lojista sempre cai na tela de
+      // troca de senha, sem depender do redirecionamento do Supabase (que, fora
+      // da lista de URLs permitidas, cai no Site URL — o login do portal).
+      const redirectTo = `${origem}/redefinir-senha${slug ? `?slug=${encodeURIComponent(slug)}` : ""}`;
 
       const { data: gerado, error } = await (supabaseAdmin as any).auth.admin.generateLink({
         type: "recovery",
@@ -269,15 +271,18 @@ export const gerarLinkNovaSenhaServer = createServerFn({ method: "POST" })
         console.error("[crm] link de nova senha:", error.message);
         return { ok: false, mensagem: "Não foi possível gerar o link de nova senha agora." };
       }
-      const link: string =
-        gerado?.properties?.action_link ?? gerado?.properties?.hashed_token ?? "";
-      if (!link) {
+      const tokenHash: string = String(gerado?.properties?.hashed_token ?? "");
+      const actionLink: string = String(gerado?.properties?.action_link ?? "");
+      if (!tokenHash && !actionLink) {
         return { ok: false, mensagem: "Não foi possível gerar o link de nova senha agora." };
       }
 
-      const linkFinal = link.startsWith("http")
-        ? link
-        : `${origem}/store/${slug}/nova-senha#token=${link}`;
+      const parametros = new URLSearchParams({ type: "recovery" });
+      if (slug) parametros.set("slug", slug);
+      const linkFinal = tokenHash
+        ? `${origem}/redefinir-senha?token_hash=${encodeURIComponent(tokenHash)}&${parametros.toString()}`
+        : actionLink;
+
 
       await (supabaseAdmin as any)
         .from("loja_redefinicoes_senha")

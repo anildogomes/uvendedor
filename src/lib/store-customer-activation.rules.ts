@@ -8,7 +8,7 @@ import { normalizarDocumento } from "@/lib/store-document-validation";
 
 /** Texto exibido ao cliente com os requisitos mínimos de senha. */
 export const PASSWORD_REQUIREMENTS =
-  "Use pelo menos 6 caracteres, com letras e números.";
+  "Use pelo menos 6 caracteres.";
 
 /**
  * Valida a senha escolhida pelo cliente.
@@ -18,18 +18,12 @@ export function validateStorePassword(password: string): string | null {
   if (!password || password.length < 6) {
     return "A senha deve ter pelo menos 6 caracteres.";
   }
-  if (!/[a-zA-Z]/.test(password)) {
-    return "A senha deve conter pelo menos uma letra.";
-  }
-  if (!/[0-9]/.test(password)) {
-    return "A senha deve conter pelo menos um número.";
-  }
   return null;
 }
 
 /**
  * Alias de `validateStorePassword`, usado pelo servidor e pelos testes.
- * Mantém o mesmo comportamento (6+ caracteres, com letra e número).
+ * Mantém o mesmo comportamento (mínimo de 6 caracteres).
  */
 export function validatePasswordStrength(password: string): string | null {
   return validateStorePassword(password);

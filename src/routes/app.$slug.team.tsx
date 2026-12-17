@@ -2,7 +2,7 @@ import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { AccessDenied } from "@/components/access-denied";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Activity, Mail, Send, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck, Pencil } from "lucide-react";
+import { Activity, ArrowLeft, Mail, Send, Trash2, UserPlus, Users, Lock, Unlock, ShieldCheck, Pencil } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
@@ -179,6 +179,11 @@ function TeamPage() {
 
   return (
     <>
+      <Button asChild variant="ghost" size="sm" className="mb-2 gap-2">
+        <Link to="/app/$slug/settings" params={{ slug }} search={{ secao: "usuarios" }}>
+          <ArrowLeft className="h-4 w-4" /> Voltar
+        </Link>
+      </Button>
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
           <Users className="h-5 w-5" />

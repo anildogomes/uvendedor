@@ -857,6 +857,30 @@ function SearchPage() {
                 )}
               </button>
               {selectMode && (
+                <button
+                  type="button"
+                  onClick={toggleSelectAll}
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-medium text-[#334155] transition hover:border-primary/40 hover:text-primary"
+                >
+                  {allVisibleSelected ? (
+                    <>
+                      <X className="h-3 w-3" />
+                      Limpar seleção
+                    </>
+                  ) : (
+                    <>
+                      <CheckSquare className="h-3 w-3" />
+                      Selecionar tudo ({sortedProducts?.length ?? 0})
+                    </>
+                  )}
+                </button>
+              )}
+              {selectMode && (
+                <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">
+                  {selected.size} selecionado(s)
+                </span>
+              )}
+              {selectMode && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -897,29 +921,6 @@ function SearchPage() {
           <ResultsSkeleton />
         ) : sortedProducts.length > 0 ? (
           <>
-            {selectMode && (
-              <div className="mb-4 flex items-center gap-3">
-                <span className="text-sm font-medium text-muted-foreground">{selected.size} selecionado(s)</span>
-                <button
-                  type="button"
-                  onClick={toggleSelectAll}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-white px-3 py-1 text-xs font-medium text-[#334155] transition hover:border-primary/40 hover:text-primary"
-                >
-                  {allVisibleSelected ? (
-                    <>
-                      <X className="h-3 w-3" />
-                      Limpar seleção
-                    </>
-                  ) : (
-                    <>
-                      <CheckSquare className="h-3 w-3" />
-                      Selecionar tudo ({sortedProducts.length})
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-
             <div className={cn(
               viewMode === "list"
                 ? "flex flex-col divide-y divide-black/[0.07] sm:divide-border sm:overflow-hidden sm:rounded-xl sm:border sm:border-border sm:bg-card sm:shadow-none"

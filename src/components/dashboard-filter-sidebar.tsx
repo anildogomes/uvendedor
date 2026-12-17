@@ -43,9 +43,6 @@ export interface DashboardFilterSidebarProps {
  * (visualização grade/lista, lista de preços, estoque, ordenação e marcas/categorias).
  */
 export function DashboardFilterSidebar({
-  priceList,
-  onPriceListChange,
-  priceListOptions,
   availability,
   onAvailabilityChange,
   sortBy,
@@ -88,22 +85,6 @@ export function DashboardFilterSidebar({
         </header>
 
         <div id="dashboard-sidebar-conditions">
-          <ConditionRow id="dashboard-price-list" label="Lista de preços">
-            <Select value={priceList ?? "__none"} onValueChange={(value) => onPriceListChange(value === "__none" ? null : value)}>
-              <SelectTrigger id="dashboard-price-list" className={filterTriggerClass}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none">Padrão</SelectItem>
-                {priceListOptions.map((option) => (
-                  <SelectItem key={option.id} value={option.id}>
-                    {option.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </ConditionRow>
-
           <ConditionRow id="dashboard-view-mode" label="Visualização">
             <SegmentedControl
               ariaLabel="Visualização"

@@ -31,6 +31,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import AdminStorageMonitor from "@/components/admin-storage-monitor";
 import { useServerFn } from "@tanstack/react-start";
 import { listSubscribers, updateSubscriber, deleteSubscriber, PLANS } from "@/lib/subscribers.functions";
 import {
@@ -284,9 +285,10 @@ function AdminPage() {
         </div>
 
         <Tabs defaultValue="contas" className="mt-8">
-          <TabsList>
+          <TabsList className="flex-wrap">
             <TabsTrigger value="contas">Contas</TabsTrigger>
             <TabsTrigger value="assinantes">Empresas assinantes</TabsTrigger>
+            <TabsTrigger value="monitoramento">Monitoramento</TabsTrigger>
           </TabsList>
 
           {/* ================= CONTAS ================= */}
@@ -554,6 +556,11 @@ function AdminPage() {
                 </div>
               )}
             </div>
+          </TabsContent>
+
+          {/* ================= MONITORAMENTO ================= */}
+          <TabsContent value="monitoramento">
+            <AdminStorageMonitor />
           </TabsContent>
         </Tabs>
       </main>

@@ -10,6 +10,8 @@ export type StoreOrderInput = {
    * `null` significa "sob consulta" (a distribuidora não publica o preço).
    */
   items: { product_id: string; name: string; sku?: string | null; price?: number | null; qty: number }[];
+  /** Condições de pagamento pretendidas pelo lojista. */
+  payment?: { installments: number; interval_days: number } | null;
 };
 
 const orderSchema = z.object({
@@ -32,6 +34,12 @@ const orderSchema = z.object({
     )
     .min(1, "Carrinho vazio")
     .max(500),
+  payment: z
+    .object({
+      installments: z.number().int().min(1).max(120),
+      interval_days: z.number().int().min(0).max(3650),
+    })
+    .nullish(),
 });
 
 /**
@@ -206,20 +214,25 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
 
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
 
-    // Valor mínimo do pedido conforme a regra padrão da distribuidora
-    // (Financeiro → Regras de Pagamento). Itens sem preço publicado não
-    // permitem aferir o total, então não bloqueiam o envio.
-    let minOrderValue = 0;
+    // Valor mínimo do pedido e condições de pagamento conforme a regra padrão
+    // da distribuidora (Financeiro → Regras de Pagamento). Itens sem preço
+    // publicado não permitem aferir o total, então não bloqueiam o envio.
+    let paymentRules: {
+      min_installment_value: number | string | null;
+      max_term_days: number | string | null;
+      single_payment_max_days: number | string | null;
+    } | null = null;
     try {
       const { data: rules } = await supabaseAdmin
         .from("payment_rules")
-        .select("min_installment_value")
+        .select("min_installment_value, max_term_days, single_payment_max_days")
         .eq("company_id", company.id)
         .maybeSingle();
-      minOrderValue = Number(rules?.min_installment_value) || 0;
+      paymentRules = rules ?? null;
     } catch {
-      minOrderValue = 0;
+      paymentRules = null;
     }
+    const minOrderValue = Number(paymentRules?.min_installment_value) || 0;
     const hasUnpricedLines = lines.some((l) => l.unpriced) && !isApprovedBuyer;
     if (minOrderValue > 0 && !hasUnpricedLines && total < minOrderValue) {
       const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -228,12 +241,32 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
         `O valor mínimo do pedido é ${brl.format(minOrderValue)}. Faltam ${brl.format(missing)} em produtos para concluir.`,
       );
     }
+
+    // Condições de pagamento pretendidas (parcelas e intervalo), validadas
+    // contra as regras da distribuidora.
+    const { validatePayment, describePaymentRequest } = await import("@/lib/payment-rules");
+    const installments = Math.max(1, Math.floor(Number(data.payment?.installments) || 1));
+    const intervalDays = Math.max(0, Math.floor(Number(data.payment?.interval_days) || 0));
+    if (paymentRules) {
+      const payError = validatePayment(paymentRules, {
+        total: hasUnpricedLines ? 0 : total,
+        installments,
+        interval_days: intervalDays,
+      });
+      if (payError) throw new Error(payError);
+    }
+    const paymentLine = describePaymentRequest(
+      { total, installments, interval_days: intervalDays },
+      hasUnpricedLines ? null : total,
+    );
+
     const notesParts = [
       "Pedido da loja virtual",
       `Cliente: ${data.customer.name}`,
       data.customer.phone ? `Telefone: ${data.customer.phone}` : null,
       data.customer.company ? `Empresa: ${data.customer.company}` : null,
       data.customer.notes ? `Observações: ${data.customer.notes}` : null,
+      paymentLine,
       isApprovedBuyer ? "Lojista com acesso aprovado (preço protegido aplicado no servidor)." : null,
     ].filter(Boolean);
 
@@ -251,6 +284,8 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
         total,
         status: "SENT",
         number,
+        installments,
+        interval_days: intervalDays,
         notes: notesParts.join("\n"),
         origin: "STORE",
       } as any)

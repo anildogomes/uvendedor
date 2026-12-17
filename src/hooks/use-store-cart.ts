@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { storeCart, storeCartCache, type StoreCartLine } from "@/lib/cart-storage";
 import { submitStoreOrder } from "@/lib/store-order.functions";
+import { describePaymentRequest, validatePayment } from "@/lib/payment-rules";
 import { getStorePaymentRules } from "@/lib/store-payment-rules.functions";
 
 /**
@@ -52,6 +53,10 @@ export type StoreCartCustomer = {
   phone?: string | null;
   company?: string | null;
   notes?: string | null;
+  /** Parcelas pretendidas pelo lojista (1 = pagamento único). */
+  installments?: number | null;
+  /** Intervalo entre parcelas em dias (para 1x, o vencimento em dias). */
+  interval_days?: number | null;
 };
 
 export type StoreCartCheckoutResult = {
@@ -339,30 +344,45 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       setBusy(true);
       try {
         const activeMode = await ensureMode();
+        const installments = Math.max(1, Math.floor(Number(customer?.installments) || 1));
+        const intervalDays = Math.max(0, Math.floor(Number(customer?.interval_days) || 0));
+
         if (activeMode === "server") {
-          // Valor mínimo do pedido conforme a regra padrão da distribuidora.
-          // A checagem usa os preços oficiais do carrinho do servidor.
+          // Valor mínimo do pedido e condições de pagamento conforme a regra
+          // padrão da distribuidora. A checagem usa os preços oficiais do
+          // carrinho do servidor.
           const rules = await getStorePaymentRules({ data: { slug } }).catch(() => null);
           const minOrderValue = rules?.min_installment_value ?? 0;
-          if (minOrderValue > 0) {
-            const current = await readServerItems();
-            const hasUnpriced = current.some((item) => item.price == null);
-            const currentTotal = current.reduce(
-              (sum, item) => sum + (item.price == null ? 0 : item.price * item.qty),
-              0,
+          const current = await readServerItems();
+          const hasUnpriced = current.some((item) => item.price == null);
+          const currentTotal = current.reduce(
+            (sum, item) => sum + (item.price == null ? 0 : item.price * item.qty),
+            0,
+          );
+          if (minOrderValue > 0 && !hasUnpriced && currentTotal < minOrderValue) {
+            const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+            throw new Error(
+              `O valor mínimo do pedido é ${brl.format(minOrderValue)}. Faltam ${brl.format(
+                minOrderValue - currentTotal,
+              )} em produtos para concluir.`,
             );
-            if (!hasUnpriced && currentTotal < minOrderValue) {
-              const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-              throw new Error(
-                `O valor mínimo do pedido é ${brl.format(minOrderValue)}. Faltam ${brl.format(
-                  minOrderValue - currentTotal,
-                )} em produtos para concluir.`,
-              );
-            }
           }
+          if (rules) {
+            const payError = validatePayment(rules, {
+              total: hasUnpriced ? 0 : currentTotal,
+              installments,
+              interval_days: intervalDays,
+            });
+            if (payError) throw new Error(payError);
+          }
+          const paymentLine = describePaymentRequest(
+            { total: currentTotal, installments, interval_days: intervalDays },
+            hasUnpriced ? null : currentTotal,
+          );
+          const notes = [customer?.notes?.trim() || null, paymentLine].filter(Boolean).join("\n");
           const { data, error } = await supabase.rpc("b2b_create_order", {
             p_company_id: companyId,
-            p_notes: customer?.notes ?? null,
+            p_notes: notes || null,
           });
           if (error) throw new Error(error.message);
           const row = ((data ?? []) as Array<Record<string, unknown>>)[0];
@@ -397,6 +417,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
               price: line.price,
               qty: line.qty,
             })),
+            payment: { installments, interval_days: intervalDays },
           },
         });
         storeCart.clear(slug);

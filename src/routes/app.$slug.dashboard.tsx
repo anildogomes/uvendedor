@@ -875,6 +875,7 @@ function SearchPage() {
             onSortByChange={setSortBy}
             viewMode={viewMode}
             onViewModeChange={setViewMode}
+            onReset={resetFilters}
             resultCount={sortedProducts?.length ?? 0}
             canReset={Boolean(query.trim() || priceList || availability !== "available" || sortBy !== "sku_asc" || viewMode !== "grid" || selectedBrands.length > 0 || selectedCategoryIds.length > 0)}
             searchMode={searchMode}

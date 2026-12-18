@@ -10,6 +10,7 @@ import { useStoreCart } from "@/hooks/use-store-cart";
 import { StoreCartButton } from "@/components/store-cart-button";
 import { StoreCustomerIdentity } from "@/components/store-customer-identity";
 import { StoreFilterPanel } from "@/components/store-filter-panel";
+import { StoreCategoryBar } from "@/components/store-category-bar";
 import { StorePriceAccessDialog } from "@/components/store-price-access-dialog";
 import { StoreAuthDialog } from "@/components/store-auth-dialog";
 import { StoreMembersOnlyDialog } from "@/components/store-members-only-dialog";
@@ -1465,6 +1466,17 @@ function StorePage() {
                   </span>
                 )}
               </div>
+
+              {/* Caixa de ferramentas (apenas Categorias), abaixo da busca —
+                  mesmo padrão da barra do CRM dashboard. */}
+              <StoreCategoryBar
+                options={allCategories}
+                selected={filterField === "category" && brand !== "__all" ? brand : null}
+                onSelect={(optionId) => {
+                  setFilterField("category");
+                  toggleFacet(optionId);
+                }}
+              />
             </div>
 
           </div>

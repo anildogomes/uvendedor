@@ -423,7 +423,7 @@ type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
   { key: "sku", label: "SKU *", required: true },
-  { key: "internal_code", label: "Cód. (código interno)" },
+  { key: "internal_code", label: "COD (código interno)" },
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
   { key: "stock", label: "Estoque" },
@@ -434,10 +434,10 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
   const map = {} as Record<TargetKey, string>;
   const aliases: Record<TargetKey, string[]> = {
     name: ["nome", "produto", "name", "title"],
-    sku: ["sku", "codigo", "cod", "referencia", "ref", "code"],
+    sku: ["sku", "codigo", "referencia", "ref", "code", "codigomarca", "referenciamarca"],
     price: ["preco", "valor", "price", "precovenda"],
     brand: ["marca", "brand", "fabricante"],
-    internal_code: ["outrocodigointerno", "outrocodigo", "codigointerno", "codinterno", "internalcode"],
+    internal_code: ["cod", "codigointerno", "codinterno", "outrocodigointerno", "outrocodigo", "internalcode", "coddistribuidora", "codigodistribuidora"],
     stock: ["estoque", "qtd", "quantidade", "stock"],
     cost_price: ["custo", "valorcompra", "precocompra", "precocusto", "cost", "costprice"],
   };
@@ -506,8 +506,8 @@ function Stepper({ current }: { current: 1 | 2 | 3 | 4 }) {
 }
 
 function downloadTemplate() {
-  const headers = ["nome", "sku", "preco", "marca", "categoria", "estoque", "descricao", "imagem"];
-  const sample = ["Camiseta Básica", "SKU-001", "49,90", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
+  const headers = ["nome", "sku", "cod", "preco", "marca", "categoria", "estoque", "descricao", "imagem"];
+  const sample = ["Camiseta Básica", "SKU-001", "COD-001", "49,90", "MinhaMarca", "Vestuário", "10", "Algodão 100%", ""];
   const csv = headers.join(",") + "\n" + sample.join(",") + "\n";
   const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

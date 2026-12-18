@@ -1,4 +1,4 @@
-import { dedupeByIdentity, productIdentityKey } from "@/lib/import-identity";
+import { dedupeByIdentity } from "@/lib/import-identity";
 import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -452,6 +452,7 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
 
 type ImportReport = {
   created: number;
+  updated: number;
   skipped: number;
   errors: { sku: string; name: string; reason: string }[];
   dupInFile: number;
@@ -513,6 +514,73 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
+type ExistingProduct = {
+  id: string;
+  sku: string;
+  brand: string | null;
+  internal_code: string | null;
+  name: string;
+  price: number;
+};
+
+const normText = (s: string | null | undefined) =>
+  String(s ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+const brandSkuKey = (sku: string, brand: string | null) =>
+  JSON.stringify([normText(sku), normText(brand)]);
+/** Chave comparável de identidade (SKU + marca + COD), sem diferença de maiúsculas/espaços. */
+const identityLoose = (p: ProductIdentity) =>
+  JSON.stringify([normText(p.sku), normText(p.brand), normText(p.internal_code)]);
+
+/**
+ * Planeja a importação:
+ * - marca + SKU + COD iguais a um produto existente → ignora (já cadastrado).
+ * - marca + SKU iguais a um produto existente AINDA SEM COD → grava o COD nele
+ *   (não cria duplicado, preserva imagem e demais dados).
+ * - qualquer outro caso → produto novo.
+ */
+function planImport<T extends ProductIdentity & { name: string; price: number }>(
+  payloads: T[],
+  existing: ExistingProduct[],
+) {
+  const exactKeys = new Set(existing.map(identityLoose));
+  const bySkuBrand = new Map<string, ExistingProduct[]>();
+  for (const e of existing) {
+    const k = brandSkuKey(e.sku, e.brand);
+    const arr = bySkuBrand.get(k) ?? [];
+    arr.push(e);
+    bySkuBrand.set(k, arr);
+  }
+
+  const claimed = new Set<string>();
+  const toInsert: T[] = [];
+  const toUpdate: { id: string; internal_code: string; sku: string; name: string }[] = [];
+  let skipped = 0;
+
+  for (const p of payloads) {
+    const key = identityLoose(p);
+    if (exactKeys.has(key)) { skipped++; continue; }
+
+    const code = (p.internal_code ?? "").trim();
+    if (code) {
+      const candidates = (bySkuBrand.get(brandSkuKey(p.sku, p.brand)) ?? [])
+        .filter((e) => !(e.internal_code ?? "").trim() && !claimed.has(e.id));
+      const match =
+        candidates.find((e) => normText(e.name) === normText(p.name) && Number(e.price) === Number(p.price)) ??
+        candidates.find((e) => normText(e.name) === normText(p.name)) ??
+        (candidates.length === 1 && Number(candidates[0].price) === Number(p.price) ? candidates[0] : undefined);
+      if (match) {
+        claimed.add(match.id);
+        toUpdate.push({ id: match.id, internal_code: code, sku: p.sku, name: p.name });
+        exactKeys.add(key);
+        continue;
+      }
+    }
+    toInsert.push(p);
+  }
+
+  return { toInsert, toUpdate, skipped };
+}
+
 function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved: () => void }) {
   const snapshot = useServerFn(createCatalogSnapshot);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
@@ -531,6 +599,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [report, setReport] = useState<ImportReport | null>(null);
   const [confirmData, setConfirmData] = useState<{
     insertCount: number;
+    updateCount: number;
     skippedCount: number;
     dupInFile: number;
     invalidRows: number;
@@ -609,22 +678,24 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const payloads = dedupeByIdentity(valid);
       const dupInFile = valid.length - payloads.length;
 
-      const existingKeys = new Set<string>();
+      const existing: ExistingProduct[] = [];
       const PAGE = 1000;
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
-          .from("products").select("id,sku,brand,internal_code")
+          .from("products").select("id,sku,brand,internal_code,name,price")
           .eq("company_id", companyId).order("id").range(from, from + PAGE - 1);
         if (error) { toast.error(error.message); return; }
         const batch = data ?? [];
-        for (const r of batch) existingKeys.add(productIdentityKey(r));
+        for (const r of batch) existing.push(r as ExistingProduct);
         if (batch.length < PAGE) break;
       }
-      const skippedCount = payloads.filter((p) => existingKeys.has(productIdentityKey(p))).length;
-      const insertCount = payloads.length - skippedCount;
+      const plan = planImport(payloads, existing);
 
       setConfirmData({
-        insertCount, skippedCount, dupInFile, invalidRows,
+        insertCount: plan.toInsert.length,
+        updateCount: plan.toUpdate.length,
+        skippedCount: plan.skipped,
+        dupInFile, invalidRows,
         validCount: payloads.length,
       });
     } catch (err: any) {
@@ -678,41 +749,45 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const dupInFile = withCompany.length - payloads.length;
 
     // Chave = marca + SKU + COD. Se os três já existem, o produto não é importado.
-    const existingKeys = new Set<string>();
+    // Se marca + SKU já existem num produto ainda sem COD, o COD é gravado nele.
+    const existing: ExistingProduct[] = [];
     const skus = Array.from(new Set(payloads.map((p) => p.sku)));
     const Q = 200;
     for (let i = 0; i < skus.length; i += Q) {
       const slice = skus.slice(i, i + Q);
       const { data, error } = await supabase
-        .from("products").select("id,sku,brand,internal_code")
+        .from("products").select("id,sku,brand,internal_code,name,price")
         .eq("company_id", companyId).in("sku", slice);
       if (error) {
         setBusy(false);
         setReport({
-          created: 0, skipped: 0,
+          created: 0, updated: 0, skipped: 0,
           errors: [{ sku: "-", name: "-", reason: error.message }],
           dupInFile, invalidRows, total: payloads.length, companyId,
         });
         setStep(4);
         return;
       }
-      for (const r of data ?? []) existingKeys.add(productIdentityKey(r));
+      for (const r of data ?? []) existing.push(r as ExistingProduct);
     }
 
-    // Nunca mexer em image_url: novos entram sem imagem (null).
-    const toInsert = payloads
-      .filter((p) => !existingKeys.has(productIdentityKey(p)))
-      .map((p) => {
-        const out = { ...p };
-        if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
-        return out;
-      });
-    const skipped = payloads.length - toInsert.length;
+    const plan = planImport(payloads, existing);
+
+    // Nunca mexer em image_url: novos entram sem imagem (null); existentes só recebem o COD.
+    const toInsert = plan.toInsert.map((p) => {
+      const out = { ...p };
+      if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
+      return out;
+    });
+    const toUpdate = plan.toUpdate;
+    const skipped = plan.skipped;
 
     const errors: ImportReport["errors"] = [];
-    const total = toInsert.length;
+    const total = toInsert.length + toUpdate.length;
     setTotalCount(total);
     let done = 0;
+    let insertedOk = 0;
+    let updatedOk = 0;
 
     const chunk = 1000;
     const CONCURRENCY = 4;
@@ -723,6 +798,28 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         const { error } = await supabase.from("products").insert(slice);
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
+        } else {
+          insertedOk += slice.length;
+        }
+        done += slice.length;
+      });
+    }
+    const UCHUNK = 25;
+    for (let i = 0; i < toUpdate.length; i += UCHUNK) {
+      const slice = toUpdate.slice(i, i + UCHUNK);
+      jobs.push(async () => {
+        const results = await Promise.all(
+          slice.map(async (u) => {
+            const { error } = await supabase
+              .from("products")
+              .update({ internal_code: u.internal_code })
+              .eq("id", u.id);
+            return { u, error };
+          }),
+        );
+        for (const { u, error } of results) {
+          if (error) errors.push({ sku: u.sku, name: u.name, reason: error.message });
+          else updatedOk += 1;
         }
         done += slice.length;
       });
@@ -746,16 +843,17 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
-    const created = Math.max(0, total - errors.length);
+    const created = insertedOk;
+    const updated = updatedOk;
 
     setBusy(false);
     setReport({
-      created, skipped,
+      created, updated, skipped,
       errors, dupInFile, invalidRows, total: payloads.length, companyId,
     });
     setStep(4);
-    if (errors.length === 0) toast.success(`${created} novo(s) importado(s) · ${skipped} já cadastrado(s) ignorado(s).`);
-    else toast.warning(`${created} importado(s) · ${skipped} ignorado(s) · ${errors.length} com erro.`);
+    if (errors.length === 0) toast.success(`${created} novo(s) importado(s) · ${updated} COD(s) preenchido(s) · ${skipped} já cadastrado(s) ignorado(s).`);
+    else toast.warning(`${created} importado(s) · ${updated} COD(s) preenchido(s) · ${skipped} ignorado(s) · ${errors.length} com erro.`);
     if (errors.length === 0) onSaved();
   };
 
@@ -774,6 +872,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     lines.push("secao,campo,valor");
     lines.push(`resumo,total_linhas,${report.total}`);
     lines.push(`resumo,importados,${report.created}`);
+    lines.push(`resumo,codigos_preenchidos,${report.updated}`);
     lines.push(`resumo,ignorados_ja_cadastrados,${report.skipped}`);
     lines.push(`resumo,duplicados_planilha,${report.dupInFile}`);
     lines.push(`resumo,linhas_invalidas,${report.invalidRows}`);
@@ -955,10 +1054,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
             {confirmData && (
               <>
                 <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="grid grid-cols-2 gap-2 text-center text-xs sm:grid-cols-4">
                     <div className="rounded-lg border border-border p-2">
                       <div className="text-muted-foreground">Novos</div>
                       <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
+                    </div>
+                    <div className="rounded-lg border border-border p-2">
+                      <div className="text-muted-foreground">COD preenchido</div>
+                      <div className="text-lg font-semibold text-primary">{confirmData.updateCount}</div>
                     </div>
                     <div className="rounded-lg border border-border p-2">
                       <div className="text-muted-foreground">Já cadastrados</div>
@@ -970,7 +1073,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Só entra produto novo: quando marca, SKU e COD coincidem com os três de um produto já cadastrado, a linha é ignorada. Nenhum produto existente é alterado ou excluído.
+                    Quando marca + SKU + COD já existem, a linha é ignorada. Quando marca + SKU já existem num produto ainda sem COD, o COD é gravado nesse produto (a imagem e os demais dados são preservados, sem criar duplicado). O restante entra como produto novo.
                   </p>
                   </div>
                   <DialogFooter className="gap-2 sm:gap-2">
@@ -1045,10 +1148,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         <Badge variant="outline">Ignora repetidos e adiciona novos</Badge>
         <span className="text-xs text-muted-foreground">{r.total} linha(s) analisada(s)</span>
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Importados</p>
           <p className="text-lg font-semibold text-emerald-600">{r.created}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">COD preenchidos</p>
+          <p className="text-lg font-semibold text-primary">{r.updated}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Já cadastrados (ignorados)</p>

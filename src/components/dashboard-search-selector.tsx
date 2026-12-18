@@ -106,8 +106,16 @@ export function DashboardSearchSelector({
     .filter((child) => (categoryProductIds.get(child.id)?.size ?? 0) > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const toggleAll = (root: ProductCategory) => {
+  const toggleAll = (root: ProductCategory, options?: { expand?: boolean }) => {
     onCategoriesChange(selectedCategoryIds.includes(root.id) ? [] : [root.id]);
+    if (options?.expand) {
+      setExpandedIds((previous) => {
+        if (previous.has(root.id)) return previous;
+        const next = new Set(previous);
+        next.add(root.id);
+        return next;
+      });
+    }
   };
 
   const toggleChild = (childId: string) => {
@@ -158,7 +166,8 @@ export function DashboardSearchSelector({
                       <div className="flex items-center">
                         <button
                           type="button"
-                          onClick={() => toggleAll(root)}
+                          onClick={() => toggleAll(root, { expand: true })}
+                          aria-expanded={children.length > 0 ? expanded : undefined}
                           aria-pressed={rootSelected}
                           className={cn(
                             "flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-3 text-left text-[15px] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20",

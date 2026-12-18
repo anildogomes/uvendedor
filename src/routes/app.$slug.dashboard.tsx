@@ -8,7 +8,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign, BarChart3, Cake } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -19,7 +19,6 @@ import { applyPriceListAdjustment, applySortToList } from "@/lib/dashboard-sort"
 import { Switch } from "@/components/ui/switch";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-import { useNavigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -28,8 +27,6 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
-import { ImageUploadersPanel } from "@/components/image-uploaders-panel";
-import { ProductImageCoverage } from "@/components/product-image-coverage";
 import { ThumbnailManager } from "@/components/thumbnail-manager";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
@@ -135,104 +132,11 @@ type Product = {
   image_thumbnail_url?: string | null;
 };
 
-// Atalhos exibidos no Kanban do painel (o usuário escolhe quais e em que formato).
-// Os atalhos de quadro (`panel`) mostram o próprio card ali mesmo, num pop-up,
-// sem sair do painel de busca; os demais navegam para a página correspondente.
-type KanbanShortcut = {
-  id: string;
-  label: string;
-  hint: string;
-  icon: typeof Upload;
-  panel?: "uploaders" | "coverage";
-  to?: string;
-  hash?: string;
-};
-
-const KANBAN_SHORTCUTS: KanbanShortcut[] = [
-  { id: "uploaders", panel: "uploaders", label: "Quem está inserindo imagens", hint: "Uploads de imagens por usuário", icon: Upload },
-  { id: "coverage", panel: "coverage", label: "Imagens dos produtos", hint: "Cobertura de imagens por marca", icon: BarChart3 },
-  { id: "open-quotes", to: "/app/$slug/orders", label: "Orçamentos em aberto", hint: "Orçamentos e pedidos aguardando aprovação", icon: FileText },
-  { id: "birthdays", to: "/app/$slug/customers", label: "Aniversariantes", hint: "Aniversariantes do dia nos cadastros", icon: Cake },
-];
-
-// Kanban padrão: apenas os dois cards iniciais. Os demais são opcionais e o
-// usuário escolhe quais atalhos ligar (trocando ou acrescentando), com mínimo de 2.
-const KANBAN_DEFAULT_IDS = ["uploaders", "coverage"];
-const KANBAN_MIN_SHORTCUTS = 2;
-
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
-  const navigate = useNavigate();
 
   const { currentCompanyId, profile, isOwner } = useAuth();
   const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
-
-  // Interruptor "Kanban" acima dos atalhos do painel. Ligado, mostra os atalhos
-  // para as páginas do CRM; a preferência fica guardada no navegador.
-  const [kanbanEnabled, setKanbanEnabled] = useState<boolean>(() => {
-    // Ligado por padrão: os atalhos continuam visíveis como antes; só
-    // deixam de aparecer quando o usuário desliga explicitamente o Kanban.
-    try { return localStorage.getItem("uv:dashboard:kanban") !== "0"; } catch { return true; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem("uv:dashboard:kanban", kanbanEnabled ? "1" : "0"); } catch { /* preferência não persistida */ }
-  }, [kanbanEnabled]);
-
-  // Preferências do Kanban: modo (acrescentar os atalhos ao painel ou
-  // substituir o título por eles), formato (compacto ou cartões) e quantidade
-  // de atalhos (mínimo 2). Tudo fica guardado no navegador.
-  const [kanbanMode, setKanbanMode] = useState<"add" | "replace">(() => {
-    try { return localStorage.getItem("uv:dashboard:kanban:mode") === "replace" ? "replace" : "add"; } catch { return "add"; }
-  });
-  const [kanbanStyle, setKanbanStyle] = useState<"compact" | "cards">(() => {
-    try { return localStorage.getItem("uv:dashboard:kanban:style") === "compact" ? "compact" : "cards"; } catch { return "cards"; }
-  });
-  // Atalhos escolhidos pelo usuário (por id). Sem preferência salva, vale o
-  // Kanban padrão: "Quem está inserindo imagens" e "Imagens dos produtos".
-  const [kanbanSelected, setKanbanSelected] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem("uv:dashboard:kanban:selected");
-      if (raw) {
-        const parsed: unknown = JSON.parse(raw);
-        if (Array.isArray(parsed)) {
-          const valid = parsed.filter((id): id is string => typeof id === "string" && KANBAN_SHORTCUTS.some((s) => s.id === id));
-          const ordered = KANBAN_SHORTCUTS.map((s) => s.id).filter((id) => valid.includes(id));
-          if (ordered.length >= KANBAN_MIN_SHORTCUTS) return ordered;
-        }
-      }
-    } catch { /* preferência não persistida */ }
-    return [...KANBAN_DEFAULT_IDS];
-  });
-  const toggleShortcut = (id: string) => {
-    setKanbanSelected((current) => {
-      const allIds = KANBAN_SHORTCUTS.map((s) => s.id);
-      if (current.includes(id)) {
-        // Não deixa cair abaixo do mínimo de atalhos.
-        if (current.length <= KANBAN_MIN_SHORTCUTS) return current;
-        return current.filter((item) => item !== id);
-      }
-      return allIds.filter((item) => item === id || current.includes(item));
-    });
-  };
-  useEffect(() => {
-    try {
-      localStorage.setItem("uv:dashboard:kanban:mode", kanbanMode);
-      localStorage.setItem("uv:dashboard:kanban:style", kanbanStyle);
-      localStorage.setItem("uv:dashboard:kanban:selected", JSON.stringify(kanbanSelected));
-    } catch { /* preferência não persistida */ }
-  }, [kanbanMode, kanbanStyle, kanbanSelected]);
-  const visibleShortcuts = KANBAN_SHORTCUTS.filter((shortcut) => kanbanSelected.includes(shortcut.id));
-
-  // Quadro do Kanban aberto em pop-up ("Quem está inserindo imagens" ou
-  // "Imagens dos produtos"). Mostra o card sem sair do painel de busca.
-  const [kanbanPanel, setKanbanPanel] = useState<"uploaders" | "coverage" | null>(null);
-  const openShortcut = (shortcut: KanbanShortcut) => {
-    if (shortcut.panel) {
-      setKanbanPanel(shortcut.panel);
-      return;
-    }
-    if (shortcut.to) navigate({ to: shortcut.to as never, params: { slug }, hash: shortcut.hash } as never);
-  };
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -815,191 +719,9 @@ function SearchPage() {
         {/* Barra de Busca Principal */}
         <div className="contents">
         <main className="min-w-0">
-          <div className="mb-2 flex items-center justify-end gap-2 px-1 sm:px-2">
-            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Kanban</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={kanbanEnabled}
-              aria-label={kanbanEnabled ? "Desativar Kanban" : "Ativar Kanban"}
-              title={kanbanEnabled ? "Desativar Kanban" : "Ativar Kanban"}
-              onClick={() => setKanbanEnabled((value) => !value)}
-              className={cn(
-                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-                kanbanEnabled ? "border-primary bg-primary" : "border-border bg-muted",
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
-                  kanbanEnabled ? "translate-x-6" : "translate-x-1",
-                )}
-              />
-            </button>
-            {kanbanEnabled && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type="button"
-                    className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/30"
-                    aria-label="Configurar Kanban"
-                    title="Configurar Kanban"
-                  >
-                    <Filter className="h-3.5 w-3.5" aria-hidden="true" />
-                    {kanbanStyle === "compact" ? "Compacto" : "Cartões"} · {visibleShortcuts.length}
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent align="end" className="w-64 rounded-2xl p-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Kanban</p>
-                  <div className="mt-2 space-y-3">
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-foreground">Modo</p>
-                      <div className="grid grid-cols-2 gap-1">
-                        {[{ id: "add", label: "Acrescentar" }, { id: "replace", label: "Substituir" }].map((option) => (
-                          <button
-                            key={option.id}
-                            type="button"
-                            onClick={() => setKanbanMode(option.id as "add" | "replace")}
-                            className={cn(
-                              "rounded-lg border px-2 py-1.5 text-xs transition-colors",
-                              kanbanMode === option.id
-                                ? "border-primary bg-primary/10 font-semibold text-primary"
-                                : "border-border text-muted-foreground hover:bg-muted/60",
-                            )}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                        {kanbanMode === "add"
-                          ? "Atalhos acima do título e da busca."
-                          : "Atalhos no lugar do título, sem tirar a busca da primeira tela."}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-foreground">Formato</p>
-                      <div className="grid grid-cols-2 gap-1">
-                        {[{ id: "compact", label: "Compacto" }, { id: "cards", label: "Cartões" }].map((option) => (
-                          <button
-                            key={option.id}
-                            type="button"
-                            onClick={() => setKanbanStyle(option.id as "compact" | "cards")}
-                            className={cn(
-                              "rounded-lg border px-2 py-1.5 text-xs transition-colors",
-                              kanbanStyle === option.id
-                                ? "border-primary bg-primary/10 font-semibold text-primary"
-                                : "border-border text-muted-foreground hover:bg-muted/60",
-                            )}
-                          >
-                            {option.label}
-                          </button>
-                        ))}
-                      </div>
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                        {kanbanStyle === "compact"
-                          ? "Uma linha de chips com rolagem lateral."
-                          : "Cartões; no celular e tablet fica em uma linha com rolagem lateral."}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="mb-1 text-xs font-medium text-foreground">Atalhos (mínimo {KANBAN_MIN_SHORTCUTS})</p>
-                      <div className="space-y-1">
-                        {KANBAN_SHORTCUTS.map((shortcut) => {
-                          const active = kanbanSelected.includes(shortcut.id);
-                          const Icon = shortcut.icon;
-                          const lockedOn = active && kanbanSelected.length <= KANBAN_MIN_SHORTCUTS;
-                          return (
-                            <button
-                              key={shortcut.id}
-                              type="button"
-                              aria-pressed={active}
-                              disabled={lockedOn}
-                              title={lockedOn ? `Mínimo de ${KANBAN_MIN_SHORTCUTS} atalhos` : undefined}
-                              onClick={() => toggleShortcut(shortcut.id)}
-                              className={cn(
-                                "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors",
-                                active
-                                  ? "border-primary bg-primary/10 font-semibold text-primary"
-                                  : "border-border text-muted-foreground hover:bg-muted/60",
-                                lockedOn && "cursor-default opacity-80",
-                              )}
-                            >
-                              <span
-                                className={cn(
-                                  "grid h-4 w-4 shrink-0 place-items-center rounded border",
-                                  active ? "border-primary bg-primary text-primary-foreground" : "border-border",
-                                )}
-                              >
-                                {active && <Check className="h-3 w-3" aria-hidden="true" />}
-                              </span>
-                              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span className="min-w-0 truncate">{shortcut.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
-                        Desligue um atalho e ligue outro para trocar; ligue mais para acrescentar. Mínimo de {KANBAN_MIN_SHORTCUTS}.
-                      </p>
-                    </div>
-                  </div>
-                </PopoverContent>
-              </Popover>
-            )}
-          </div>
-          {kanbanEnabled && (
-            <nav
-              aria-label="Atalhos do Kanban"
-              className={cn(
-                "mb-3 md:mb-6",
-                kanbanStyle === "cards"
-                  ? "flex gap-2 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0"
-                  : "flex gap-2 overflow-x-auto pb-1",
-              )}
-            >
-              {visibleShortcuts.map((shortcut) => {
-                const Icon = shortcut.icon;
-                if (kanbanStyle === "compact") {
-                  return (
-                    <button
-                      key={shortcut.id}
-                      type="button"
-                      onClick={() => openShortcut(shortcut)}
-                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/70 pl-2 pr-3 text-xs font-semibold text-foreground shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30"
-                    >
-                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
-                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                      {shortcut.label}
-                    </button>
-                  );
-                }
-                return (
-                  <button
-                    key={shortcut.id}
-                    type="button"
-                    onClick={() => openShortcut(shortcut)}
-                    className="flex min-w-[10.5rem] shrink-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 text-left shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30 md:min-w-0"
-                  >
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-foreground">{shortcut.label}</span>
-                      <span className="block truncate text-[11px] text-muted-foreground">{shortcut.hint}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </nav>
-          )}
-          {!(kanbanEnabled && kanbanMode === "replace") && (
-            <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
-              O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
-            </h1>
-          )}
+          <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
+            O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
+          </h1>
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={
@@ -1476,21 +1198,6 @@ function SearchPage() {
               Criar seção
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Kanban: card do atalho aberto em pop-up, sem sair do painel */}
-      <Dialog open={kanbanPanel !== null} onOpenChange={(open) => { if (!open) setKanbanPanel(null); }}>
-        <DialogContent className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(34rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl p-3 sm:p-4">
-          <DialogHeader className="sr-only">
-            <DialogTitle>
-              {kanbanPanel === "uploaders" ? "Quem está inserindo imagens" : "Imagens dos produtos"}
-            </DialogTitle>
-          </DialogHeader>
-          {kanbanPanel === "uploaders" && <ImageUploadersPanel companyId={currentCompanyId ?? null} />}
-          {kanbanPanel === "coverage" && (
-            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={null} revision={productsRevision} />
-          )}
         </DialogContent>
       </Dialog>
 

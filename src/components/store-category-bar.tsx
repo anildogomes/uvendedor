@@ -139,7 +139,7 @@ export function StoreCategoryBar({ options, selected, onSelect }: StoreCategoryB
       <div
         ref={barRef}
         aria-label="Categorias"
-        className="flex w-full min-w-0 flex-nowrap items-center gap-x-0.5 rounded-xl border border-black/[0.06] bg-white px-1.5 py-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+        className="flex w-full min-w-0 flex-nowrap items-center gap-x-0.5 rounded-xl bg-white px-1.5 py-1"
       >
         {visibleRoots.map((category, index) => {
           const children = childrenByParent.get(category.id) ?? [];

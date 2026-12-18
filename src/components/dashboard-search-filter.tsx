@@ -104,7 +104,7 @@ export function DashboardSearchFilter({
       )}
 
       <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
-        <div className="max-h-[200px] min-h-0 overflow-y-auto overscroll-contain">
+        <div className="max-h-[280px] min-h-0 overflow-y-auto overscroll-contain">
           {loading ? (
             <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Carregando categorias...</p>
           ) : mode === "brands" ? (

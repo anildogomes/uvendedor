@@ -142,6 +142,15 @@ function SearchPage() {
   const { currentCompanyId, profile, isOwner } = useAuth();
   const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
+  // Interruptor "Kanban" acima dos cards do topo do painel. A preferência fica
+  // guardada no navegador; o modo Kanban em si será ligado a este estado.
+  const [kanbanEnabled, setKanbanEnabled] = useState<boolean>(() => {
+    try { return localStorage.getItem("uv:dashboard:kanban") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem("uv:dashboard:kanban", kanbanEnabled ? "1" : "0"); } catch { /* preferência não persistida */ }
+  }, [kanbanEnabled]);
+
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [results, setResults] = useState<Product[] | null>(null);
@@ -723,6 +732,29 @@ function SearchPage() {
         {/* Barra de Busca Principal */}
         <div className="contents">
         <main className="min-w-0">
+          <div className="mb-2 flex items-center justify-end gap-2 px-1 sm:px-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Kanban</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={kanbanEnabled}
+              aria-label={kanbanEnabled ? "Desativar Kanban" : "Ativar Kanban"}
+              title={kanbanEnabled ? "Desativar Kanban" : "Ativar Kanban"}
+              onClick={() => setKanbanEnabled((value) => !value)}
+              className={cn(
+                "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
+                kanbanEnabled ? "border-primary bg-primary" : "border-border bg-muted",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
+                  kanbanEnabled ? "translate-x-6" : "translate-x-1",
+                )}
+              />
+            </button>
+          </div>
           <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
             <ImageUploadersPanel companyId={currentCompanyId ?? null} />
             <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />

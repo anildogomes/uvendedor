@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Store, Trash2, Users, Wallet } from "lucide-react";
+import { BarChart3, Bell, CalendarPlus, Check, Copy, Download, ExternalLink, FileText, LayoutGrid, LogOut, Package, Plus, QrCode, Search, Settings, Share2, Store, Trash2, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -85,11 +85,12 @@ export function AppTopbar({ slug }: AppTopbarProps) {
     pathname.includes("/etiquetas") ||
     pathname.includes("/suppliers");
   const isFinanceiroActive = pathname.includes("/finance");
+  const isAnalyticsActive = pathname.includes("/analytics");
   // "Navegar" fica verde (cor padrão do sistema) enquanto o menu de acessos
-  // (Vendas, Produtos, Financeiro) está aberto e também nas páginas dessas
-  // seções, indicando a escolha atual do usuário.
+  // (Vendas, Produtos, Financeiro, Analytics) está aberto e também nas páginas
+  // dessas seções, indicando a escolha atual do usuário.
   const isQuickAccessActive =
-    quickAccessOpen || isVendasActive || isProdutosActive || isFinanceiroActive;
+    quickAccessOpen || isVendasActive || isProdutosActive || isFinanceiroActive || isAnalyticsActive;
   const membership = memberships.find((item) => item.company?.slug === slug);
   const company = membership?.company;
   const isOwner = membership?.role === "OWNER";
@@ -152,6 +153,9 @@ export function AppTopbar({ slug }: AppTopbarProps) {
           <Link to="/app/$slug/finance" params={{ slug }} aria-current={isFinanceiroActive ? "page" : undefined} className={cn("flex items-center gap-2", isFinanceiroActive && "font-semibold text-primary")}><Wallet className="h-4 w-4" /> Financeiro{isFinanceiroActive && <Check className="ml-auto h-4 w-4" />}</Link>
         </DropdownMenuItem>
       )}
+      <DropdownMenuItem asChild>
+        <Link to="/app/$slug/analytics" params={{ slug }} aria-current={isAnalyticsActive ? "page" : undefined} className={cn("flex items-center gap-2", isAnalyticsActive && "font-semibold text-primary")}><BarChart3 className="h-4 w-4" /> Analytics{isAnalyticsActive && <Check className="ml-auto h-4 w-4" />}</Link>
+      </DropdownMenuItem>
     </DropdownMenuContent>
   );
 

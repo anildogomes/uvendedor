@@ -1,0 +1,37 @@
+import { createFileRoute, useParams } from "@tanstack/react-router";
+import { BarChart3 } from "lucide-react";
+
+export const Route = createFileRoute("/app/$slug/analytics")({
+  head: () => ({
+    meta: [
+      { title: "Analytics — Uvendedor" },
+      { name: "description", content: "Indicadores e análises do CRM." },
+    ],
+  }),
+  component: AnalyticsPage,
+});
+
+function AnalyticsPage() {
+  useParams({ from: "/app/$slug/analytics" });
+
+  return (
+    <div className="relative min-h-full overflow-hidden px-4 pb-28 pt-6 sm:px-6 sm:pt-8 md:px-8 md:pt-10">
+      <div className="mx-auto w-full max-w-5xl">
+        <header className="mb-7 px-1 sm:mb-9">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">CRM</p>
+          <h1 className="text-[2rem] font-bold tracking-[-0.04em] sm:text-[2.5rem]">Analytics</h1>
+        </header>
+
+        <section className="flex flex-col items-center justify-center gap-3 rounded-[2rem] border border-border bg-card/60 px-6 py-16 text-center shadow-sm">
+          <span className="grid h-14 w-14 place-items-center rounded-[1.15rem] bg-primary/10 text-primary">
+            <BarChart3 className="h-6 w-6" />
+          </span>
+          <h2 className="text-lg font-semibold tracking-tight">Em breve</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Esta página vai reunir os indicadores e análises do seu negócio.
+          </p>
+        </section>
+      </div>
+    </div>
+  );
+}

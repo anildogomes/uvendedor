@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, Navigate, Link, useNavigate, useParams, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
-  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Sparkles, ImagePlus, FileText, ExternalLink, Link2, QrCode, Download,
+  Search, Bell, LogOut, ChevronsUpDown, Check, Plus, Store, Users, LayoutGrid, Menu, Settings, Package, PanelLeftClose, PanelLeftOpen, ContactRound, Wallet, CreditCard, UserCog, LifeBuoy, Building2, Sparkles, ImagePlus, FileText, ExternalLink, Link2, QrCode, Download, BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
@@ -226,6 +226,7 @@ function AppLayout() {
     ...(isOwner ? [
       { to: "/app/$slug/finance", label: "Financeiro", icon: Wallet },
     ] : []),
+    { to: "/app/$slug/analytics", label: "Analytics", icon: BarChart3 },
   ];
 
   // O administrador do SaaS é direcionado ao console /admin antes deste layout,

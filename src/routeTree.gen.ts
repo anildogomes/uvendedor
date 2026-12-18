@@ -28,6 +28,7 @@ import { Route as PortalPedidosRouteImport } from './routes/portal.pedidos'
 import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
 import { Route as StoreSlugRouteImport } from './routes/store.$slug'
 import { Route as AppSlugAcessoRapidoRouteImport } from './routes/app.$slug.acesso-rapido'
+import { Route as AppSlugAnalyticsRouteImport } from './routes/app.$slug.analytics'
 import { Route as AppSlugAtendimentosRouteImport } from './routes/app.$slug.atendimentos'
 import { Route as AppSlugAuditoriaRouteImport } from './routes/app.$slug.auditoria'
 import { Route as AppSlugBrandsRouteImport } from './routes/app.$slug.brands'
@@ -153,6 +154,11 @@ const StoreSlugRoute = StoreSlugRouteImport.update({
 const AppSlugAcessoRapidoRoute = AppSlugAcessoRapidoRouteImport.update({
   id: '/acesso-rapido',
   path: '/acesso-rapido',
+  getParentRoute: () => AppSlugRoute,
+} as any)
+const AppSlugAnalyticsRoute = AppSlugAnalyticsRouteImport.update({
+  id: '/analytics',
+  path: '/analytics',
   getParentRoute: () => AppSlugRoute,
 } as any)
 const AppSlugAtendimentosRoute = AppSlugAtendimentosRouteImport.update({
@@ -338,6 +344,7 @@ export interface FileRoutesByFullPath {
   '/store/$slug': typeof StoreSlugRouteWithChildren
   '/portal/': typeof PortalIndexRoute
   '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
+  '/app/$slug/analytics': typeof AppSlugAnalyticsRoute
   '/app/$slug/atendimentos': typeof AppSlugAtendimentosRoute
   '/app/$slug/auditoria': typeof AppSlugAuditoriaRoute
   '/app/$slug/brands': typeof AppSlugBrandsRoute
@@ -389,6 +396,7 @@ export interface FileRoutesByTo {
   '/store/$slug': typeof StoreSlugRouteWithChildren
   '/portal': typeof PortalIndexRoute
   '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
+  '/app/$slug/analytics': typeof AppSlugAnalyticsRoute
   '/app/$slug/atendimentos': typeof AppSlugAtendimentosRoute
   '/app/$slug/auditoria': typeof AppSlugAuditoriaRoute
   '/app/$slug/brands': typeof AppSlugBrandsRoute
@@ -442,6 +450,7 @@ export interface FileRoutesById {
   '/store/$slug': typeof StoreSlugRouteWithChildren
   '/portal/': typeof PortalIndexRoute
   '/app/$slug/acesso-rapido': typeof AppSlugAcessoRapidoRoute
+  '/app/$slug/analytics': typeof AppSlugAnalyticsRoute
   '/app/$slug/atendimentos': typeof AppSlugAtendimentosRoute
   '/app/$slug/auditoria': typeof AppSlugAuditoriaRoute
   '/app/$slug/brands': typeof AppSlugBrandsRoute
@@ -496,6 +505,7 @@ export interface FileRouteTypes {
     | '/store/$slug'
     | '/portal/'
     | '/app/$slug/acesso-rapido'
+    | '/app/$slug/analytics'
     | '/app/$slug/atendimentos'
     | '/app/$slug/auditoria'
     | '/app/$slug/brands'
@@ -547,6 +557,7 @@ export interface FileRouteTypes {
     | '/store/$slug'
     | '/portal'
     | '/app/$slug/acesso-rapido'
+    | '/app/$slug/analytics'
     | '/app/$slug/atendimentos'
     | '/app/$slug/auditoria'
     | '/app/$slug/brands'
@@ -599,6 +610,7 @@ export interface FileRouteTypes {
     | '/store/$slug'
     | '/portal/'
     | '/app/$slug/acesso-rapido'
+    | '/app/$slug/analytics'
     | '/app/$slug/atendimentos'
     | '/app/$slug/auditoria'
     | '/app/$slug/brands'
@@ -783,6 +795,13 @@ declare module '@tanstack/react-router' {
       path: '/acesso-rapido'
       fullPath: '/app/$slug/acesso-rapido'
       preLoaderRoute: typeof AppSlugAcessoRapidoRouteImport
+      parentRoute: typeof AppSlugRoute
+    }
+    '/app/$slug/analytics': {
+      id: '/app/$slug/analytics'
+      path: '/analytics'
+      fullPath: '/app/$slug/analytics'
+      preLoaderRoute: typeof AppSlugAnalyticsRouteImport
       parentRoute: typeof AppSlugRoute
     }
     '/app/$slug/atendimentos': {
@@ -1038,6 +1057,7 @@ const AppSlugQuotesRouteWithChildren = AppSlugQuotesRoute._addFileChildren(
 
 interface AppSlugRouteChildren {
   AppSlugAcessoRapidoRoute: typeof AppSlugAcessoRapidoRoute
+  AppSlugAnalyticsRoute: typeof AppSlugAnalyticsRoute
   AppSlugAtendimentosRoute: typeof AppSlugAtendimentosRoute
   AppSlugAuditoriaRoute: typeof AppSlugAuditoriaRoute
   AppSlugBrandsRoute: typeof AppSlugBrandsRoute
@@ -1069,6 +1089,7 @@ interface AppSlugRouteChildren {
 
 const AppSlugRouteChildren: AppSlugRouteChildren = {
   AppSlugAcessoRapidoRoute: AppSlugAcessoRapidoRoute,
+  AppSlugAnalyticsRoute: AppSlugAnalyticsRoute,
   AppSlugAtendimentosRoute: AppSlugAtendimentosRoute,
   AppSlugAuditoriaRoute: AppSlugAuditoriaRoute,
   AppSlugBrandsRoute: AppSlugBrandsRoute,

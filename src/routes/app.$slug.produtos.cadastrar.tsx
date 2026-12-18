@@ -592,7 +592,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     inputRows: Record<string, any>[],
     map: Record<TargetKey, string>,
   ) => {
-    if (!companyId) return;
+    if (!companyId) {
+      toast.error("Empresa não identificada. Recarregue a página e tente novamente.");
+      return;
+    }
     for (const f of TARGET_FIELDS) {
       if (f.required && (!map[f.key] || map[f.key] === "__none__")) {
         return toast.error(`Mapeie a coluna para "${f.label}".`);
@@ -624,6 +627,9 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         insertCount, skippedCount, dupInFile, invalidRows,
         validCount: payloads.length,
       });
+    } catch (err: any) {
+      console.error("[importar] falha ao revisar a planilha:", err);
+      toast.error(err?.message ?? "Não foi possível revisar a planilha.");
     } finally {
       setConfirmLoading(false);
     }
@@ -970,7 +976,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
                   <DialogFooter className="gap-2 sm:gap-2">
                     <Button variant="outline" onClick={() => setConfirmData(null)}>Cancelar</Button>
                     <Button
-                      onClick={() => { runImport(rows, mapping, mode); }}
+                      onClick={() => { void runImport(rows, mapping); }}
                     >
                       Confirmar e importar
                     </Button>

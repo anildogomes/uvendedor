@@ -584,16 +584,22 @@ export function ProductCard({
       </div>
 
       <div className={cn("flex min-h-0 flex-1 flex-col px-2.5 pb-2.5 pt-2", onEdit && "cursor-pointer")} onClick={() => onEdit?.()}>
-        {(product.sku || product.internal_code) && (
-          <div className="mb-1.5 flex flex-wrap justify-center gap-1">
-            {product.sku && (
-              <span className="max-w-full truncate rounded-md bg-[#E8F8EE] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#159447]">
+        {(product.sku || product.brand) && (
+          /* Linha do SKU: REF à esquerda e a MARCA no lado oposto (direita). */
+          <div className="mb-1.5 flex items-center justify-between gap-1.5">
+            {product.sku ? (
+              <span className="min-w-0 max-w-full truncate rounded-md bg-[#E8F8EE] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#159447]">
                 REF: {product.sku}
               </span>
+            ) : (
+              <span aria-hidden />
             )}
-            {product.internal_code && (
-              <span className="max-w-full truncate rounded-md bg-[#EEF2F6] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#475569]">
-                COD: {product.internal_code}
+            {product.brand && (
+              <span
+                className="ml-auto min-w-0 max-w-[55%] shrink-0 truncate text-right text-[10px] font-medium uppercase leading-tight text-[#8795A1]"
+                title={product.brand}
+              >
+                {product.brand}
               </span>
             )}
           </div>
@@ -606,10 +612,13 @@ export function ProductCard({
         {mode !== "manage" && (
           /* Na grade o preço também não aparece ao lado do nome: ele é o
              título do botão de adicionar (ícone do carrinho + valor).
-             Aqui ficam apenas a marca e o estoque. */
+             Aqui ficam o COD (no lugar onde ficava a marca) e o estoque. */
           <div className="mt-2 flex items-end justify-between gap-2">
-            <p className="min-w-0 truncate text-[10px] font-medium uppercase text-[#8795A1]" title={product.brand || undefined}>
-              {product.brand || "—"}
+            <p
+              className="min-w-0 truncate font-mono text-[10px] font-semibold uppercase tracking-[0.04em] text-[#8795A1]"
+              title={product.internal_code ? `COD: ${product.internal_code}` : undefined}
+            >
+              {product.internal_code ? `COD: ${product.internal_code}` : "—"}
             </p>
             {showStock && product.stock != null && (
               <p className={cn("shrink-0 text-right text-[10px]", out ? "text-destructive" : "text-[#8795A1]")}>

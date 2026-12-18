@@ -143,6 +143,11 @@ const KANBAN_SHORTCUTS = [
   { id: "birthdays", to: "/app/$slug/customers", label: "Aniversariantes", hint: "Aniversariantes do dia nos cadastros", icon: Cake },
 ];
 
+// Kanban padrão: apenas os dois cards iniciais. Os demais são opcionais e o
+// usuário escolhe quais atalhos ligar (trocando ou acrescentando), com mínimo de 2.
+const KANBAN_DEFAULT_IDS = ["uploaders", "coverage"];
+const KANBAN_MIN_SHORTCUTS = 2;
+
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   const navigate = useNavigate();
@@ -170,21 +175,41 @@ function SearchPage() {
   const [kanbanStyle, setKanbanStyle] = useState<"compact" | "cards">(() => {
     try { return localStorage.getItem("uv:dashboard:kanban:style") === "compact" ? "compact" : "cards"; } catch { return "cards"; }
   });
-  const [kanbanCount, setKanbanCount] = useState<number>(() => {
+  // Atalhos escolhidos pelo usuário (por id). Sem preferência salva, vale o
+  // Kanban padrão: "Quem está inserindo imagens" e "Imagens dos produtos".
+  const [kanbanSelected, setKanbanSelected] = useState<string[]>(() => {
     try {
-      const raw = Number(localStorage.getItem("uv:dashboard:kanban:count"));
-      if (Number.isFinite(raw)) return Math.min(KANBAN_SHORTCUTS.length, Math.max(2, raw));
+      const raw = localStorage.getItem("uv:dashboard:kanban:selected");
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const valid = parsed.filter((id): id is string => typeof id === "string" && KANBAN_SHORTCUTS.some((s) => s.id === id));
+          const ordered = KANBAN_SHORTCUTS.map((s) => s.id).filter((id) => valid.includes(id));
+          if (ordered.length >= KANBAN_MIN_SHORTCUTS) return ordered;
+        }
+      }
     } catch { /* preferência não persistida */ }
-    return KANBAN_SHORTCUTS.length;
+    return [...KANBAN_DEFAULT_IDS];
   });
+  const toggleShortcut = (id: string) => {
+    setKanbanSelected((current) => {
+      const allIds = KANBAN_SHORTCUTS.map((s) => s.id);
+      if (current.includes(id)) {
+        // Não deixa cair abaixo do mínimo de atalhos.
+        if (current.length <= KANBAN_MIN_SHORTCUTS) return current;
+        return current.filter((item) => item !== id);
+      }
+      return allIds.filter((item) => item === id || current.includes(item));
+    });
+  };
   useEffect(() => {
     try {
       localStorage.setItem("uv:dashboard:kanban:mode", kanbanMode);
       localStorage.setItem("uv:dashboard:kanban:style", kanbanStyle);
-      localStorage.setItem("uv:dashboard:kanban:count", String(kanbanCount));
+      localStorage.setItem("uv:dashboard:kanban:selected", JSON.stringify(kanbanSelected));
     } catch { /* preferência não persistida */ }
-  }, [kanbanMode, kanbanStyle, kanbanCount]);
-  const visibleShortcuts = KANBAN_SHORTCUTS.slice(0, Math.min(KANBAN_SHORTCUTS.length, Math.max(2, kanbanCount)));
+  }, [kanbanMode, kanbanStyle, kanbanSelected]);
+  const visibleShortcuts = KANBAN_SHORTCUTS.filter((shortcut) => kanbanSelected.includes(shortcut.id));
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -856,28 +881,45 @@ function SearchPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="mb-1 text-xs font-medium text-foreground">Atalhos (mínimo 2)</p>
-                      <div className="flex items-center justify-between rounded-lg border border-border px-2 py-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setKanbanCount((value) => Math.max(2, value - 1))}
-                          disabled={kanbanCount <= 2}
-                          className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
-                          aria-label="Menos atalhos"
-                        >
-                          −
-                        </button>
-                        <span className="text-sm font-semibold text-foreground">{visibleShortcuts.length}</span>
-                        <button
-                          type="button"
-                          onClick={() => setKanbanCount((value) => Math.min(KANBAN_SHORTCUTS.length, value + 1))}
-                          disabled={kanbanCount >= KANBAN_SHORTCUTS.length}
-                          className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
-                          aria-label="Mais atalhos"
-                        >
-                          +
-                        </button>
+                      <p className="mb-1 text-xs font-medium text-foreground">Atalhos (mínimo {KANBAN_MIN_SHORTCUTS})</p>
+                      <div className="space-y-1">
+                        {KANBAN_SHORTCUTS.map((shortcut) => {
+                          const active = kanbanSelected.includes(shortcut.id);
+                          const Icon = shortcut.icon;
+                          const lockedOn = active && kanbanSelected.length <= KANBAN_MIN_SHORTCUTS;
+                          return (
+                            <button
+                              key={shortcut.id}
+                              type="button"
+                              aria-pressed={active}
+                              disabled={lockedOn}
+                              title={lockedOn ? `Mínimo de ${KANBAN_MIN_SHORTCUTS} atalhos` : undefined}
+                              onClick={() => toggleShortcut(shortcut.id)}
+                              className={cn(
+                                "flex w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-xs transition-colors",
+                                active
+                                  ? "border-primary bg-primary/10 font-semibold text-primary"
+                                  : "border-border text-muted-foreground hover:bg-muted/60",
+                                lockedOn && "cursor-default opacity-80",
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  "grid h-4 w-4 shrink-0 place-items-center rounded border",
+                                  active ? "border-primary bg-primary text-primary-foreground" : "border-border",
+                                )}
+                              >
+                                {active && <Check className="h-3 w-3" aria-hidden="true" />}
+                              </span>
+                              <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              <span className="min-w-0 truncate">{shortcut.label}</span>
+                            </button>
+                          );
+                        })}
                       </div>
+                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                        Desligue um atalho e ligue outro para trocar; ligue mais para acrescentar. Mínimo de {KANBAN_MIN_SHORTCUTS}.
+                      </p>
                     </div>
                   </div>
                 </PopoverContent>

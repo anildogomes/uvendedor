@@ -73,7 +73,7 @@ export function normalizeBrandName(value: string): string {
 }
 
 const PRODUCT_SELECT =
-  "id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku";
+  "id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku, internal_code";
 
 /** Quantidade de produtos lidos por página do catálogo geral. */
 const CATALOG_PAGE_SIZE = 1000;

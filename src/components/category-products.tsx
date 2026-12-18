@@ -21,6 +21,7 @@ type ProductRow = {
     id: string;
     name: string;
     sku: string | null;
+    internal_code?: string | null;
     brand: string | null;
     image_url: string | null;
     image_thumbnail_url: string | null;
@@ -43,7 +44,7 @@ export function CategoryProducts({ companyId, categoryId }: CategoryProductsProp
     queryKey: ["category-products", companyId, categoryId],
     queryFn: () => fetchAllRows<ProductRow>(() =>
       supabase.from("product_category_assignments")
-        .select("id, product_id, products!inner(id, name, sku, brand, image_url, image_thumbnail_url)")
+        .select("id, product_id, products!inner(id, name, sku, internal_code, brand, image_url, image_thumbnail_url)")
         .eq("company_id", companyId)
         .eq("category_id", categoryId),
     ),
@@ -57,8 +58,9 @@ export function CategoryProducts({ companyId, categoryId }: CategoryProductsProp
     return rows.filter((row) => {
       const name = row.products?.name?.toLocaleLowerCase() ?? "";
       const sku = row.products?.sku?.toLocaleLowerCase() ?? "";
+      const internalCode = row.products?.internal_code?.toLocaleLowerCase() ?? "";
       const brand = row.products?.brand?.toLocaleLowerCase() ?? "";
-      return name.includes(term) || sku.includes(term) || brand.includes(term);
+      return name.includes(term) || sku.includes(term) || internalCode.includes(term) || brand.includes(term);
     });
   }, [rows, search]);
 
@@ -176,7 +178,7 @@ export function CategoryProducts({ companyId, categoryId }: CategoryProductsProp
 
   return <div className="mt-3 space-y-3 border-t border-border pt-3">
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <Input aria-label="Buscar produtos da categoria" placeholder="Buscar por nome, SKU ou marca" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+      <Input aria-label="Buscar produtos da categoria" placeholder="Buscar por nome, SKU, COD ou marca" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
     </div>
 
     {products.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : products.error ? <p role="alert" className="text-sm text-destructive">{products.error.message}</p> : <>
@@ -201,7 +203,7 @@ export function CategoryProducts({ companyId, categoryId }: CategoryProductsProp
           {pageRows.map((row) => <div key={row.id} className={`flex items-center gap-3 p-2 ${selected.has(row.id) ? "bg-primary/[0.04]" : ""}`}>
             <Checkbox checked={selected.has(row.id)} onCheckedChange={(checked) => toggleRow(row.id, checked === true)} aria-label={`Selecionar ${row.products.name}`} />
             <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded border border-border bg-muted">{row.products.image_url || row.products.image_thumbnail_url ? <img src={row.products.image_thumbnail_url || row.products.image_url || ""} alt={row.products.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <Package className="h-4 w-4 text-muted-foreground" />}</div>
-            <div className="min-w-0 flex-1"><p className="truncate text-sm">{row.products.name}</p><p className="truncate text-xs text-muted-foreground">{row.products.sku}{row.products.brand ? ` · ${row.products.brand}` : ""}</p></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm">{row.products.name}</p><p className="truncate text-xs text-muted-foreground">{row.products.sku}{row.products.internal_code ? ` · COD: ${row.products.internal_code}` : ""}{row.products.brand ? ` · ${row.products.brand}` : ""}</p></div>
             <Button size="icon" variant="ghost" title="Remover desta categoria" aria-label={`Remover ${row.products.name} desta categoria`} onClick={() => { setSelected(new Set([row.id])); setRemoveOpen(true); }} disabled={remove.isPending}><Unlink className="h-4 w-4" /></Button>
           </div>)}
         </div>}

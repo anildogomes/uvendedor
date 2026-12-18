@@ -19,6 +19,7 @@ import { brl as brlNumberFormat } from "@/lib/format";
 const productSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120),
   sku: z.string().trim().min(1, "Informe o SKU").max(60).regex(/^[A-Za-z0-9._\-/]+$/, "SKU: use letras, números, . _ - /"),
+  internal_code: z.string().trim().max(60, "Cód. muito longo").optional(),
   brand: z.string().trim().max(80).optional(),
   category: z.string().trim().max(80).optional(),
   price: z.number().finite().min(0, "Preço não pode ser negativo"),
@@ -30,6 +31,7 @@ interface Product {
   id: string;
   name: string;
   sku: string | null;
+  internal_code?: string | null;
   brand: string | null;
   category: string | null;
   price: number | string;
@@ -94,7 +96,7 @@ export function ProductDetailDialog({
   const [conversions, setConversions] = useState<Conversion[]>([]);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState({ name: "", sku: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "" });
+  const [form, setForm] = useState({ name: "", sku: "", internal_code: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "" });
   const [newBrand, setNewBrand] = useState("");
   const [newSku, setNewSku] = useState("");
   const [loading, setLoading] = useState(true);
@@ -123,7 +125,7 @@ export function ProductDetailDialog({
     (async () => {
       const { data: p } = await supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+        .select("id,name,sku,internal_code,brand,category,price,stock,image_url,company_id")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle();
@@ -375,6 +377,7 @@ export function ProductDetailDialog({
     setForm({
       name: product.name ?? "",
       sku: product.sku ?? "",
+      internal_code: product.internal_code ?? "",
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
@@ -417,6 +420,7 @@ export function ProductDetailDialog({
     const parsed = productSchema.safeParse({
       name: form.name,
       sku: form.sku,
+      internal_code: form.internal_code.trim() || undefined,
       brand: form.brand.trim() || undefined,
       category: form.category.trim() || undefined,
       price: priceNum,
@@ -435,25 +439,25 @@ export function ProductDetailDialog({
 
     setSaving(true);
     const before = {
-      name: product.name ?? "", sku: product.sku ?? "",
+      name: product.name ?? "", sku: product.sku ?? "", internal_code: product.internal_code ?? "",
       brand: product.brand ?? "", category: product.category ?? "",
       price: Number(product.price), cost_price: product.cost_price != null ? Number(product.cost_price) : null, stock: product.stock,
     };
     const after = {
-      name: v.name, sku: v.sku,
+      name: v.name, sku: v.sku, internal_code: v.internal_code ?? "",
       brand: v.brand ?? "", category: v.category ?? "",
       price: v.price, cost_price: v.cost_price, stock: v.stock,
     };
     const { data, error } = await supabase
       .from("products")
       .update({
-        name: after.name, sku: after.sku,
+        name: after.name, sku: after.sku, internal_code: after.internal_code,
         brand: after.brand || null, category: after.category || null,
         price: after.price, stock: after.stock,
         ...(product.cost_price !== undefined ? { cost_price: after.cost_price } : {}),
       })
       .eq("id", product.id).eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .select("id,name,sku,internal_code,brand,category,price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -513,6 +517,11 @@ export function ProductDetailDialog({
                           Ref: {product.sku}
                         </span>
                       )}
+                      {product.internal_code && (
+                        <span className="ml-1 inline-flex rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-muted-foreground">
+                          Cód: {product.internal_code}
+                        </span>
+                      )}
                       <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">
                         {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
@@ -547,13 +556,17 @@ export function ProductDetailDialog({
                           <Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
                         </div>
                         <div>
+                          <Label className="text-xs">Cód.</Label>
+                          <Input value={form.internal_code} onChange={(e) => setForm({ ...form, internal_code: e.target.value })} placeholder="Código interno" />
+                        </div>
+                        <div>
                           <Label className="text-xs">Marca</Label>
                           <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
                         </div>
-                      </div>
-                      <div>
-                        <Label className="text-xs">Categoria</Label>
-                        <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                        <div>
+                          <Label className="text-xs">Categoria</Label>
+                          <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                        </div>
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>

@@ -86,6 +86,8 @@ export type ProductCardData = {
   id: string;
   name: string;
   sku?: string | null;
+  /** Código interno da distribuidora ("Cód."). */
+  internal_code?: string | null;
   brand?: string | null;
   category?: string | null;
   /** `null` = preço não publicado (exibido como "Sob consulta"). */
@@ -408,6 +410,11 @@ export function ProductCard({
                   REF: {product.sku}
                 </span>
               )}
+              {product.internal_code && (
+                <span className="min-w-0 shrink-0 truncate font-mono uppercase tracking-[0.04em] text-[#64748B]">
+                  COD: {product.internal_code}
+                </span>
+              )}
               {product.brand && (
                 <span
                   className="ml-auto max-w-[55%] shrink-0 truncate text-right text-muted-foreground"
@@ -497,7 +504,9 @@ export function ProductCard({
             </p>
             <p className="min-w-0 truncate text-xs text-muted-foreground">
               {product.sku && <span className="font-mono text-[11px] font-medium uppercase tracking-wide">REF: {product.sku}</span>}
-              {product.sku && product.brand && <span aria-hidden className="mx-1">·</span>}
+              {product.sku && product.internal_code && <span aria-hidden className="mx-1">·</span>}
+              {product.internal_code && <span className="font-mono text-[11px] font-medium uppercase tracking-wide">COD: {product.internal_code}</span>}
+              {(product.sku || product.internal_code) && product.brand && <span aria-hidden className="mx-1">·</span>}
               {product.brand && <span>{product.brand}</span>}
             </p>
           </div>
@@ -575,11 +584,18 @@ export function ProductCard({
       </div>
 
       <div className={cn("flex min-h-0 flex-1 flex-col px-2.5 pb-2.5 pt-2", onEdit && "cursor-pointer")} onClick={() => onEdit?.()}>
-        {product.sku && (
-          <div className="mb-1.5 flex justify-center">
-            <span className="max-w-full truncate rounded-md bg-[#E8F8EE] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#159447]">
-              REF: {product.sku}
-            </span>
+        {(product.sku || product.internal_code) && (
+          <div className="mb-1.5 flex flex-wrap justify-center gap-1">
+            {product.sku && (
+              <span className="max-w-full truncate rounded-md bg-[#E8F8EE] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#159447]">
+                REF: {product.sku}
+              </span>
+            )}
+            {product.internal_code && (
+              <span className="max-w-full truncate rounded-md bg-[#EEF2F6] px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.08em] text-[#475569]">
+                COD: {product.internal_code}
+              </span>
+            )}
           </div>
         )}
 

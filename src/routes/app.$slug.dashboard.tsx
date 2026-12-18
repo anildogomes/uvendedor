@@ -122,6 +122,7 @@ type Product = {
   id: string;
   name: string;
   sku: string;
+  internal_code?: string | null;
   brand: string | null;
   category: string | null;
   price: number;
@@ -590,7 +591,7 @@ function SearchPage() {
   const buildProductsQuery = (offset: number) => {
     let req = supabase
       .from("crm_categorized_products")
-      .select("id, name, sku, brand, category, category_names, description, price, stock, image_url, image_thumbnail_url")
+      .select("id, name, sku, internal_code, brand, category, category_names, description, price, stock, image_url, image_thumbnail_url")
       .eq("company_id", currentCompanyId ?? "")
       .eq("hidden" as any, false);
 
@@ -598,7 +599,7 @@ function SearchPage() {
       const tokens = debounced.split(/\s+/).filter(Boolean);
       for (const t of tokens) {
         const safe = t.replace(/[,()]/g, " ");
-        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
+        req = req.or(`name.ilike.%${safe}%,sku.ilike.%${safe}%,internal_code.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,category_names.ilike.%${safe}%,description.ilike.%${safe}%`);
       }
     }
 

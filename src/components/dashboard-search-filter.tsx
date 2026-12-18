@@ -104,7 +104,7 @@ export function DashboardSearchFilter({
       )}
 
       <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
-        <div className="max-h-[280px] min-h-0 overflow-y-auto overscroll-contain">
+        <div className="max-h-[240px] min-h-0 overflow-y-auto overscroll-contain">
           {loading ? (
             <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Carregando categorias...</p>
           ) : mode === "brands" ? (
@@ -114,7 +114,7 @@ export function DashboardSearchFilter({
               <label
                 key={brand}
                 className={cn(
-                  "flex min-h-9 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1.5 last:border-0 hover:bg-[#F8FAFC]",
+                  "flex min-h-8 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1 last:border-0 hover:bg-[#F8FAFC]",
                   selectedBrands.includes(brand) && "bg-emerald-50",
                 )}
               >

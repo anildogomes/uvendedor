@@ -136,7 +136,7 @@ export function DashboardSearchSelector({
             <label
               key={brand}
               className={cn(
-                "flex min-h-9 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 text-[13px] font-medium hover:bg-[#F8FAFC]",
+                "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-[12px] font-medium hover:bg-[#F8FAFC]",
                 selectedBrands.includes(brand) ? "bg-emerald-50 text-emerald-700" : "text-[#334155]",
               )}
             >
@@ -165,7 +165,7 @@ export function DashboardSearchSelector({
                           type="button"
                           onClick={() => handleRootClick(root, children.length > 0)}
                           aria-expanded={children.length > 0 ? expanded : undefined}
-                          className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-3 text-left text-[15px] font-normal text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                          className="flex min-h-8 min-w-0 flex-1 items-center rounded-lg px-2.5 text-left text-[12px] font-normal text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
                         >
                           <span className="min-w-0 flex-1 truncate">{root.name}</span>
                         </button>
@@ -174,23 +174,23 @@ export function DashboardSearchSelector({
                           onClick={() => toggleExpanded(root.id)}
                           aria-expanded={expanded}
                           aria-label={`${expanded ? "Recolher" : "Mostrar subcategorias de"} ${root.name}`}
-                          className="grid h-11 w-10 shrink-0 place-items-center rounded-lg text-[#C0221F] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#C0221F] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
                         >
                           <ChevronRight
-                            className={cn("h-5 w-5 transition-transform", expanded && "rotate-90")}
+                            className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")}
                             aria-hidden="true"
                           />
                         </button>
                       </div>
 
                       {expanded && (
-                        <div className="my-1 rounded-md bg-[#F1F1F1] py-1">
+                        <div className="my-0.5 rounded-md bg-[#F1F1F1] py-0.5">
                           <button
                             type="button"
                             onClick={() => toggleAll(root)}
                             aria-pressed={rootSelected}
                             className={cn(
-                              "flex min-h-10 w-full items-center px-3 pl-7 text-left text-sm font-semibold outline-none transition hover:bg-[#E7E7E7] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
+                              "flex min-h-7 w-full items-center px-3 pl-6 text-left text-[12px] font-semibold outline-none transition hover:bg-[#E7E7E7] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
                               rootSelected ? "text-[#C0221F]" : "text-[#3F3F46]",
                             )}
                           >
@@ -205,7 +205,7 @@ export function DashboardSearchSelector({
                                 onClick={() => toggleChild(child.id)}
                                 aria-pressed={childSelected}
                                 className={cn(
-                                  "flex min-h-10 w-full items-center px-3 pl-7 text-left text-sm outline-none transition hover:bg-[#E7E7E7] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
+                                  "flex min-h-7 w-full items-center px-3 pl-6 text-left text-[12px] outline-none transition hover:bg-[#E7E7E7] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
                                   childSelected ? "font-semibold text-[#C0221F]" : "font-normal text-[#3F3F46]",
                                 )}
                               >
@@ -224,7 +224,7 @@ export function DashboardSearchSelector({
                   type="button"
                   onClick={() => setShowAllCategories((previous) => !previous)}
                   aria-expanded={showAllCategories}
-                  className="mt-1 flex min-h-11 w-full items-center rounded-lg px-3 text-left text-[15px] font-bold text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                  className="mt-0.5 flex min-h-8 w-full items-center rounded-lg px-2.5 text-left text-[12px] font-bold text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
                 >
                   {showAllCategories ? "Ver menos categorias" : "Veja todas as categorias"}
                 </button>

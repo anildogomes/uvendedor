@@ -29,8 +29,12 @@ function AnalyticsPage() {
         </header>
 
         <section aria-label="Análises" className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
-          <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-          <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={null} revision={productsRevision} />
+          <div id="quem-esta-inserindo-imagens" className="scroll-mt-24">
+            <ImageUploadersPanel companyId={currentCompanyId ?? null} />
+          </div>
+          <div id="imagens-dos-produtos" className="scroll-mt-24">
+            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={null} revision={productsRevision} />
+          </div>
         </section>
 
         <section className="mt-6 flex flex-col items-center justify-center gap-3 rounded-[2rem] border border-border bg-card/60 px-6 py-10 text-center shadow-sm">

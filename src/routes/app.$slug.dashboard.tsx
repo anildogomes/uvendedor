@@ -8,7 +8,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign, BarChart3 } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign, BarChart3, Cake } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -134,13 +134,13 @@ type Product = {
 };
 
 // Atalhos exibidos no Kanban do painel (o usuário escolhe quais e em que formato).
+// Cada atalho tem um id próprio porque dois deles apontam para a mesma página
+// (Analytics), abrindo direto o bloco correspondente pelo hash da seção.
 const KANBAN_SHORTCUTS = [
-  { to: "/app/$slug/analytics", label: "Analytics", hint: "Quem está inserindo imagens e imagens dos produtos", icon: BarChart3 },
-  { to: "/app/$slug/produtos", label: "Produtos", hint: "Catálogo da distribuidora", icon: Tag },
-  { to: "/app/$slug/orders", label: "Pedidos", hint: "Pedidos e orçamentos", icon: FileText },
-  { to: "/app/$slug/customers", label: "Clientes", hint: "Lojistas e cadastros", icon: UserPlus },
-  { to: "/app/$slug/finance", label: "Financeiro", hint: "Listas de preços e pagamentos", icon: DollarSign },
-  { to: "/app/$slug/atendimentos", label: "Atendimentos", hint: "CRM e follow-ups", icon: MessageCircle },
+  { id: "uploaders", to: "/app/$slug/analytics", hash: "quem-esta-inserindo-imagens", label: "Quem está inserindo imagens", hint: "Uploads de imagens por usuário", icon: Upload },
+  { id: "coverage", to: "/app/$slug/analytics", hash: "imagens-dos-produtos", label: "Imagens dos produtos", hint: "Cobertura de imagens por marca", icon: BarChart3 },
+  { id: "open-quotes", to: "/app/$slug/orders", label: "Orçamentos em aberto", hint: "Orçamentos e pedidos aguardando aprovação", icon: FileText },
+  { id: "birthdays", to: "/app/$slug/customers", label: "Aniversariantes", hint: "Aniversariantes do dia nos cadastros", icon: Cake },
 ];
 
 function SearchPage() {
@@ -899,9 +899,9 @@ function SearchPage() {
                 if (kanbanStyle === "compact") {
                   return (
                     <button
-                      key={shortcut.to}
+                      key={shortcut.id}
                       type="button"
-                      onClick={() => navigate({ to: shortcut.to as never, params: { slug } } as never)}
+                      onClick={() => navigate({ to: shortcut.to as never, params: { slug }, hash: shortcut.hash } as never)}
                       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/70 pl-2 pr-3 text-xs font-semibold text-foreground shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30"
                     >
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
@@ -913,9 +913,9 @@ function SearchPage() {
                 }
                 return (
                   <button
-                    key={shortcut.to}
+                    key={shortcut.id}
                     type="button"
-                    onClick={() => navigate({ to: shortcut.to as never, params: { slug } } as never)}
+                    onClick={() => navigate({ to: shortcut.to as never, params: { slug }, hash: shortcut.hash } as never)}
                     className="flex min-w-[10.5rem] shrink-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 text-left shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30 md:min-w-0"
                   >
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">

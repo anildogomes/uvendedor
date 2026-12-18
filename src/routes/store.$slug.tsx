@@ -1818,7 +1818,8 @@ function StorePage() {
                 alt: lightboxProduct.name,
                 title: lightboxProduct.name,
                 subtitle: [
-                  lightboxProduct.sku && `REF: ${lightboxProduct.sku}`,
+                  lightboxProduct.sku && `REF: ${lightboxProduct.sku}${lightboxProduct.internal_code ? ` · COD: ${lightboxProduct.internal_code}` : ""}`,
+                  lightboxProduct.internal_code && !lightboxProduct.sku && `COD: ${lightboxProduct.internal_code}`,
                   lightboxProduct.brand,
                 ]
                   .filter(Boolean)

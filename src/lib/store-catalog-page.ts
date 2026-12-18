@@ -74,7 +74,7 @@ export const STORE_PAGE_SIZE = 24;
 
 /** Colunas lidas da view legada (fallback). */
 const LEGACY_SELECT =
-  "id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku";
+  "id, name, brand, category, description, price, stock, image_url, image_thumbnail_url, sku, internal_code";
 
 /**
  * Lê uma página do catálogo usando a RPC mascarada.

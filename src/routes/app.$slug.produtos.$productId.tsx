@@ -20,6 +20,7 @@ const productSchema = z.object({
   name: z.string().trim().min(1, "Informe o nome").max(120, "Nome muito longo"),
   sku: z.string().trim().min(1, "Informe o SKU").max(60, "SKU muito longo")
     .regex(/^[A-Za-z0-9._\-/]+$/, "SKU: use letras, números, . _ - /"),
+  internal_code: z.string().trim().max(60, "Cód. muito longo").optional(),
   brand: z.string().trim().max(80, "Marca muito longa").optional(),
   category: z.string().trim().max(80, "Categoria muito longa").optional(),
   price: z.number().finite("Preço inválido").min(0, "Preço não pode ser negativo"),
@@ -38,7 +39,7 @@ interface AuditEntry {
 }
 
 const FIELD_LABEL: Record<string, string> = {
-  name: "Nome", sku: "SKU", brand: "Marca", category: "Categoria", price: "Preço", cost_price: "Valor de compra", stock: "Estoque",
+  name: "Nome", sku: "SKU", internal_code: "Cód.", brand: "Marca", category: "Categoria", price: "Preço", cost_price: "Valor de compra", stock: "Estoque",
 };
 
 const parseMoney = (v: string): number | null => {
@@ -75,6 +76,7 @@ interface Product {
   id: string;
   name: string;
   sku: string | null;
+  internal_code?: string | null;
   brand: string | null;
   category: string | null;
   price: number | string;
@@ -116,8 +118,8 @@ function ProductDetailPage() {
   const [removing, setRemoving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<{ name: string; sku: string; brand: string; category: string; price: string; cost_price: string; profit: string; margin: string; stock: string }>({
-    name: "", sku: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "",
+  const [form, setForm] = useState<{ name: string; sku: string; internal_code: string; brand: string; category: string; price: string; cost_price: string; profit: string; margin: string; stock: string }>({
+    name: "", sku: "", internal_code: "", brand: "", category: "", price: "", cost_price: "", profit: "", margin: "", stock: "",
   });
 
   const canEdit = isOwner || canEditProducts;
@@ -132,6 +134,7 @@ function ProductDetailPage() {
     setForm({
       name: product.name ?? "",
       sku: product.sku ?? "",
+      internal_code: product.internal_code ?? "",
       brand: product.brand ?? "",
       category: product.category ?? "",
       price: String(product.price ?? ""),
@@ -283,6 +286,7 @@ function ProductDetailPage() {
     const parsed = productSchema.safeParse({
       name: form.name,
       sku: form.sku,
+      internal_code: form.internal_code.trim() || undefined,
       brand: form.brand.trim() || undefined,
       category: form.category.trim() || undefined,
       price: priceNum,
@@ -309,12 +313,12 @@ function ProductDetailPage() {
     setSaving(true);
     const prevStock = Number(product.stock ?? 0);
     const before = {
-      name: product.name ?? "", sku: product.sku ?? "",
+      name: product.name ?? "", sku: product.sku ?? "", internal_code: product.internal_code ?? "",
       brand: product.brand ?? "", category: product.category ?? "",
       price: Number(product.price), cost_price: product.cost_price != null ? Number(product.cost_price) : null, stock: product.stock,
     };
     const after = {
-      name: v.name, sku: v.sku,
+      name: v.name, sku: v.sku, internal_code: v.internal_code ?? "",
       brand: v.brand ?? "", category: v.category ?? "",
       price: v.price, cost_price: v.cost_price, stock: v.stock,
     };
@@ -324,6 +328,7 @@ function ProductDetailPage() {
       .update({
         name: after.name,
         sku: after.sku,
+        internal_code: after.internal_code,
         brand: after.brand || null,
         category: after.category || null,
         price: after.price,
@@ -332,7 +337,7 @@ function ProductDetailPage() {
       })
       .eq("id", product.id)
       .eq("company_id", currentCompanyId)
-      .select("id,name,sku,brand,category,price,stock,image_url,company_id")
+      .select("id,name,sku,internal_code,brand,category,price,stock,image_url,company_id")
       .single();
     setSaving(false);
     if (error) return toast.error(error.message);
@@ -431,7 +436,7 @@ function ProductDetailPage() {
     (async () => {
       const { data: p } = await (supabase
         .from("products")
-        .select("id,name,sku,brand,category,price,stock,image_url,company_id,hidden")
+        .select("id,name,sku,internal_code,brand,category,price,stock,image_url,company_id,hidden")
         .eq("id", productId)
         .eq("company_id", currentCompanyId)
         .maybeSingle() as unknown as Promise<{ data: Product | null }>);
@@ -572,6 +577,11 @@ function ProductDetailPage() {
                   Ref: {product.sku}
                 </span>
               )}
+              {product.internal_code && (
+                <span className="ml-1 inline-flex rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-muted-foreground">
+                  Cód: {product.internal_code}
+                </span>
+              )}
               <h1 className="mt-2 text-xl font-semibold">{product.name}</h1>
               <p className="mt-1 text-sm text-muted-foreground">
                 {[product.brand, product.category].filter(Boolean).join(" · ") || "—"}
@@ -612,13 +622,17 @@ function ProductDetailPage() {
                   <Input value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
                 </div>
                 <div>
+                  <Label className="text-xs">Cód.</Label>
+                  <Input value={form.internal_code} onChange={(e) => setForm({ ...form, internal_code: e.target.value })} placeholder="Código interno" />
+                </div>
+                <div>
                   <Label className="text-xs">Marca</Label>
                   <Input value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })} />
                 </div>
-              </div>
-              <div>
-                <Label className="text-xs">Categoria</Label>
-                <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                <div>
+                  <Label className="text-xs">Categoria</Label>
+                  <Input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>

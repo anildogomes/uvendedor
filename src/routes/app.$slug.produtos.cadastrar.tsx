@@ -39,6 +39,7 @@ type Product = {
   company_id: string;
   name: string;
   sku: string;
+  internal_code?: string | null;
   brand: string | null;
   category: string | null;
   description: string | null;
@@ -175,6 +176,7 @@ function ManualForm({
     return {
       name: product?.name ?? "",
       sku: product?.sku ?? "",
+      internal_code: product?.internal_code ?? "",
       brand: product?.brand ?? "",
       category: product?.category ?? "",
       description: product?.description ?? "",
@@ -268,6 +270,7 @@ function ManualForm({
       company_id: companyId,
       name: form.name.trim(),
       sku: form.sku.trim(),
+      internal_code: form.internal_code.trim(),
       brand: form.brand.trim() || null,
       category: form.category.trim() || null,
       description: form.description.trim() || null,
@@ -338,6 +341,10 @@ function ManualForm({
         <div>
           <Label>SKU *</Label>
           <Input value={form.sku} onChange={upd("sku")} />
+        </div>
+        <div>
+          <Label>Cód.</Label>
+          <Input value={form.internal_code} onChange={upd("internal_code")} placeholder="Código interno da distribuidora" />
         </div>
         <div>
           <Label>Preço de venda (R$) *</Label>
@@ -416,6 +423,7 @@ type TargetField = { key: TargetKey; label: string; required?: boolean };
 const TARGET_FIELDS: TargetField[] = [
   { key: "name", label: "Nome *", required: true },
   { key: "sku", label: "SKU *", required: true },
+  { key: "internal_code", label: "Cód. (código interno)" },
   { key: "price", label: "Preço *", required: true },
   { key: "brand", label: "Marca" },
   { key: "stock", label: "Estoque" },

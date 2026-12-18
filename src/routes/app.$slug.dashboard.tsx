@@ -145,7 +145,9 @@ function SearchPage() {
   // Interruptor "Kanban" acima dos cards do topo do painel. A preferência fica
   // guardada no navegador; o modo Kanban em si será ligado a este estado.
   const [kanbanEnabled, setKanbanEnabled] = useState<boolean>(() => {
-    try { return localStorage.getItem("uv:dashboard:kanban") === "1"; } catch { return false; }
+    // Ligado por padrão: os cards do topo continuam visíveis como antes; só
+    // deixam de aparecer quando o usuário desliga explicitamente o Kanban.
+    try { return localStorage.getItem("uv:dashboard:kanban") !== "0"; } catch { return true; }
   });
   useEffect(() => {
     try { localStorage.setItem("uv:dashboard:kanban", kanbanEnabled ? "1" : "0"); } catch { /* preferência não persistida */ }
@@ -755,10 +757,12 @@ function SearchPage() {
               />
             </button>
           </div>
-          <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
-            <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
-          </div>
+          {kanbanEnabled && (
+            <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
+              <ImageUploadersPanel companyId={currentCompanyId ?? null} />
+              <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
+            </div>
+          )}
           <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
             O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
           </h1>

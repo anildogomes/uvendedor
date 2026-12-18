@@ -28,6 +28,8 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
+import { ImageUploadersPanel } from "@/components/image-uploaders-panel";
+import { ProductImageCoverage } from "@/components/product-image-coverage";
 import { ThumbnailManager } from "@/components/thumbnail-manager";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
@@ -134,11 +136,21 @@ type Product = {
 };
 
 // Atalhos exibidos no Kanban do painel (o usuário escolhe quais e em que formato).
-// Cada atalho tem um id próprio porque dois deles apontam para a mesma página
-// (Analytics), abrindo direto o bloco correspondente pelo hash da seção.
-const KANBAN_SHORTCUTS = [
-  { id: "uploaders", to: "/app/$slug/analytics", hash: "quem-esta-inserindo-imagens", label: "Quem está inserindo imagens", hint: "Uploads de imagens por usuário", icon: Upload },
-  { id: "coverage", to: "/app/$slug/analytics", hash: "imagens-dos-produtos", label: "Imagens dos produtos", hint: "Cobertura de imagens por marca", icon: BarChart3 },
+// Os atalhos de quadro (`panel`) mostram o próprio card ali mesmo, num pop-up,
+// sem sair do painel de busca; os demais navegam para a página correspondente.
+type KanbanShortcut = {
+  id: string;
+  label: string;
+  hint: string;
+  icon: typeof Upload;
+  panel?: "uploaders" | "coverage";
+  to?: string;
+  hash?: string;
+};
+
+const KANBAN_SHORTCUTS: KanbanShortcut[] = [
+  { id: "uploaders", panel: "uploaders", label: "Quem está inserindo imagens", hint: "Uploads de imagens por usuário", icon: Upload },
+  { id: "coverage", panel: "coverage", label: "Imagens dos produtos", hint: "Cobertura de imagens por marca", icon: BarChart3 },
   { id: "open-quotes", to: "/app/$slug/orders", label: "Orçamentos em aberto", hint: "Orçamentos e pedidos aguardando aprovação", icon: FileText },
   { id: "birthdays", to: "/app/$slug/customers", label: "Aniversariantes", hint: "Aniversariantes do dia nos cadastros", icon: Cake },
 ];
@@ -210,6 +222,17 @@ function SearchPage() {
     } catch { /* preferência não persistida */ }
   }, [kanbanMode, kanbanStyle, kanbanSelected]);
   const visibleShortcuts = KANBAN_SHORTCUTS.filter((shortcut) => kanbanSelected.includes(shortcut.id));
+
+  // Quadro do Kanban aberto em pop-up ("Quem está inserindo imagens" ou
+  // "Imagens dos produtos"). Mostra o card sem sair do painel de busca.
+  const [kanbanPanel, setKanbanPanel] = useState<"uploaders" | "coverage" | null>(null);
+  const openShortcut = (shortcut: KanbanShortcut) => {
+    if (shortcut.panel) {
+      setKanbanPanel(shortcut.panel);
+      return;
+    }
+    if (shortcut.to) navigate({ to: shortcut.to as never, params: { slug }, hash: shortcut.hash } as never);
+  };
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -943,7 +966,7 @@ function SearchPage() {
                     <button
                       key={shortcut.id}
                       type="button"
-                      onClick={() => navigate({ to: shortcut.to as never, params: { slug }, hash: shortcut.hash } as never)}
+                      onClick={() => openShortcut(shortcut)}
                       className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/70 pl-2 pr-3 text-xs font-semibold text-foreground shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30"
                     >
                       <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
@@ -957,7 +980,7 @@ function SearchPage() {
                   <button
                     key={shortcut.id}
                     type="button"
-                    onClick={() => navigate({ to: shortcut.to as never, params: { slug }, hash: shortcut.hash } as never)}
+                    onClick={() => openShortcut(shortcut)}
                     className="flex min-w-[10.5rem] shrink-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 text-left shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30 md:min-w-0"
                   >
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
@@ -1453,6 +1476,21 @@ function SearchPage() {
               Criar seção
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Kanban: card do atalho aberto em pop-up, sem sair do painel */}
+      <Dialog open={kanbanPanel !== null} onOpenChange={(open) => { if (!open) setKanbanPanel(null); }}>
+        <DialogContent className="max-h-[min(42rem,calc(100dvh-1rem))] w-[min(34rem,calc(100vw-1rem))] overflow-y-auto rounded-2xl p-3 sm:p-4">
+          <DialogHeader className="sr-only">
+            <DialogTitle>
+              {kanbanPanel === "uploaders" ? "Quem está inserindo imagens" : "Imagens dos produtos"}
+            </DialogTitle>
+          </DialogHeader>
+          {kanbanPanel === "uploaders" && <ImageUploadersPanel companyId={currentCompanyId ?? null} />}
+          {kanbanPanel === "coverage" && (
+            <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={null} revision={productsRevision} />
+          )}
         </DialogContent>
       </Dialog>
 

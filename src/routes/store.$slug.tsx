@@ -862,10 +862,12 @@ function StorePage() {
   // precedência; senão vale o preço público da loja (null = sob consulta).
   // Na loja com PREÇOS privados, quem não tem acesso aprovado não tem
   // preço nenhum — nem no card, nem no carrinho.
-  // Margem de vendas: disponivel em qualquer loja virtual (publica ou
-  // privada) para o visitante com sessao iniciada — o lojista aplica o
-  // percentual sobre o preco do distribuidor e ve o preco de revenda.
-  const canUseMargin = signedIn === true;
+  // Margem de vendas: na loja PUBLICA o icone "$" fica sempre disponivel
+  // (sem exigir login, em qualquer dispositivo); na loja privada continua
+  // aparecendo apos o login, como antes — o lojista aplica o percentual
+  // sobre o preco do distribuidor e ve o preco de revenda.
+  const isPublicStore = !privateStore && !privatePrices;
+  const canUseMargin = isPublicStore || signedIn === true;
   const marginActive = canUseMargin && marginEnabled && marginPercent > 0;
 
   const persistMargin = (percent: number, enabled: boolean) => {

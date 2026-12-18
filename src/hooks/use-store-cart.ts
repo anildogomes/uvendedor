@@ -342,18 +342,17 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
   );
 
   /**
-   * Revalida os preços do carrinho local contra o catálogo atual.
+   * Alinha os preços do carrinho local ao catálogo (preço PADRÃO da
+   * distribuidora).
    *
-   * O carrinho do visitante guarda o preço da época em que o produto foi
-   * adicionado; se a distribuidora alterou o valor depois, a tela mostrava um
-   * total e o servidor calculava outro (e o envio do pedido era barrado com um
-   * valor de diferença sem explicação). Aqui o carrinho é atualizado para o
-   * preço vigente e, quando houve mudança, o envio é interrompido uma vez para
-   * o usuário conferir o novo total antes de concluir.
+   * A margem de lucro é uma simulação de revenda do lojista exibida na
+   * vitrine e NÃO entra no pedido: o servidor sempre calcula pelo preço padrão
+   * da distribuidora. Este ajuste silencioso coloca no carrinho (e no envio) o
+   * mesmo valor que o servidor vai considerar, sem interromper o pedido.
    */
-  const revalidateLocalPrices = useCallback(
-    async (lines: StoreCartItem[]): Promise<{ changed: boolean; message: string }> => {
-      if (!lines.length) return { changed: false, message: "" };
+  const syncLocalPrices = useCallback(
+    async (lines: StoreCartItem[]): Promise<void> => {
+      if (!lines.length) return;
       try {
         const res = await fetchStoreCartPricesFn({
           data: { slug, product_ids: lines.map((l) => l.product_id) },
@@ -362,31 +361,21 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         let changed = false;
         const next: StoreCartLine[] = lines.map((line) => {
           const fresh = prices[line.product_id];
+          // Sem preço padrão publicado (produto oculto ou "sob consulta"):
+          // mantém o valor atual do carrinho.
+          if (fresh == null) return toLine(line);
           const current = line.price == null ? null : Number(line.price);
-          // Sem preço vigente (produto oculto, preço não publicado ou ainda
-          // "sob consulta"): mantém o valor atual do carrinho.
-          if (fresh == null || current == null) return toLine(line);
-          if (Math.abs(current - Number(fresh)) > 0.005) changed = true;
+          if (current == null || Math.abs(current - Number(fresh)) > 0.005) changed = true;
           return { ...toLine(line), price: Number(fresh) };
         });
-        if (!changed) return { changed: false, message: "" };
+        if (!changed) return;
         storeCart.setAll(slug, next);
-        setItems(readLocalItems());
-        const newTotal = next.reduce(
-          (sum, l) => sum + (l.price == null ? 0 : Number(l.price) * l.qty),
-          0,
-        );
-        const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-        return {
-          changed: true,
-          message: `Os preços de alguns produtos do seu carrinho foram atualizados pela distribuidora. O novo total é ${brl.format(newTotal)}. Confira os valores e clique em concluir pedido novamente.`,
-        };
+        setItems(next.map(toItem));
       } catch {
-        // Se a revalidação falhar, o servidor ainda recalcula no envio.
-        return { changed: false, message: "" };
+        // Se a consulta falhar, o servidor ainda recalcula no envio.
       }
     },
-    [fetchStoreCartPricesFn, readLocalItems, slug],
+    [fetchStoreCartPricesFn, slug],
   );
 
   /**
@@ -457,11 +446,11 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         if (!local.length) throw new Error("Carrinho vazio");
         if (!customer?.name?.trim()) throw new Error("Informe seu nome");
 
-        // Antes de enviar, atualiza os preços do carrinho local contra o
-        // catálogo: o usuário passa a ver o mesmo total que o servidor vai
-        // considerar (e o valor mínimo é conferido sobre o preço real).
-        const revalidated = await revalidateLocalPrices(local);
-        if (revalidated.changed) throw new Error(revalidated.message);
+        // O envio considera o PREÇO PADRÃO da distribuidora, nunca a margem de
+        // lucro aplicada na vitrine. Alinha o carrinho local ao catálogo antes
+        // de enviar, sem bloquear: as regras (valor mínimo e pagamento) são
+        // conferidas pelo servidor sobre esse preço padrão.
+        await syncLocalPrices(local);
 
         const res = await submitStoreOrderFn({
           data: {
@@ -497,7 +486,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
       ensureMode,
       readLocalItems,
       readServerItems,
-      revalidateLocalPrices,
+      syncLocalPrices,
       slug,
       submitStoreOrderFn,
       syncFromServer,

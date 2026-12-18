@@ -1,4 +1,4 @@
-import { dedupeByIdentity, productIdentityKey, identityLabel } from "@/lib/import-identity";
+import { dedupeByIdentity, productIdentityKey } from "@/lib/import-identity";
 import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -450,18 +450,13 @@ function guessMap(headers: string[]): Record<TargetKey, string> {
 }
 
 
-type ImportMode = "replace";
-
 type ImportReport = {
   created: number;
-  updated: number;
-  deleted: number;
-  deletedSkus: string[];
+  skipped: number;
   errors: { sku: string; name: string; reason: string }[];
   dupInFile: number;
   invalidRows: number;
   total: number;
-  mode: ImportMode;
   companyId: string | null;
 };
 
@@ -534,17 +529,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [etaSec, setEtaSec] = useState<number | null>(null);
   const [report, setReport] = useState<ImportReport | null>(null);
-  const mode: ImportMode = "replace";
   const [confirmData, setConfirmData] = useState<{
     insertCount: number;
-    updateCount: number;
-    deleteSkus: string[];
+    skippedCount: number;
     dupInFile: number;
     invalidRows: number;
     validCount: number;
   } | null>(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
-  const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
 
@@ -613,9 +605,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       const invalidRows = built.length - valid.length;
       const payloads = dedupeByIdentity(valid);
       const dupInFile = valid.length - payloads.length;
-      const importedSet = new Set(payloads.map(productIdentityKey));
 
-      const existingKeys = new Map<string, string>();
+      const existingKeys = new Set<string>();
       const PAGE = 1000;
       for (let from = 0; ; from += PAGE) {
         const { data, error } = await supabase
@@ -623,16 +614,14 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           .eq("company_id", companyId).order("id").range(from, from + PAGE - 1);
         if (error) { toast.error(error.message); return; }
         const batch = data ?? [];
-        for (const r of batch) existingKeys.set(productIdentityKey(r), identityLabel(r));
+        for (const r of batch) existingKeys.add(productIdentityKey(r));
         if (batch.length < PAGE) break;
       }
-      const updateCount = payloads.filter((p) => existingKeys.has(productIdentityKey(p))).length;
-      const insertCount = payloads.length - updateCount;
-      const deleteSkus: string[] = [];
-      for (const [k, label] of existingKeys) if (!importedSet.has(k)) deleteSkus.push(label);
+      const skippedCount = payloads.filter((p) => existingKeys.has(productIdentityKey(p))).length;
+      const insertCount = payloads.length - skippedCount;
 
       setConfirmData({
-        insertCount, updateCount, deleteSkus, dupInFile, invalidRows,
+        insertCount, skippedCount, dupInFile, invalidRows,
         validCount: payloads.length,
       });
     } finally {
@@ -643,7 +632,6 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
   const runImport = async (
     inputRows: Record<string, any>[],
     map: Record<TargetKey, string>,
-    modeArg: ImportMode = mode,
   ) => {
     if (!companyId) return;
     for (const f of TARGET_FIELDS) {
@@ -683,8 +671,8 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const payloads = dedupeByIdentity(withCompany);
     const dupInFile = withCompany.length - payloads.length;
 
-    // Chave = referência + marca + outro código interno → id do produto existente.
-    const existingMap = new Map<string, string>();
+    // Chave = marca + SKU + COD. Se os três já existem, o produto não é importado.
+    const existingKeys = new Set<string>();
     const skus = Array.from(new Set(payloads.map((p) => p.sku)));
     const Q = 200;
     for (let i = 0; i < skus.length; i += Q) {
@@ -695,63 +683,40 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
       if (error) {
         setBusy(false);
         setReport({
-          created: 0, updated: 0, deleted: 0, deletedSkus: [],
+          created: 0, skipped: 0,
           errors: [{ sku: "-", name: "-", reason: error.message }],
-          dupInFile, invalidRows, total: payloads.length, mode: modeArg, companyId,
+          dupInFile, invalidRows, total: payloads.length, companyId,
         });
         setStep(4);
         return;
       }
-      for (const r of data ?? []) existingMap.set(productIdentityKey(r), r.id);
+      for (const r of data ?? []) existingKeys.add(productIdentityKey(r));
     }
 
-    // Nunca mexer em image_url: novos entram sem imagem (null) e existentes preservam a foto atual.
-    const prepared = payloads.map((p) => {
-      const out = { ...p };
-      if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
-      return out;
-    });
+    // Nunca mexer em image_url: novos entram sem imagem (null).
+    const toInsert = payloads
+      .filter((p) => !existingKeys.has(productIdentityKey(p)))
+      .map((p) => {
+        const out = { ...p };
+        if (p.stock != null) out.stock = p.stock > 0 ? p.stock : 0;
+        return out;
+      });
+    const skipped = payloads.length - toInsert.length;
 
-    const insertCount = prepared.filter((p) => !existingMap.has(productIdentityKey(p))).length;
-    const updateCount = prepared.length - insertCount;
-
-    let created = 0;
-    let updated = 0;
-    let deleted = 0;
-    let deletedSkus: string[] = [];
     const errors: ImportReport["errors"] = [];
-    const total = prepared.length;
+    const total = toInsert.length;
     setTotalCount(total);
     let done = 0;
 
     const chunk = 1000;
     const CONCURRENCY = 4;
-    const insertRows = prepared.filter((p) => !existingMap.has(productIdentityKey(p)));
-    const updateRows = prepared.filter((p) => existingMap.has(productIdentityKey(p)));
     const jobs: Array<() => Promise<void>> = [];
-    for (let i = 0; i < insertRows.length; i += chunk) {
-      const slice = insertRows.slice(i, i + chunk);
+    for (let i = 0; i < toInsert.length; i += chunk) {
+      const slice = toInsert.slice(i, i + chunk);
       jobs.push(async () => {
         const { error } = await supabase.from("products").insert(slice);
         if (error) {
           for (const p of slice) errors.push({ sku: p.sku, name: p.name, reason: error.message });
-        }
-        done += slice.length;
-      });
-    }
-    for (let i = 0; i < updateRows.length; i += chunk) {
-      const slice = updateRows.slice(i, i + chunk);
-      jobs.push(async () => {
-        const rowsToUpsert = slice.map((row) => ({ ...row, company_id: companyId }));
-        const { error } = await supabase
-          .from("products")
-          .upsert(rowsToUpsert, {
-            onConflict: "company_id,sku,brand,internal_code",
-          });
-        if (error) {
-          for (const row of slice) {
-            errors.push({ sku: row.sku, name: row.name, reason: error.message });
-          }
         }
         done += slice.length;
       });
@@ -775,52 +740,16 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     };
     await Promise.all(Array.from({ length: Math.min(CONCURRENCY, jobs.length) }, runWorker));
 
-    // Deleta SKUs ausentes apenas no modo "replace".
-    if (modeArg === "replace") {
-      const importedKeys = new Set(prepared.map(productIdentityKey));
-      const absent: { id: string; label: string }[] = [];
-      const PAGE = 1000;
-      for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase
-          .from("products").select("id,sku,brand,internal_code")
-          .eq("company_id", companyId).order("id").range(from, from + PAGE - 1);
-        if (error) break;
-        const batch = data ?? [];
-        for (const r of batch) if (!importedKeys.has(productIdentityKey(r))) absent.push({ id: r.id, label: identityLabel(r) });
-        if (batch.length < PAGE) break;
-      }
-      const toDelete = absent.map((a) => a.id);
-      deletedSkus = absent.map((a) => a.label);
-      for (let i = 0; i < toDelete.length; i += Q) {
-        const slice = toDelete.slice(i, i + Q);
-        const { error } = await supabase
-          .from("products").delete()
-          .eq("company_id", companyId).in("id", slice);
-        if (error) {
-          errors.push({ sku: "-", name: "-", reason: `Erro ao excluir SKUs ausentes: ${error.message}` });
-          break;
-        }
-        deleted += slice.length;
-      }
-    }
-
-    const okCount = total - errors.length;
-    if (okCount >= total) { created = insertCount; updated = updateCount; }
-    else {
-      const ratio = total ? okCount / total : 0;
-      created = Math.round(insertCount * ratio);
-      updated = okCount - created;
-    }
+    const created = Math.max(0, total - errors.length);
 
     setBusy(false);
     setReport({
-      created, updated, deleted, deletedSkus,
-      errors, dupInFile, invalidRows, total,
-      mode: modeArg, companyId,
+      created, skipped,
+      errors, dupInFile, invalidRows, total: payloads.length, companyId,
     });
     setStep(4);
-    if (errors.length === 0) toast.success(`${created + updated} processado(s) · ${deleted} excluído(s).`);
-    else toast.warning(`${created + updated} ok · ${deleted} excluído(s) · ${errors.length} com erro.`);
+    if (errors.length === 0) toast.success(`${created} novo(s) importado(s) · ${skipped} já cadastrado(s) ignorado(s).`);
+    else toast.warning(`${created} importado(s) · ${skipped} ignorado(s) · ${errors.length} com erro.`);
     if (errors.length === 0) onSaved();
   };
 
@@ -837,18 +766,12 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
     const esc = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines: string[] = [];
     lines.push("secao,campo,valor");
-    lines.push(`resumo,empresa,${esc(report.companyId ?? "-")}`);
-    lines.push(`resumo,modo,${esc(report.mode === "replace" ? "substituir (apaga ausentes)" : "apenas atualizar")}`);
     lines.push(`resumo,total_linhas,${report.total}`);
-    lines.push(`resumo,criados,${report.created}`);
-    lines.push(`resumo,atualizados,${report.updated}`);
-    lines.push(`resumo,excluidos,${report.deleted}`);
+    lines.push(`resumo,importados,${report.created}`);
+    lines.push(`resumo,ignorados_ja_cadastrados,${report.skipped}`);
     lines.push(`resumo,duplicados_planilha,${report.dupInFile}`);
     lines.push(`resumo,linhas_invalidas,${report.invalidRows}`);
     lines.push(`resumo,erros,${report.errors.length}`);
-    lines.push("");
-    lines.push("excluidos_sku");
-    for (const s of report.deletedSkus) lines.push(esc(s));
     lines.push("");
     lines.push("erros_sku,erros_nome,erros_motivo");
     for (const e of report.errors) lines.push(`${esc(e.sku)},${esc(e.name)},${esc(e.reason)}`);
@@ -895,7 +818,7 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><Sparkles className="h-3 w-3" /> Detecta colunas automaticamente</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><RefreshCw className="h-3 w-3" /> Atualiza existentes + cria novos</span>
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5"><RefreshCw className="h-3 w-3" /> Ignora repetidos e adiciona novos</span>
           </div>
         </label>
 
@@ -1015,100 +938,45 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
           </Button>
         </div>
 
-        <Dialog open={!!confirmData} onOpenChange={(o) => { if (!o) { setConfirmData(null); setDeleteConfirmText(""); } }}>
+        <Dialog open={!!confirmData} onOpenChange={(o) => { if (!o) setConfirmData(null); }}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
               <DialogTitle>Confirmar importação</DialogTitle>
               <DialogDescription>
-                Revise o impacto no banco, CRM e loja virtual antes de executar.
+                Revise o que será adicionado ao catálogo antes de executar.
               </DialogDescription>
             </DialogHeader>
-            {confirmData && (() => {
-              const deleteCount = confirmData.deleteSkus.length;
-              const existingTotal = confirmData.updateCount + deleteCount;
-              const deletePct = existingTotal > 0 ? (deleteCount / existingTotal) * 100 : 0;
-              const highRisk = deleteCount >= 50 || deletePct >= 20;
-              const requiresTyping = deleteCount > 0;
-              const typedOk = deleteConfirmText.trim().toUpperCase() === "EXCLUIR";
-              const canConfirm = !requiresTyping || typedOk;
-              return (
-                <>
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                      <div className="rounded-lg border border-border p-2">
-                        <div className="text-muted-foreground">Novos</div>
-                        <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
-                      </div>
-                      <div className="rounded-lg border border-border p-2">
-                        <div className="text-muted-foreground">Atualizados</div>
-                        <div className="text-lg font-semibold text-sky-600">{confirmData.updateCount}</div>
-                      </div>
-                      <div className="rounded-lg border border-border p-2">
-                        <div className="text-muted-foreground">A excluir</div>
-                        <div className={`text-lg font-semibold ${deleteCount > 0 ? "text-destructive" : "text-muted-foreground"}`}>
-                          {deleteCount}
-                        </div>
-                      </div>
+            {confirmData && (
+              <>
+                <div className="space-y-3">
+                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                    <div className="rounded-lg border border-border p-2">
+                      <div className="text-muted-foreground">Novos</div>
+                      <div className="text-lg font-semibold text-emerald-600">{confirmData.insertCount}</div>
                     </div>
-                    {(confirmData.dupInFile > 0 || confirmData.invalidRows > 0) && (
-                      <p className="text-xs text-muted-foreground">
-                        {confirmData.dupInFile} duplicado(s) na planilha · {confirmData.invalidRows} linha(s) inválida(s).
-                      </p>
-                    )}
-                    {highRisk && (
-                      <div className="rounded-lg border border-destructive bg-destructive/10 p-3 text-xs text-destructive">
-                        <strong>Atenção — exclusão em massa.</strong> Você está prestes a apagar{" "}
-                        <strong>{deleteCount}</strong> produto(s) ({deletePct.toFixed(0)}% do catálogo existente).
-                        Verifique se a planilha está completa antes de continuar.
-                      </div>
-                    )}
-                    {deleteCount > 0 && (
-                      <div className="rounded-lg border border-destructive/30 bg-destructive/5">
-                        <div className="border-b border-destructive/30 px-3 py-1.5 text-xs font-medium text-destructive">
-                          Prévia dos SKUs que serão excluídos ({deleteCount})
-                        </div>
-                        <div className="max-h-48 overflow-auto p-2 font-mono text-[11px]">
-                          {confirmData.deleteSkus.slice(0, 200).map((s) => (
-                            <div key={s} className="truncate">{s}</div>
-                          ))}
-                          {deleteCount > 200 && (
-                            <div className="pt-1 text-muted-foreground">…e mais {deleteCount - 200}.</div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    {deleteCount === 0 && (
-                      <p className="text-xs text-muted-foreground">Nenhum SKU será excluído — todos os itens do banco estão na planilha.</p>
-                    )}
-                    {requiresTyping && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="delete-confirm" className="text-xs">
-                          Para confirmar a exclusão, digite <strong className="font-mono">EXCLUIR</strong> abaixo:
-                        </Label>
-                        <Input
-                          id="delete-confirm"
-                          value={deleteConfirmText}
-                          onChange={(e) => setDeleteConfirmText(e.target.value)}
-                          placeholder="EXCLUIR"
-                          autoComplete="off"
-                          className="font-mono"
-                        />
-                      </div>
-                    )}
+                    <div className="rounded-lg border border-border p-2">
+                      <div className="text-muted-foreground">Já cadastrados</div>
+                      <div className="text-lg font-semibold text-muted-foreground">{confirmData.skippedCount}</div>
+                    </div>
+                    <div className="rounded-lg border border-border p-2">
+                      <div className="text-muted-foreground">Duplicados</div>
+                      <div className="text-lg font-semibold text-muted-foreground">{confirmData.dupInFile}</div>
+                    </div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Só entra produto novo: quando marca, SKU e COD coincidem com os três de um produto já cadastrado, a linha é ignorada. Nenhum produto existente é alterado ou excluído.
+                  </p>
                   </div>
                   <DialogFooter className="gap-2 sm:gap-2">
-                    <Button variant="outline" onClick={() => { setConfirmData(null); setDeleteConfirmText(""); }}>Cancelar</Button>
+                    <Button variant="outline" onClick={() => setConfirmData(null)}>Cancelar</Button>
                     <Button
-                      variant={deleteCount > 0 ? "destructive" : "default"}
-                      disabled={!canConfirm}
-                      onClick={() => { runImport(rows, mapping, mode); setDeleteConfirmText(""); }}
+                      onClick={() => { runImport(rows, mapping, mode); }}
                     >
                       Confirmar e importar
                     </Button>
                   </DialogFooter>
                 </>
-              );
-            })()}
+            )}
           </DialogContent>
         </Dialog>
       </div>
@@ -1160,7 +1028,6 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
 
   // step 4 — relatório
   const r = report!;
-  const okCount = r.created + r.updated;
   return (
     <div className="space-y-4">
       <Stepper current={4} />
@@ -1169,23 +1036,17 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         <Badge variant={r.errors.length ? "secondary" : "default"}>
           {r.errors.length ? "Concluído com avisos" : "Concluído"}
         </Badge>
-        <Badge variant="outline">
-          {r.mode === "replace" ? "Modo: substituir" : "Modo: apenas atualizar"}
-        </Badge>
-        <span className="text-xs text-muted-foreground">{okCount} de {r.total} processado(s)</span>
+        <Badge variant="outline">Ignora repetidos e adiciona novos</Badge>
+        <span className="text-xs text-muted-foreground">{r.total} linha(s) analisada(s)</span>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Criados</p>
+          <p className="text-xs text-muted-foreground">Importados</p>
           <p className="text-lg font-semibold text-emerald-600">{r.created}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Atualizados</p>
-          <p className="text-lg font-semibold text-sky-600">{r.updated}</p>
-        </div>
-        <div className="rounded-lg border border-border p-3">
-          <p className="text-xs text-muted-foreground">Excluídos</p>
-          <p className="text-lg font-semibold text-destructive">{r.deleted}</p>
+          <p className="text-xs text-muted-foreground">Já cadastrados (ignorados)</p>
+          <p className="text-lg font-semibold">{r.skipped}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Duplicados na planilha</p>
@@ -1194,6 +1055,10 @@ function ImportFlow({ companyId, onSaved }: { companyId: string | null; onSaved:
         <div className="rounded-lg border border-border p-3">
           <p className="text-xs text-muted-foreground">Linhas inválidas</p>
           <p className="text-lg font-semibold">{r.invalidRows}</p>
+        </div>
+        <div className="rounded-lg border border-border p-3">
+          <p className="text-xs text-muted-foreground">Erros</p>
+          <p className="text-lg font-semibold text-destructive">{r.errors.length}</p>
         </div>
       </div>
 

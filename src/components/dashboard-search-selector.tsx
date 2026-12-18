@@ -110,9 +110,8 @@ export function DashboardSearchSelector({
     onCategoriesChange(selectedCategoryIds.includes(root.id) ? [] : [root.id]);
   };
 
-  // Clicar no nome alterna a seleção e abre/fecha as subcategorias.
+  // Clicar no nome apenas abre/fecha as subcategorias (se houver); não seleciona a categoria.
   const handleRootClick = (root: ProductCategory, hasChildren: boolean) => {
-    toggleAll(root);
     if (hasChildren) toggleExpanded(root.id);
   };
 
@@ -166,11 +165,7 @@ export function DashboardSearchSelector({
                           type="button"
                           onClick={() => handleRootClick(root, children.length > 0)}
                           aria-expanded={children.length > 0 ? expanded : undefined}
-                          aria-pressed={rootSelected}
-                          className={cn(
-                            "flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-3 text-left text-[15px] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20",
-                            rootSelected ? "font-semibold text-[#C0221F]" : "font-normal text-[#3F3F46]",
-                          )}
+                          className="flex min-h-11 min-w-0 flex-1 items-center rounded-lg px-3 text-left text-[15px] font-normal text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
                         >
                           <span className="min-w-0 flex-1 truncate">{root.name}</span>
                         </button>

@@ -106,16 +106,14 @@ export function DashboardSearchSelector({
     .filter((child) => (categoryProductIds.get(child.id)?.size ?? 0) > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const toggleAll = (root: ProductCategory, options?: { expand?: boolean }) => {
+  const toggleAll = (root: ProductCategory) => {
     onCategoriesChange(selectedCategoryIds.includes(root.id) ? [] : [root.id]);
-    if (options?.expand) {
-      setExpandedIds((previous) => {
-        if (previous.has(root.id)) return previous;
-        const next = new Set(previous);
-        next.add(root.id);
-        return next;
-      });
-    }
+  };
+
+  // Clicar no nome alterna a seleção e abre/fecha as subcategorias.
+  const handleRootClick = (root: ProductCategory, hasChildren: boolean) => {
+    toggleAll(root);
+    if (hasChildren) toggleExpanded(root.id);
   };
 
   const toggleChild = (childId: string) => {
@@ -166,7 +164,7 @@ export function DashboardSearchSelector({
                       <div className="flex items-center">
                         <button
                           type="button"
-                          onClick={() => toggleAll(root, { expand: true })}
+                          onClick={() => handleRootClick(root, children.length > 0)}
                           aria-expanded={children.length > 0 ? expanded : undefined}
                           aria-pressed={rootSelected}
                           className={cn(

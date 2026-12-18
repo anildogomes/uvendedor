@@ -8,7 +8,7 @@ import { ProductCategoryDialog } from "@/components/product-category-dialog";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign } from "lucide-react";
+import { Search, Eye, Loader2, X, ChevronRight, MessageCircle, Upload, Store, UserPlus, Sparkles, FileDown, EyeOff, CheckSquare, FileText, MoreHorizontal, Plus, Link as LinkIcon, Check, Tag, File, Trash2, Filter, DollarSign, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -28,8 +28,6 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ProductCard } from "@/components/product-card";
 import { ProductDetailDialog } from "@/components/product-detail-dialog";
-import { ProductImageCoverage } from "@/components/product-image-coverage";
-import { ImageUploadersPanel } from "@/components/image-uploaders-panel";
 import { ThumbnailManager } from "@/components/thumbnail-manager";
 import { AddToQuoteDialog } from "@/components/add-to-quote-dialog";
 import type { CartLine } from "@/lib/cart-storage";
@@ -142,10 +140,10 @@ function SearchPage() {
   const { currentCompanyId, profile, isOwner } = useAuth();
   const { allowed: canHideProducts } = usePermission(PERMISSIONS.HIDE_PRODUCTS);
 
-  // Interruptor "Kanban" acima dos cards do topo do painel. A preferência fica
-  // guardada no navegador; o modo Kanban em si será ligado a este estado.
+  // Interruptor "Kanban" acima dos atalhos do painel. Ligado, mostra os atalhos
+  // para as páginas do CRM; a preferência fica guardada no navegador.
   const [kanbanEnabled, setKanbanEnabled] = useState<boolean>(() => {
-    // Ligado por padrão: os cards do topo continuam visíveis como antes; só
+    // Ligado por padrão: os atalhos continuam visíveis como antes; só
     // deixam de aparecer quando o usuário desliga explicitamente o Kanban.
     try { return localStorage.getItem("uv:dashboard:kanban") !== "0"; } catch { return true; }
   });
@@ -758,10 +756,34 @@ function SearchPage() {
             </button>
           </div>
           {kanbanEnabled && (
-            <div className="mb-6 grid grid-cols-1 gap-2 md:mb-8 md:grid-cols-2 md:gap-3">
-              <ImageUploadersPanel companyId={currentCompanyId ?? null} />
-              <ProductImageCoverage companyId={currentCompanyId ?? null} selectedBrand={brand} revision={productsRevision} />
-            </div>
+            <nav aria-label="Atalhos do Kanban" className="mb-6 grid grid-cols-2 gap-2 md:mb-8 md:grid-cols-3 md:gap-3">
+              {[
+                { to: "/app/$slug/analytics", label: "Analytics", hint: "Quem está inserindo imagens e imagens dos produtos", icon: BarChart3 },
+                { to: "/app/$slug/produtos", label: "Produtos", hint: "Catálogo da distribuidora", icon: Tag },
+                { to: "/app/$slug/orders", label: "Pedidos", hint: "Pedidos e orçamentos", icon: FileText },
+                { to: "/app/$slug/customers", label: "Clientes", hint: "Lojistas e cadastros", icon: UserPlus },
+                { to: "/app/$slug/finance", label: "Financeiro", hint: "Listas de preços e pagamentos", icon: DollarSign },
+                { to: "/app/$slug/atendimentos", label: "Atendimentos", hint: "CRM e follow-ups", icon: MessageCircle },
+              ].map((shortcut) => {
+                const Icon = shortcut.icon;
+                return (
+                  <button
+                    key={shortcut.to}
+                    type="button"
+                    onClick={() => navigate({ to: shortcut.to as never, params: { slug } } as never)}
+                    className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 text-left shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30"
+                  >
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-foreground">{shortcut.label}</span>
+                      <span className="block truncate text-[11px] text-muted-foreground">{shortcut.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </nav>
           )}
           <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
             O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { storeCart, storeCartCache, type StoreCartLine } from "@/lib/cart-storage";
-import { submitStoreOrder } from "@/lib/store-order.functions";
+import { fetchStoreCartPrices, submitStoreOrder } from "@/lib/store-order.functions";
 import { describePaymentRequest, validatePayment } from "@/lib/payment-rules";
 import { getStorePaymentRules } from "@/lib/store-payment-rules.functions";
 
@@ -124,6 +124,7 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
   const modeRef = useRef<StoreCartMode>("loading");
   const pendingDetectionRef = useRef<Promise<StoreCartMode> | null>(null);
   const submitStoreOrderFn = useServerFn(submitStoreOrder);
+  const fetchStoreCartPricesFn = useServerFn(fetchStoreCartPrices);
 
   const readLocalItems = useCallback((): StoreCartItem[] => storeCart.get(slug).map(toItem), [slug]);
 
@@ -341,6 +342,54 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
   );
 
   /**
+   * Revalida os preços do carrinho local contra o catálogo atual.
+   *
+   * O carrinho do visitante guarda o preço da época em que o produto foi
+   * adicionado; se a distribuidora alterou o valor depois, a tela mostrava um
+   * total e o servidor calculava outro (e o envio do pedido era barrado com um
+   * valor de diferença sem explicação). Aqui o carrinho é atualizado para o
+   * preço vigente e, quando houve mudança, o envio é interrompido uma vez para
+   * o usuário conferir o novo total antes de concluir.
+   */
+  const revalidateLocalPrices = useCallback(
+    async (lines: StoreCartItem[]): Promise<{ changed: boolean; message: string }> => {
+      if (!lines.length) return { changed: false, message: "" };
+      try {
+        const res = await fetchStoreCartPricesFn({
+          data: { slug, product_ids: lines.map((l) => l.product_id) },
+        });
+        const prices = ((res?.prices ?? {}) as Record<string, number | null>) || {};
+        let changed = false;
+        const next: StoreCartLine[] = lines.map((line) => {
+          const fresh = prices[line.product_id];
+          const current = line.price == null ? null : Number(line.price);
+          // Sem preço vigente (produto oculto, preço não publicado ou ainda
+          // "sob consulta"): mantém o valor atual do carrinho.
+          if (fresh == null || current == null) return toLine(line);
+          if (Math.abs(current - Number(fresh)) > 0.005) changed = true;
+          return { ...toLine(line), price: Number(fresh) };
+        });
+        if (!changed) return { changed: false, message: "" };
+        storeCart.setAll(slug, next);
+        setItems(readLocalItems());
+        const newTotal = next.reduce(
+          (sum, l) => sum + (l.price == null ? 0 : Number(l.price) * l.qty),
+          0,
+        );
+        const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+        return {
+          changed: true,
+          message: `Os preços de alguns produtos do seu carrinho foram atualizados pela distribuidora. O novo total é ${brl.format(newTotal)}. Confira os valores e clique em concluir pedido novamente.`,
+        };
+      } catch {
+        // Se a revalidação falhar, o servidor ainda recalcula no envio.
+        return { changed: false, message: "" };
+      }
+    },
+    [fetchStoreCartPricesFn, readLocalItems, slug],
+  );
+
+  /**
    * Finalização do pedido.
    *  - Modo servidor: `b2b_create_order` (transacional, idempotente) recalcula
    *    preço e estoque, grava o pedido e cria um novo carrinho vazio.
@@ -408,6 +457,12 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         if (!local.length) throw new Error("Carrinho vazio");
         if (!customer?.name?.trim()) throw new Error("Informe seu nome");
 
+        // Antes de enviar, atualiza os preços do carrinho local contra o
+        // catálogo: o usuário passa a ver o mesmo total que o servidor vai
+        // considerar (e o valor mínimo é conferido sobre o preço real).
+        const revalidated = await revalidateLocalPrices(local);
+        if (revalidated.changed) throw new Error(revalidated.message);
+
         const res = await submitStoreOrderFn({
           data: {
             slug,
@@ -437,7 +492,16 @@ export function useStoreCart(options: { companyId: string; slug: string }): Stor
         setBusy(false);
       }
     },
-    [companyId, ensureMode, readLocalItems, readServerItems, slug, submitStoreOrderFn, syncFromServer],
+    [
+      companyId,
+      ensureMode,
+      readLocalItems,
+      readServerItems,
+      revalidateLocalPrices,
+      slug,
+      submitStoreOrderFn,
+      syncFromServer,
+    ],
   );
 
   const refresh = useCallback(async () => {

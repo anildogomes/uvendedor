@@ -389,9 +389,9 @@ function StorePage() {
   );
   const [brand, setBrand] = useState<string>(shareBrand || "__all");
   const [hidePrice, setHidePrice] = useState(false);
-  // Margem de lucro do lojista (loja privada, apos o login): percentual
-  // aplicado sobre o preco do distribuidor para exibir o preco de revenda.
-  // Fica salva no navegador, por loja.
+  // Margem de vendas do lojista: percentual aplicado sobre o preco do
+  // distribuidor para exibir o preco de revenda. Vale tanto na loja PRIVADA
+  // quanto na loja PUBLICA (apos o login). Fica salva no navegador, por loja.
   const [marginPercent, setMarginPercent] = useState(0);
   const [marginEnabled, setMarginEnabled] = useState(false);
   const [marginDraft, setMarginDraft] = useState("0");
@@ -862,11 +862,10 @@ function StorePage() {
   // precedência; senão vale o preço público da loja (null = sob consulta).
   // Na loja com PREÇOS privados, quem não tem acesso aprovado não tem
   // preço nenhum — nem no card, nem no carrinho.
-  // Margem de lucro so vale para o lojista logado em loja privada — seja a
-  // loja do tipo "privada" (`store_type`) ou a loja com visibilidade de
-  // precos "privada" (`visibilidade_precos`), que e a Loja privada que exige
-  // vinculo aprovado do lojista.
-  const canUseMargin = (privateStore || privatePrices) && signedIn === true;
+  // Margem de vendas: disponivel em qualquer loja virtual (publica ou
+  // privada) para o visitante com sessao iniciada — o lojista aplica o
+  // percentual sobre o preco do distribuidor e ve o preco de revenda.
+  const canUseMargin = signedIn === true;
   const marginActive = canUseMargin && marginEnabled && marginPercent > 0;
 
   const persistMargin = (percent: number, enabled: boolean) => {
@@ -1717,9 +1716,9 @@ function StorePage() {
         onAccessChanged={refreshMyStoreAccess}
       />
 
-      {/* Margem de lucro do lojista (loja privada, apos o login): informa o
-          percentual que quer ganhar sobre o preco do distribuidor e alterna
-          entre o preco padrao e o preco com a margem. */}
+      {/* Margem de vendas do lojista (loja publica ou privada, apos o login):
+          informa o percentual que quer ganhar sobre o preco do distribuidor e
+          alterna entre o preco padrao e o preco com a margem. */}
       <Dialog open={marginDialogOpen} onOpenChange={setMarginDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

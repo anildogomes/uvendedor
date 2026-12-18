@@ -896,9 +896,17 @@ function StorePage() {
     }
   };
 
-  const priceFor = (p: StoreProduct): number | null => {
+  // Preco PADRAO da distribuidora (sem a margem de lucro do lojista).
+  // E o valor que vale no CARRINHO e no pedido: a margem e apenas uma
+  // simulacao de revenda exibida na vitrine.
+  const basePriceFor = (p: StoreProduct): number | null => {
     if (privatePrices && effectiveAccess !== "aprovado") return null;
     const base = protectedPrices[p.id] ?? (p.price == null ? null : Number(p.price));
+    return base == null ? null : Number(base);
+  };
+
+  const priceFor = (p: StoreProduct): number | null => {
+    const base = basePriceFor(p);
     if (base == null) return null;
     // Com a margem ativa, mostra o preco de revenda (ex.: 100 + 60% = 160).
     // Desligada, mostra o preco padrao do distribuidor.
@@ -1168,7 +1176,7 @@ function StorePage() {
       onAdd={(qty) => {
         void cart
           .add(
-            { id: p.id, name: p.name, sku: p.sku, image_url: p.image_url, image_thumbnail_url: p.image_thumbnail_url, price: priceFor(p) },
+            { id: p.id, name: p.name, sku: p.sku, image_url: p.image_url, image_thumbnail_url: p.image_thumbnail_url, price: basePriceFor(p) },
             qty,
           )
           .then((ok) => {

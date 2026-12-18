@@ -47,7 +47,7 @@ export function StoreCategoryBar({ options, selected, onSelect }: StoreCategoryB
     <div className="w-full">
       <div
         aria-label="Categorias"
-        className="flex w-full min-w-0 items-center gap-0.5 overflow-x-auto rounded-xl border border-black/[0.06] bg-white px-1.5 py-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex w-full min-w-0 flex-wrap items-center gap-x-0.5 gap-y-1 rounded-xl border border-black/[0.06] bg-white px-1.5 py-1 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
       >
         {visibleRoots.map((category, index) => {
           const children = childrenByParent.get(category.id) ?? [];

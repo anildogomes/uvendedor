@@ -687,9 +687,11 @@ function SearchPage() {
   // Calcula produtos ordenados (derivado de results + sortBy + priceList)
   const sortedProducts = (() => {
     if (!results || results.length === 0) return null;
-    const filteredResults = selectedCategoryIds.length === 0
+    // "Ver tudo em <categoria>" (e a seleção da categoria raiz) vale para a categoria
+    // inteira: produtos lançados nela diretamente e também nos seus descendentes.
+    const filteredResults = effectiveCategoryIds.size === 0
       ? results
-      : results.filter((product) => (categoryAssignments.data ?? []).some((assignment) => assignment.product_id === product.id && selectedCategoryIds.includes(assignment.category_id)));
+      : results.filter((product) => (categoryAssignments.data ?? []).some((assignment) => assignment.product_id === product.id && effectiveCategoryIds.has(assignment.category_id)));
     if (filteredResults.length === 0) return [];
     const selectedList = priceList ? priceListOptions.find((pl) => pl.id === priceList) : null;
     const adjusted = applyPriceListAdjustment(filteredResults, selectedList);

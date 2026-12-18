@@ -255,7 +255,7 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
       const brl = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
       const missing = minOrderValue - total;
       throw new Error(
-        `O valor mínimo do pedido é ${brl.format(minOrderValue)}. Faltam ${brl.format(missing)} em produtos para concluir.`,
+        `O valor mínimo do pedido é ${brl.format(minOrderValue)}. O total do seu pedido é ${brl.format(total)}; faltam ${brl.format(missing)} em produtos para concluir.`,
       );
     }
 
@@ -378,4 +378,76 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     }
 
     return { ok: true, quote_id: quote.id, number: quote.number };
+  });
+
+/**
+ * Revalidação dos preços do carrinho LOCAL (visitante da loja pública).
+ *
+ * O carrinho do visitante fica no navegador e guarda uma "foto" do preço da
+ * época em que o produto foi adicionado; se a distribuidora alterar o valor
+ * depois, a tela continua mostrando o preço antigo e o envio do pedido falha
+ * com um total diferente do que o usuário vê.
+ *
+ * Esta função devolve o preço vigente de cada produto no catálogo público,
+ * respeitando a visibilidade de preços da loja. Produtos ocultos ou sem preço
+ * publicado voltam como `null` (o carrinho mantém o valor atual e o envio do
+ * pedido continua validando disponibilidade).
+ */
+export const fetchStoreCartPrices = createServerFn({ method: "POST" })
+  .inputValidator((data: { slug: string; product_ids: string[] }) =>
+    z
+      .object({
+        slug: z.string().trim().min(1).max(120),
+        product_ids: z.array(z.string().uuid()).max(500),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: company, error: cErr } = await supabaseAdmin
+      .from("companies")
+      .select("id, store_enabled, access_blocked")
+      .eq("slug", data.slug)
+      .maybeSingle();
+    if (cErr || !company || !company.store_enabled || company.access_blocked) {
+      return { prices: {} as Record<string, number | null> };
+    }
+
+    const ids = [...new Set(data.product_ids)];
+    if (!ids.length) return { prices: {} as Record<string, number | null> };
+
+    // Visibilidade do preço (tolerante: se a coluna não existir, o preço é
+    // tratado como publicado).
+    let showPrices = true;
+    let privateStore = false;
+    try {
+      const { data: vis } = await supabaseAdmin
+        .from("companies")
+        .select("show_prices, store_type")
+        .eq("id", company.id)
+        .maybeSingle();
+      showPrices = (vis as any)?.show_prices !== false;
+      privateStore = String((vis as any)?.store_type ?? "").trim().toLowerCase() === "private";
+    } catch {
+      showPrices = true;
+      privateStore = false;
+    }
+    const userId = await resolveAuthenticatedUserId();
+    const pricesVisible = showPrices || (privateStore && !!userId);
+
+    const { data: products, error: pErr } = await supabaseAdmin
+      .from("products")
+      .select("id, price, hidden")
+      .eq("company_id", company.id)
+      .in("id", ids);
+    if (pErr) return { prices: {} as Record<string, number | null> };
+
+    const prices: Record<string, number | null> = {};
+    for (const p of (products ?? []) as Array<Record<string, unknown>>) {
+      const hidden = p.hidden === true;
+      const raw = p.price;
+      prices[String(p.id)] = hidden || !pricesVisible || raw == null ? null : Number(raw);
+    }
+    return { prices };
   });

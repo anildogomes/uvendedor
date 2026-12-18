@@ -133,6 +133,16 @@ type Product = {
   image_thumbnail_url?: string | null;
 };
 
+// Atalhos exibidos no Kanban do painel (o usuário escolhe quais e em que formato).
+const KANBAN_SHORTCUTS = [
+  { to: "/app/$slug/analytics", label: "Analytics", hint: "Quem está inserindo imagens e imagens dos produtos", icon: BarChart3 },
+  { to: "/app/$slug/produtos", label: "Produtos", hint: "Catálogo da distribuidora", icon: Tag },
+  { to: "/app/$slug/orders", label: "Pedidos", hint: "Pedidos e orçamentos", icon: FileText },
+  { to: "/app/$slug/customers", label: "Clientes", hint: "Lojistas e cadastros", icon: UserPlus },
+  { to: "/app/$slug/finance", label: "Financeiro", hint: "Listas de preços e pagamentos", icon: DollarSign },
+  { to: "/app/$slug/atendimentos", label: "Atendimentos", hint: "CRM e follow-ups", icon: MessageCircle },
+];
+
 function SearchPage() {
   const { slug } = useParams({ from: "/app/$slug/dashboard" });
   const navigate = useNavigate();
@@ -150,6 +160,31 @@ function SearchPage() {
   useEffect(() => {
     try { localStorage.setItem("uv:dashboard:kanban", kanbanEnabled ? "1" : "0"); } catch { /* preferência não persistida */ }
   }, [kanbanEnabled]);
+
+  // Preferências do Kanban: modo (acrescentar os atalhos ao painel ou
+  // substituir o título por eles), formato (compacto ou cartões) e quantidade
+  // de atalhos (mínimo 2). Tudo fica guardado no navegador.
+  const [kanbanMode, setKanbanMode] = useState<"add" | "replace">(() => {
+    try { return localStorage.getItem("uv:dashboard:kanban:mode") === "replace" ? "replace" : "add"; } catch { return "add"; }
+  });
+  const [kanbanStyle, setKanbanStyle] = useState<"compact" | "cards">(() => {
+    try { return localStorage.getItem("uv:dashboard:kanban:style") === "compact" ? "compact" : "cards"; } catch { return "cards"; }
+  });
+  const [kanbanCount, setKanbanCount] = useState<number>(() => {
+    try {
+      const raw = Number(localStorage.getItem("uv:dashboard:kanban:count"));
+      if (Number.isFinite(raw)) return Math.min(KANBAN_SHORTCUTS.length, Math.max(2, raw));
+    } catch { /* preferência não persistida */ }
+    return KANBAN_SHORTCUTS.length;
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("uv:dashboard:kanban:mode", kanbanMode);
+      localStorage.setItem("uv:dashboard:kanban:style", kanbanStyle);
+      localStorage.setItem("uv:dashboard:kanban:count", String(kanbanCount));
+    } catch { /* preferência não persistida */ }
+  }, [kanbanMode, kanbanStyle, kanbanCount]);
+  const visibleShortcuts = KANBAN_SHORTCUTS.slice(0, Math.min(KANBAN_SHORTCUTS.length, Math.max(2, kanbanCount)));
 
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -754,24 +789,134 @@ function SearchPage() {
                 )}
               />
             </button>
+            {kanbanEnabled && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="inline-flex h-8 items-center gap-1 rounded-full border border-border bg-card px-2.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-2 focus-visible:ring-primary/30"
+                    aria-label="Configurar Kanban"
+                    title="Configurar Kanban"
+                  >
+                    <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+                    {kanbanStyle === "compact" ? "Compacto" : "Cartões"} · {visibleShortcuts.length}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64 rounded-2xl p-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Kanban</p>
+                  <div className="mt-2 space-y-3">
+                    <div>
+                      <p className="mb-1 text-xs font-medium text-foreground">Modo</p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {[{ id: "add", label: "Acrescentar" }, { id: "replace", label: "Substituir" }].map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setKanbanMode(option.id as "add" | "replace")}
+                            className={cn(
+                              "rounded-lg border px-2 py-1.5 text-xs transition-colors",
+                              kanbanMode === option.id
+                                ? "border-primary bg-primary/10 font-semibold text-primary"
+                                : "border-border text-muted-foreground hover:bg-muted/60",
+                            )}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                        {kanbanMode === "add"
+                          ? "Atalhos acima do título e da busca."
+                          : "Atalhos no lugar do título, sem tirar a busca da primeira tela."}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs font-medium text-foreground">Formato</p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {[{ id: "compact", label: "Compacto" }, { id: "cards", label: "Cartões" }].map((option) => (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setKanbanStyle(option.id as "compact" | "cards")}
+                            className={cn(
+                              "rounded-lg border px-2 py-1.5 text-xs transition-colors",
+                              kanbanStyle === option.id
+                                ? "border-primary bg-primary/10 font-semibold text-primary"
+                                : "border-border text-muted-foreground hover:bg-muted/60",
+                            )}
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+                        {kanbanStyle === "compact"
+                          ? "Uma linha de chips com rolagem lateral."
+                          : "Cartões; no celular e tablet fica em uma linha com rolagem lateral."}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="mb-1 text-xs font-medium text-foreground">Atalhos (mínimo 2)</p>
+                      <div className="flex items-center justify-between rounded-lg border border-border px-2 py-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setKanbanCount((value) => Math.max(2, value - 1))}
+                          disabled={kanbanCount <= 2}
+                          className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                          aria-label="Menos atalhos"
+                        >
+                          −
+                        </button>
+                        <span className="text-sm font-semibold text-foreground">{visibleShortcuts.length}</span>
+                        <button
+                          type="button"
+                          onClick={() => setKanbanCount((value) => Math.min(KANBAN_SHORTCUTS.length, value + 1))}
+                          disabled={kanbanCount >= KANBAN_SHORTCUTS.length}
+                          className="grid h-6 w-6 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted disabled:opacity-40"
+                          aria-label="Mais atalhos"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
           </div>
           {kanbanEnabled && (
-            <nav aria-label="Atalhos do Kanban" className="mb-6 grid grid-cols-2 gap-2 md:mb-8 md:grid-cols-3 md:gap-3">
-              {[
-                { to: "/app/$slug/analytics", label: "Analytics", hint: "Quem está inserindo imagens e imagens dos produtos", icon: BarChart3 },
-                { to: "/app/$slug/produtos", label: "Produtos", hint: "Catálogo da distribuidora", icon: Tag },
-                { to: "/app/$slug/orders", label: "Pedidos", hint: "Pedidos e orçamentos", icon: FileText },
-                { to: "/app/$slug/customers", label: "Clientes", hint: "Lojistas e cadastros", icon: UserPlus },
-                { to: "/app/$slug/finance", label: "Financeiro", hint: "Listas de preços e pagamentos", icon: DollarSign },
-                { to: "/app/$slug/atendimentos", label: "Atendimentos", hint: "CRM e follow-ups", icon: MessageCircle },
-              ].map((shortcut) => {
+            <nav
+              aria-label="Atalhos do Kanban"
+              className={cn(
+                "mb-3 md:mb-6",
+                kanbanStyle === "cards"
+                  ? "flex gap-2 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0"
+                  : "flex gap-2 overflow-x-auto pb-1",
+              )}
+            >
+              {visibleShortcuts.map((shortcut) => {
                 const Icon = shortcut.icon;
+                if (kanbanStyle === "compact") {
+                  return (
+                    <button
+                      key={shortcut.to}
+                      type="button"
+                      onClick={() => navigate({ to: shortcut.to as never, params: { slug } } as never)}
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/70 pl-2 pr-3 text-xs font-semibold text-foreground shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30"
+                    >
+                      <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
+                        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                      {shortcut.label}
+                    </button>
+                  );
+                }
                 return (
                   <button
                     key={shortcut.to}
                     type="button"
                     onClick={() => navigate({ to: shortcut.to as never, params: { slug } } as never)}
-                    className="flex min-w-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 text-left shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30"
+                    className="flex min-w-[10.5rem] shrink-0 items-center gap-3 rounded-2xl border border-border/60 bg-card/70 p-3 text-left shadow-sm backdrop-blur transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary/30 md:min-w-0"
                   >
                     <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                       <Icon className="h-5 w-5" aria-hidden="true" />
@@ -785,9 +930,11 @@ function SearchPage() {
               })}
             </nav>
           )}
-          <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
-            O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
-          </h1>
+          {!(kanbanEnabled && kanbanMode === "replace") && (
+            <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
+              O que vamos procurar{profile?.name?.split(" ")[0] ? `, ${profile.name.split(" ")[0]}` : ""}?
+            </h1>
+          )}
         <div className="grid items-start gap-3">
         <div className="min-w-0 space-y-2">
             <DashboardProductSearch query={query} products={results ?? []} loading={loading || query.trim() !== debounced} onChange={setQuery} onClear={clearSearch} onSelect={setQuery}             filter={

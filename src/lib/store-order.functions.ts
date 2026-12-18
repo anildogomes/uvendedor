@@ -149,17 +149,33 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     const userId = await resolveAuthenticatedUserId();
     const buyer = userId ? await resolveBuyer(supabaseAdmin, userId, company.id) : null;
 
-    if (buyer?.profileStatus === "blocked") {
+    // Modo de acesso da loja (tolerante: se a coluna ainda não existir no
+    // banco, vale o padrão "public" — acesso livre).
+    let storeAccessMode = "public";
+    try {
+      const { data: modeRow } = await supabaseAdmin
+        .from("companies")
+        .select("store_access_mode")
+        .eq("id", company.id)
+        .maybeSingle();
+      const raw = String((modeRow as any)?.store_access_mode ?? "").trim().toLowerCase();
+      if (raw === "approval") storeAccessMode = "approval";
+    } catch {
+      storeAccessMode = "public";
+    }
+    const requiresApproval = storeAccessMode === "approval";
+
+    if (requiresApproval && buyer?.profileStatus === "blocked") {
       throw new Error("Seu acesso está bloqueado. Fale com o suporte da distribuidora.");
     }
 
-    if (buyer?.relationship === "pending") {
+    if (requiresApproval && buyer?.relationship === "pending") {
       throw new Error("Sua solicitação de acesso ainda está em análise. A compra é liberada após a aprovação.");
     }
-    if (buyer?.relationship === "rejected") {
+    if (requiresApproval && buyer?.relationship === "rejected") {
       throw new Error("Seu acesso a esta distribuidora não foi aprovado.");
     }
-    if (buyer?.relationship === "blocked") {
+    if (requiresApproval && buyer?.relationship === "blocked") {
       throw new Error("Seu acesso a esta distribuidora está bloqueado.");
     }
 
@@ -274,24 +290,46 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     const { data: numRow } = await supabaseAdmin.rpc("next_quote_number", { _company: company.id });
     const number = (numRow as number) ?? null;
 
-    const { data: quote, error: qErr } = await supabaseAdmin
+    // O vínculo com o perfil do lojista só é enviado quando existe. Em bancos
+    // onde a coluna `buyer_customer_profile_id` ainda não foi aplicada (ou em
+    // pedidos de visitante da loja pública) mandar o campo quebra o insert.
+    const quoteBase: Record<string, unknown> = {
+      company_id: company.id,
+      customer_id: buyerLinkedCustomerId,
+      customer_name: data.customer.name,
+      customer_company: data.customer.company ?? null,
+      total,
+      status: "SENT",
+      number,
+      installments,
+      interval_days: intervalDays,
+      notes: notesParts.join("\n"),
+      origin: "STORE",
+    };
+    if (buyerProfileId) quoteBase.buyer_customer_profile_id = buyerProfileId;
+
+    let quoteInsert = await supabaseAdmin
       .from("quotes")
-      .insert({
-        company_id: company.id,
-        customer_id: buyerLinkedCustomerId,
-        customer_name: data.customer.name,
-        customer_company: data.customer.company ?? null,
-        buyer_customer_profile_id: buyerProfileId,
-        total,
-        status: "SENT",
-        number,
-        installments,
-        interval_days: intervalDays,
-        notes: notesParts.join("\n"),
-        origin: "STORE",
-      } as any)
+      .insert(quoteBase as any)
       .select("id, number")
       .single();
+
+    // Compatibilidade: se a coluna do perfil não existir no banco, refaz o
+    // pedido sem ela para não impedir a conclusão da compra.
+    if (
+      quoteInsert.error &&
+      buyerProfileId &&
+      /buyer_customer_profile_id/i.test(quoteInsert.error.message ?? "")
+    ) {
+      const { buyer_customer_profile_id: _omit, ...withoutProfile } = quoteBase;
+      quoteInsert = await supabaseAdmin
+        .from("quotes")
+        .insert(withoutProfile as any)
+        .select("id, number")
+        .single();
+    }
+
+    const { data: quote, error: qErr } = quoteInsert;
     if (qErr) {
       console.error("[submitStoreOrder] insert quotes:", qErr.message);
       throw new Error("Não foi possível enviar o pedido. Tente novamente.");

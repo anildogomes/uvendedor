@@ -1,4 +1,5 @@
-import { LayoutGrid, List, RotateCcw, SlidersHorizontal, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronRight, LayoutGrid, List, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -18,11 +19,18 @@ export interface StoreFacetOption {
   parentId?: string | null;
 }
 
+/** Quantidade inicial de categorias visíveis antes de "Veja todas as categorias". */
+const CATEGORY_PREVIEW_COUNT = 4;
+
 /**
  * Coluna lateral de filtros da loja virtual, com o mesmo visual e layout
  * de designer da barra lateral do CRM dashboard (cards brancos compactos,
  * linhas com rótulo à esquerda e alternativas à direita, estados selecionados
  * em verde).
+ * O card de Categorias/Marcas clona o padrão do card de categorias do CRM:
+ * alternador Categorias | Marcas, categorias com seta vermelha que abre as
+ * subcategorias num bloco cinza ("Ver tudo em <categoria>" + subcategorias),
+ * prévia de poucas categorias e botão "Veja todas as categorias".
  * O campo "Lista de preços" não existe na loja virtual.
  */
 export interface StoreFilterPanelProps {
@@ -61,41 +69,46 @@ export function StoreFilterPanel({
   onReset,
   onClose,
 }: StoreFilterPanelProps) {
-  const rootOptions = options.filter((option) => !option.parentId);
-  const childrenByParent = new Map<string, StoreFacetOption[]>();
-  for (const option of options) {
-    if (!option.parentId) continue;
-    childrenByParent.set(option.parentId, [...(childrenByParent.get(option.parentId) ?? []), option]);
-  }
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [showAllCategories, setShowAllCategories] = useState(false);
 
-  const renderOption = (option: StoreFacetOption, nested = false) => {
-    const isSelected = selected === option.id;
-    const label = nested ? option.label.replace(/^.*?\s*\/\s*/, "") : option.label;
-    return (
-      <label
-        key={option.id}
-        className={cn(
-          "flex min-h-9 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1.5 last:border-0 transition hover:bg-[#F8FAFC]",
-          nested && "pl-5",
-          isSelected && "bg-emerald-50",
-        )}
-      >
-        <Checkbox
-          checked={isSelected}
-          onCheckedChange={() => onSelect(option.id)}
-          aria-label={`Selecionar ${label}`}
-        />
-        <span
-          className={cn(
-            "min-w-0 flex-1 truncate text-[12px] font-medium",
-            isSelected ? "text-emerald-700" : "text-[#334155]",
-          )}
-        >
-          {label}
-        </span>
-      </label>
-    );
+  const toggleExpanded = (categoryId: string) => {
+    setExpandedIds((previous) => {
+      const next = new Set(previous);
+      if (next.has(categoryId)) next.delete(categoryId);
+      else next.add(categoryId);
+      return next;
+    });
   };
+
+  const { roots, childrenByParent } = useMemo(() => {
+    const children = new Map<string, StoreFacetOption[]>();
+    for (const option of options) {
+      if (!option.parentId) continue;
+      children.set(option.parentId, [...(children.get(option.parentId) ?? []), option]);
+    }
+    const rootList = options
+      .filter((option) => !option.parentId)
+      .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
+    for (const [parentId, list] of children) {
+      children.set(
+        parentId,
+        [...list].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
+      );
+    }
+    return { roots: rootList, childrenByParent: children };
+  }, [options]);
+
+  const childLabel = (option: StoreFacetOption) =>
+    option.label.replace(/^.*?\s*\/\s*/, "");
+
+  // Nome da categoria pai não seleciona quando há subcategorias: apenas abre/fecha.
+  const handleRootClick = (root: StoreFacetOption, hasChildren: boolean) => {
+    if (hasChildren) toggleExpanded(root.id);
+    else onSelect(root.id);
+  };
+
+  const visibleRoots = showAllCategories ? roots : roots.slice(0, CATEGORY_PREVIEW_COUNT);
 
   return (
     <section aria-label="Filtros" className="flex w-full min-w-0 flex-col gap-2.5">
@@ -162,12 +175,12 @@ export function StoreFilterPanel({
         </div>
       </div>
 
-      {/* Filtro por marca ou categoria */}
+      {/* Filtro por categoria ou marca — padrão do card de categorias do CRM */}
       <div className={filterCardClass}>
         <div className="min-w-0 space-y-2">
           <div
             role="radiogroup"
-            aria-label="Escolher entre marcas ou categorias"
+            aria-label="Escolher entre categorias ou marcas"
             className="grid grid-cols-2 rounded-lg border border-black/[0.08] bg-white p-0.5"
           >
             {(["category", "brand"] as const).map((option) => {
@@ -193,20 +206,124 @@ export function StoreFilterPanel({
           </div>
 
           <div className="overflow-hidden rounded-lg border border-black/[0.07] bg-white">
-            <div className="max-h-[200px] min-h-0 overflow-y-auto overscroll-contain">
+            <div className="max-h-[240px] min-h-0 overflow-y-auto overscroll-contain">
               {options.length === 0 ? (
-                <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Nenhuma opção disponível.</p>
+                <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">
+                  {mode === "category" ? "Nenhuma categoria encontrada." : "Nenhuma marca encontrada."}
+                </p>
               ) : mode === "category" ? (
-                <div>
-                  {rootOptions.map((option) => (
-                    <div key={option.id}>
-                      {renderOption(option)}
-                      {(childrenByParent.get(option.id) ?? []).map((child) => renderOption(child, true))}
-                    </div>
-                  ))}
+                <div className="px-1 py-1.5">
+                  <div className="space-y-0.5">
+                    {visibleRoots.map((root) => {
+                      const children = childrenByParent.get(root.id) ?? [];
+                      const hasChildren = children.length > 0;
+                      const expanded = expandedIds.has(root.id);
+                      const rootSelected = selected === root.id;
+                      return (
+                        <div key={root.id}>
+                          <div className="flex items-center">
+                            <button
+                              type="button"
+                              onClick={() => handleRootClick(root, hasChildren)}
+                              aria-expanded={hasChildren ? expanded : undefined}
+                              aria-pressed={!hasChildren ? rootSelected : undefined}
+                              className={cn(
+                                "flex min-h-8 min-w-0 flex-1 items-center rounded-lg px-2.5 text-left text-[12px] font-normal outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20",
+                                rootSelected && !hasChildren ? "font-semibold text-[#C0221F]" : "text-[#3F3F46]",
+                              )}
+                            >
+                              <span className="min-w-0 flex-1 truncate">{root.label}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleExpanded(root.id)}
+                              aria-expanded={expanded}
+                              aria-label={`${expanded ? "Recolher" : "Mostrar subcategorias de"} ${root.label}`}
+                              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#C0221F] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                            >
+                              <ChevronRight
+                                className={cn("h-4 w-4 transition-transform", expanded && "rotate-90")}
+                                aria-hidden="true"
+                              />
+                            </button>
+                          </div>
+
+                          {expanded && (
+                            <div className="my-0.5 rounded-md bg-[#F1F1F1] py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => onSelect(root.id)}
+                                aria-pressed={rootSelected}
+                                className={cn(
+                                  "flex min-h-7 w-full items-center px-3 pl-6 text-left text-[12px] font-semibold outline-none transition hover:bg-[#E7E7E7] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
+                                  rootSelected ? "text-[#C0221F]" : "text-[#3F3F46]",
+                                )}
+                              >
+                                <span className="min-w-0 flex-1 truncate">Ver tudo em {root.label}</span>
+                              </button>
+                              {children.map((child) => {
+                                const childSelected = selected === child.id;
+                                return (
+                                  <button
+                                    key={child.id}
+                                    type="button"
+                                    onClick={() => onSelect(child.id)}
+                                    aria-pressed={childSelected}
+                                    className={cn(
+                                      "flex min-h-7 w-full items-center px-3 pl-6 text-left text-[12px] outline-none transition hover:bg-[#E7E7E7] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
+                                      childSelected ? "font-semibold text-[#C0221F]" : "font-normal text-[#3F3F46]",
+                                    )}
+                                  >
+                                    <span className="min-w-0 flex-1 truncate">{childLabel(child)}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {roots.length > CATEGORY_PREVIEW_COUNT && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllCategories((previous) => !previous)}
+                      aria-expanded={showAllCategories}
+                      className="mt-0.5 flex min-h-8 w-full items-center rounded-lg px-2.5 text-left text-[12px] font-bold text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                    >
+                      {showAllCategories ? "Ver menos categorias" : "Veja todas as categorias"}
+                    </button>
+                  )}
                 </div>
               ) : (
-                <div>{options.map((option) => renderOption(option))}</div>
+                <div>
+                  {options.map((option) => {
+                    const isSelected = selected === option.id;
+                    return (
+                      <label
+                        key={option.id}
+                        className={cn(
+                          "flex min-h-9 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1.5 last:border-0 transition hover:bg-[#F8FAFC]",
+                          isSelected && "bg-emerald-50",
+                        )}
+                      >
+                        <Checkbox
+                          checked={isSelected}
+                          onCheckedChange={() => onSelect(option.id)}
+                          aria-label={`Selecionar ${option.label}`}
+                        />
+                        <span
+                          className={cn(
+                            "min-w-0 flex-1 truncate text-[12px] font-medium",
+                            isSelected ? "text-emerald-700" : "text-[#334155]",
+                          )}
+                        >
+                          {option.label}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
               )}
             </div>
 

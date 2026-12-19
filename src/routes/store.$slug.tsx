@@ -1470,12 +1470,18 @@ function StorePage() {
               {/* Caixa de ferramentas (apenas Categorias), abaixo da busca —
                   mesmo padrão da barra do CRM dashboard. */}
               <StoreCategoryBar
-                options={allCategories}
-                selected={filterField === "category" && brand !== "__all" ? brand : null}
-                onSelect={(optionId) => {
-                  setFilterField("category");
-                  toggleFacet(optionId);
+                mode={filterField}
+                onModeChange={(next) => {
+                  if (next === filterField) return;
+                  setFilterField(next);
+                  setBrand("__all");
+                  setQuery("");
+                  setDebounced("");
+                  setResults(null);
                 }}
+                options={filterOptions}
+                selected={brand === "__all" ? null : brand}
+                onSelect={(optionId) => toggleFacet(optionId)}
               />
             </div>
 

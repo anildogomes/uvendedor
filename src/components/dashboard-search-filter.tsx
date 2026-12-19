@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDown, ChevronsUpDown, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DashboardSearchSelector } from "@/components/dashboard-search-selector";
 import type { ProductCategory } from "@/lib/product-categories";
@@ -107,32 +106,6 @@ export function DashboardSearchFilter({
         <div className="max-h-[240px] min-h-0 overflow-y-auto overscroll-contain">
           {loading ? (
             <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Carregando categorias...</p>
-          ) : mode === "brands" ? (
-            brands.length === 0 ? (
-              <p className="px-3 py-6 text-center text-[12px] text-[#64748B]">Nenhuma marca encontrada.</p>
-            ) : brands.map((brand) => (
-              <label
-                key={brand}
-                className={cn(
-                  "flex min-h-8 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1 last:border-0 hover:bg-[#F8FAFC]",
-                  selectedBrands.includes(brand) && "bg-emerald-50",
-                )}
-              >
-                <Checkbox
-                  checked={selectedBrands.includes(brand)}
-                  onCheckedChange={(checked) => onBrandsChange(checked ? [brand] : [])}
-                  aria-label={`Selecionar marca ${brand}`}
-                />
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-[12px] font-medium",
-                    selectedBrands.includes(brand) ? "text-emerald-700" : "text-[#334155]",
-                  )}
-                >
-                  {brand}
-                </span>
-              </label>
-            ))
           ) : (
             <DashboardSearchSelector
               categories={categories}

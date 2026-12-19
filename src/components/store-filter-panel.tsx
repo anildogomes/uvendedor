@@ -170,7 +170,7 @@ export function StoreFilterPanel({
             aria-label="Escolher entre marcas ou categorias"
             className="grid grid-cols-2 rounded-lg border border-black/[0.08] bg-white p-0.5"
           >
-            {(["brand", "category"] as const).map((option) => {
+            {(["category", "brand"] as const).map((option) => {
               const active = mode === option;
               return (
                 <button

@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { Checkbox } from "@/components/ui/checkbox";
 import type { ProductCategory } from "@/lib/product-categories";
 import { cn } from "@/lib/utils";
 
@@ -46,10 +45,12 @@ export function DashboardSearchSelector({
   onBrandsChange,
   onCategoriesChange,
 }: DashboardSearchSelectorProps) {
-  // Quantidade mínima de categorias visíveis antes do botão "Veja todas as categorias".
+  // Quantidade mínima de itens visíveis antes do botão "Veja todas as ...".
   const CATEGORY_PREVIEW_COUNT = 4;
+  const BRAND_PREVIEW_COUNT = 4;
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllBrands, setShowAllBrands] = useState(false);
 
   const toggleExpanded = (categoryId: string) => {
     setExpandedIds((previous) => {
@@ -102,6 +103,11 @@ export function DashboardSearchSelector({
     onBrandsChange(selectedBrands.includes(brand) ? [] : [brand]);
   };
 
+  const sortedBrands = useMemo(
+    () => [...brands].sort((a, b) => a.localeCompare(b, "pt-BR", { sensitivity: "base" })),
+    [brands],
+  );
+
   const childrenFor = (root: ProductCategory) => (childrenByParent.get(root.id) ?? [])
     .filter((child) => (categoryProductIds.get(child.id)?.size ?? 0) > 0)
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -129,21 +135,42 @@ export function DashboardSearchSelector({
   return (
     <section className="text-left" aria-label="Modo de seleção de produtos">
       {mode === "brands" ? (
-        <div className="mt-2 pr-1">
-          {brands.length === 0 ? (
+        <div className="mt-1 pr-1">
+          {sortedBrands.length === 0 ? (
             <p className="rounded-lg bg-[#F8FAFC] px-3 py-5 text-center text-sm text-[#64748B]">Nenhuma marca encontrada.</p>
-          ) : brands.map((brand) => (
-            <label
-              key={brand}
-              className={cn(
-                "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1 text-[12px] font-medium hover:bg-[#F8FAFC]",
-                selectedBrands.includes(brand) ? "bg-emerald-50 text-emerald-700" : "text-[#334155]",
+          ) : (
+            <>
+              <div className="space-y-0.5">
+                {(showAllBrands ? sortedBrands : sortedBrands.slice(0, BRAND_PREVIEW_COUNT)).map((brand) => {
+                  const brandSelected = selectedBrands.includes(brand);
+                  return (
+                    <button
+                      key={brand}
+                      type="button"
+                      onClick={() => toggleBrand(brand)}
+                      aria-pressed={brandSelected}
+                      className={cn(
+                        "flex min-h-8 w-full items-center rounded-lg px-2.5 text-left text-[12px] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-600/20",
+                        brandSelected ? "font-semibold text-[#C0221F]" : "font-normal text-[#3F3F46]",
+                      )}
+                    >
+                      <span className="min-w-0 flex-1 truncate">{brand}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {sortedBrands.length > BRAND_PREVIEW_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllBrands((previous) => !previous)}
+                  aria-expanded={showAllBrands}
+                  className="mt-0.5 flex min-h-8 w-full items-center rounded-lg px-2.5 text-left text-[12px] font-bold text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                >
+                  {showAllBrands ? "Ver menos marcas" : "Veja todas as marcas"}
+                </button>
               )}
-            >
-              <Checkbox checked={selectedBrands.includes(brand)} onCheckedChange={() => toggleBrand(brand)} aria-label={`Selecionar marca ${brand}`} />
-              <span className="min-w-0 flex-1 truncate">{brand}</span>
-            </label>
-          ))}
+            </>
+          )}
         </div>
       ) : (
         <div className="mt-1 pr-1">

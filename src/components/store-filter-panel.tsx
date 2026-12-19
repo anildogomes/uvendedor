@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { ChevronRight, LayoutGrid, List, RotateCcw, SlidersHorizontal, X } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   ConditionRow,
   SegmentedControl,
@@ -71,6 +70,7 @@ export function StoreFilterPanel({
 }: StoreFilterPanelProps) {
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [showAllCategories, setShowAllCategories] = useState(false);
+  const [showAllBrands, setShowAllBrands] = useState(false);
 
   const toggleExpanded = (categoryId: string) => {
     setExpandedIds((previous) => {
@@ -109,6 +109,12 @@ export function StoreFilterPanel({
   };
 
   const visibleRoots = showAllCategories ? roots : roots.slice(0, CATEGORY_PREVIEW_COUNT);
+
+  const brandList = useMemo(
+    () => [...options].sort((a, b) => a.label.localeCompare(b.label, "pt-BR")),
+    [options],
+  );
+  const visibleBrands = showAllBrands ? brandList : brandList.slice(0, CATEGORY_PREVIEW_COUNT);
 
   return (
     <section aria-label="Filtros" className="flex w-full min-w-0 flex-col gap-2.5">
@@ -296,33 +302,39 @@ export function StoreFilterPanel({
                   )}
                 </div>
               ) : (
-                <div>
-                  {options.map((option) => {
-                    const isSelected = selected === option.id;
-                    return (
-                      <label
-                        key={option.id}
-                        className={cn(
-                          "flex min-h-9 cursor-pointer items-center gap-2.5 border-b border-black/[0.04] px-2.5 py-1.5 last:border-0 transition hover:bg-[#F8FAFC]",
-                          isSelected && "bg-emerald-50",
-                        )}
-                      >
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={() => onSelect(option.id)}
-                          aria-label={`Selecionar ${option.label}`}
-                        />
-                        <span
-                          className={cn(
-                            "min-w-0 flex-1 truncate text-[12px] font-medium",
-                            isSelected ? "text-emerald-700" : "text-[#334155]",
-                          )}
-                        >
-                          {option.label}
-                        </span>
-                      </label>
-                    );
-                  })}
+                <div className="px-1 py-1.5">
+                  <div className="space-y-0.5">
+                    {visibleBrands.map((brand) => {
+                      const brandSelected = selected === brand.id;
+                      return (
+                        <div key={brand.id}>
+                          <div className="flex items-center">
+                            <button
+                              type="button"
+                              onClick={() => onSelect(brand.id)}
+                              aria-pressed={brandSelected}
+                              className={cn(
+                                "flex min-h-8 min-w-0 flex-1 items-center rounded-lg px-2.5 text-left text-[12px] font-normal outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20",
+                                brandSelected ? "font-semibold text-[#C0221F]" : "text-[#3F3F46]",
+                              )}
+                            >
+                              <span className="min-w-0 flex-1 truncate">{brand.label}</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  {brandList.length > CATEGORY_PREVIEW_COUNT && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllBrands((previous) => !previous)}
+                      aria-expanded={showAllBrands}
+                      className="mt-0.5 flex min-h-8 w-full items-center rounded-lg px-2.5 text-left text-[12px] font-bold text-[#3F3F46] outline-none transition hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-red-600/20"
+                    >
+                      {showAllBrands ? "Ver menos marcas" : "Veja todas as marcas"}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

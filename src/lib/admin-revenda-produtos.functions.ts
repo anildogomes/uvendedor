@@ -16,6 +16,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 export type RevendaDistribuidora = {
   id: string;
   name: string;
+  /** Quantidade de produtos cadastrados na distribuidora. */
+  produtos: number;
 };
 
 export type RepasseProduto = {
@@ -43,7 +45,11 @@ async function assertAdmin(context: unknown) {
   if (!data) throw new Error("Apenas o administrador do sistema pode gerenciar produtos da revenda.");
 }
 
-/** Distribuidoras do SaaS que podem ser a origem do repasse. */
+/**
+ * Todas as distribuidoras com cadastro no SaaS (empresa em `companies`),
+ * com a contagem de produtos de cada uma — são as origens possíveis
+ * do repasse.
+ */
 export const listarRevendaDistribuidoras = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<RevendaDistribuidora[]> => {
@@ -54,12 +60,52 @@ export const listarRevendaDistribuidoras = createServerFn({ method: "GET" })
       .select("id, name")
       .order("name", { ascending: true });
     if (error) throw new Error(error.message);
-    return (data ?? []) as RevendaDistribuidora[];
+    const empresas = new Map<string, string>();
+    for (const c of (data ?? []) as { id: string; name: string }[]) empresas.set(c.id, c.name);
+
+    // Distribuidoras cadastradas no SaaS: além das empresas em `companies`,
+    // entram as empresas dos usuários donos (memberships) que ainda não têm
+    // linha em `companies` — assim todas as distribuidoras cadastradas
+    // aparecem no seletor de origem do repasse.
+    const { data: perfis } = await supabaseAdmin
+      .from("profiles")
+      .select("id, name, role")
+      .eq("role", "owner")
+      .limit(2000);
+    const { data: vinculos } = await supabaseAdmin
+      .from("memberships")
+      .select("user_id, company_id, role, status")
+      .limit(5000);
+    const porUsuario = new Map<string, string>();
+    for (const v of (vinculos ?? []) as { user_id: string; company_id: string }[]) {
+      if (!porUsuario.has(v.user_id)) porUsuario.set(v.user_id, v.company_id);
+    }
+    for (const p of (perfis ?? []) as { id: string; name: string | null }[]) {
+      const companyId = porUsuario.get(p.id);
+      if (!companyId || empresas.has(companyId)) continue;
+      empresas.set(companyId, p.name || "Distribuidora");
+    }
+
+    // Contagem de produtos por distribuidora.
+    const comProdutos = await Promise.all(
+      [...empresas.keys()].map(async (id) => {
+        const { count } = await supabaseAdmin
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("company_id", id);
+        return [id, count ?? 0] as const;
+      }),
+    );
+    const mapa = new Map(comProdutos);
+
+    return [...empresas.entries()]
+      .map(([id, name]) => ({ id, name, produtos: mapa.get(id) ?? 0 }))
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   });
 
 const consultaRepasseSchema = z.object({
   empresaId: z.string().min(1),
-  destinoId: z.string().min(1).optional(),
+  destinoId: z.string().min(1).nullish(),
   query: z.string().max(200).default(""),
   onlyAvailable: z.boolean().default(false),
   brandFilter: z.string().max(200).nullish().default(null),

@@ -10,6 +10,8 @@ export interface AdminRevendaProdutosProps {
   empresaNome?: string | null;
   /** Abre a tela equivalente no CRM da distribuidora. */
   onAbrirNoCrm: (path: string) => void;
+  /** Abre a cópia da tela "Novo produto" dentro do próprio gerenciador. */
+  onNovoProduto?: () => void;
 }
 
 type Entrada = {
@@ -72,7 +74,7 @@ const entradas: Entrada[] = [
   },
 ];
 
-export default function AdminRevendaProdutos({ onAbrirNoCrm }: AdminRevendaProdutosProps) {
+export default function AdminRevendaProdutos({ onAbrirNoCrm, onNovoProduto }: AdminRevendaProdutosProps) {
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 sm:pt-8">
       <header className="mb-6 flex items-start gap-3">
@@ -89,7 +91,13 @@ export default function AdminRevendaProdutos({ onAbrirNoCrm }: AdminRevendaProdu
           <button
             key={item.key}
             type="button"
-            onClick={() => onAbrirNoCrm(item.path)}
+            onClick={() => {
+              if (item.key === "novo" && onNovoProduto) {
+                onNovoProduto();
+                return;
+              }
+              onAbrirNoCrm(item.path);
+            }}
             className="group flex items-start gap-3 rounded-xl border border-border/80 bg-card px-4 py-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition hover:border-primary/40 hover:bg-primary/[0.03]"
           >
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">

@@ -396,7 +396,7 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
   const listarProdutos = useServerFn(listarRepasseProdutos);
   const repassar = useServerFn(repassarRevendaProdutos);
 
-  const [distribuidoras, setDistribuidoras] = useState<{ id: string; name: string }[]>([]);
+  const [distribuidoras, setDistribuidoras] = useState<{ id: string; name: string; produtos: number }[]>([]);
   const [marcas, setMarcas] = useState<string[]>([]);
   const [filtroMarca, setFiltroMarca] = useState("__all");
   const [origemId, setOrigemId] = useState("");
@@ -417,6 +417,8 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
     void carregarDistribuidoras();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const origem = distribuidoras.find((d) => d.id === origemId) ?? null;
 
   const trocaOrigem = (id: string) => {
     setOrigemId(id);
@@ -492,9 +494,15 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Importe produtos de outra empresa com imagem e preço. Eles ficam ligados ao original: preço, estoque e imagem se
-        atualizam sozinhos.
+        Escolha qualquer distribuidora com cadastro no Uvendedor e importe os produtos dela: eles ficam ligados ao
+        original, então preço, estoque e imagem se atualizam sozinhos.
       </p>
+
+      {origem && origem.id === empresaId && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
+          Você escolheu a empresa em foco: os produtos dela já estão no destino, então nada será duplicado.
+        </p>
+      )}
 
       <form
         onSubmit={(e) => {
@@ -510,13 +518,12 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
           className="h-10 rounded-md border border-input bg-background px-3 text-sm"
         >
           <option value="">Escolha a empresa…</option>
-          {distribuidoras
-            .filter((d) => d.id !== empresaId)
-            .map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-              </option>
-            ))}
+          {distribuidoras.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+              {d.id === empresaId ? " (empresa em foco)" : ` — ${d.produtos} produto(s)`}
+            </option>
+          ))}
         </select>
         <div className="flex gap-2">
           <div className="relative flex-1">

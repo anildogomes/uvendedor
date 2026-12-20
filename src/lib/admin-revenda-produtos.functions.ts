@@ -136,7 +136,10 @@ export const listarRepasseProdutos = createServerFn({ method: "POST" })
       .from("visible_products")
       .select("id, name, sku, brand, category, price, stock, image_url, company_id")
       .eq("company_id", data.empresaId)
-      .eq("hidden", false);
+      .eq("hidden", false)
+      // Só os produtos nativos da distribuidora de origem são repassáveis:
+      // as cópias já repassadas não voltam para a lista de origem.
+      .is("source_product_id", null);
     if (data.onlyAvailable) req = req.gt("stock", 0);
     if (data.brandFilter && data.brandFilter !== "__all") req = req.eq("brand", data.brandFilter);
     for (const tok of data.query.trim().split(/\s+/).filter(Boolean)) {
@@ -194,7 +197,7 @@ export const criarRevendaProduto = createServerFn({ method: "POST" })
       .insert({
         company_id: data.empresaId,
         name: data.nome,
-        sku: data.sku?.trim() || null,
+        sku: data.sku?.trim() || `MAN-${Date.now()}`,
         brand: data.marca?.trim() || null,
         price: data.preco ?? 0,
         cost_price: data.custo ?? null,
@@ -202,6 +205,7 @@ export const criarRevendaProduto = createServerFn({ method: "POST" })
         stock: data.estoque ?? 0,
         description: data.descricao?.trim() || null,
         image_url: data.imagemUrl?.trim() || null,
+        internal_code: data.sku?.trim() || `MAN-${Date.now()}`,
         revenda_origem: "manual",
       })
       .select("id")
@@ -224,7 +228,7 @@ const repasseSchema = z.object({
 export const repassarRevendaProdutos = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((dados: unknown) => repasseSchema.parse(dados))
-  .handler(async ({ data, context }): Promise<{ criados: number }> => {
+  .handler(async ({ data, context }): Promise<{ criados: number; ignorados: number }> => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -237,15 +241,19 @@ export const repassarRevendaProdutos = createServerFn({ method: "POST" })
 
     const fator = 1 - data.margemPercent / 100;
     const linhas = (origem ?? []).flatMap((p) => {
-      if (!p.id || p.name == null || p.sku == null || p.price == null) return [];
+      if (!p.id || p.name == null || p.price == null) return [];
       return [{
         company_id: data.empresaAlvoId,
         source_product_id: p.id as string,
         resale_margin: data.margemPercent,
         name: p.name as string,
-        sku: p.sku as string,
+        sku: (p.sku as string | null) ?? `RP-${p.id as string}`,
         brand: (p.brand as string | null) ?? null,
-        internal_code: (p.internal_code as string | null) ?? "",
+        // Código interno próprio da cópia: a identidade do produto é
+        // (empresa + sku + marca + código interno), então a cópia precisa de
+        // um código diferente do original — inclusive quando a distribuidora
+        // de origem é a própria distribuidora de destino.
+        internal_code: `RP-${p.id as string}`,
         category: (p.category as string | null) ?? null,
         description: (p.description as string | null) ?? null,
         stock: (p.stock as number | null) ?? 0,
@@ -255,27 +263,32 @@ export const repassarRevendaProdutos = createServerFn({ method: "POST" })
         revenda_origem: "repasse",
       }];
     });
-    if (!linhas.length) return { criados: 0 };
+    if (!linhas.length) return { criados: 0, ignorados: 0 };
 
-    // Só entram produtos que ainda não existem na distribuidora de destino:
-    // assim nenhum produto nativo dela é reclassificado como repasse.
-    const skus = linhas.map((l) => l.sku);
-    const { data: existentes, error: erroExistentes } = await supabaseAdmin
+    // Só entram produtos que ainda não foram repassados para a distribuidora
+    // de destino (identificados pelo vínculo com o original): assim o
+    // repasse não duplica o mesmo produto e a sincronização continua
+    // apontando para o original.
+    const idsOrigem = linhas.map((l) => l.source_product_id);
+    const { data: jaRepassados, error: erroLigados } = await supabaseAdmin
       .from("products")
-      .select("sku")
+      .select("source_product_id")
       .eq("company_id", data.empresaAlvoId)
-      .in("sku", skus);
-    if (erroExistentes) throw new Error(erroExistentes.message);
-    const skusExistentes = new Set((existentes ?? []).map((p) => p.sku as string));
-    const novas = linhas.filter((l) => !skusExistentes.has(l.sku));
-    if (!novas.length) return { criados: 0 };
+      .in("source_product_id", idsOrigem);
+    if (erroLigados) throw new Error(erroLigados.message);
+    const jaLigados = new Set(
+      (jaRepassados ?? []).map((p) => p.source_product_id as string),
+    );
+    const novas = linhas.filter((l) => !jaLigados.has(l.source_product_id));
+    const ignorados = linhas.length - novas.length;
+    if (!novas.length) return { criados: 0, ignorados };
 
     for (let i = 0; i < novas.length; i += 200) {
       const chunk = novas.slice(i, i + 200);
       const { error: erroInsert } = await supabaseAdmin.from("products").insert(chunk);
       if (erroInsert) throw new Error(erroInsert.message);
     }
-    return { criados: novas.length };
+    return { criados: novas.length, ignorados };
   });
 
 const importacaoSchema = z.object({
@@ -305,10 +318,10 @@ export const importarRevendaProdutos = createServerFn({ method: "POST" })
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const linhas = data.linhas.map((l) => ({
+    const linhas = data.linhas.map((l, indice) => ({
       company_id: data.empresaId,
       name: l.nome,
-      sku: l.sku?.trim() || null,
+      sku: l.sku?.trim() || `IMP-${indice + 1}-${Date.now()}`,
       brand: l.marca?.trim() || null,
       price: l.preco ?? 0,
       cost_price: l.custo ?? null,
@@ -316,6 +329,7 @@ export const importarRevendaProdutos = createServerFn({ method: "POST" })
       stock: l.estoque ?? 0,
       description: l.descricao?.trim() || null,
       image_url: l.imagemUrl?.trim() || null,
+      internal_code: l.sku?.trim() || `IMP-${indice + 1}-${Date.now()}`,
       revenda_origem: "importacao",
     }));
 

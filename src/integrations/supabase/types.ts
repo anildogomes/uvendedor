@@ -4066,6 +4066,10 @@ export type Database = {
         Args: { p_company_id: string; p_type: string }
         Returns: string
       }
+      b2b_store_access_granted: {
+        Args: { p_company_id: string }
+        Returns: boolean
+      }
       b2b_store_access_mode: { Args: { p_company_id: string }; Returns: string }
       b2b_store_prices: {
         Args: { p_company_id: string; p_product_ids: string[] }
@@ -4174,6 +4178,13 @@ export type Database = {
       company_catalog_facets: { Args: { _company: string }; Returns: Json }
       company_has_members: { Args: { _company: string }; Returns: boolean }
       company_image_coverage: { Args: { _company: string }; Returns: Json }
+      company_image_upload_summary: {
+        Args: { _company: string; _from: string; _to: string }
+        Returns: {
+          created_at: string
+          user_name: string
+        }[]
+      }
       company_image_uploads: {
         Args: { _company: string; _from: string; _to: string }
         Returns: {

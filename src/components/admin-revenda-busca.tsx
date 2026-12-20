@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import { Search, Store, Package, FileText, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -9,15 +10,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { buscarRevenda, listRevendaEmpresas, type RevendaResultado } from "@/lib/admin-revenda.functions";
+import {
+  buscarRevenda,
+  listRevendaEmpresas,
+  type RevendaResultado,
+} from "@/lib/admin-revenda.functions";
 
 const TODAS = "__todas__";
 
 /**
  * Copia da pagina de busca do CRM das distribuidoras, usada na aba Revenda
- * do gerenciador do SaaS (botao Buscar fixado no cabecalho).
+ * do gerenciador do SaaS (botao Buscar fixado e indicado no cabecalho).
  */
 export default function AdminRevendaBusca() {
+  const listFn = useServerFn(listRevendaEmpresas);
+  const buscaFn = useServerFn(buscarRevenda);
+
   const [termo, setTermo] = useState("");
   const [empresaId, setEmpresaId] = useState<string>(TODAS);
   const [empresas, setEmpresas] = useState<{ id: string; name: string }[]>([]);
@@ -29,7 +37,7 @@ export default function AdminRevendaBusca() {
     let ativo = true;
     const carregar = async () => {
       try {
-        const dados = await listRevendaEmpresas();
+        const dados = await listFn();
         if (!ativo) return;
         setEmpresas(dados.map((empresa) => ({ id: empresa.id, name: empresa.name })));
       } catch (erroCarregamento) {
@@ -41,15 +49,15 @@ export default function AdminRevendaBusca() {
     return () => {
       ativo = false;
     };
-  }, []);
+  }, [listFn]);
 
   const buscar = async () => {
     if (termo.trim().length < 2) return;
     setCarregando(true);
     setErro(null);
     try {
-      const dados = await buscarRevenda({
-        dados: { termo: termo.trim(), empresaId: empresaId === TODAS ? undefined : empresaId },
+      const dados = await buscaFn({
+        data: { termo: termo.trim(), empresaId: empresaId === TODAS ? undefined : empresaId },
       });
       setResultados(dados);
     } catch (erroBusca) {

@@ -1,6 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { createSupabaseServerClient } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+/**
+ * Busca da aba Revenda do gerenciador do SaaS — copia da busca do CRM das
+ * distribuidoras (mesmo formato e mecânica), com escopo sobre todas as
+ * distribuidoras. Exclusivo do administrador do sistema (profiles.role = admin).
+ */
 
 export type RevendaEmpresa = {
   id: string;
@@ -16,33 +22,43 @@ export type RevendaResultado = {
   empresa: string;
 };
 
+type AuthCtx = {
+  userId: string;
+};
+
+async function assertAdmin(context: unknown) {
+  const ctx = context as AuthCtx;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin
+    .from("profiles")
+    .select("role")
+    .eq("id", ctx.userId)
+    .maybeSingle();
+
+  if (error) throw new Error("Falha ao validar o perfil do administrador.");
+  const role = (data as { role?: string } | null)?.role;
+  if (role !== "admin") {
+    throw new Error("Apenas o administrador do sistema pode usar a busca da revenda.");
+  }
+}
+
 /**
- * Lista as empresas (distribuidoras) do SaaS para a tela de busca da aba Revenda.
- * Somente administradores do SaaS podem acessar.
+ * Lista as empresas (distribuidoras) do SaaS para a busca da aba Revenda.
  */
-export const listRevendaEmpresas = createServerFn({ method: "GET" }).handler(
-  async (): Promise<RevendaEmpresa[]> => {
-    const supabase = await createSupabaseServerClient();
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData?.user) throw new Error("Nao autenticado");
+export const listRevendaEmpresas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<RevendaEmpresa[]> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", userData.user.id)
-      .maybeSingle();
-
-    if (profile?.role !== "admin") throw new Error("Sem permissao de administrador");
-
-    const { data, error } = await supabase
+    const { data, error } = await supabaseAdmin
       .from("companies")
       .select("id, name, slug")
       .order("name", { ascending: true });
 
     if (error) throw new Error(error.message);
     return (data ?? []) as RevendaEmpresa[];
-  },
-);
+  });
 
 const buscaSchema = z.object({
   termo: z.string().min(2),
@@ -50,48 +66,60 @@ const buscaSchema = z.object({
 });
 
 /**
- * Busca global (empresas, produtos e pedidos) para a aba Revenda do gerenciador.
+ * Busca global (distribuidoras, produtos e pedidos) da aba Revenda do gerenciador.
  */
 export const buscarRevenda = createServerFn({ method: "POST" })
-  .inputValidator((dados) => buscaSchema.parse(dados))
-  .handler(async ({ dados }): Promise<RevendaResultado[]> => {
-    const supabase = await createSupabaseServerClient();
-    const { data: userData, error: userError } = await supabase.auth.getUser();
-    if (userError || !userData?.user) throw new Error("Nao autenticado");
+  .middleware([requireSupabaseAuth])
+  .validator((dados: unknown) => buscaSchema.parse(dados))
+  .handler(async ({ data, context }): Promise<RevendaResultado[]> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", userData.user.id)
-      .maybeSingle();
-
-    if (profile?.role !== "admin") throw new Error("Sem permissao de administrador");
-
-    const termo = dados.termo.trim();
+    const termo = data.termo.trim();
     const like = `%${termo}%`;
-    const filtroEmpresa = dados.empresaId ? dados.empresaId : undefined;
+    const filtroEmpresa = data.empresaId || undefined;
 
-    const [{ data: empresas }, { data: produtos }, { data: pedidos }] = await Promise.all([
-      supabase
-        .from("companies")
-        .select("id, name")
-        .ilike("name", like)
-        .limit(10),
-      supabase
+    const [empresasRes, produtosRes, pedidosRes, mapaRes] = await Promise.all([
+      supabaseAdmin.from("companies").select("id, name").ilike("name", like).limit(10),
+      supabaseAdmin
         .from("products")
-        .select("id, name, sku, company_id, companies(name)")
+        .select("id, name, sku, company_id, price, stock")
         .ilike("name", like)
         .limit(20),
-      supabase
+      supabaseAdmin
         .from("orders")
-        .select("id, number, customer_name, total, company_id, companies(name)")
+        .select("id, number, customer_name, total, status, company_id")
         .ilike("customer_name", like)
         .limit(20),
+      supabaseAdmin.from("companies").select("id, name"),
     ]);
+
+    const empresas = (empresasRes.data ?? []) as Array<{ id: string; name: string }>;
+    const produtos = (produtosRes.data ?? []) as Array<{
+      id: string;
+      name: string;
+      sku: string | null;
+      company_id: string | null;
+      price: number | null;
+      stock: number | null;
+    }>;
+    const pedidos = (pedidosRes.data ?? []) as Array<{
+      id: string;
+      number: number | null;
+      customer_name: string | null;
+      total: number | null;
+      status: string | null;
+      company_id: string | null;
+    }>;
+
+    const nomeEmpresa = new Map<string, string>();
+    for (const linha of (mapaRes.data ?? []) as Array<{ id: string; name: string }>) {
+      nomeEmpresa.set(linha.id, linha.name);
+    }
 
     const resultados: RevendaResultado[] = [];
 
-    for (const empresa of empresas ?? []) {
+    for (const empresa of empresas) {
       if (filtroEmpresa && empresa.id !== filtroEmpresa) continue;
       resultados.push({
         tipo: "empresa",
@@ -102,27 +130,27 @@ export const buscarRevenda = createServerFn({ method: "POST" })
       });
     }
 
-    for (const produto of produtos ?? []) {
-      const empresaNome = (produto as { companies?: { name?: string } | null }).companies?.name ?? "-";
+    for (const produto of produtos) {
       if (filtroEmpresa && produto.company_id !== filtroEmpresa) continue;
+      const empresa = produto.company_id ? nomeEmpresa.get(proto.company_id) ?? "-" : "-";
       resultados.push({
         tipo: "produto",
         id: produto.id,
         titulo: produto.name,
-        descricao: `SKU ${produto.sku}`,
-        empresa: empresaNome,
+        descricao: `SKU ${produto.sku ?? "-"} - estoque ${produto.stock ?? 0}`,
+        empresa,
       });
     }
 
-    for (const pedido of pedidos ?? []) {
-      const empresaNome = (pedido as { companies?: { name?: string } | null }).companies?.name ?? "-";
+    for (const pedido of pedidos) {
       if (filtroEmpresa && pedido.company_id !== filtroEmpresa) continue;
+      const empresa = pedido.company_id ? nomeEmpresa.get(pedido.company_id) ?? "-" : "-";
       resultados.push({
         tipo: "venda",
         id: pedido.id,
         titulo: pedido.customer_name || `Pedido ${pedido.number ?? ""}`,
-        descricao: `Pedido ${pedido.number ?? "-"}`,
-        empresa: empresaNome,
+        descricao: `Pedido ${pedido.number ?? "-"} - ${pedido.status ?? "-"}`,
+        empresa,
       });
     }
 

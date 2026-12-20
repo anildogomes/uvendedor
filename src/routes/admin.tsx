@@ -76,6 +76,20 @@ const MEMBERSHIP_STATUS_LABELS: Record<string, string> = {
   INVITED: "Convite pendente",
 };
 
+// Títulos das cópias das telas do CRM das distribuidoras usadas na aba Revenda.
+const REVENDA_TITULOS: Record<string, string> = {
+  buscar: "Buscar",
+  vendas: "Vendas",
+  produtos: "Produtos",
+  financeiro: "Financeiro",
+  analytics: "Analytics",
+  orcamento: "Criar orçamento",
+  "novo-produto": "Criar produto",
+  clientes: "Criar cliente",
+  agendamentos: "Novo agendamento",
+  personalizar: "Personalizar loja",
+};
+
 
 export const Route = createFileRoute("/admin")({
   head: () => ({ meta: [{ title: "Admin SaaS — Uvendedor" }] }),
@@ -248,7 +262,21 @@ function AdminPage() {
 
   // Distribuidora em foco: usada pelos atalhos da aba Revenda (Meu site,
   // Criar, Navegar e Buscar) que replicam os botões do CRM das distribuidoras.
-  const revendaSlug = adminCompanies[0]?.slug ?? companies[0]?.slug ?? null;
+  const revendaEmpresas = useMemo(
+    () =>
+      (adminCompanies.length > 0 ? adminCompanies : companies).map((empresa) => ({
+        id: empresa.id,
+        name: empresa.name,
+        slug: empresa.slug,
+      })),
+    [adminCompanies, companies],
+  );
+  const [revendaCompanyId, setRevendaCompanyId] = useState<string | null>(null);
+  const revendaEmpresa = useMemo(
+    () => revendaEmpresas.find((empresa) => empresa.id === revendaCompanyId) ?? revendaEmpresas[0] ?? null,
+    [revendaEmpresas, revendaCompanyId],
+  );
+  const revendaSlug = revendaEmpresa?.slug ?? null;
 
   // Aba Revenda: cada botão do cabeçalho abre, dentro do próprio gerenciador,
   // uma cópia da tela equivalente do CRM das distribuidoras.
@@ -425,19 +453,18 @@ function AdminPage() {
                   <DropdownMenuLabel>Meu Site</DropdownMenuLabel>
                   <DropdownMenuItem
                     onSelect={() => {
-                      const target = adminCompanies[0] ?? companies[0];
-                      if (!target) {
+                      if (!revendaEmpresa) {
                         toast.info("Nenhuma loja disponível para abrir.");
                         return;
                       }
-                      window.open(`/store/${target.slug}`, "_blank", "noopener,noreferrer");
+                      window.open(`/store/${revendaEmpresa.slug}`, "_blank", "noopener,noreferrer");
                     }}
                     className="flex items-center gap-2"
                   >
                     <ExternalLink className="h-4 w-4" /> Abrir link
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onSelect={() => openCrm("/storefront")}
+                    onSelect={() => setRevendaView("personalizar")}
                     className="flex items-center gap-2"
                   >
                     <Store className="h-4 w-4" /> Personalizar loja
@@ -464,25 +491,25 @@ function AdminPage() {
                   <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-xl p-2 shadow-lg">
                     <DropdownMenuLabel className="px-2 pb-2 pt-1 text-xs text-muted-foreground">Criar</DropdownMenuLabel>
                     <DropdownMenuItem asChild className="rounded-lg py-2.5">
-                      <button type="button" onClick={() => openCrm("/orders/new")} className="flex w-full items-center gap-3">
+                      <button type="button" onClick={() => setRevendaView("orcamento")} className="flex w-full items-center gap-3">
                         <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><FileText className="h-4 w-4" /></span>
                         <span className="font-medium">Criar orçamento</span>
                       </button>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="rounded-lg py-2.5">
-                      <button type="button" onClick={() => openCrm("/produtos/cadastrar")} className="flex w-full items-center gap-3">
+                      <button type="button" onClick={() => setRevendaView("novo-produto")} className="flex w-full items-center gap-3">
                         <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Package className="h-4 w-4" /></span>
                         <span className="font-medium">Criar produto</span>
                       </button>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="rounded-lg py-2.5">
-                      <button type="button" onClick={() => openCrm("/customers")} className="flex w-full items-center gap-3">
+                      <button type="button" onClick={() => setRevendaView("clientes")} className="flex w-full items-center gap-3">
                         <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
                         <span className="font-medium">Criar cliente</span>
                       </button>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="rounded-lg py-2.5">
-                      <button type="button" onClick={() => openCrm("/atendimentos")} className="flex w-full items-center gap-3">
+                      <button type="button" onClick={() => setRevendaView("agendamentos")} className="flex w-full items-center gap-3">
                         <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></span>
                         <span className="font-medium">Novo agendamento</span>
                       </button>
@@ -519,37 +546,45 @@ function AdminPage() {
                   <DropdownMenuContent align="end" sideOffset={8} className="w-60">
                     <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
                     <DropdownMenuItem asChild>
-                      <button type="button" onClick={() => openCrm("/orders")} className="flex w-full items-center gap-2"><FileText className="h-4 w-4" /> Vendas</button>
+                      <button type="button" onClick={() => setRevendaView("vendas")} className="flex w-full items-center gap-2"><FileText className="h-4 w-4" /> Vendas</button>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <button type="button" onClick={() => openCrm("/produtos")} className="flex w-full items-center gap-2"><Package className="h-4 w-4" /> Produtos</button>
+                      <button type="button" onClick={() => setRevendaView("produtos")} className="flex w-full items-center gap-2"><Package className="h-4 w-4" /> Produtos</button>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <button type="button" onClick={() => openCrm("/finance")} className="flex w-full items-center gap-2"><Wallet className="h-4 w-4" /> Financeiro</button>
+                      <button type="button" onClick={() => setRevendaView("financeiro")} className="flex w-full items-center gap-2"><Wallet className="h-4 w-4" /> Financeiro</button>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <button type="button" onClick={() => openCrm("/analytics")} className="flex w-full items-center gap-2"><BarChart3 className="h-4 w-4" /> Analytics</button>
+                      <button type="button" onClick={() => setRevendaView("analytics")} className="flex w-full items-center gap-2"><BarChart3 className="h-4 w-4" /> Analytics</button>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
-                {/* Buscar — fixado e indicado: sempre ativo, abre a mesma página do CRM das distribuidoras */}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="order-1 h-9 shrink-0 gap-2 rounded-full border border-primary bg-primary px-4 font-medium text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
-                  aria-label="Buscar"
-                  title="Buscar"
-                  aria-current="page"
-                  aria-pressed={revendaView === "buscar"}
-                  onClick={() => {
-                    setRevendaView("buscar");
-                    setSection("revenda");
-                  }}
-                >
-                  <Search className="h-4 w-4" /> Buscar
-                </Button>
               </>
+            )}
+
+            {/* Buscar — fixado no cabecalho e indicado quando a aba Revenda esta na busca */}
+            {section === "revenda" && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "order-1 h-9 shrink-0 gap-2 rounded-full border px-4 font-medium shadow-sm",
+                  revendaView === "buscar"
+                    ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+                    : "border-border bg-background hover:bg-muted",
+                )}
+                aria-label="Buscar"
+                title="Buscar"
+                aria-current={revendaView === "buscar" ? "page" : undefined}
+                aria-pressed={revendaView === "buscar"}
+                onClick={() => {
+                  setRevendaView("buscar");
+                  setSection("revenda");
+                }}
+              >
+                <Search className="h-4 w-4" /> Buscar
+              </Button>
             )}
 
             <div
@@ -591,7 +626,7 @@ function AdminPage() {
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-auto shrink-0 gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-accent">
+              <Button variant="ghost" className="order-6 h-auto shrink-0 gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-accent">
                 <Avatar className="h-9 w-9 shrink-0">
                   {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS"} />}
                   <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
@@ -648,18 +683,57 @@ function AdminPage() {
             <p className="text-sm text-muted-foreground">
               Cópia das telas do CRM das distribuidoras, com o mesmo mecanismo e acessos.
             </p>
-            {revendaView !== "buscar" && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                Use o botão Buscar no topo do cabeçalho para abrir a busca do CRM das distribuidoras.
-              </p>
-            )}
+
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <label className="text-sm text-muted-foreground" htmlFor="revenda-distribuidora">
+                Distribuidora
+              </label>
+              <select
+                id="revenda-distribuidora"
+                value={revendaEmpresa?.id ?? ""}
+                onChange={(evento) => setRevendaCompanyId(evento.target.value)}
+                className="h-9 rounded-full border border-border bg-card px-4 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                {revendaEmpresas.length === 0 ? (
+                  <option value="">Nenhuma distribuidora</option>
+                ) : null}
+                {revendaEmpresas.map((empresa) => (
+                  <option key={empresa.id} value={empresa.id}>
+                    {empresa.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="mt-6">
               {revendaView === "buscar" ? (
-                <AdminRevendaBusca />
+                <AdminRevendaBusca key={revendaEmpresa?.id ?? "todas"} />
               ) : (
-                <p className="text-sm text-muted-foreground">
-                  Selecione uma das ações do cabeçalho para abrir a tela correspondente do CRM das distribuidoras.
-                </p>
+                <div className="rounded-xl border bg-card p-6 shadow-sm">
+                  <h3 className="text-lg font-semibold">{REVENDA_TITULOS[revendaView]}</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Esta é a cópia da tela equivalente do CRM das distribuidoras
+                    {revendaEmpresa ? ` (${revendaEmpresa.name})` : ""}.
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-2 rounded-full"
+                      onClick={() => openCrm(revendaPaths[revendaView])}
+                    >
+                      <ExternalLink className="h-4 w-4" /> Abrir no CRM da distribuidora
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="gap-2 rounded-full"
+                      onClick={() => setRevendaView("buscar")}
+                    >
+                      <Search className="h-4 w-4" /> Voltar para a busca
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           </div>

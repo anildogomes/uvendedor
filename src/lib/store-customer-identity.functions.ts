@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 /**
  * Identidade do cliente autenticado na loja virtual privada.
@@ -170,16 +171,21 @@ async function consultarPorIds(tabela: string, ids: string[]): Promise<any[]> {
 }
 
 export const getStoreCustomerIdentity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     z.object({
       companyId: z.string().trim().min(1),
       userId: z.string().trim().min(1),
     }),
   )
-  .handler(async ({ data }: { data: { companyId: string; userId: string } }) => {
+  .handler(async ({ data, context }: { data: { companyId: string; userId: string }; context: unknown }) => {
     try {
       const companyId = data.companyId;
       const userId = data.userId;
+      const authenticatedUserId = (context as { userId?: string }).userId;
+      if (!authenticatedUserId || authenticatedUserId !== userId) {
+        return { ok: false, nome: null, email: null } as const;
+      }
 
       // 0) E-mail da conta de autenticação (ajuda a achar o vínculo).
       let emailConta: string | null = null;
@@ -355,17 +361,27 @@ function acessoDocumento(acessos: any[]): Record<string, unknown> | null {
  * cliente pelo e-mail informado, dentro da distribuidora informada.
  */
 export const fetchStoreCustomerIdentity = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     z.object({
       companyId: z.string().trim().min(1),
       email: z.string().trim().email().optional(),
     }),
   )
-  .handler(async ({ data }: { data: { companyId: string; email?: string } }) => {
+  .handler(async ({ data, context }: { data: { companyId: string; email?: string }; context: unknown }) => {
     const email = (data.email ?? "").trim().toLowerCase();
     if (!email) return { ok: true, nome: null, email: null } as const;
 
     try {
+      const authenticatedUserId = (context as { userId?: string }).userId;
+      if (!authenticatedUserId) return { ok: false, nome: null, email: null } as const;
+      const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(
+        authenticatedUserId,
+      );
+      const authenticatedEmail = authData.user?.email?.trim().toLowerCase();
+      if (authError || !authenticatedEmail || authenticatedEmail !== email) {
+        return { ok: false, nome: null, email: null } as const;
+      }
       const lojistas = await consultar("distribuidor_lojistas", [
         { usuario_email: email },
         { email },

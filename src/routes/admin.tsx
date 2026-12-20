@@ -421,7 +421,7 @@ function AdminPage() {
             <DropdownMenuContent align="end" sideOffset={8} className="w-64">
               <div className="flex items-center gap-2.5 px-2 py-2">
                 <Avatar className="h-10 w-10 shrink-0">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS" />}
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS"} />}
                   <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0">

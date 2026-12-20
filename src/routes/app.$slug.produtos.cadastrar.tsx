@@ -1,4 +1,4 @@
-import { dedupeByIdentity } from "@/lib/import-identity";
+import { dedupeByIdentity, type ProductIdentity } from "@/lib/import-identity";
 import { createFileRoute, useParams, useNavigate, Link } from "@tanstack/react-router";
 
 import { useEffect, useMemo, useRef, useState } from "react";

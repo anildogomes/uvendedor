@@ -14,6 +14,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export type PedidoDados = {
   nome?: string;
@@ -334,8 +335,12 @@ async function vincularCliente(
  * cadastra o lojista como cliente da distribuidora.
  */
 export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => editarSchema.parse(d))
-  .handler(async ({ data }: { data: z.infer<typeof editarSchema> }) => {
+  .handler(async ({ data, context }: { data: z.infer<typeof editarSchema>; context: unknown }) => {
+    const ctx = context as { supabase: import("@supabase/supabase-js").SupabaseClient<Database>; userId: string };
+    const { requireStoreManager } = await import("@/lib/store-manager-access.server");
+    await requireStoreManager(ctx.supabase, ctx.userId, data.companyId);
     const companyId = data.companyId;
     const d = data.dados ?? {};
 
@@ -349,11 +354,13 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
           .from("acessos_loja")
           .select("*")
           .eq("id", data.id)
+          .eq("empresa_id", companyId)
           .maybeSingle();
-        documentoDaLinha = digitos(linha?.cnpj ?? "");
         if (erroLeitura && !isMissingRelation(erroLeitura)) {
-          return { ok: false, mensagem: erroLeitura.message };
+          return { ok: false, mensagem: "Não foi possível consultar o pedido." };
         }
+        if (!linha) return { ok: false, mensagem: "Pedido não encontrado nesta distribuidora." };
+        documentoDaLinha = digitos(linha?.cnpj ?? "");
 
         const patch: Record<string, any> = {};
         if (d.nome !== undefined) patch.nome = d.nome || null;
@@ -376,11 +383,13 @@ export const atualizarPedidoLojistaServer = createServerFn({ method: "POST" })
           .from("distribuidor_lojistas")
           .select("*")
           .eq("id", data.id)
+          .eq("distribuidor_id", companyId)
           .maybeSingle();
-        documentoDaLinha = digitos(vinculo?.cnpj ?? "");
         if (erroLeitura && !isMissingRelation(erroLeitura)) {
-          return { ok: false, mensagem: erroLeitura.message };
+          return { ok: false, mensagem: "Não foi possível consultar o pedido." };
         }
+        if (!vinculo) return { ok: false, mensagem: "Pedido não encontrado nesta distribuidora." };
+        documentoDaLinha = digitos(vinculo?.cnpj ?? "");
 
         const patch: Record<string, any> = {};
         if (d.nome !== undefined) patch.nome_loja = d.nome || null;

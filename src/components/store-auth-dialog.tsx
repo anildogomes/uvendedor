@@ -401,7 +401,7 @@ export function StoreAuthDialog({
       setFeedback({
         tipo: "info",
         texto:
-          "Pedido de nova senha enviado! A distribuidora vai confirmar sua solicitação pelo WhatsApp e enviar o link para você criar uma nova senha.",
+          "Se houver uma conta para os dados informados, enviaremos as instruções de recuperação para o e-mail cadastrado.",
       });
     } catch (e) {
       console.error("[store] pedido de nova senha:", e);
@@ -728,7 +728,6 @@ export function StoreAuthDialog({
           nomeLoja: nomeFantasia,
           nomeContato: nomeFantasia,
           telefone: form.telefone.replace(/\D/g, ""),
-          sessionToken: token,
         },
       });
 
@@ -799,7 +798,6 @@ export function StoreAuthDialog({
           nomeLoja: nomeFantasia,
           nomeContato: nomeFantasia,
           telefone: form.telefone.replace(/\D/g, ""),
-          sessionToken: sessionData?.session?.access_token,
         },
       });
       if (!resultado.vinculoRegistrado) return false;
@@ -870,9 +868,6 @@ export function StoreAuthDialog({
             nomeLoja: nomeFantasia,
             nomeContato: nomeFantasia,
             telefone,
-            // Prova de posse: o navegador já está autenticado como o dono
-            // do e-mail (aba "Já sou cliente") — o pedido pode ser gravado.
-            sessionToken: sessionData?.session?.access_token,
           },
         });
 
@@ -886,7 +881,16 @@ export function StoreAuthDialog({
             });
           }
           setSubmitting(false);
-          // O CNPJ já aprovado entra direto como ATIVO.
+          if (resultado.precisaConfirmarEmail) {
+            setVinculo("pendente");
+            setFeedback({
+              tipo: "ok",
+              texto:
+                "Pedido registrado. Confirme o e-mail recebido e depois entre na aba “Já sou cliente”; a liberação dos preços continua sujeita à análise da distribuidora.",
+            });
+            toast.success("Confirme seu e-mail para continuar");
+            return;
+          }
           const status = (await fetchMyLojistaVinculo(supabase, companyId)) ?? "pendente";
           setVinculo(status);
           if (status === "aprovado") {

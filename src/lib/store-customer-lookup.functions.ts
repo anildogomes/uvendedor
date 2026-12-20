@@ -301,6 +301,22 @@ export const lookupStoreCustomerByCnpj = createServerFn({ method: "GET" })
     }
 
     const hit = await buscarClienteNaDistribuidora(data.companyId, digits);
-    if (hit) return { found: true as const, customer: hit };
+    if (hit) {
+      // A consulta pública confirma apenas a existência do cadastro. Nome,
+      // e-mail, telefone e endereço só voltam a ser usados dentro do servidor
+      // após a comprovação do e-mail na ativação da conta.
+      return {
+        found: true as const,
+        customer: {
+          id: null,
+          email: null,
+          nome: null,
+          telefone: null,
+          endereco: null,
+          cidade: null,
+          estado: null,
+        } satisfies StoreCustomerHit,
+      };
+    }
     return { found: false as const, customer: null };
   });

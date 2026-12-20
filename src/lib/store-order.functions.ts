@@ -112,18 +112,35 @@ async function resolveBuyer(
     profileName: profile?.name ?? null,
   };
 
-  if (!profile?.id) return context;
-
-  const { data: link } = await supabaseAdmin
+  const { data: link } = profile?.id
+    ? await supabaseAdmin
     .from("distributor_customers")
     .select("status, linked_customer_id")
     .eq("company_id", companyId)
-    .eq("customer_id", profile.id)
-    .maybeSingle();
+        .eq("customer_id", profile.id)
+        .maybeSingle()
+    : { data: null };
 
   if (link) {
     context.relationship = String(link.status ?? "").toLowerCase();
     context.linkedCustomerId = link.linked_customer_id ?? null;
+  } else {
+    // Vínculo atual da aba Lojistas; o usuário vem da sessão validada.
+    const { data: storeLink } = await supabaseAdmin
+      .from("distribuidor_lojistas")
+      .select("status")
+      .eq("distribuidor_id", companyId)
+      .eq("usuario_id", userId)
+      .maybeSingle();
+    const status = String(storeLink?.status ?? "").toLowerCase();
+    context.relationship =
+      status === "aprovado"
+        ? "approved"
+        : status === "pendente"
+          ? "pending"
+          : status === "bloqueado" || status === "recusado"
+            ? "blocked"
+            : null;
   }
 
   return context;
@@ -178,10 +195,15 @@ export const submitStoreOrder = createServerFn({ method: "POST" })
     if (requiresApproval && buyer?.relationship === "blocked") {
       throw new Error("Seu acesso a esta distribuidora está bloqueado.");
     }
+    const hasApprovedStoreAccess =
+      Boolean(buyer) && buyer?.profileStatus !== "blocked" && buyer?.relationship === "approved";
+    if (requiresApproval && !hasApprovedStoreAccess) {
+      throw new Error("Entre com uma conta aprovada pela distribuidora antes de enviar o pedido.");
+    }
 
-    // Só o lojista com vínculo aprovado tem preço protegido e pedido vinculado
-    // ao próprio perfil; os demais entram como solicitação do visitante.
-    const isApprovedBuyer = buyer?.relationship === "approved" && !!buyer.profileId;
+    // Só o lojista ativo com vínculo aprovado tem preço protegido e pedido
+    // vinculado ao próprio perfil.
+    const isApprovedBuyer = hasApprovedStoreAccess && !!buyer?.profileId;
     // Perfil global do lojista (derivado de auth.uid() no servidor).
     const buyerProfileId: string | null = isApprovedBuyer ? buyer?.profileId ?? null : null;
     // Cliente da distribuidora vinculado ao perfil (tabela `customers`).
@@ -421,20 +443,48 @@ export const fetchStoreCartPrices = createServerFn({ method: "POST" })
     // tratado como publicado).
     let showPrices = true;
     let privateStore = false;
+    let privateVisibility = false;
     try {
       const { data: vis } = await supabaseAdmin
         .from("companies")
-        .select("show_prices, store_type")
+        .select("show_prices, store_type, visibilidade_precos")
         .eq("id", company.id)
         .maybeSingle();
       showPrices = (vis as any)?.show_prices !== false;
       privateStore = String((vis as any)?.store_type ?? "").trim().toLowerCase() === "private";
+      privateVisibility = String((vis as any)?.visibilidade_precos ?? "").trim().toLowerCase() === "privada";
     } catch {
       showPrices = true;
       privateStore = false;
+      privateVisibility = false;
     }
     const userId = await resolveAuthenticatedUserId();
-    const pricesVisible = showPrices || (privateStore && !!userId);
+    const buyer = userId ? await resolveBuyer(supabaseAdmin, userId, company.id) : null;
+    const approvedBuyer =
+      Boolean(buyer) && buyer?.profileStatus !== "blocked" && buyer?.relationship === "approved";
+
+    let storeTeamAccess = false;
+    if (userId && !approvedBuyer) {
+      const [{ data: membership }, { data: profile }] = await Promise.all([
+        supabaseAdmin
+          .from("memberships")
+          .select("id")
+          .eq("company_id", company.id)
+          .eq("user_id", userId)
+          .eq("status", "ACTIVE")
+          .maybeSingle(),
+        supabaseAdmin
+          .from("profiles")
+          .select("role, suspended")
+          .eq("id", userId)
+          .maybeSingle(),
+      ]);
+      storeTeamAccess =
+        Boolean(membership) || (profile?.role === "admin" && profile.suspended !== true);
+    }
+
+    const publicPrice = showPrices && !privateStore && !privateVisibility;
+    const pricesVisible = publicPrice || approvedBuyer || storeTeamAccess;
 
     const { data: products, error: pErr } = await supabaseAdmin
       .from("products")

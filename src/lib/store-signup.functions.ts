@@ -41,7 +41,8 @@ export const createStoreCustomerAccount = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: data.password,
-      email_confirm: true,
+      // Nunca confirmamos um endereço escolhido pelo visitante sem prova.
+      email_confirm: false,
       user_metadata: data.name ? { name: data.name } : undefined,
     });
 
@@ -52,11 +53,32 @@ export const createStoreCustomerAccount = createServerFn({ method: "POST" })
       const alreadyExists =
         raw.includes("already") && (raw.includes("registered") || raw.includes("exist"));
       if (alreadyExists) {
-        return { ok: true as const, created: false };
+        return { ok: true as const, created: false, confirmationRequired: false };
       }
       console.error("[store] createUser:", error.message);
       throw new Error("Não foi possível criar a sua conta agora. Tente novamente em instantes.");
     }
 
-    return { ok: true as const, created: true };
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
+    const key =
+      process.env.SUPABASE_PUBLISHABLE_KEY ??
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+      process.env.SUPABASE_ANON_KEY ??
+      process.env.VITE_SUPABASE_ANON_KEY ??
+      "";
+    if (!url || !key) throw new Error("Não foi possível enviar a confirmação de e-mail agora.");
+    const publicClient = createClient(url, key, {
+      auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
+    });
+    const { error: confirmationError } = await publicClient.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
+    });
+    if (confirmationError) {
+      console.error("[store] confirmação de cadastro:", confirmationError.message);
+      throw new Error("Não foi possível enviar a confirmação de e-mail agora.");
+    }
+
+    return { ok: true as const, created: true, confirmationRequired: true };
   });

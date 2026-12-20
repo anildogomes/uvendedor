@@ -38,7 +38,7 @@ describe("image uploader refresh", () => {
     rows = [...rows, { user_id: "uploader", user_name: "Ana", created_at: new Date().toISOString() }];
     await vi.advanceTimersByTimeAsync(10_000);
     expect(observers.map((observer) => observer.getCurrentResult().data?.length)).toEqual([2, 2]);
-    expect(fetchImageUploadEvents.mock.calls.every(([, args]) => args.data.companyId === "company-a")).toBe(true);
+    expect(fetchImageUploadEvents.mock.calls.every(([args]) => args.data.companyId === "company-a")).toBe(true);
   });
 
   it("does not request statistics without an active company", async () => {
@@ -54,7 +54,7 @@ describe("image uploader refresh", () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     clients.push(client);
     await client.fetchQuery(imageUploadersQueryOptions("company-a", "today"));
-    const [, args] = fetchImageUploadEvents.mock.calls[0];
+    const [args] = fetchImageUploadEvents.mock.calls[0];
     const from = new Date(args.data.from);
     const to = new Date(args.data.to);
     expect(from.getHours()).toBe(0);

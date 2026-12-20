@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, Loader2, Package, Search, Store } from "lucide-react";
+import { Eye, EyeOff, Loader2, Package, Search, Store } from "lucide-react";
 import { DashboardFilterBar } from "@/components/dashboard-filter-bar";
+import { DashboardProductSearch } from "@/components/dashboard-product-search";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   buscarRevendaDashboard,
   type RevendaProduto,
@@ -13,8 +13,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Cópia do CRM-Dashboard do distribuidor para a aba Revenda do gerenciador do
- * SaaS: mesma busca, mesmos filtros (categorias, marcas, ordenação, estoque),
- * mesmaalternância entre grade e lista, sobre a distribuidora em foco.
+ * SaaS: mesma tela de busca (título, campo de busca, filtros, resultados).
  */
 
 type ModoVisualizacao = "grid" | "list";
@@ -40,8 +39,8 @@ export default function AdminRevendaBusca({
 }: AdminRevendaBuscaProps) {
   const buscar = useServerFn(buscarRevendaDashboard);
 
-  const [termo, setTermo] = useState("");
-  const [termoAplicado, setTermoAplicado] = useState("");
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
   const [marcas, setMarcas] = useState<string[]>([]);
   const [categorias, setCategorias] = useState<string[]>([]);
   const [estoque, setEstoque] = useState<"available" | "all">("available");
@@ -50,22 +49,30 @@ export default function AdminRevendaBusca({
   const [produtos, setProdutos] = useState<RevendaProduto[]>([]);
   const [temMais, setTemMais] = useState(false);
   const [carregando, setCarregando] = useState(false);
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [mostrarPreco, setMostrarPreco] = useState(true);
+  const [hidePrice, setHidePrice] = useState(false);
   const [todasMarcas, setTodasMarcas] = useState<string[]>([]);
   const [todasCategorias, setTodasCategorias] = useState<ProductCategory[]>([]);
   const [vinculos, setVinculos] = useState<Array<{ product_id: string; category_id: string }>>([]);
 
+  // Debounce igual ao CRM: a busca só dispara 500ms após a digitação.
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(query.trim()), 500);
+    return () => clearTimeout(timer);
+  }, [query]);
+
   const carregar = useCallback(
     async (acrescentar: boolean) => {
       if (!empresaId) return;
-      setCarregando(true);
+      if (acrescentar) setCarregandoMais(true);
+      else setCarregando(true);
       setErro(null);
       try {
         const resposta = await buscar({
           data: {
             empresaId,
-            termo: termoAplicado,
+            termo: debounced,
             marcas,
             categorias,
             estoque,
@@ -91,39 +98,56 @@ export default function AdminRevendaBusca({
         );
       } finally {
         setCarregando(false);
+        setCarregandoMais(false);
       }
     },
-    [buscar, categorias, empresaId, estoque, marcas, produtos.length, termoAplicado],
+    [buscar, categorias, debounced, empresaId, estoque, marcas, produtos.length, ordenacao],
   );
 
   useEffect(() => {
     if (!empresaId) return;
     void carregar(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [empresaId, termoAplicado, marcas.join("|"), categorias.join("|"), estoque, ordenacao]);
+  }, [empresaId, debounced, marcas.join("|"), categorias.join("|"), estoque, ordenacao]);
 
-  const totalResultado = produtos.length;
-
-  const categoriaAtiva = useMemo(
-    () => categorias.map((id) => todasCategorias.find((c) => c.id === id)?.name).filter(Boolean),
-    [categorias, todasCategorias],
+  const primeiroNome = useMemo(
+    () => (empresaNome ? empresaNome.split(" ")[0] : ""),
+    [empresaNome],
   );
 
-  const limparTudo = () => {
-    setTermo("");
-    setTermoAplicado("");
+  // Sugestões da barra de busca (mesmo formato usado pelo CRM).
+  const sugestoes = useMemo(
+    () =>
+      produtos.map((produto) => ({
+        id: produto.id,
+        name: produto.name,
+        sku: produto.sku ?? "",
+        brand: produto.brand ?? null,
+        category: produto.category ?? null,
+        category_names: produto.category ?? null,
+        description: null,
+      })),
+    [produtos],
+  );
+
+  const limparBusca = () => {
+    setQuery("");
+    setDebounced("");
     setMarcas([]);
     setCategorias([]);
     setEstoque("available");
     setOrdenacao("sku_asc");
+    setVisao("grid");
   };
 
   if (!empresaId) {
     return (
-      <div className="rounded-2xl border border-dashed border-black/10 bg-white p-10 text-center">
-        <Store className="mx-auto h-8 w-8 text-[#94A3B8]" aria-hidden="true" />
-        <p className="mt-3 text-sm font-semibold text-[#334155]">Nenhuma distribuidora selecionada</p>
-        <p className="mt-1 text-[12px] text-[#64748B]">
+      <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-12 text-center">
+        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9]">
+          <Store className="h-8 w-8 text-[#94A3B8]" aria-hidden="true" />
+        </div>
+        <p className="text-sm font-semibold text-[#334155]">Nenhuma distribuidora selecionada</p>
+        <p className="mt-2 text-xs text-[#94A3B8]">
           Escolha uma distribuidora para ver o dashboard exatamente como ela aparece no CRM.
         </p>
       </div>
@@ -131,197 +155,182 @@ export default function AdminRevendaBusca({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-[15px] font-semibold text-[#0F172A]">
-            Dashboard {empresaNome ? `— ${empresaNome}` : ""}
-          </h2>
-          <p className="text-[12px] text-[#64748B]">
-            Mesma tela do CRM do distribuidor, dentro do gerenciador do SaaS.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setMostrarPreco((valor) => !valor)}
-            className="h-8 rounded-full px-3 text-[12px] font-semibold"
-          >
-            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-            {mostrarPreco ? "Ocultar preços" : "Mostrar preços"}
-          </Button>
-          {onAbrirNoCrm && (
-            <Button
-              type="button"
-              onClick={onAbrirNoCrm}
-              className="h-8 rounded-full bg-emerald-700 px-3 text-[12px] font-semibold text-white hover:bg-emerald-800"
-            >
-              <Store className="h-3.5 w-3.5" aria-hidden="true" />
-              Abrir no CRM do distribuidor
-            </Button>
-          )}
-        </div>
-      </div>
+    <div className="w-full min-w-0 px-2 pb-10 sm:px-4">
+      <div className="mx-auto grid w-full max-w-[1680px] grid-cols-1 items-start gap-4">
+        <main className="min-w-0">
+          <h1 className="mb-8 w-full text-center text-lg font-bold text-foreground sm:text-2xl">
+            O que vamos procurar{primeiroNome ? `, ${primeiroNome}` : ""}?
+          </h1>
 
-      <div className="flex items-center gap-2 rounded-2xl border border-black/[0.08] bg-white px-3 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-        <Search className="h-4 w-4 shrink-0 text-[#94A3B8]" aria-hidden="true" />
-        <Input
-          value={termo}
-          onChange={(evento) => setTermo(evento.target.value)}
-          onKeyDown={(evento) => {
-            if (evento.key === "Enter") setTermoAplicado(termo.trim());
-          }}
-          placeholder="Buscar produtos por nome, SKU, marca ou categoria..."
-          className="h-9 flex-1 border-0 px-0 text-[13px] shadow-none focus-visible:ring-0"
-          aria-label="Buscar produtos"
-        />
-        <Button
-          type="button"
-          onClick={() => setTermoAplicado(termo.trim())}
-          className="h-8 shrink-0 rounded-full bg-emerald-700 px-4 text-[12px] font-semibold text-white hover:bg-emerald-800"
-        >
-          Buscar
-        </Button>
-      </div>
+          <div className="grid items-start gap-3">
+            <div className="min-w-0 space-y-2">
+              <DashboardProductSearch
+                query={query}
+                products={sugestoes}
+                loading={carregando}
+                onChange={setQuery}
+                onClear={() => setQuery("")}
+                onSelect={(busca) => setQuery(busca)}
+                tools={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => setHidePrice((valor) => !valor)}
+                    className={cn(
+                      "grid h-9 w-9 shrink-0 place-items-center rounded-full bg-transparent p-0 transition-colors hover:bg-transparent hover:opacity-70 focus-visible:ring-2 focus-visible:ring-primary/30",
+                      hidePrice ? "text-primary" : "text-muted-foreground",
+                    )}
+                    aria-label={hidePrice ? "Mostrar preços" : "Ocultar preços"}
+                    title={hidePrice ? "Mostrar preços" : "Ocultar preços"}
+                  >
+                    {hidePrice ? <EyeOff className="h-5 w-5" aria-hidden="true" /> : <Eye className="h-5 w-5" aria-hidden="true" />}
+                  </Button>
+                }
+              />
 
-      <DashboardFilterBar
-        priceList={null}
-        onPriceListChange={() => {}}
-        priceListOptions={[]}
-        availability={estoque}
-        onAvailabilityChange={(valor) => setEstoque(valor)}
-        sortBy={ordenacao}
-        onSortByChange={(valor) => setOrdenacao(valor)}
-        viewMode={visao}
-        onViewModeChange={(valor) => setVisao(valor)}
-        onReset={limparTudo}
-        searchMode="categories"
-        categories={todasCategorias}
-        assignments={vinculos}
-        brands={todasMarcas}
-        selectedBrands={marcas}
-        selectedCategoryIds={categorias}
-        loading={carregando}
-        resultCount={totalResultado}
-        canReset={
-          Boolean(termoAplicado) || marcas.length > 0 || categorias.length > 0 || estoque !== "available"
-        }
-        onSearchModeChange={() => {}}
-        onBrandsChange={setMarcas}
-        onCategoriesChange={setCategorias}
-      />
-
-      {categoriaAtiva.length > 0 && (
-        <p className="text-[12px] text-[#64748B]">
-          Filtros de categoria: {categoriaAtiva.join(", ")}
-        </p>
-      )}
-
-      {erro && (
-        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700">
-          {erro}
-        </p>
-      )}
-
-      {carregando && produtos.length === 0 ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-black/[0.08] bg-white py-14 text-[12px] text-[#64748B]">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-          Carregando produtos...
-        </div>
-      ) : produtos.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/10 bg-white py-14 text-center">
-          <Package className="mx-auto h-8 w-8 text-[#94A3B8]" aria-hidden="true" />
-          <p className="mt-3 text-sm font-semibold text-[#334155]">Nenhum produto encontrado</p>
-          <p className="mt-1 text-[12px] text-[#64748B]">
-            Ajuste a busca ou limpe os filtros para ver o catálogo da distribuidora.
-          </p>
-        </div>
-      ) : visao === "grid" ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-          {produtos.map((produto) => (
-            <article
-              key={produto.id}
-              className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
-            >
-              <div className="aspect-square w-full overflow-hidden bg-[#F8FAFC]">
-                {produto.image_url ? (
-                  <img
-                    src={produto.image_url}
-                    alt={produto.name}
-                    className="h-full w-full object-cover"
-                    loading="lazy"
+              <div className="mb-3 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 sm:px-2">
+                <div className="hidden w-full min-w-0 xl:block">
+                  <DashboardFilterBar
+                    priceList={null}
+                    onPriceListChange={() => {}}
+                    priceListOptions={[]}
+                    availability={estoque}
+                    onAvailabilityChange={(valor) => setEstoque(valor)}
+                    sortBy={ordenacao}
+                    onSortByChange={(valor) => setOrdenacao(valor)}
+                    viewMode={visao}
+                    onViewModeChange={(valor) => setVisao(valor)}
+                    onReset={limparBusca}
+                    resultCount={produtos.length}
+                    canReset={Boolean(query.trim() || marcas.length > 0 || categorias.length > 0 || estoque !== "available" || ordenacao !== "sku_asc" || visao !== "grid")}
+                    searchMode="categories"
+                    categories={todasCategorias}
+                    assignments={vinculos}
+                    brands={todasMarcas}
+                    selectedBrands={marcas}
+                    selectedCategoryIds={categorias}
+                    loading={carregando}
+                    onSearchModeChange={() => {}}
+                    onBrandsChange={setMarcas}
+                    onCategoriesChange={setCategorias}
                   />
-                ) : (
-                  <div className="grid h-full w-full place-items-center">
-                    <Package className="h-7 w-7 text-[#CBD5E1]" aria-hidden="true" />
+                </div>
+                {onAbrirNoCrm && (
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={onAbrirNoCrm}
+                      className="h-8 rounded-full px-3 text-[12px] font-semibold"
+                    >
+                      <Store className="h-3.5 w-3.5" aria-hidden="true" />
+                      Abrir no CRM do distribuidor
+                    </Button>
                   </div>
                 )}
               </div>
-              <div className="space-y-1 p-3">
-                <p className="truncate text-[13px] font-semibold text-[#0F172A]" title={produto.name}>
-                  {produto.name}
-                </p>
-                <p className="truncate text-[11px] text-[#64748B]">
-                  {[produto.brand, produto.category].filter(Boolean).join(" • ") || "-"}
-                </p>
-                <p className="text-[11px] text-[#94A3B8]">SKU {produto.sku ?? "-"}</p>
-                {mostrarPreco && (
-                  <p className="text-[13px] font-bold text-emerald-700">
-                    {formatarPreco(produto.price)}
-                  </p>
-                )}
-                <p className="text-[11px] text-[#64748B]">Estoque: {produto.stock ?? 0}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white">
-          <table className="w-full text-left text-[12px]">
-            <thead className="bg-[#F8FAFC] text-[11px] uppercase tracking-wide text-[#64748B]">
-              <tr>
-                <th className="px-3 py-2 font-semibold">Produto</th>
-                <th className="px-3 py-2 font-semibold">SKU</th>
-                <th className="px-3 py-2 font-semibold">Marca</th>
-                <th className="px-3 py-2 font-semibold">Categoria</th>
-                {mostrarPreco && <th className="px-3 py-2 font-semibold">Preço</th>}
-                <th className="px-3 py-2 font-semibold">Estoque</th>
-              </tr>
-            </thead>
-            <tbody>
-              {produtos.map((produto) => (
-                <tr key={produto.id} className="border-t border-black/[0.05]">
-                  <td className="px-3 py-2 font-medium text-[#0F172A]">{produto.name}</td>
-                  <td className="px-3 py-2 text-[#64748B]">{produto.sku ?? "-"}</td>
-                  <td className="px-3 py-2 text-[#64748B]">{produto.brand ?? "-"}</td>
-                  <td className="px-3 py-2 text-[#64748B]">{produto.category ?? "-"}</td>
-                  {mostrarPreco && (
-                    <td className="px-3 py-2 font-semibold text-emerald-700">
-                      {formatarPreco(produto.price)}
-                    </td>
-                  )}
-                  <td className="px-3 py-2 text-[#64748B]">{produto.stock ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
 
-      {temMais && (
-        <div className="flex justify-center">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={carregando}
-            onClick={() => void carregar(true)}
-            className={cn("h-9 rounded-full px-4 text-[12px] font-semibold")}
-          >
-            {carregando ? "Carregando..." : "Carregar mais produtos"}
-          </Button>
-        </div>
-      )}
+              {erro && (
+                <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-medium text-red-700">
+                  {erro}
+                </p>
+              )}
+
+              {carregando && produtos.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] py-14 text-[12px] text-[#64748B]">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Carregando produtos...
+                </div>
+              ) : produtos.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-12 text-center">
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9]">
+                    <Search className="h-8 w-8 text-[#94A3B8]" aria-hidden="true" />
+                  </div>
+                  <p className="text-sm text-[#64748B]">
+                    Nenhum produto encontrado{debounced ? <> (para "<span className="text-[#1E293B]">{debounced}</span>")</> : null}.
+                  </p>
+                  <p className="mt-2 text-xs text-[#94A3B8]">Tente buscar por outro termo ou remova os filtros</p>
+                </div>
+              ) : visao === "grid" ? (
+                <div className="dashboard-results-grid grid gap-2.5 sm:gap-3">
+                  {produtos.map((produto) => (
+                    <div key={produto.id} className="group relative min-w-0 mx-auto w-full max-w-[268px]">
+                      <article className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                        <div className="aspect-square w-full overflow-hidden bg-[#F8FAFC]">
+                          {produto.image_url ? (
+                            <img src={produto.image_url} alt={produto.name} className="h-full w-full object-cover" loading="lazy" />
+                          ) : (
+                            <div className="grid h-full w-full place-items-center">
+                              <Package className="h-7 w-7 text-[#CBD5E1]" aria-hidden="true" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="space-y-1 p-3">
+                          <p className="truncate text-[13px] font-semibold text-[#0F172A]" title={produto.name}>
+                            {produto.name}
+                          </p>
+                          <p className="truncate text-[11px] text-[#64748B]">
+                            {[produto.brand, produto.category].filter(Boolean).join(" • ") || "-"}
+                          </p>
+                          <p className="text-[11px] text-[#94A3B8]">SKU {produto.sku ?? "-"}</p>
+                          {!hidePrice && (
+                            <p className="text-[13px] font-bold text-emerald-700">{formatarPreco(produto.price)}</p>
+                          )}
+                          <p className="text-[11px] text-[#64748B]">Estoque: {produto.stock ?? 0}</p>
+                        </div>
+                      </article>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col divide-y divide-black/[0.07] overflow-hidden rounded-xl border border-border bg-card sm:overflow-visible">
+                  {produtos.map((produto) => (
+                    <div key={produto.id} className="flex items-center gap-3 px-3 py-2 transition hover:bg-muted/50">
+                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#F8FAFC]">
+                        {produto.image_url ? (
+                          <img src={produto.image_url} alt={produto.name} className="h-full w-full object-cover" loading="lazy" />
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13px] font-semibold text-[#0F172A]">{produto.name}</p>
+                        <p className="truncate text-[11px] text-[#64748B]">
+                          {[produto.brand, produto.category].filter(Boolean).join(" • ") || "-"}
+                        </p>
+                      </div>
+                      <p className="hidden shrink-0 text-[11px] text-[#94A3B8] sm:block">SKU {produto.sku ?? "-"}</p>
+                      {!hidePrice && (
+                        <p className="shrink-0 text-[13px] font-bold text-emerald-700">{formatarPreco(produto.price)}</p>
+                      )}
+                      <p className="shrink-0 text-[12px] text-[#64748B]">Est. {produto.stock ?? 0}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {temMais && (
+                <div className="mt-6 flex justify-center">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void carregar(true)}
+                    disabled={carregandoMais}
+                  >
+                    {carregandoMais ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Carregando...
+                      </>
+                    ) : (
+                      "Carregar mais"
+                    )}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

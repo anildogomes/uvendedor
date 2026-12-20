@@ -23,10 +23,13 @@ export type RepasseProduto = {
   name: string;
   sku: string | null;
   brand: string | null;
+  category: string | null;
   price: number | null;
   stock: number | null;
   image_url: string | null;
   company_id: string | null;
+  /** Já está na distribuidora de destino (ligado a este original). */
+  already: boolean;
 };
 
 type AuthCtx = {
@@ -56,7 +59,24 @@ export const listarRevendaDistribuidoras = createServerFn({ method: "GET" })
 
 const consultaRepasseSchema = z.object({
   empresaId: z.string().min(1),
+  destinoId: z.string().min(1).optional(),
+  query: z.string().max(200).default(""),
+  onlyAvailable: z.boolean().default(false),
+  brandFilter: z.string().max(200).nullish().default(null),
 });
+
+/** Marcas disponíveis na distribuidora de origem (mesmo mecanismo do CRM). */
+export const listarRepasseMarcas = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((dados: unknown) => z.object({ empresaId: z.string().min(1) }).parse(dados))
+  .handler(async ({ data, context }): Promise<string[]> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: facets, error } = await supabaseAdmin.rpc("company_catalog_facets", { _company: data.empresaId });
+    if (error) throw new Error(error.message);
+    const facetData = facets as { brands?: string[] } | null;
+    return (facetData?.brands ?? []).sort((a, b) => a.localeCompare(b));
+  });
 
 /** Produtos de uma distribuidora, para repassar (copiar) para a distribuidora em foco. */
 export const listarRepasseProdutos = createServerFn({ method: "POST" })
@@ -65,14 +85,38 @@ export const listarRepasseProdutos = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<RepasseProduto[]> => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: linhas, error } = await supabaseAdmin
-      .from("products")
-      .select("id, name, sku, brand, price, stock, image_url, company_id")
+    // Mesma busca do dashboard do CRM: AND entre palavras, OR entre campos.
+    let req = supabaseAdmin
+      .from("visible_products")
+      .select("id, name, sku, brand, category, price, stock, image_url, company_id")
       .eq("company_id", data.empresaId)
-      .order("name", { ascending: true })
-      .limit(60);
+      .eq("hidden", false);
+    if (data.onlyAvailable) req = req.gt("stock", 0);
+    if (data.brandFilter && data.brandFilter !== "__all") req = req.eq("brand", data.brandFilter);
+    for (const tok of data.query.trim().split(/\s+/).filter(Boolean)) {
+      const safe = tok.replace(/[,()%]/g, " ");
+      req = req.or(
+        `name.ilike.%${safe}%,sku.ilike.%${safe}%,brand.ilike.%${safe}%,category.ilike.%${safe}%,description.ilike.%${safe}%`,
+      );
+    }
+    const { data: linhas, error } = await req.order("name").limit(500);
     if (error) throw new Error(error.message);
-    return (linhas ?? []) as RepasseProduto[];
+
+    const validos = (linhas ?? []).filter(
+      (r): r is typeof r & { id: string; name: string; sku: string; price: number } =>
+        r.id !== null && r.name !== null && r.sku !== null && r.price !== null,
+    );
+    const ids = validos.map((r) => r.id);
+    let ligados = new Set<string>();
+    if (ids.length && data.destinoId) {
+      const { data: meus } = await supabaseAdmin
+        .from("products")
+        .select("source_product_id")
+        .eq("company_id", data.destinoId)
+        .in("source_product_id", ids);
+      ligados = new Set((meus ?? []).map((m) => m.source_product_id as string));
+    }
+    return validos.map((r) => ({ ...r, already: ligados.has(r.id) })) as RepasseProduto[];
   });
 
 const produtoSchema = z.object({

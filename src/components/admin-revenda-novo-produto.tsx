@@ -2,15 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Check, FileSpreadsheet, Loader2, Package, Upload } from "lucide-react";
+import { Check, FileSpreadsheet, Link2, Loader2, Package, PackagePlus, Search, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import {
   criarRevendaProduto,
   importarRevendaProdutos,
+  listarRepasseMarcas,
   listarRepasseProdutos,
   listarRevendaDistribuidoras,
   repassarRevendaProdutos,
@@ -380,21 +383,28 @@ type ItemRepasse = {
   name: string;
   sku: string | null;
   brand: string | null;
+  category: string | null;
   price: number | null;
   stock: number | null;
   image_url: string | null;
+  already: boolean;
 };
 
 function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
   const listarDistribuidoras = useServerFn(listarRevendaDistribuidoras);
+  const listarMarcas = useServerFn(listarRepasseMarcas);
   const listarProdutos = useServerFn(listarRepasseProdutos);
   const repassar = useServerFn(repassarRevendaProdutos);
 
   const [distribuidoras, setDistribuidoras] = useState<{ id: string; name: string }[]>([]);
+  const [marcas, setMarcas] = useState<string[]>([]);
+  const [filtroMarca, setFiltroMarca] = useState("__all");
   const [origemId, setOrigemId] = useState("");
+  const [termo, setTermo] = useState("");
+  const [apenasComEstoque, setApenasComEstoque] = useState(false);
   const [produtos, setProdutos] = useState<ItemRepasse[]>([]);
   const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
-  const [margem, setMargem] = useState("0");
+  const [margem, setMargem] = useState("30");
   const [busy, setBusy] = useState(false);
   const [carregando, setCarregando] = useState(false);
 
@@ -408,13 +418,33 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const trocaOrigem = (id: string) => {
+    setOrigemId(id);
+    setProdutos([]);
+    setSelecionados(new Set());
+    setMarcas([]);
+    setFiltroMarca("__all");
+    if (!id) return;
+    listarMarcas({ data: { empresaId: id } })
+      .then(setMarcas)
+      .catch((err: Error) => toast.error(err.message));
+  };
+
   const buscar = async () => {
-    if (!origemId) return toast.error("Escolha a distribuidora de origem.");
+    if (!origemId) return toast.error("Escolha a empresa fornecedora.");
     setCarregando(true);
+    setSelecionados(new Set());
     try {
-      const lista = await listarProdutos({ data: { empresaId: origemId } });
+      const lista = await listarProdutos({
+        data: {
+          empresaId: origemId,
+          destinoId: empresaId ?? undefined,
+          query: termo,
+          onlyAvailable: apenasComEstoque,
+          brandFilter: filtroMarca !== "__all" ? filtroMarca : null,
+        },
+      });
       setProdutos(lista);
-      setSelecionados(new Set());
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao buscar os produtos.");
     } finally {
@@ -432,10 +462,12 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
 
   const margemNum = Number(margem.replace(",", "."));
   const margemValida = Number.isFinite(margemNum) && margemNum >= 0 && margemNum <= 95;
+  const precoVenda = (custo: number) => (margemValida ? custo / (1 - margemNum / 100) : custo);
+  const selecionaveis = useMemo(() => produtos.filter((p) => !p.already), [produtos]);
 
   const importar = async () => {
     if (!empresaId) return toast.error("Nenhuma distribuidora em foco.");
-    if (!origemId) return toast.error("Escolha a distribuidora de origem.");
+    if (!origemId) return toast.error("Escolha a empresa fornecedora.");
     if (!selecionados.size) return toast.error("Selecione ao menos um produto.");
     setBusy(true);
     try {
@@ -447,9 +479,9 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
           margemPercent: margemValida ? margemNum : 0,
         },
       });
-      toast.success(`${r.criados} produto(s) repassado(s).`);
+      toast.success(`${r.criados} produto(s) adicionados à distribuidora.`);
+      setProdutos((prev) => prev.map((p) => (selecionados.has(p.id) ? { ...p, already: true } : p)));
       setSelecionados(new Set());
-      await buscar();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Erro ao repassar os produtos.");
     } finally {
@@ -459,89 +491,144 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border bg-card p-5 shadow-sm">
-        <p className="text-sm text-muted-foreground">
-          Repasse = importar produtos de outra distribuidora do Uvendedor. Eles ficam ligados ao original: imagem e preço
-          se atualizam sozinhos.
-        </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_150px_auto]">
-          <div>
-            <Label>Distribuidora de origem</Label>
-            <select
-              aria-label="Distribuidora de origem"
-              value={origemId}
-              onChange={(e) => setOrigemId(e.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              <option value="">Escolha a distribuidora…</option>
-              {distribuidoras
-                .filter((d) => d.id !== empresaId)
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-            </select>
+      <p className="text-sm text-muted-foreground">
+        Importe produtos de outra empresa com imagem e preço. Eles ficam ligados ao original: preço, estoque e imagem se
+        atualizam sozinhos.
+      </p>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void buscar();
+        }}
+        className="grid gap-3 rounded-xl border border-border bg-card p-4 md:grid-cols-[220px_1fr_190px_auto]"
+      >
+        <select
+          aria-label="Empresa fornecedora"
+          value={origemId}
+          onChange={(e) => trocaOrigem(e.target.value)}
+          className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+        >
+          <option value="">Escolha a empresa…</option>
+          {distribuidoras
+            .filter((d) => d.id !== empresaId)
+            .map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+        </select>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={termo}
+              onChange={(e) => setTermo(e.target.value)}
+              placeholder="Nome, SKU, marca, categoria…"
+              className="h-10 pl-9"
+            />
           </div>
-          <div>
-            <Label>Margem (%)</Label>
-            <Input value={margem} onChange={(e) => setMargem(e.target.value)} inputMode="decimal" />
-          </div>
-          <div className="flex items-end">
-            <Button type="button" onClick={buscar} disabled={carregando || !origemId} className="w-full sm:w-auto">
-              {carregando ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              Buscar produtos
-            </Button>
-          </div>
+          <select
+            aria-label="Filtrar por marca"
+            value={filtroMarca}
+            onChange={(e) => setFiltroMarca(e.target.value)}
+            className="h-10 w-36 shrink-0 rounded-md border border-input bg-background px-2 text-sm sm:w-44"
+          >
+            <option value="__all">Todas as marcas</option>
+            {marcas.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
+            ))}
+          </select>
         </div>
-        {!margemValida && <p className="mt-2 text-xs text-destructive">Margem entre 0 e 95%.</p>}
-      </div>
+        <Button type="submit" disabled={carregando || !origemId} className="h-10">
+          {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Buscar"}
+        </Button>
+        <label className="flex items-center gap-2 text-sm md:col-span-4">
+          <Switch checked={apenasComEstoque} onCheckedChange={setApenasComEstoque} /> Apenas com estoque
+        </label>
+      </form>
 
       {produtos.length > 0 && (
-        <div className="rounded-xl border bg-card p-5 shadow-sm">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-sm text-muted-foreground">{produtos.length} produto(s) encontrado(s)</span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setSelecionados(selecionados.size === produtos.length ? new Set() : new Set(produtos.map((p) => p.id)))
-              }
-            >
-              {selecionados.size === produtos.length && produtos.length > 0
-                ? "Limpar seleção"
-                : `Selecionar tudo (${produtos.length})`}
-            </Button>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {produtos.map((p) => (
-              <label
-                key={p.id}
-                className={
-                  "flex gap-3 rounded-xl border bg-background p-3 " +
-                  (selecionados.has(p.id) ? "border-primary" : "border-border") +
-                  " cursor-pointer"
-                }
-              >
-                <Checkbox checked={selecionados.has(p.id)} onCheckedChange={() => alternar(p.id)} aria-label={`Selecionar ${p.name}`} />
-                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md bg-muted">
-                  {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover" />}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-medium">{p.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    SKU {p.sku ?? "-"}{p.brand ? ` · ${p.brand}` : ""} · Estoque {p.stock ?? 0}
-                  </p>
-                  <p className="mt-1 text-xs">{p.price != null ? brl(Number(p.price)) : "-"}</p>
-                </div>
-              </label>
-            ))}
-          </div>
-          <div className="mt-4 flex justify-end">
-            <Button onClick={importar} disabled={busy || !selecionados.size}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Package className="mr-2 h-4 w-4" />}
-              Repassar {selecionados.size} produto(s)
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">
+            {produtos.length} resultado(s)
+            {produtos.length === 500 ? " (máx. 500 — refine a busca)" : ""}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setSelecionados(selecionados.size === selecionaveis.length ? new Set() : new Set(selecionaveis.map((p) => p.id)))
+            }
+          >
+            {selecionados.size === selecionaveis.length && selecionaveis.length > 0
+              ? "Limpar seleção"
+              : `Selecionar tudo (${selecionaveis.length})`}
+          </Button>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {produtos.map((p) => (
+          <label
+            key={p.id}
+            className={
+              `flex gap-3 rounded-xl border bg-card p-3 ${selecionados.has(p.id) ? "border-primary" : "border-border"} ` +
+              `${p.already ? "opacity-60" : "cursor-pointer"}`
+            }
+          >
+            <Checkbox
+              checked={selecionados.has(p.id)}
+              disabled={p.already}
+              onCheckedChange={() => alternar(p.id)}
+              aria-label={`Selecionar ${p.name}`}
+            />
+            <div className="h-16 w-16 shrink-0 overflow-hidden rounded-md bg-muted">
+              {p.image_url && <img src={p.image_url} alt={p.name} loading="lazy" className="h-full w-full object-cover" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="line-clamp-2 text-sm font-medium">{p.name}</p>
+              <p className="text-xs text-muted-foreground">
+                SKU {p.sku ?? "-"}
+                {p.brand ? ` · ${p.brand}` : ""} · Estoque {p.stock ?? 0}
+              </p>
+              <p className="mt-1 text-xs">
+                Custo {p.price != null ? brl(Number(p.price)) : "-"} →{" "}
+                <span className="font-semibold text-primary">
+                  {p.price != null ? brl(precoVenda(Number(p.price))) : "-"}
+                </span>
+              </p>
+              {p.already && (
+                <Badge variant="secondary" className="mt-1 gap-1">
+                  <Link2 className="h-3 w-3" /> Já na sua loja
+                </Badge>
+              )}
+            </div>
+          </label>
+        ))}
+      </div>
+
+      {selecionados.size > 0 && (
+        <div className="sticky bottom-0 z-40 rounded-xl border border-border bg-background/95 p-3 backdrop-blur">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3">
+            <span className="text-sm font-medium">{selecionados.size} selecionado(s)</span>
+            <label className="flex items-center gap-2 text-sm">
+              Margem
+              <Input
+                value={margem}
+                onChange={(e) => setMargem(e.target.value)}
+                inputMode="decimal"
+                className="h-9 w-20"
+                aria-label="Margem em %"
+              />
+              %
+            </label>
+            {!margemValida && <span className="text-xs text-destructive">Margem entre 0 e 95%</span>}
+            <Button className="ml-auto" disabled={busy || !margemValida} onClick={importar}>
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackagePlus className="h-4 w-4" />} Importar para minha
+              empresa
             </Button>
           </div>
         </div>

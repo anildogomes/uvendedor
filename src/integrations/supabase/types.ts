@@ -1346,6 +1346,52 @@ export type Database = {
           },
         ]
       }
+      loja_redefinicoes_senha: {
+        Row: {
+          atualizado_em: string
+          cnpj: string | null
+          criado_em: string
+          distribuidor_id: string
+          email: string | null
+          id: string
+          identificador: string
+          nome: string | null
+          slug: string | null
+          status: string
+          telefone: string | null
+          usuario_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          cnpj?: string | null
+          criado_em?: string
+          distribuidor_id: string
+          email?: string | null
+          id?: string
+          identificador: string
+          nome?: string | null
+          slug?: string | null
+          status?: string
+          telefone?: string | null
+          usuario_id?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          cnpj?: string | null
+          criado_em?: string
+          distribuidor_id?: string
+          email?: string | null
+          id?: string
+          identificador?: string
+          nome?: string | null
+          slug?: string | null
+          status?: string
+          telefone?: string | null
+          usuario_id?: string | null
+        }
+        Relationships: []
+      }
       member_permissions: {
         Row: {
           allowed: boolean
@@ -1579,8 +1625,8 @@ export type Database = {
           company_id: string
           created_at: string
           id: string
-          max_term_days: number
           max_interval_days: number
+          max_term_days: number
           min_installment_value: number
           single_payment_max_days: number
           updated_at: string
@@ -1590,8 +1636,8 @@ export type Database = {
           company_id: string
           created_at?: string
           id?: string
-          max_term_days?: number
           max_interval_days?: number
+          max_term_days?: number
           min_installment_value?: number
           single_payment_max_days?: number
           updated_at?: string
@@ -1600,8 +1646,8 @@ export type Database = {
           company_id?: string
           created_at?: string
           id?: string
-          max_term_days?: number
           max_interval_days?: number
+          max_term_days?: number
           min_installment_value?: number
           single_payment_max_days?: number
           updated_at?: string
@@ -3848,6 +3894,33 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: Json }
+      admin_company_overview: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          access_blocked: boolean
+          active_users_count: number
+          browser_egress_bytes_30d: number
+          company_id: string
+          created_at: string
+          database_bytes_estimated: number
+          image_views_30d: number
+          last_collected_at: string
+          last_usage_date: string
+          lojistas_count: number
+          name: string
+          plan: string
+          products_total: number
+          products_with_image: number
+          products_without_thumbnail: number
+          server_egress_bytes_30d: number
+          slug: string
+          snapshots_bytes: number
+          storage_bytes: number
+          storage_files: number
+          traffic_days: number
+          users_count: number
+        }[]
+      }
       assign_product_categories: {
         Args: { _categories: string[]; _company: string; _products: string[] }
         Returns: Json
@@ -3880,6 +3953,22 @@ export type Database = {
       b2b_can_view_protected_price: {
         Args: { p_company_id: string }
         Returns: boolean
+      }
+      b2b_cart_get: {
+        Args: { p_company_id: string }
+        Returns: {
+          cart_id: string
+          hidden: boolean
+          image_thumbnail_url: string
+          image_url: string
+          line_total: number
+          name: string
+          product_id: string
+          quantity: number
+          sku: string
+          stock: number
+          unit_price: number
+        }[]
       }
       b2b_company_accepts_access_requests: {
         Args: { p_company_id: string }
@@ -4092,6 +4181,16 @@ export type Database = {
           entity_id: string
           user_id: string
           user_name: string
+        }[]
+      }
+      company_products_overview: {
+        Args: { _company: string }
+        Returns: {
+          available: number
+          total: number
+          total_stock: number
+          with_image: number
+          with_thumbnail: number
         }[]
       }
       company_search_brands: {
@@ -4591,6 +4690,7 @@ export type Database = {
           id: string
           image_thumbnail_url: string
           image_url: string
+          internal_code: string
           name: string
           price: number
           sku: string
@@ -4608,6 +4708,7 @@ export type Database = {
           id: string
           image_thumbnail_url: string
           image_url: string
+          internal_code: string
           name: string
           price: number
           sku: string

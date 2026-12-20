@@ -707,7 +707,12 @@ function AdminPage() {
 
             <div className="mt-6">
               {revendaView === "buscar" ? (
-                <AdminRevendaBusca key={revendaEmpresa?.id ?? "todas"} />
+                <AdminRevendaBusca
+                  key={revendaEmpresa?.id ?? "todas"}
+                  empresaId={revendaEmpresa?.id ?? null}
+                  empresaNome={revendaEmpresa?.name ?? null}
+                  onAbrirNoCrm={() => openCrm(revendaPaths.buscar)}
+                />
               ) : (
                 <div className="rounded-xl border bg-card p-6 shadow-sm">
                   <h3 className="text-lg font-semibold">{REVENDA_TITULOS[revendaView]}</h3>

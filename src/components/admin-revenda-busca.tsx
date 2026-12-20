@@ -23,8 +23,6 @@ export interface AdminRevendaBuscaProps {
   empresaId: string | null;
   /** Nome da distribuidora em foco (usado nos avisos e ações). */
   empresaNome?: string | null;
-  /** Abre a tela equivalente no CRM real da distribuidora. */
-  onAbrirNoCrm?: () => void;
 }
 
 function formatarPreco(valor: number | null) {
@@ -35,7 +33,6 @@ function formatarPreco(valor: number | null) {
 export default function AdminRevendaBusca({
   empresaId,
   empresaNome,
-  onAbrirNoCrm,
 }: AdminRevendaBuscaProps) {
   const buscar = useServerFn(buscarRevendaDashboard);
 
@@ -216,19 +213,6 @@ export default function AdminRevendaBusca({
                     onCategoriesChange={setCategorias}
                   />
                 </div>
-                {onAbrirNoCrm && (
-                  <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={onAbrirNoCrm}
-                      className="h-8 rounded-full px-3 text-[12px] font-semibold"
-                    >
-                      <Store className="h-3.5 w-3.5" aria-hidden="true" />
-                      Abrir no CRM do distribuidor
-                    </Button>
-                  </div>
-                )}
               </div>
 
               {erro && (

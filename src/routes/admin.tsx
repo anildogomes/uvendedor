@@ -271,7 +271,7 @@ function AdminPage() {
       })),
     [adminCompanies, companies],
   );
-  const [revendaCompanyId, setRevendaCompanyId] = useState<string | null>(null);
+  const [revendaCompanyId] = useState<string | null>(null);
   const revendaEmpresa = useMemo(
     () => revendaEmpresas.find((empresa) => empresa.id === revendaCompanyId) ?? revendaEmpresas[0] ?? null,
     [revendaEmpresas, revendaCompanyId],
@@ -679,39 +679,12 @@ function AdminPage() {
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
         {section === "revenda" ? (
           <div>
-            <h2 className="text-2xl font-bold tracking-tight">Revenda</h2>
-            <p className="text-sm text-muted-foreground">
-              Cópia das telas do CRM das distribuidoras, com o mesmo mecanismo e acessos.
-            </p>
-
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              <label className="text-sm text-muted-foreground" htmlFor="revenda-distribuidora">
-                Distribuidora
-              </label>
-              <select
-                id="revenda-distribuidora"
-                value={revendaEmpresa?.id ?? ""}
-                onChange={(evento) => setRevendaCompanyId(evento.target.value)}
-                className="h-9 rounded-full border border-border bg-card px-4 text-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {revendaEmpresas.length === 0 ? (
-                  <option value="">Nenhuma distribuidora</option>
-                ) : null}
-                {revendaEmpresas.map((empresa) => (
-                  <option key={empresa.id} value={empresa.id}>
-                    {empresa.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="mt-6">
+            <div className="mt-4">
               {revendaView === "buscar" ? (
                 <AdminRevendaBusca
                   key={revendaEmpresa?.id ?? "todas"}
                   empresaId={revendaEmpresa?.id ?? null}
                   empresaNome={revendaEmpresa?.name ?? null}
-                  onAbrirNoCrm={() => openCrm(revendaPaths.buscar)}
                 />
               ) : (
                 <div className="rounded-xl border bg-card p-6 shadow-sm">

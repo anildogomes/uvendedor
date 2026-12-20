@@ -22,22 +22,40 @@ export type RevendaResultado = {
   empresa: string;
 };
 
+/** Produto exibido na cópia do CRM-Dashboard da aba Revenda. */
+export type RevendaProduto = {
+  id: string;
+  name: string;
+  sku: string | null;
+  brand: string | null;
+  category: string | null;
+  price: number | null;
+  stock: number | null;
+  image_url: string | null;
+  description: string | null;
+};
+
+/** Dados de apoio do CRM-Dashboard (marcas, categorias e vínculos). */
+export type RevendaDashboardApoio = {
+  marcas: string[];
+  categorias: Array<{ id: string; name: string; parent_id: string | null }>;
+  vinculos: Array<{ product_id: string; category_id: string }>;
+};
+
+export type RevendaDashboardDados = RevendaDashboardApoio & {
+  produtos: RevendaProduto[];
+  temMais: boolean;
+};
+
 type AuthCtx = {
   userId: string;
+  supabase: { rpc: (fn: "has_role", args: { _user_id: string; _role: "admin" }) => PromiseLike<{ data: unknown }> };
 };
 
 async function assertAdmin(context: unknown) {
   const ctx = context as AuthCtx;
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data, error } = await supabaseAdmin
-    .from("profiles")
-    .select("role")
-    .eq("id", ctx.userId)
-    .maybeSingle();
-
-  if (error) throw new Error("Falha ao validar o perfil do administrador.");
-  const role = (data as { role?: string } | null)?.role;
-  if (role !== "admin") {
+  const { data } = await ctx.supabase.rpc("has_role", { _user_id: ctx.userId, _role: "admin" });
+  if (!data) {
     throw new Error("Apenas o administrador do sistema pode usar a busca da revenda.");
   }
 }
@@ -132,7 +150,7 @@ export const buscarRevenda = createServerFn({ method: "POST" })
 
     for (const produto of produtos) {
       if (filtroEmpresa && produto.company_id !== filtroEmpresa) continue;
-      const empresa = produto.company_id ? nomeEmpresa.get(proto.company_id) ?? "-" : "-";
+      const empresa = produto.company_id ? nomeEmpresa.get(produto.company_id) ?? "-" : "-";
       resultados.push({
         tipo: "produto",
         id: produto.id,
@@ -155,4 +173,133 @@ export const buscarRevenda = createServerFn({ method: "POST" })
     }
 
     return resultados;
+  });
+
+const dashboardSchema = z.object({
+  empresaId: z.string().min(1),
+  termo: z.string().default(""),
+  marcas: z.array(z.string()).default([]),
+  categorias: z.array(z.string()).default([]),
+  estoque: z.enum(["available", "all"]).default("available"),
+  ordenacao: z.string().default("sku_asc"),
+  offset: z.number().int().min(0).default(0),
+  limite: z.number().int().min(1).max(60).default(24),
+});
+
+const LIMITE_PADRAO = 24;
+
+/**
+ * Cópia do CRM-Dashboard do distribuidor para a aba Revenda do gerenciador:
+ * devolve os produtos da distribuidora em foco (com os mesmos filtros de
+ * marcas, categorias, estoque e ordenação) e os dados de apoio dos filtros.
+ */
+export const buscarRevendaDashboard = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((dados: unknown) => dashboardSchema.parse(dados))
+  .handler(async ({ data, context }): Promise<RevendaDashboardDados> => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const empresaId = data.empresaId;
+    const termo = data.termo.trim();
+    const limite = data.limite || LIMITE_PADRAO;
+
+    const [marcasRes, categoriasRes, vinculosRes] = await Promise.all([
+      supabaseAdmin
+        .from("products")
+        .select("brand")
+        .eq("company_id", empresaId)
+        .not("brand", "is", null),
+      supabaseAdmin
+        .from("product_categories")
+        .select("id, name, parent_id")
+        .eq("company_id", empresaId)
+        .order("name", { ascending: true }),
+      supabaseAdmin
+        .from("product_category_assignments")
+        .select("product_id, category_id")
+        .eq("company_id", empresaId),
+    ]);
+
+    const marcas = Array.from(
+      new Set(
+        (marcasRes.data ?? [])
+          .map((linha) => (linha as { brand?: string | null }).brand)
+          .filter((valor): valor is string => typeof valor === "string" && !!valor.trim()),
+      ),
+    ).sort((a, b) => a.localeCompare(b));
+
+    const categorias = (categoriasRes.data ?? []) as Array<{
+      id: string;
+      name: string;
+      parent_id: string | null;
+    }>;
+    const vinculos = (vinculosRes.data ?? []) as Array<{
+      product_id: string;
+      category_id: string;
+    }>;
+
+    let req = (supabaseAdmin as any)
+      .from("crm_categorized_products")
+      .select("id, name, sku, brand, category, price, stock, image_url, description")
+      .eq("company_id", empresaId)
+      .eq("hidden", false);
+
+    if (termo) {
+      const tokens = termo.split(/\s+/).filter(Boolean);
+      for (const token of tokens) {
+        const seguro = token.replace(/[,()]/g, " ");
+        req = req.or(
+          `name.ilike.%${seguro}%,sku.ilike.%${seguro}%,brand.ilike.%${seguro}%,category.ilike.%${seguro}%,description.ilike.%${seguro}%`,
+        );
+      }
+    }
+
+    if (data.marcas.length > 0) {
+      req = req.in("brand", data.marcas);
+    }
+
+    if (data.categorias.length > 0) {
+      // Categorias filhas também entram no filtro (mesma regra do CRM).
+      const ids = new Set(data.categorias);
+      let mudou = true;
+      while (mudou) {
+        mudou = false;
+        for (const categoria of categorias) {
+          if (categoria.parent_id && ids.has(categoria.parent_id) && !ids.has(categoria.id)) {
+            ids.add(categoria.id);
+            mudou = true;
+          }
+        }
+      }
+      const produtoIds = vinculos
+        .filter((vinculo) => ids.has(vinculo.category_id))
+        .map((vinculo) => vinculo.product_id);
+      req = req.in("id", produtoIds.length > 0 ? produtoIds : ["__sem__"]);
+    }
+
+    if (data.estoque === "available") {
+      req = req.gt("stock", 0);
+    }
+
+    const ordenacao = data.ordenacao || "sku_asc";
+    const colunaOrdenacao = ordenacao.split("_")[0];
+    const colunaPermitida = ["sku", "name", "brand", "price"].includes(colunaOrdenacao)
+      ? colunaOrdenacao
+      : "sku";
+    const crescente = !ordenacao.endsWith("_desc");
+    req = req.order(colunaPermitida as never, { ascending: crescente } as never);
+
+    const { data: linhas, error } = await req.range(data.offset, data.offset + limite - 1);
+    if (error) throw new Error(error.message);
+
+    const produtos = (linhas ?? []) as RevendaProduto[];
+
+    return {
+      produtos,
+      temMais: produtos.length === limite,
+      marcas,
+      categorias,
+      vinculos,
+    };
   });

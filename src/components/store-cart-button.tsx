@@ -9,8 +9,6 @@ type StoreCartButtonProps = {
   cart: StoreCartApi;
   slug: string;
   accent?: string;
-  /** Rótulo visível (padrão: "Carrinho"). */
-  label?: string;
 };
 
 /**
@@ -30,7 +28,7 @@ function formatBRL(value: number): string {
  * valor da distribuidora (preço base do produto no carrinho da distribuidora),
  * sem qualquer margem aplicada pela loja.
  */
-export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: StoreCartButtonProps) {
+export function StoreCartButton({ cart, slug, accent }: StoreCartButtonProps) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -42,7 +40,6 @@ export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: Stor
           aria-label={`Abrir carrinho (${cart.count} ${cart.count === 1 ? "item" : "itens"})`}
         >
           <ShoppingCart className="h-4 w-4" />
-          <span className="hidden sm:inline">{label}</span>
           {cart.count > 0 && (
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1.5 text-xs font-semibold text-foreground">
               {cart.count > 99 ? "99+" : cart.count}

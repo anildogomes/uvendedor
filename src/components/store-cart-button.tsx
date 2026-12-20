@@ -14,9 +14,21 @@ type StoreCartButtonProps = {
 };
 
 /**
+ * Formata o valor no padrão brasileiro.
+ * O valor exibido aqui é o do CARRINHO da distribuidora (sem margem da loja).
+ */
+function formatBRL(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
+/**
  * ETAPA 5 — Ícone de carrinho com contador de itens.
  * O contador é a soma das quantidades do carrinho do usuário autenticado na
  * distribuidora acessada (cada distribuidora tem o seu próprio carrinho).
+ *
+ * Ao lado do ícone, no computador, aparece o VALOR do carrinho — sempre o
+ * valor da distribuidora (preço base do produto no carrinho da distribuidora),
+ * sem qualquer margem aplicada pela loja.
  */
 export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: StoreCartButtonProps) {
   const [open, setOpen] = useState(false);
@@ -36,6 +48,10 @@ export function StoreCartButton({ cart, slug, accent, label = "Carrinho" }: Stor
               {cart.count > 99 ? "99+" : cart.count}
             </span>
           )}
+          {/* Valor do carrinho (preço da distribuidora). */}
+          <span className="hidden tabular-nums sm:inline" data-testid="store-cart-total">
+            {cart.hasUnpriced ? "Sob consulta" : formatBRL(cart.total)}
+          </span>
         </button>
       </SheetTrigger>
       <SheetContent className="flex w-full flex-col gap-4 sm:w-[min(26rem,100vw)] sm:max-w-[26rem]">

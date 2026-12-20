@@ -367,7 +367,9 @@ function AdminPage() {
             <span className="truncate text-base font-semibold">uVendedor</span>
           </Link>
 
-          <div className="flex flex-1 justify-center">
+          <div className="flex flex-1" />
+
+          <div className="flex shrink-0 items-center gap-3">
             <div
               role="tablist"
               aria-label="Escolha do módulo"
@@ -402,6 +404,25 @@ function AdminPage() {
                 Revenda
               </button>
             </div>
+
+            {section === "revenda" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 shrink-0 gap-2 rounded-full px-4 font-medium shadow-sm"
+                onClick={() => {
+                  const target = adminCompanies[0] ?? companies[0];
+                  if (!target) {
+                    toast.info("Nenhuma loja disponível para abrir.");
+                    return;
+                  }
+                  window.open(`/store/${target.slug}`, "_blank", "noopener,noreferrer");
+                }}
+              >
+                <Store className="h-4 w-4" />
+                Meu site
+              </Button>
+            )}
           </div>
 
           <DropdownMenu>

@@ -408,7 +408,7 @@ function AdminPage() {
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" className="h-auto shrink-0 gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-accent">
                 <Avatar className="h-9 w-9 shrink-0">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS" />}
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS"} />}
                   <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
                 </Avatar>
                 <div className="hidden min-w-0 lg:block">

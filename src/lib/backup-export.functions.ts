@@ -23,7 +23,10 @@ async function fetchAll(
       .eq("company_id", companyId)
       .order("created_at", { ascending: true })
       .range(from, from + PAGE - 1);
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) {
+      console.error(`[backup-export] Falha na consulta de ${table}:`, error.message);
+      throw new Error("Não foi possível exportar os dados agora. Tente novamente.");
+    }
     const chunk = (data ?? []) as Row[];
     rows.push(...chunk);
     if (chunk.length < PAGE) break;

@@ -46,6 +46,7 @@ function RedefinirSenhaPage() {
     const hash = new URLSearchParams(String(window.location.hash ?? "").replace(/^#/, ""));
     const hashToken = hash.get("token") ?? "";
     const slugParam = params.get("slug") ?? "";
+    const emailParam = params.get("email") ?? "";
     if (slugParam) setSlug(slugParam);
 
     const iniciar = async () => {
@@ -54,7 +55,7 @@ function RedefinirSenhaPage() {
         try {
           const { error } = tokenHash
             ? await supabase.auth.verifyOtp({ type: "recovery", token_hash: tokenHash })
-            : await supabase.auth.verifyOtp({ token: hashToken, type: "recovery" });
+            : await supabase.auth.verifyOtp({ email: emailParam, token: hashToken, type: "recovery" });
           if (error) console.warn("[loja] token de nova senha:", error.message);
         } catch (e) {
           console.warn("[loja] token de nova senha:", e);
@@ -135,7 +136,11 @@ function RedefinirSenhaPage() {
             </p>
             {slug ? (
               <Button asChild className="w-full">
-                <Link to="/store/$slug" params={{ slug }}>
+                <Link
+                  to="/store/$slug"
+                  params={{ slug }}
+                  search={{ q: "", brand: "__all", stock: "available" }}
+                >
                   Voltar para a loja
                 </Link>
               </Button>

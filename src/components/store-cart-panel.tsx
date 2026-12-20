@@ -235,7 +235,7 @@ export function StoreCartPanel({
               <li key={item.product_id} className="flex gap-3 rounded-lg border p-2">
                 {item.image_thumbnail_url || item.image_url ? (
                   <img
-                    src={item.image_thumbnail_url || item.image_url}
+                    src={(item.image_thumbnail_url || item.image_url) ?? undefined}
                     width={400}
                     height={400}
                     loading="lazy"

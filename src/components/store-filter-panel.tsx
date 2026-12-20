@@ -9,6 +9,7 @@ import {
   filterTriggerClass,
 } from "@/components/filter-panel-primitives";
 import { cn } from "@/lib/utils";
+import { storeCategoryChildLabel } from "@/lib/store-category-label";
 
 export type StoreFacetMode = "brand" | "category";
 
@@ -99,8 +100,7 @@ export function StoreFilterPanel({
     return { roots: rootList, childrenByParent: children };
   }, [options]);
 
-  const childLabel = (option: StoreFacetOption) =>
-    option.label.replace(/^.*?\s*\/\s*/, "");
+  const childLabel = (option: StoreFacetOption) => storeCategoryChildLabel(option.label);
 
   // Nome da categoria pai não seleciona quando há subcategorias: apenas abre/fecha.
   const handleRootClick = (root: StoreFacetOption, hasChildren: boolean) => {

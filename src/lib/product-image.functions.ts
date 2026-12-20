@@ -53,7 +53,7 @@ async function requireCompanyAccess(
 const uploadSchema = z.object({
   productId: z.string().uuid(),
   filename: z.string().min(1).max(120),
-  contentType: z.string().min(1),
+  contentType: z.enum(["image/jpeg", "image/png", "image/webp"]),
   dataBase64: z.string().min(1),
   thumbnailDataBase64: z.string().min(1).optional(),
   thumbnailContentType: z.literal("image/webp").optional(),
@@ -89,6 +89,13 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     if (!product) throw new Error("Produto não encontrado.");
     await requireCompanyAccess(context as unknown as AuthCtx, product.company_id, false, "add_product_images");
 
+    // Valida o tipo e o tamanho real dos bytes antes de criar/escrever arquivos.
+    const { decodeProductImageBase64 } = await import("@/lib/product-image-validation.server");
+    const originalBuffer = decodeProductImageBase64(data.dataBase64, data.contentType);
+    const thumbnailBuffer = data.thumbnailDataBase64
+      ? decodeProductImageBase64(data.thumbnailDataBase64, "image/webp")
+      : null;
+
     const { data: bucket, error: bucketErr } = await supabaseAdmin.storage.getBucket(BUCKET);
     if (bucketErr) throw new Error(bucketErr.message);
     if (!bucket) {
@@ -104,7 +111,6 @@ export const uploadProductImage = createServerFn({ method: "POST" })
 
     const version = `${Date.now()}-${crypto.randomUUID()}`;
     const originalPath = `${product.company_id}/${product.id}/${version}/original.${safeImageExtension(data.filename, data.contentType)}`;
-    const originalBuffer = Buffer.from(data.dataBase64, "base64");
 
     const { error: originalUploadError } = await supabaseAdmin.storage
       .from(BUCKET)
@@ -120,9 +126,8 @@ export const uploadProductImage = createServerFn({ method: "POST" })
     if (!originalUrl) throw new Error("Não foi possível obter a URL pública da imagem original.");
 
     let thumbnailUrl: string | null = null;
-    if (data.thumbnailDataBase64 && data.thumbnailContentType) {
+    if (data.thumbnailDataBase64 && data.thumbnailContentType && thumbnailBuffer) {
       const thumbnailPath = `${product.company_id}/${product.id}/${version}/thumbnail.webp`;
-      const thumbnailBuffer = Buffer.from(data.thumbnailDataBase64, "base64");
       const { error: thumbnailUploadError } = await supabaseAdmin.storage
         .from(BUCKET)
         .upload(thumbnailPath, thumbnailBuffer, {

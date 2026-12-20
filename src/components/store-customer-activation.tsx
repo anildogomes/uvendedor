@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { completeStoreActivation } from "@/lib/store-customer-activation.functions";
+import {
+  completeStoreActivation,
+  sendStoreActivationCode,
+} from "@/lib/store-customer-activation.functions";
 
 /**
  * TELA DE ATIVAÇÃO DE CONTA (cliente JÁ cadastrado na distribuidora).
@@ -54,12 +57,16 @@ export function StoreCustomerActivation({
   onBack,
 }: StoreCustomerActivationProps) {
   const completarAtivacao = useServerFn(completeStoreActivation);
+  const enviarCodigo = useServerFn(sendStoreActivationCode);
 
   const [nomeForm, setNomeForm] = useState(nome ?? "");
   const [emailForm, setEmailForm] = useState((email ?? "").trim().toLowerCase());
   const [telefoneForm, setTelefoneForm] = useState(telefone ?? "");
   const [senha, setSenha] = useState("");
   const [confirmaSenha, setConfirmaSenha] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [codigoEnviado, setCodigoEnviado] = useState(false);
+  const [sendingCode, setSendingCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [mensagem, setMensagem] = useState<{ tipo: "erro" | "ok"; texto: string } | null>(null);
   /** Conta já ativada nesta tela: impede criar uma segunda conta/senha. */
@@ -71,7 +78,38 @@ export function StoreCustomerActivation({
       whatsapp ? `pelo WhatsApp ${whatsapp} informado` : "pelo WhatsApp informado"
     }.`;
 
-  /** Valida a senha e envia: atualiza os dados, cria a senha e o acesso. */
+  const handleEnviarCodigo = async () => {
+    const emailLimpo = emailForm.trim().toLowerCase();
+    if (!emailLimpo || !emailLimpo.includes("@")) {
+      setMensagem({ tipo: "erro", texto: "Informe um e-mail válido para receber o código." });
+      return;
+    }
+    setSendingCode(true);
+    setMensagem(null);
+    try {
+      const resultado = await enviarCodigo({
+        data: { companyId, cnpj, email: emailLimpo },
+      });
+      if (!resultado.ok) {
+        setMensagem({ tipo: "erro", texto: resultado.mensagem });
+        return;
+      }
+      setCodigoEnviado(true);
+      setMensagem({
+        tipo: "ok",
+        texto: `Enviamos um código para ${emailLimpo}. Confira sua caixa de entrada e o spam.`,
+      });
+    } catch {
+      setMensagem({
+        tipo: "erro",
+        texto: "Não foi possível enviar o código agora. Tente novamente em instantes.",
+      });
+    } finally {
+      setSendingCode(false);
+    }
+  };
+
+  /** Valida a posse do e-mail, a senha e conclui a ativação. */
   const handleCriarSenha = async (event: FormEvent) => {
     event.preventDefault();
     if (concluido) return;
@@ -90,6 +128,10 @@ export function StoreCustomerActivation({
       setMensagem({ tipo: "erro", texto: "A confirmação não é igual à senha informada." });
       return;
     }
+    if (!codigoEnviado || !/^\d{6,8}$/.test(codigo.trim())) {
+      setMensagem({ tipo: "erro", texto: "Solicite e informe o código recebido por e-mail." });
+      return;
+    }
 
     setBusy(true);
     setMensagem(null);
@@ -103,31 +145,13 @@ export function StoreCustomerActivation({
           telefone: telefoneForm.trim(),
           password: senha,
           confirmacaoSenha: confirmaSenha,
+          codigo: codigo.trim(),
         },
       });
       if (!resultado?.ok) {
-        // Falha de validação do próprio formulário (ex.: e-mail inválido) é
-        // mostrada como erro. Qualquer outra falha técnica NÃO vira erro de
-        // senha: o pedido é tratado como recebido/em análise e o cliente vê
-        // o aviso para aguardar a aprovação e o retorno no WhatsApp.
-        const texto = resultado?.mensagem ?? "";
-        const erroDeFormulario =
-          /e-?mail|senha|confirma|caracteres|n[uú]meros|obrigat|n[aã]o encontramos seu cadastro|muitas tentativas/i.test(
-            texto,
-          );
-        if (erroDeFormulario) {
-          setMensagem({ tipo: "erro", texto });
-          return;
-        }
-        setConcluido(true);
         setMensagem({
-          tipo: "ok",
-          texto: mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
-        });
-        await onSuccess({
-          accessToken: null,
-          refreshToken: null,
-          mensagem: mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
+          tipo: "erro",
+          texto: resultado?.mensagem ?? "Não foi possível concluir a ativação agora.",
         });
         return;
       }
@@ -155,8 +179,8 @@ export function StoreCustomerActivation({
     } catch (e) {
       console.error("[store] ativação: criar senha:", e);
       setMensagem({
-        tipo: "ok",
-        texto: mensagemAguardandoAprovacao(telefoneForm.trim() || telefone),
+        tipo: "erro",
+        texto: "Não foi possível concluir a ativação. Seus dados não foram confirmados; tente novamente.",
       });
     } finally {
       setBusy(false);
@@ -197,6 +221,38 @@ export function StoreCustomerActivation({
             value={telefoneForm}
             onChange={(e) => setTelefoneForm(e.target.value)}
           />
+        </div>
+
+        <div className="space-y-2 rounded-lg border border-border bg-background p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <Label htmlFor="store-activation-codigo">Confirmação do e-mail</Label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Enviaremos um código para comprovar que este e-mail é seu.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleEnviarCodigo}
+              disabled={sendingCode || busy || concluido}
+            >
+              {sendingCode ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+              {codigoEnviado ? "Reenviar" : "Enviar código"}
+            </Button>
+          </div>
+          {codigoEnviado ? (
+            <Input
+              id="store-activation-codigo"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="Código de 6 dígitos"
+              maxLength={8}
+              value={codigo}
+              onChange={(event) => setCodigo(event.target.value.replace(/\D/g, ""))}
+            />
+          ) : null}
         </div>
 
         <div className="space-y-1.5">

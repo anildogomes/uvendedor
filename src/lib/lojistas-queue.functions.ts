@@ -1,5 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
+
+type AuthContext = { supabase: SupabaseClient<Database>; userId: string };
+
+async function authorizeStoreManager(context: unknown, companyId: string): Promise<void> {
+  const ctx = context as AuthContext;
+  const { requireStoreManager } = await import("@/lib/store-manager-access.server");
+  await requireStoreManager(ctx.supabase, ctx.userId, companyId);
+}
 
 /**
  * FILA DE PEDIDOS DE ACESSO — LEITURA PELO SERVIDOR (service role).
@@ -48,8 +59,10 @@ function isMissingRelation(error: unknown): boolean {
 }
 
 export const listarPedidosAcessoServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => listSchema.parse(d))
-  .handler(async ({ data }: { data: { companyId: string } }) => {
+  .handler(async ({ data, context }: { data: { companyId: string }; context: unknown }) => {
+    await authorizeStoreManager(context, data.companyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!supabaseAdmin) return { rows: [] as any[], disponivel: false };
 
@@ -192,8 +205,10 @@ const decideSchema = z.object({
 });
 
 export const decidirPedidoAcessoServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => decideSchema.parse(d))
-  .handler(async ({ data }: { data: z.infer<typeof decideSchema> }) => {
+  .handler(async ({ data, context }: { data: z.infer<typeof decideSchema>; context: unknown }) => {
+    await authorizeStoreManager(context, data.companyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!supabaseAdmin) return { ok: false, mensagem: "Servidor indisponível." };
 
@@ -317,8 +332,10 @@ const deleteSchema = z.object({
 });
 
 export const excluirPedidoAcessoServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => deleteSchema.parse(d))
-  .handler(async ({ data }: { data: z.infer<typeof deleteSchema> }) => {
+  .handler(async ({ data, context }: { data: z.infer<typeof deleteSchema>; context: unknown }) => {
+    await authorizeStoreManager(context, data.companyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!supabaseAdmin) return { ok: false, mensagem: "Servidor indisponível." };
 

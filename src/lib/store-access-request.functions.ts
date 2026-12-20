@@ -59,11 +59,6 @@ const requestSchema = z.object({
   nomeContato: z.string().trim().max(200).optional(),
   /** Telefone / WhatsApp. */
   telefone: z.string().trim().max(40).optional(),
-  /**
-   * Token da sessão já ativa no navegador (aba "Já sou cliente").
-   * Quando presente, prova a posse do e-mail e permite gravar o pedido.
-   */
-  sessionToken: z.string().trim().max(4000).optional(),
 });
 
 const onlyDigits = (value: string) => value.replace(/\D/g, "");
@@ -81,47 +76,6 @@ function isMissingRelation(error: unknown): boolean {
     message.includes("não existe") ||
     message.includes("schema cache")
   );
-}
-
-/** Procura o id de um usuário do Auth pelo e-mail (service role). */
-async function findAuthUserIdByEmail(
-  supabaseAdmin: any,
-  email: string,
-): Promise<string | null> {
-  for (let page = 1; page <= 5; page += 1) {
-    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) break;
-    const users = (data?.users ?? []) as Array<{ id: string; email?: string }>;
-    const found = users.find((user) => (user.email ?? "").toLowerCase() === email);
-    if (found) return found.id;
-    if (users.length < 200) break;
-  }
-  return null;
-}
-
-/**
- * Procura o id do usuário pelo e-mail na tabela `profiles` (o perfil é
- * criado junto com a conta no Auth). É a RESERVA para quando o
- * `listUsers` do Auth não devolve a conta (conta antiga, listagem
- * limitada, etc.): sem ela o pedido ficava sem `usuario_id` e o lojista
- * sumia da aba "Lojistas" do CRM.
- */
-async function findProfileIdByEmail(
-  supabaseAdmin: any,
-  email: string,
-): Promise<string | null> {
-  try {
-    const { data, error } = await (supabaseAdmin as any)
-      .from("profiles")
-      .select("id,email")
-      .ilike("email", email)
-      .limit(1);
-    if (error) return null;
-    const lista = Array.isArray(data) ? data : [];
-    return lista[0]?.id ? String(lista[0].id) : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -282,11 +236,18 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
     const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email,
       password: data.password,
-      email_confirm: true,
+      email_confirm: false,
       user_metadata: { name: razaoSocial },
     });
     if (created?.user) {
       contaCriada = true;
+      const { error: confirmationError } = await supabaseAdmin.auth.signInWithOtp({
+        email,
+        options: { shouldCreateUser: false },
+      });
+      if (confirmationError) {
+        console.error("[store] confirmação de e-mail:", confirmationError.message);
+      }
       // A conta acabou de ser criada por NÓS: podemos registrar o vínculo
       // com segurança (prova de posse da conta).
       userIdFromCreate = created.user.id;
@@ -314,37 +275,24 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       userId = signInData.session.user.id;
       accessToken = signInData.session.access_token ?? null;
       refreshToken = signInData.session.refresh_token ?? null;
-    } else if (!userId) {
-      // A conta pode já existir com outra senha (ou o login pode ter sido
-      // bloqueado): ainda assim o pedido é registrado, pelo id do usuário.
-      userId = await findAuthUserIdByEmail(supabaseAdmin, email);
-      if (!userId) {
-        // RESERVA: o perfil local conhece o id mesmo quando o Auth não
-        // devolve a conta na listagem. Sem isso o pedido ficava SEM
-        // `usuario_id` e nunca aparecia na aba "Lojistas" do CRM.
-        userId = await findProfileIdByEmail(supabaseAdmin, email);
-      }
     }
 
-    // 2b) Prova de posse pela sessão JÁ ATIVA no navegador (aba "Já sou
-    //     cliente"): o token enviado é validado aqui; se for o dono do
-    //     e-mail, o pedido pode ser gravado mesmo sem a senha.
+    // 2b) A sessão ativa chega pelo Authorization anexado pelo cliente
+    //     oficial, nunca por um token no corpo dos dados.
     let sessaoDoNavegador = false;
-    if (data.sessionToken) {
-      try {
-        const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(
-          data.sessionToken,
-        );
-        if (!userError && userData?.user) {
-          const userEmail = (userData.user.email ?? "").toLowerCase();
-          if (userEmail === email || !email) {
-            userId = userData.user.id;
-            sessaoDoNavegador = true;
-          }
+    try {
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const authorization = getRequest()?.headers?.get("authorization") ?? "";
+      const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
+      if (bearer) {
+        const { data: userData, error: userError } = await supabaseAdmin.auth.getUser(bearer);
+        if (!userError && userData.user?.email?.toLowerCase() === email) {
+          userId = userData.user.id;
+          sessaoDoNavegador = true;
         }
-      } catch (e) {
-        console.error("[store] getUser(sessionToken):", e);
       }
+    } catch (e) {
+      console.error("[store] validação da sessão:", e);
     }
 
     // O pedido é gravado quando provamos a posse da conta: ou a conta
@@ -358,8 +306,7 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
     // `pendente` mesmo assim: a decisão continua sendo MANUAL do
     // distribuidor, e o vínculo é com a conta real do e-mail informado.
     const semProvaDePosse = !accessToken && !contaCriada && !sessaoDoNavegador;
-    const podeRegistrar =
-      Boolean(accessToken) || contaCriada || sessaoDoNavegador || Boolean(userId);
+    const podeRegistrar = Boolean(accessToken) || contaCriada || sessaoDoNavegador;
     if (!accessToken && userIdFromCreate) {
       userId = userIdFromCreate;
     }
@@ -418,50 +365,13 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
         vinculoGravado = true;
       }
     } else {
-      // NÃO foi possível ligar o pedido a um usuário (conta já existente com
-      // outra senha e sem perfil local). O pedido é gravado na fila por
-      // CNPJ (`acessos_loja`) para que o gestor ainda o veja na aba
-      // "Lojistas" — a autorização continua sendo manual.
-      const gravadoPorCnpj = await registrarPedidoPorCnpj(supabaseAdmin, data.companyId, cnpj, {
-        nome: razaoSocial,
-        email,
-        telefone,
-        userId,
-      });
-      if (gravadoPorCnpj) {
-        vinculoGravado = true;
-        motivo = null;
-      }
+      // Sem sessão ou senha válida, nenhum pedido de uma conta existente é
+      // criado/alterado. Isso impede alterar a identidade de outro lojista.
+      motivo = "conta_existente";
     }
 
-    // ORIGEM ÚNICA com a fila legada: se o CNPJ já está APROVADO nesta
-    // distribuidora (espelho criado na aprovação), o novo lojista entra
-    // direto como aprovado — sem passar por nova análise.
-    if (vinculoGravado && userId) {
-      const { data: espelho, error: espelhoError } = await (supabaseAdmin as any)
-        .from("acessos_loja")
-        .select("status")
-        .eq("empresa_id", data.companyId)
-        .eq("cnpj", cnpj)
-        .maybeSingle();
-
-      if (espelhoError && !isMissingRelation(espelhoError)) {
-        console.error("[store] acessos_loja select:", espelhoError.message);
-      } else if (espelho?.status === "aprovado") {
-        await (supabaseAdmin as any)
-          .from("distribuidor_lojistas")
-          .update({ status: "aprovado", updated_at: new Date().toISOString() })
-          .eq("distribuidor_id", data.companyId)
-          .eq("usuario_id", userId);
-
-        await (supabaseAdmin as any)
-          .from("acessos_loja_cnpj_links")
-          .upsert(
-            { empresa_id: data.companyId, cnpj, user_id: userId },
-            { onConflict: "empresa_id,cnpj,user_id", ignoreDuplicates: true },
-          );
-      }
-    }
+    // CNPJ aprovado NÃO é prova de identidade: toda nova conta aguarda
+    // aprovação manual, sem vínculos automáticos por documento.
 
     // ESPELHO NA FILA POR CNPJ: o pedido gravado no vínculo é TAMBÉM
     // registrado em `acessos_loja` (fila por CNPJ), que é a segunda fonte
@@ -512,6 +422,7 @@ export const submitStoreAccessRequestServer = createServerFn({ method: "POST" })
       motivo,
       /** `true` quando o navegador ainda precisa autenticar (aba "Já sou cliente"). */
       precisaEntrar: !accessToken,
+      precisaConfirmarEmail: contaCriada && !accessToken,
       accessToken,
       refreshToken,
     };

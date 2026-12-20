@@ -1,5 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { safeStoreRecoveryOrigin, storeRecoveryPath } from "@/lib/store-recovery";
 
 /**
  * REDEFINIÇÃO DE SENHA DO LOJISTA DA LOJA VIRTUAL PRIVADA.
@@ -92,54 +94,30 @@ export const solicitarRedefinicaoSenhaServer = createServerFn({ method: "POST" }
         }
       }
 
-      const chave = (email || cnpj || data.identificador).toLowerCase();
-      const agora = new Date().toISOString();
-
-      // Evita duplicar pedidos pendentes do mesmo lojista.
-      const { data: existente } = await (supabaseAdmin as any)
-        .from("loja_redefinicoes_senha")
-        .select("id")
-        .eq("distribuidor_id", data.companyId)
-        .eq("identificador", chave)
-        .eq("status", "pendente")
-        .maybeSingle();
-
-      if (existente?.id) {
-        await (supabaseAdmin as any)
-          .from("loja_redefinicoes_senha")
-          .update({
-            email: email || null,
-            telefone: telefone || null,
-            nome: nome || null,
-            cnpj: cnpj || null,
-            usuario_id: usuarioId,
-            slug: data.slug ?? null,
-            atualizado_em: agora,
-          })
-          .eq("id", existente.id);
-        return { ok: true };
-      }
-
-      const { error } = await (supabaseAdmin as any).from("loja_redefinicoes_senha").insert({
-        distribuidor_id: data.companyId,
-        identificador: chave,
-        usuario_id: usuarioId,
-        nome: nome || null,
-        cnpj: cnpj || null,
-        email: email || null,
-        telefone: telefone || null,
-        slug: data.slug ?? null,
-        status: "pendente",
-        criado_em: agora,
-        atualizado_em: agora,
+      // O fluxo público não cria nem altera solicitações persistentes e
+      // nunca devolve um token. O Supabase envia a recuperação diretamente
+      // ao e-mail, que é a prova de posse necessária para trocar a senha.
+      if (!email) return { ok: true };
+      const { getRequest } = await import("@tanstack/react-start/server");
+      const requestOrigin = getRequest()?.headers?.get("origin") ?? "";
+      const origin = safeStoreRecoveryOrigin(requestOrigin) ?? "https://uvendedor.com";
+      const { createClient } = await import("@supabase/supabase-js");
+      const url = process.env.SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? "";
+      const key =
+        process.env.SUPABASE_PUBLISHABLE_KEY ??
+        process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+        process.env.SUPABASE_ANON_KEY ??
+        process.env.VITE_SUPABASE_ANON_KEY ??
+        "";
+      if (!url || !key) return { ok: false, mensagem: "Servidor indisponível." };
+      const publicClient = createClient(url, key, {
+        auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
       });
-      if (error) {
-        console.error("[store] pedido de nova senha:", error.message);
-        if (isMissingRelation(error)) {
-          return { ok: false, mensagem: "O serviço de redefinição de senha ainda não está disponível." };
-        }
-        return { ok: false, mensagem: "Não foi possível registrar o pedido agora." };
-      }
+      const { error } = await publicClient.auth.resetPasswordForEmail(email, {
+        redirectTo: `${origin}${storeRecoveryPath(data.slug)}`,
+      });
+      if (error) console.error("[store] envio de recuperação:", error.message);
+      // Resposta uniforme: não revela se o e-mail possui conta.
       return { ok: true };
     } catch (e) {
       console.error("[store] pedido de nova senha:", e);
@@ -163,8 +141,12 @@ export type RedefinicaoSenhaRow = {
 };
 
 export const listarRedefinicoesSenhaServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => listarSchema.parse(d))
-  .handler(async ({ data }: { data: { companyId: string } }) => {
+  .handler(async ({ data, context }: { data: { companyId: string }; context: unknown }) => {
+    const ctx = context as { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
+    const { requireStoreManager } = await import("@/lib/store-manager-access.server");
+    await requireStoreManager(ctx.supabase, ctx.userId, data.companyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!supabaseAdmin) return { rows: [] as RedefinicaoSenhaRow[], disponivel: false };
 
@@ -196,8 +178,12 @@ const linkSchema = z.object({
 });
 
 export const gerarLinkNovaSenhaServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => linkSchema.parse(d))
-  .handler(async ({ data }: { data: z.infer<typeof linkSchema> }) => {
+  .handler(async ({ data, context }: { data: z.infer<typeof linkSchema>; context: unknown }) => {
+    const ctx = context as { supabase: import("@supabase/supabase-js").SupabaseClient<import("@/integrations/supabase/types").Database>; userId: string };
+    const { requireStoreManager } = await import("@/lib/store-manager-access.server");
+    await requireStoreManager(ctx.supabase, ctx.userId, data.companyId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (!supabaseAdmin) return { ok: false, mensagem: "Servidor indisponível." };
 
@@ -255,12 +241,13 @@ export const gerarLinkNovaSenhaServer = createServerFn({ method: "POST" })
       }
 
       const slug = String(pedido.slug ?? data.slugFallback ?? "").trim();
-      const origem = data.origin.replace(/\/$/, "");
+      const origem = safeStoreRecoveryOrigin(data.origin);
+      if (!origem) return { ok: false, mensagem: "O endereço de retorno não é permitido." };
       // Página PRÓPRIA de nova senha (rota de primeiro nível). O link é montado
       // direto para ela com o token_hash: assim o lojista sempre cai na tela de
       // troca de senha, sem depender do redirecionamento do Supabase (que, fora
       // da lista de URLs permitidas, cai no Site URL — o login do portal).
-      const redirectTo = `${origem}/redefinir-senha${slug ? `?slug=${encodeURIComponent(slug)}` : ""}`;
+      const redirectTo = `${origem}${storeRecoveryPath(slug)}`;
 
       const { data: gerado, error } = await (supabaseAdmin as any).auth.admin.generateLink({
         type: "recovery",

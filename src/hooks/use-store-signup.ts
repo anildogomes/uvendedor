@@ -133,9 +133,16 @@ export function useStoreSignup() {
       // 3) Autocadastro desativado no Auth → cria pelo servidor e entra.
       if (isSignupsDisabled(error.message)) {
         try {
-          await createAccountFn({
+          const created = await createAccountFn({
             data: { email, password, name: input.name?.trim() || undefined },
           });
+          if (created.confirmationRequired) {
+            return {
+              ok: true,
+              session: false,
+              aviso: "Sua conta foi criada. Confirme o e-mail recebido antes de entrar e solicitar o acesso.",
+            };
+          }
         } catch (e) {
           const mensagem =
             e instanceof Error && e.message
@@ -151,7 +158,7 @@ export function useStoreSignup() {
             session: false,
             contaExistente: true,
             aviso:
-              "Sua conta foi criada. Enviamos o seu pedido de acesso para a distribuidora — entre com a sua senha na aba “Já sou cliente” para ver os preços assim que for aprovado.",
+              "Sua conta foi criada. Confirme o e-mail recebido e depois entre na aba “Já sou cliente” para solicitar o acesso.",
           };
         }
         return { ok: true, session: true };

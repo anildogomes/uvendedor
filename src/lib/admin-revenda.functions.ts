@@ -209,7 +209,8 @@ export const buscarRevendaDashboard = createServerFn({ method: "POST" })
         .from("products")
         .select("brand")
         .eq("company_id", empresaId)
-        .not("brand", "is", null),
+        .not("brand", "is", null)
+        .not("revenda_origem", "is", null),
       supabaseAdmin
         .from("product_categories")
         .select("id, name, parent_id")
@@ -239,11 +240,14 @@ export const buscarRevendaDashboard = createServerFn({ method: "POST" })
       category_id: string;
     }>;
 
+    // Só existem produtos da revenda os cadastrados manualmente, importados
+    // por planilha ou repassados de outra distribuidora (revenda_origem).
     let req = (supabaseAdmin as any)
-      .from("crm_categorized_products")
+      .from("products")
       .select("id, name, sku, brand, category, price, stock, image_url, description")
       .eq("company_id", empresaId)
-      .eq("hidden", false);
+      .eq("hidden", false)
+      .not("revenda_origem", "is", null);
 
     if (termo) {
       const tokens = termo.split(/\s+/).filter(Boolean);

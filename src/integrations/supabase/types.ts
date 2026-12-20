@@ -2220,6 +2220,7 @@ export type Database = {
           name: string
           price: number
           resale_margin: number | null
+          revenda_origem: string | null
           sku: string
           source_product_id: string | null
           stock: number | null
@@ -2241,6 +2242,7 @@ export type Database = {
           name: string
           price?: number
           resale_margin?: number | null
+          revenda_origem?: string | null
           sku: string
           source_product_id?: string | null
           stock?: number | null
@@ -2261,6 +2263,7 @@ export type Database = {
           name?: string
           price?: number
           resale_margin?: number | null
+          revenda_origem?: string | null
           sku?: string
           source_product_id?: string | null
           stock?: number | null

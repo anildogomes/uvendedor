@@ -234,7 +234,10 @@ export default function AdminRevendaBusca({
                   <p className="text-sm text-[#64748B]">
                     Nenhum produto encontrado{debounced ? <> (para "<span className="text-[#1E293B]">{debounced}</span>")</> : null}.
                   </p>
-                  <p className="mt-2 text-xs text-[#94A3B8]">Tente buscar por outro termo ou remova os filtros</p>
+                  <p className="mt-2 text-xs text-[#94A3B8]">
+                    Os produtos aparecem aqui quando forem cadastrados manualmente, importados por planilha (xlsx) ou
+                    repassados de outra distribuidora do SaaS.
+                  </p>
                 </div>
               ) : visao === "grid" ? (
                 <div className="dashboard-results-grid grid gap-2.5 sm:gap-3">

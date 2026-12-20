@@ -156,6 +156,7 @@ export const criarRevendaProduto = createServerFn({ method: "POST" })
         stock: data.estoque ?? 0,
         description: data.descricao?.trim() || null,
         image_url: data.imagemUrl?.trim() || null,
+        revenda_origem: "manual",
       })
       .select("id")
       .single();
@@ -205,18 +206,30 @@ export const repassarRevendaProdutos = createServerFn({ method: "POST" })
         image_url: (p.image_url as string | null) ?? null,
         cost_price: Number(p.price),
         price: Math.round((Number(p.price) / fator) * 100) / 100,
+        revenda_origem: "repasse",
       }];
     });
     if (!linhas.length) return { criados: 0 };
 
-    for (let i = 0; i < linhas.length; i += 200) {
-      const chunk = linhas.slice(i, i + 200);
-      const { error: erroInsert } = await supabaseAdmin
-        .from("products")
-        .upsert(chunk, { onConflict: "company_id,sku,brand,internal_code" });
+    // Só entram produtos que ainda não existem na distribuidora de destino:
+    // assim nenhum produto nativo dela é reclassificado como repasse.
+    const skus = linhas.map((l) => l.sku);
+    const { data: existentes, error: erroExistentes } = await supabaseAdmin
+      .from("products")
+      .select("sku")
+      .eq("company_id", data.empresaAlvoId)
+      .in("sku", skus);
+    if (erroExistentes) throw new Error(erroExistentes.message);
+    const skusExistentes = new Set((existentes ?? []).map((p) => p.sku as string));
+    const novas = linhas.filter((l) => !skusExistentes.has(l.sku));
+    if (!novas.length) return { criados: 0 };
+
+    for (let i = 0; i < novas.length; i += 200) {
+      const chunk = novas.slice(i, i + 200);
+      const { error: erroInsert } = await supabaseAdmin.from("products").insert(chunk);
       if (erroInsert) throw new Error(erroInsert.message);
     }
-    return { criados: linhas.length };
+    return { criados: novas.length };
   });
 
 const importacaoSchema = z.object({
@@ -257,6 +270,7 @@ export const importarRevendaProdutos = createServerFn({ method: "POST" })
       stock: l.estoque ?? 0,
       description: l.descricao?.trim() || null,
       image_url: l.imagemUrl?.trim() || null,
+      revenda_origem: "importacao",
     }));
 
     const { error } = await supabaseAdmin.from("products").insert(linhas);

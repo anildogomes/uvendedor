@@ -19,6 +19,8 @@ import {
   LayoutDashboard,
   ChevronsUpDown,
   Menu,
+  Plus,
+  Building2 as Building2Icon,
 } from "lucide-react";
 import { ProtectedRoute } from "@/components/protected-route";
 import { useAuth } from "@/hooks/use-auth";
@@ -370,6 +372,25 @@ function AdminPage() {
           <div className="flex flex-1" />
 
           <div className="flex shrink-0 items-center gap-3">
+            {section === "revenda" && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 shrink-0 gap-2 rounded-full px-4 font-medium shadow-sm"
+                onClick={() => {
+                  const target = adminCompanies[0] ?? companies[0];
+                  if (!target) {
+                    toast.info("Nenhuma loja disponível para abrir.");
+                    return;
+                  }
+                  window.open(`/store/${target.slug}`, "_blank", "noopener,noreferrer");
+                }}
+              >
+                <Store className="h-4 w-4" />
+                Meu site
+              </Button>
+            )}
+
             <div
               role="tablist"
               aria-label="Escolha do módulo"
@@ -405,24 +426,37 @@ function AdminPage() {
               </button>
             </div>
 
-            {section === "revenda" && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 shrink-0 gap-2 rounded-full px-4 font-medium shadow-sm"
-                onClick={() => {
-                  const target = adminCompanies[0] ?? companies[0];
-                  if (!target) {
-                    toast.info("Nenhuma loja disponível para abrir.");
-                    return;
-                  }
-                  window.open(`/store/${target.slug}`, "_blank", "noopener,noreferrer");
-                }}
-              >
-                <Store className="h-4 w-4" />
-                Meu site
-              </Button>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                  aria-label="Criar"
+                  title="Criar"
+                >
+                  <Plus className="h-4 w-4" /> Criar
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={8} className="w-60">
+                <DropdownMenuItem asChild>
+                  <Link to="/portal/cadastro" className="flex items-center gap-3">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary">
+                      <Building2Icon className="h-4 w-4" />
+                    </span>
+                    <span className="font-medium">Nova empresa assinante</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/login" search={{ mode: "signup" }} className="flex items-center gap-3">
+                    <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary">
+                      <Users className="h-4 w-4" />
+                    </span>
+                    <span className="font-medium">Nova conta de cliente</span>
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           <DropdownMenu>

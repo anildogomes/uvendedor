@@ -17,8 +17,6 @@ import {
   UserX,
   UserCheck,
   LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
   ChevronsUpDown,
   Menu,
 } from "lucide-react";
@@ -100,15 +98,11 @@ interface Membership {
   status: string;
 }
 
-const ADMIN_SIDEBAR_KEY = "uvendedor.adminSidebarExpanded";
-
 function AdminPage() {
   const { profile, signOut } = useAuth();
   const [section, setSection] = useState<"visao-geral" | "revenda">("visao-geral");
-  const [expanded, setExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [sidebarReady, setSidebarReady] = useState(false);
-  const sidebarExpanded = expanded || mobileOpen;
+  const sidebarExpanded = true;
   const initials = (profile?.name ?? profile?.email ?? "?")
     .split(" ")
     .map((w) => w[0])
@@ -116,17 +110,6 @@ function AdminPage() {
     .join("")
     .toUpperCase();
   const avatarUrl = profile?.avatar_url ?? null;
-
-  useEffect(() => {
-    setExpanded(window.localStorage.getItem(ADMIN_SIDEBAR_KEY) !== "0");
-    setSidebarReady(true);
-  }, []);
-
-  useEffect(() => {
-    if (sidebarReady) {
-      window.localStorage.setItem(ADMIN_SIDEBAR_KEY, expanded ? "1" : "0");
-    }
-  }, [expanded, sidebarReady]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -305,55 +288,23 @@ function AdminPage() {
       {/* Barra lateral — mesmo padrão do CRM das distribuidoras */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex flex-col bg-sidebar py-5 text-sidebar-foreground transition-[width,transform] duration-200 motion-reduce:transition-none md:translate-x-0",
-          expanded ? "w-60" : "w-60 md:w-20",
-          mobileOpen ? "translate-x-0 shadow-xl md:shadow-none" : "-translate-x-full",
+          "fixed inset-y-0 left-0 z-40 flex w-60 flex-col bg-sidebar py-5 text-sidebar-foreground transition-transform duration-200 motion-reduce:transition-none md:hidden",
+          mobileOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
         )}
         aria-label="Navegação principal"
       >
         <div className={cn("flex shrink-0 items-center px-4", sidebarExpanded ? "justify-between" : "justify-center px-0")}>
-          {sidebarExpanded ? (
-            <>
-              <Link to="/admin" className="flex min-w-0 items-center gap-2">
-                <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-lg bg-background p-1 object-contain" />
-                <span className="truncate text-base font-semibold">uVendedor</span>
-              </Link>
-              <Tooltip delayDuration={150}>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost"
-                    onClick={() => { if (mobileOpen) setMobileOpen(false); else setExpanded(false); }}
-                    aria-label="Fechar barra lateral"
-                    className="grid h-9 w-9 shrink-0 place-items-center rounded-md p-0 text-sidebar-foreground/85 transition hover:bg-sidebar-accent hover:text-sidebar-foreground"
-                  >
-                    <PanelLeftClose className="h-5 w-5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="right">Fechar barra lateral</TooltipContent>
-              </Tooltip>
-            </>
-          ) : (
-            <Tooltip delayDuration={150}>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" onClick={() => setExpanded(true)} aria-label="Abrir barra lateral"
-                  className="group relative grid h-10 w-10 shrink-0 place-items-center rounded-lg p-0 transition hover:bg-sidebar-accent"
-                >
-                  <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 object-contain transition group-hover:opacity-0" />
-                  <PanelLeftOpen className="absolute h-5 w-5 text-sidebar-foreground/85 opacity-0 transition group-hover:opacity-100" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">Abrir barra lateral</TooltipContent>
-            </Tooltip>
-          )}
+          <Link to="/admin" className="flex min-w-0 items-center gap-2">
+            <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-lg bg-background p-1 object-contain" />
+            <span className="truncate text-base font-semibold">uVendedor</span>
+          </Link>
         </div>
 
         <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sidebarExpanded ? "pl-3" : "px-3")}>
-          {/* No desktop a escolha GESTÃO/REVENDA é feita pela pilular no topo do conteúdo */}
-          <div className="md:hidden">
-            <AdminNavRow expanded={sidebarExpanded} icon={LayoutDashboard} label="Visão Geral" active={section === "visao-geral"}
-              onSelect={() => { setSection("visao-geral"); setMobileOpen(false); }} />
-            <AdminNavRow expanded={sidebarExpanded} icon={Store} label="Revenda" active={section === "revenda"}
-              onSelect={() => { setSection("revenda"); setMobileOpen(false); }} />
-          </div>
+          <AdminNavRow expanded={sidebarExpanded} icon={LayoutDashboard} label="Visão Geral" active={section === "visao-geral"}
+            onSelect={() => { setSection("visao-geral"); setMobileOpen(false); }} />
+          <AdminNavRow expanded={sidebarExpanded} icon={Store} label="Revenda" active={section === "revenda"}
+            onSelect={() => { setSection("revenda"); setMobileOpen(false); }} />
         </nav>
 
         <div className={cn("flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-4", sidebarExpanded ? "mx-4" : "mx-3")}>
@@ -407,7 +358,89 @@ function AdminPage() {
         <div className="fixed inset-0 z-30 bg-foreground/30 md:hidden" onClick={() => setMobileOpen(false)} aria-hidden />
       )}
 
-      <div className={cn("flex min-w-0 max-w-full flex-1 flex-col overflow-x-clip transition-[padding] duration-200", expanded ? "md:pl-60" : "md:pl-20")}>
+      <div className="flex min-w-0 max-w-full flex-1 flex-col overflow-x-clip">
+      {/* Cabeçalho do modo PC: logo, pilular GESTÃO/REVENDA e avatar de login */}
+      <header className="sticky top-0 z-20 hidden border-b bg-background/80 backdrop-blur md:block">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-4 px-6 py-3">
+          <Link to="/admin" className="flex min-w-0 items-center gap-2">
+            <img src={logoAsset.url} alt="Uvendedor" className="h-10 w-10 shrink-0 rounded-lg bg-background p-1 object-contain" />
+            <span className="truncate text-base font-semibold">uVendedor</span>
+          </Link>
+
+          <div className="flex flex-1 justify-center">
+            <div
+              role="tablist"
+              aria-label="Escolha do módulo"
+              className="inline-flex items-center gap-1 rounded-full border bg-card p-1 shadow-sm"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === "visao-geral"}
+                onClick={() => setSection("visao-geral")}
+                className={cn(
+                  "rounded-full px-5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  section === "visao-geral"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                Gestão
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={section === "revenda"}
+                onClick={() => setSection("revenda")}
+                className={cn(
+                  "rounded-full px-5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  section === "revenda"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                Revenda
+              </button>
+            </div>
+          </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-auto shrink-0 gap-2.5 rounded-lg px-2 py-1.5 text-left transition hover:bg-accent">
+                <Avatar className="h-9 w-9 shrink-0">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS" />}
+                  <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">{initials}</AvatarFallback>
+                </Avatar>
+                <div className="hidden min-w-0 lg:block">
+                  <p className="truncate text-sm font-medium leading-tight">{profile?.name ?? "Gestor do SaaS"}</p>
+                  <p className="truncate text-xs leading-tight text-muted-foreground">Gestor do SaaS</p>
+                </div>
+                <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={8} className="w-64">
+              <div className="flex items-center gap-2.5 px-2 py-2">
+                <Avatar className="h-10 w-10 shrink-0">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={profile?.name ?? "Gestor do SaaS" />}
+                  <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">{initials}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium leading-tight">{profile?.name ?? "Gestor do SaaS"}</p>
+                  <p className="truncate text-xs leading-tight text-muted-foreground">{profile?.email}</p>
+                </div>
+              </div>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Shield className="h-3.5 w-3.5" /> Gestor do SaaS
+              </DropdownMenuLabel>
+              <DropdownMenuItem onClick={signOut}>
+                <LogOut className="mr-2 h-4 w-4" /> Sair
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      </header>
+
       <header className="sticky top-0 z-20 border-b bg-background/80 backdrop-blur md:hidden">
         <div className="flex items-center gap-3 px-4 py-2.5">
           <Button variant="ghost" size="sm" className="h-9 w-9 shrink-0 p-0" onClick={() => setMobileOpen(true)} aria-label="Abrir menu">
@@ -424,44 +457,6 @@ function AdminPage() {
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
-        {/* Pilular de escolha — visível apenas no modo PC */}
-        <div className="mb-6 hidden md:block">
-          <div
-            role="tablist"
-            aria-label="Escolha do módulo"
-            className="inline-flex items-center gap-1 rounded-full border bg-card p-1 shadow-sm"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === "visao-geral"}
-              onClick={() => setSection("visao-geral")}
-              className={cn(
-                "rounded-full px-5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                section === "visao-geral"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              Gestão
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={section === "revenda"}
-              onClick={() => setSection("revenda")}
-              className={cn(
-                "rounded-full px-5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                section === "revenda"
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
-              )}
-            >
-              Revenda
-            </button>
-          </div>
-        </div>
-
         {section === "revenda" ? (
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Revenda</h2>

@@ -488,7 +488,11 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
           margemPercent: margemValida ? margemNum : 0,
         },
       });
-      toast.success(`${r.criados} produto(s) adicionados à distribuidora.`);
+      toast.success(
+        r.criados > 0
+          ? `${r.criados} produto(s) adicionados à distribuidora.`
+          : `Nada foi importado: os ${r.ignorados ?? 0} produto(s) selecionado(s) já estão repassados para esta distribuidora.`,
+      );
       setProdutos((prev) => prev.map((p) => (selecionados.has(p.id) ? { ...p, already: true } : p)));
       setSelecionados(new Set());
     } catch (err) {

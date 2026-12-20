@@ -347,10 +347,13 @@ function AdminPage() {
         </div>
 
         <nav className={cn("mt-7 min-h-0 flex flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden pb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden", sidebarExpanded ? "pl-3" : "px-3")}>
-          <AdminNavRow expanded={sidebarExpanded} icon={LayoutDashboard} label="Visão Geral" active={section === "visao-geral"}
-            onSelect={() => { setSection("visao-geral"); setMobileOpen(false); }} />
-          <AdminNavRow expanded={sidebarExpanded} icon={Store} label="Revenda" active={section === "revenda"}
-            onSelect={() => { setSection("revenda"); setMobileOpen(false); }} />
+          {/* No desktop a escolha GESTÃO/REVENDA é feita pela pilular no topo do conteúdo */}
+          <div className="md:hidden">
+            <AdminNavRow expanded={sidebarExpanded} icon={LayoutDashboard} label="Visão Geral" active={section === "visao-geral"}
+              onSelect={() => { setSection("visao-geral"); setMobileOpen(false); }} />
+            <AdminNavRow expanded={sidebarExpanded} icon={Store} label="Revenda" active={section === "revenda"}
+              onSelect={() => { setSection("revenda"); setMobileOpen(false); }} />
+          </div>
         </nav>
 
         <div className={cn("flex shrink-0 flex-col gap-1 border-t border-sidebar-border pt-4", sidebarExpanded ? "mx-4" : "mx-3")}>
@@ -414,13 +417,51 @@ function AdminPage() {
             <img src={logoAsset.url} alt="Uvendedor" className="h-8 w-8 shrink-0 rounded-md bg-background object-contain" />
             <div className="min-w-0">
               <p className="text-[11px] font-medium uppercase tracking-wider text-primary">Admin SaaS</p>
-              <h1 className="truncate text-sm font-semibold leading-tight">{section === "revenda" ? "Revenda" : "Visão Geral"}</h1>
+              <h1 className="truncate text-sm font-semibold leading-tight">{section === "revenda" ? "Revenda" : "Gestão"}</h1>
             </div>
           </div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">
+        {/* Pilular de escolha — visível apenas no modo PC */}
+        <div className="mb-6 hidden md:block">
+          <div
+            role="tablist"
+            aria-label="Escolha do módulo"
+            className="inline-flex items-center gap-1 rounded-full border bg-card p-1 shadow-sm"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === "visao-geral"}
+              onClick={() => setSection("visao-geral")}
+              className={cn(
+                "rounded-full px-5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                section === "visao-geral"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              Gestão
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={section === "revenda"}
+              onClick={() => setSection("revenda")}
+              className={cn(
+                "rounded-full px-5 py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                section === "revenda"
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              Revenda
+            </button>
+          </div>
+        </div>
+
         {section === "revenda" ? (
           <div>
             <h2 className="text-2xl font-bold tracking-tight">Revenda</h2>

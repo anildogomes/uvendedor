@@ -48,6 +48,7 @@ import logoAsset from "@/assets/logo.png.asset.json";
 import AdminStorageMonitor from "@/components/admin-storage-monitor";
 import AdminCompanyUsage from "@/components/admin-company-usage";
 import AdminRevendaBusca from "@/components/admin-revenda-busca";
+import AdminRevendaProdutos from "@/components/admin-revenda-produtos";
 import { useServerFn } from "@tanstack/react-start";
 import { listSubscribers, updateSubscriber, deleteSubscriber, PLANS } from "@/lib/subscribers.functions";
 import {
@@ -685,6 +686,12 @@ function AdminPage() {
                   key={revendaEmpresa?.id ?? "todas"}
                   empresaId={revendaEmpresa?.id ?? null}
                   empresaNome={revendaEmpresa?.name ?? null}
+                />
+              ) : revendaView === "produtos" ? (
+                <AdminRevendaProdutos
+                  key={revendaEmpresa?.id ?? "todas"}
+                  empresaNome={revendaEmpresa?.name ?? null}
+                  onAbrirNoCrm={(path) => openCrm(path)}
                 />
               ) : (
                 <div className="rounded-xl border bg-card p-6 shadow-sm">

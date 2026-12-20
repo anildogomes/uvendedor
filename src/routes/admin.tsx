@@ -22,6 +22,7 @@ import {
   Plus,
   Building2 as Building2Icon,
 } from "lucide-react";
+import { BarChart3, CalendarPlus, FileText, LayoutGrid, Package, Wallet } from "lucide-react";
 import { ProtectedRoute } from "@/components/protected-route";
 import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
@@ -244,6 +245,10 @@ function AdminPage() {
     );
   }, [companies, query]);
 
+  // Distribuidora em foco: usada pelos atalhos da aba Revenda (Meu site,
+  // Criar, Navegar e Buscar) que replicam os botões do CRM das distribuidoras.
+  const revendaSlug = adminCompanies[0]?.slug ?? companies[0]?.slug ?? null;
+
   const filteredAccounts = useMemo(() => {
     if (!accountQuery.trim()) return accounts;
     const q = accountQuery.toLowerCase();
@@ -391,6 +396,107 @@ function AdminPage() {
               </Button>
             )}
 
+            {section === "revenda" && revendaSlug && (
+              <>
+                {/* Criar — mesmo menu e acessos do CRM das distribuidoras */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                      aria-label="Criar"
+                      title="Criar"
+                    >
+                      <Plus className="h-4 w-4" /> Criar
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-xl p-2 shadow-lg">
+                    <DropdownMenuLabel className="px-2 pb-2 pt-1 text-xs text-muted-foreground">Criar</DropdownMenuLabel>
+                    <DropdownMenuItem asChild className="rounded-lg py-2.5">
+                      <Link to="/app/$slug/orders/new" params={{ slug: revendaSlug }} className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><FileText className="h-4 w-4" /></span>
+                        <span className="font-medium">Criar orçamento</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="rounded-lg py-2.5">
+                      <Link to="/app/$slug/produtos/cadastrar" params={{ slug: revendaSlug }} className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Package className="h-4 w-4" /></span>
+                        <span className="font-medium">Criar produto</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="rounded-lg py-2.5">
+                      <Link to="/app/$slug/customers" params={{ slug: revendaSlug }} className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
+                        <span className="font-medium">Criar cliente</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="rounded-lg py-2.5">
+                      <Link to="/app/$slug/atendimentos" params={{ slug: revendaSlug }} className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><CalendarPlus className="h-4 w-4" /></span>
+                        <span className="font-medium">Novo agendamento</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild className="rounded-lg py-2.5">
+                      <Link to="/portal/cadastro" className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Building2Icon className="h-4 w-4" /></span>
+                        <span className="font-medium">Nova empresa assinante</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="rounded-lg py-2.5">
+                      <Link to="/login" search={{ mode: "signup" }} className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
+                        <span className="font-medium">Nova conta de cliente</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* Navegar — mesmo menu e acessos do CRM das distribuidoras */}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                      aria-label="Navegar"
+                      title="Navegar"
+                    >
+                      <LayoutGrid className="h-4 w-4" /> Navegar
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" sideOffset={8} className="w-60">
+                    <DropdownMenuLabel>Acesso rápido</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                      <Link to="/app/$slug/orders" params={{ slug: revendaSlug }} className="flex items-center gap-2"><FileText className="h-4 w-4" /> Vendas</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/app/$slug/produtos" params={{ slug: revendaSlug }} className="flex items-center gap-2"><Package className="h-4 w-4" /> Produtos</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/app/$slug/finance" params={{ slug: revendaSlug }} className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Financeiro</Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link to="/app/$slug/analytics" params={{ slug: revendaSlug }} className="flex items-center gap-2"><BarChart3 className="h-4 w-4" /> Analytics</Link>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+
+                {/* Buscar — mesmo acesso do CRM das distribuidoras (busca no dashboard) */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                  aria-label="Buscar"
+                  title="Buscar"
+                  onClick={() => { window.location.href = `/app/${revendaSlug}/dashboard`; }}
+                >
+                  <Search className="h-4 w-4" /> Buscar
+                </Button>
+              </>
+            )}
+
             <div
               role="tablist"
               aria-label="Escolha do módulo"
@@ -426,37 +532,6 @@ function AdminPage() {
               </button>
             </div>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
-                  aria-label="Criar"
-                  title="Criar"
-                >
-                  <Plus className="h-4 w-4" /> Criar
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="w-60">
-                <DropdownMenuItem asChild>
-                  <Link to="/portal/cadastro" className="flex items-center gap-3">
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary">
-                      <Building2Icon className="h-4 w-4" />
-                    </span>
-                    <span className="font-medium">Nova empresa assinante</span>
-                  </Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/login" search={{ mode: "signup" }} className="flex items-center gap-3">
-                    <span className="grid h-8 w-8 place-items-center rounded-full bg-primary/10 text-primary">
-                      <Users className="h-4 w-4" />
-                    </span>
-                    <span className="font-medium">Nova conta de cliente</span>
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
 
           <DropdownMenu>

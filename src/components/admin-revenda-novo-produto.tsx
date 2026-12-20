@@ -407,6 +407,8 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
   const [margem, setMargem] = useState("30");
   const [busy, setBusy] = useState(false);
   const [carregando, setCarregando] = useState(false);
+  /** True depois que a busca foi executada (para reagir à troca de marca). */
+  const [buscado, setBuscado] = useState(false);
 
   const carregarDistribuidoras = () => {
     listarDistribuidoras()
@@ -426,24 +428,29 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
     setSelecionados(new Set());
     setMarcas([]);
     setFiltroMarca("__all");
+    setBuscado(false);
     if (!id) return;
     listarMarcas({ data: { empresaId: id } })
       .then(setMarcas)
       .catch((err: Error) => toast.error(err.message));
   };
 
-  const buscar = async () => {
+  const buscar = async (opcoes?: { marca?: string; estoque?: boolean; termo?: string }) => {
     if (!origemId) return toast.error("Escolha a empresa fornecedora.");
+    const marca = opcoes?.marca ?? filtroMarca;
+    const estoque = opcoes?.estoque ?? apenasComEstoque;
+    const busca = opcoes?.termo ?? termo;
     setCarregando(true);
     setSelecionados(new Set());
+    setBuscado(true);
     try {
       const lista = await listarProdutos({
         data: {
           empresaId: origemId,
           destinoId: empresaId ?? undefined,
-          query: termo,
-          onlyAvailable: apenasComEstoque,
-          brandFilter: filtroMarca !== "__all" ? filtroMarca : null,
+          query: busca,
+          onlyAvailable: estoque,
+          brandFilter: marca !== "__all" ? marca : null,
         },
       });
       setProdutos(lista);
@@ -531,14 +538,25 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
             <Input
               value={termo}
               onChange={(e) => setTermo(e.target.value)}
-              placeholder="Nome, SKU, marca, categoria…"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void buscar();
+                }
+              }}
+              placeholder="Descrição, SKU, marca, categoria…"
               className="h-10 pl-9"
             />
           </div>
           <select
             aria-label="Filtrar por marca"
             value={filtroMarca}
-            onChange={(e) => setFiltroMarca(e.target.value)}
+            onChange={(e) => {
+              const marca = e.target.value;
+              setFiltroMarca(marca);
+              // Escolher a marca refaz a busca com o filtro aplicado.
+              if (buscado) void buscar({ marca });
+            }}
             className="h-10 w-36 shrink-0 rounded-md border border-input bg-background px-2 text-sm sm:w-44"
           >
             <option value="__all">Todas as marcas</option>
@@ -553,11 +571,17 @@ function FormularioRepasse({ empresaId }: { empresaId: string | null }) {
           {carregando ? <Loader2 className="h-4 w-4 animate-spin" /> : "Buscar"}
         </Button>
         <label className="flex items-center gap-2 text-sm md:col-span-4">
-          <Switch checked={apenasComEstoque} onCheckedChange={setApenasComEstoque} /> Apenas com estoque
+          <Switch
+            checked={apenasComEstoque}
+            onCheckedChange={(v) => {
+              setApenasComEstoque(v);
+              if (buscado) void buscar({ estoque: v });
+            }}
+          /> Apenas com estoque
         </label>
       </form>
 
-      {produtos.length > 0 && (
+      {buscado && (
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
             {produtos.length} resultado(s)

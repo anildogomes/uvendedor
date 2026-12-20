@@ -381,7 +381,7 @@ function AdminPage() {
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9 shrink-0 gap-2 rounded-full px-4 font-medium shadow-sm"
+                className="order-4 h-9 shrink-0 gap-2 rounded-full px-4 font-medium shadow-sm"
                 onClick={() => {
                   const target = adminCompanies[0] ?? companies[0];
                   if (!target) {
@@ -404,7 +404,7 @@ function AdminPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                      className="order-3 h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
                       aria-label="Criar"
                       title="Criar"
                     >
@@ -459,7 +459,7 @@ function AdminPage() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                      className="order-2 h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
                       aria-label="Navegar"
                       title="Navegar"
                     >
@@ -487,7 +487,7 @@ function AdminPage() {
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
+                  className="order-1 h-9 shrink-0 gap-2 rounded-full border border-border bg-background px-4 font-medium shadow-sm hover:bg-muted"
                   aria-label="Buscar"
                   title="Buscar"
                   onClick={() => { window.location.href = `/app/${revendaSlug}/dashboard`; }}
@@ -500,7 +500,7 @@ function AdminPage() {
             <div
               role="tablist"
               aria-label="Escolha do módulo"
-              className="inline-flex items-center gap-1 rounded-full border bg-card p-1 shadow-sm"
+              className="order-5 inline-flex items-center gap-1 rounded-full border bg-card p-1 shadow-sm"
             >
               <button
                 type="button"

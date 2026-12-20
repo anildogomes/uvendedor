@@ -107,6 +107,26 @@ export default function AdminRevendaBusca({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empresaId, debounced, marcas.join("|"), categorias.join("|"), estoque, ordenacao]);
 
+  // Atualização automática: assim que um produto é repassado (ou cadastrado /
+  // importado) em outra tela do gerenciador, ele aparece aqui na busca sem
+  // precisar recarregar a página manualmente.
+  useEffect(() => {
+    if (!empresaId) return;
+    const atualizar = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      void carregar(false);
+    };
+    const intervalo = setInterval(atualizar, 15000);
+    window.addEventListener("focus", atualizar);
+    document.addEventListener("visibilitychange", atualizar);
+    return () => {
+      clearInterval(intervalo);
+      window.removeEventListener("focus", atualizar);
+      document.removeEventListener("visibilitychange", atualizar);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [empresaId]);
+
   const primeiroNome = useMemo(
     () => (empresaNome ? empresaNome.split(" ")[0] : ""),
     [empresaNome],

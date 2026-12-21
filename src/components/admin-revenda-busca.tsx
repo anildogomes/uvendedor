@@ -132,10 +132,22 @@ export default function AdminRevendaBusca({
     [empresaNome],
   );
 
+  // Os produtos só são apresentados quando o usuário requisita: digitando no
+  // searchbar ou escolhendo opções na caixa de ferramentas (filtros).
+  const buscaSolicitada = useMemo(
+    () =>
+      Boolean(debounced) ||
+      marcas.length > 0 ||
+      categorias.length > 0 ||
+      estoque !== "available" ||
+      ordenacao !== "sku_asc",
+    [categorias.length, debounced, marcas.length, estoque, ordenacao],
+  );
+
   // Sugestões da barra de busca (mesmo formato usado pelo CRM).
   const sugestoes = useMemo(
     () =>
-      produtos.map((produto) => ({
+      (buscaSolicitada ? produtos : []).map((produto) => ({
         id: produto.id,
         name: produto.name,
         sku: produto.sku ?? "",
@@ -144,7 +156,7 @@ export default function AdminRevendaBusca({
         category_names: produto.category ?? null,
         description: null,
       })),
-    [produtos],
+    [buscaSolicitada, produtos],
   );
 
   const limparBusca = () => {
@@ -219,7 +231,7 @@ export default function AdminRevendaBusca({
                     viewMode={visao}
                     onViewModeChange={(valor) => setVisao(valor)}
                     onReset={limparBusca}
-                    resultCount={produtos.length}
+                    resultCount={buscaSolicitada ? produtos.length : 0}
                     canReset={Boolean(query.trim() || marcas.length > 0 || categorias.length > 0 || estoque !== "available" || ordenacao !== "sku_asc" || visao !== "grid")}
                     searchMode="categories"
                     categories={todasCategorias}
@@ -241,7 +253,18 @@ export default function AdminRevendaBusca({
                 </p>
               )}
 
-              {carregando && produtos.length === 0 ? (
+              {!buscaSolicitada ? (
+                <div className="rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] p-12 text-center">
+                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#F1F5F9]">
+                    <Search className="h-8 w-8 text-[#94A3B8]" aria-hidden="true" />
+                  </div>
+                  <p className="text-sm font-semibold text-[#334155]">Busque os produtos da revenda</p>
+                  <p className="mt-2 text-xs text-[#94A3B8]">
+                    Digite no campo de busca ou escolha uma opção na caixa de ferramentas abaixo para ver os
+                    resultados.
+                  </p>
+                </div>
+              ) : carregando && produtos.length === 0 ? (
                 <div className="flex items-center justify-center gap-2 rounded-2xl border border-dashed border-[#E2E8F0] bg-[#F8FAFC] py-14 text-[12px] text-[#64748B]">
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                   Carregando produtos...
@@ -260,7 +283,7 @@ export default function AdminRevendaBusca({
                   </p>
                 </div>
               ) : visao === "grid" ? (
-                <div className="dashboard-results-grid grid gap-2.5 sm:gap-3">
+                <div className="dashboard-results-grid grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5">
                   {produtos.map((produto) => (
                     <div key={produto.id} className="group relative min-w-0 mx-auto w-full max-w-[268px]">
                       <article className="overflow-hidden rounded-2xl border border-black/[0.07] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)]">

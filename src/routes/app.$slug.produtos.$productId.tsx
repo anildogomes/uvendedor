@@ -479,11 +479,14 @@ function ProductDetailPage() {
     try {
       const dataBase64 = (await readImageDataUrl(blob)).split(",")[1];
       if (!dataBase64) throw new Error("Não foi possível ler a imagem recortada.");
+      // O recorte é gerado em WebP no navegador: enviar o tipo real do blob,
+      // senão a validação de assinatura no servidor recusa o arquivo.
+      const contentType = blob.type === "image/png" || blob.type === "image/jpeg" ? blob.type : "image/webp";
       const res = await uploadFn({
         data: {
           productId: product.id,
-          filename: `${product.id}.jpg`,
-          contentType: "image/jpeg",
+          filename: `${product.id}.${contentType === "image/png" ? "png" : contentType === "image/jpeg" ? "jpg" : "webp"}`,
+          contentType,
           dataBase64,
         },
       });
@@ -699,8 +702,9 @@ function ProductDetailPage() {
                 {removing ? "Removendo..." : "Remover imagem"}
               </Button>
             )}
-            <p className="text-xs text-muted-foreground">
-              JPG, PNG ou WEBP até 8MB. Você poderá cortar e posicionar antes de salvar.
+            <p className="rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              Tipo aceito: <strong className="font-medium text-foreground">JPG, PNG ou WEBP</strong> (até 8 MB).
+              A imagem é convertida para WEBP e você poderá cortar e posicionar antes de salvar.
             </p>
           </div>
         ) : (

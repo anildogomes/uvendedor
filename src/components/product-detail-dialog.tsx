@@ -642,7 +642,6 @@ export function ProductDetailDialog({
                       A imagem é convertida para WEBP e recortada antes de salvar.
                     </p>
                   </div>
-                )}
                 ) : (
                   <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-2 text-xs text-muted-foreground">
                     <Lock className="h-4 w-4" />

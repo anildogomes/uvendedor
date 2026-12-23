@@ -280,11 +280,14 @@ export function ProductDetailDialog({
         ? (await readImageDataUrl(blob.thumbnail)).split(",")[1]
         : undefined;
       if (blob.thumbnail && !thumbnailDataBase64) throw new Error("Não foi possível ler a miniatura da imagem.");
+      // O recorte é gerado em WebP no navegador: o tipo enviado precisa ser o
+      // tipo real do blob, senão a validação de assinatura no servidor recusa o arquivo.
+      const contentType = blob.type === "image/png" || blob.type === "image/jpeg" ? blob.type : "image/webp";
       const res = await uploadFn({
         data: {
           productId: product.id,
-          filename: `${product.id}.jpg`,
-          contentType: "image/jpeg",
+          filename: `${product.id}.${contentType === "image/png" ? "png" : contentType === "image/jpeg" ? "jpg" : "webp"}`,
+          contentType,
           dataBase64,
           thumbnailDataBase64,
           thumbnailContentType: thumbnailDataBase64 ? "image/webp" : undefined,
@@ -634,7 +637,12 @@ export function ProductDetailDialog({
                         {removing ? "Removendo..." : "Remover"}
                       </Button>
                     )}
+                    <p className="rounded-lg border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+                      Tipo aceito: <strong className="font-medium text-foreground">JPG, PNG ou WEBP</strong> (até 8 MB).
+                      A imagem é convertida para WEBP e recortada antes de salvar.
+                    </p>
                   </div>
+                )}
                 ) : (
                   <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/30 p-2 text-xs text-muted-foreground">
                     <Lock className="h-4 w-4" />

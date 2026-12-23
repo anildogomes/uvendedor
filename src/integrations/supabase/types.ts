@@ -1524,6 +1524,13 @@ export type Database = {
             foreignKeyName: "order_items_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "crm_revenda_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -1859,6 +1866,13 @@ export type Database = {
             foreignKeyName: "product_category_assignments_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: false
+            referencedRelation: "crm_revenda_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_category_assignments_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -1988,6 +2002,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_demands_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_revenda_products"
             referencedColumns: ["id"]
           },
           {
@@ -2288,6 +2309,13 @@ export type Database = {
             foreignKeyName: "products_source_product_id_fkey"
             columns: ["source_product_id"]
             isOneToOne: false
+            referencedRelation: "crm_revenda_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -2383,6 +2411,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quote_items_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_revenda_products"
             referencedColumns: ["id"]
           },
           {
@@ -3486,6 +3521,13 @@ export type Database = {
             foreignKeyName: "products_source_product_id_fkey"
             columns: ["source_product_id"]
             isOneToOne: false
+            referencedRelation: "crm_revenda_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
@@ -3787,6 +3829,68 @@ export type Database = {
           },
         ]
       }
+      crm_revenda_products: {
+        Row: {
+          brand: string | null
+          category: string | null
+          category_ids: string[] | null
+          category_names: string | null
+          company_id: string | null
+          created_at: string | null
+          description: string | null
+          hidden: boolean | null
+          id: string | null
+          image_thumbnail_url: string | null
+          image_url: string | null
+          internal_code: string | null
+          name: string | null
+          price: number | null
+          resale_margin: number | null
+          revenda_origem: string | null
+          sku: string | null
+          source_product_id: string | null
+          stock: number | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "products_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_revenda_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "visible_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       store_catalog_public: {
         Row: {
           brand: string | null
@@ -3876,6 +3980,13 @@ export type Database = {
             columns: ["source_product_id"]
             isOneToOne: false
             referencedRelation: "crm_categorized_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_source_product_id_fkey"
+            columns: ["source_product_id"]
+            isOneToOne: false
+            referencedRelation: "crm_revenda_products"
             referencedColumns: ["id"]
           },
           {
